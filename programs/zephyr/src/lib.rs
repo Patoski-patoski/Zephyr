@@ -1,27 +1,20 @@
 #![allow(unexpected_cfgs)]
 
 use anchor_lang::prelude::*;
+declare_id!("6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3");
 
-
-// declare modules
-
-pub mod state;
 pub mod instructions;
 pub mod utils;
 pub mod errors;
+pub mod state;
 
-// import instruction handlers
-
-declare_id!("3vz7ARNEp7k6GdEi9mpcLbfuJRRhyhJEK2BiRjpQi9CN");
-
+use instructions::*;
 
 #[program]
 pub mod zephyr {
-    use crate::instructions::initialize_vault::InitializeVault;
-
     use super::*;
 
-    /// Initialize a new copy ytading vault
+    /// Initialize a new copy trading vault
     pub fn initialize_vault(
         ctx: Context<InitializeVault>,
         bump: u8,
@@ -38,8 +31,8 @@ pub mod zephyr {
         instructions::deposit::handler(ctx, amount)
     }
 
-    /// Withdraw funds from vault
-    pub fn withfdraw(
+    /// Withdraw SOL from vault
+    pub fn withdraw(
         ctx: Context<Withdraw>,
         amount: u64,
     ) -> Result<()> {

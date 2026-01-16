@@ -1,6 +1,7 @@
 //programs/zephyr/src/state/vault.rs
 
 use anchor_lang::prelude::*;
+use serde::{Deserialize, Serialize};
 
 /// Represents a copy trading vault.
 /// Each vault is a 1:1 relationship between a copier and master trader
@@ -33,16 +34,17 @@ pub struct Vault {
 }
 
 /// Risk management parameters (set by copier)
-# [derive (AnchorSerialize, AnchorDeserialize, Clone, Copy)]
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RiskParams {
     /// Maximum loss as percentage (e.g., 20 = 20%)
-    pub max_loss_pcent: u8,
+    pub max_loss_pct: u8,
 
     /// Maximum trade size as percentage (e.g., 10 = 10%)
-    pub max_trade_size_pcent: u8,
+    pub max_trade_size_pct: u8,
 
     /// Maximum drawdown percentage
-    pub max_drawdown_pcent: u8,
+    pub max_drawdown_pct: u8,
 }
 
 /// Vault performance statistics

@@ -1538,6 +1538,8 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "indexmap",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
