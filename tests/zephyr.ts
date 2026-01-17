@@ -37,7 +37,7 @@ describe("zephyr", () => {
 
     const tx = await program.methods
       .initializeVault(vaultBump, riskParams)
-      .accounts({
+      .accountsPartial({
         copier: copier.publicKey,
         master: master.publicKey,
         vault: vaultPda,
@@ -62,7 +62,7 @@ describe("zephyr", () => {
 
     const tx = await program.methods
       .deposit(depositAmount)
-      .accounts({
+      .accountsPartial({
         copier: copier.publicKey,
         vault: vaultPda,
         systemProgram: anchor.web3.SystemProgram.programId,
@@ -86,7 +86,7 @@ describe("zephyr", () => {
 
     const tx = await program.methods
       .withdraw(withdrawAmount)
-      .accounts({
+      .accountsPartial({
         copier: copier.publicKey,
         vault: vaultPda,
         systemProgram: anchor.web3.SystemProgram.programId,
@@ -108,7 +108,7 @@ describe("zephyr", () => {
     try {
       await program.methods
         .withdraw(tooMuch)
-        .accounts({
+        .accountsPartial({
           copier: copier.publicKey,
           vault: vaultPda,
           systemProgram: anchor.web3.SystemProgram.programId,
@@ -134,7 +134,7 @@ describe("zephyr", () => {
     try {
       await program.methods
         .withdraw(new anchor.BN(1000))
-        .accounts({
+        .accountsPartial({
           copier: attacker.publicKey,
           vault: vaultPda,
           systemProgram: anchor.web3.SystemProgram.programId,
@@ -148,4 +148,31 @@ describe("zephyr", () => {
       expect(err).to.exist;
     }
   });
+
+  // Temporarily skip this test on devnet (rate limit issues)
+it.skip("Fails when non-owner tries to withdraw", async () => {
+  const attacker = anchor.web3.Keypair.generate();
+  
+  await provider.connection.requestAirdrop(
+    attacker.publicKey,
+    2_000_000_000
+  );
+  await new Promise(resolve => setTimeout(resolve, 1000));
+
+  try {
+    await program.methods
+      .withdraw(new anchor.BN(1000))
+      .accountsPartial({
+        copier: attacker.publicKey,
+        vault: vaultPda,
+      })
+      .signers([attacker])
+      .rpc();
+    
+    expect.fail("Should have thrown error");
+  } catch (err) {
+    expect(err).to.exist;
+  }
+});
+
 });

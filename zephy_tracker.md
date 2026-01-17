@@ -28,7 +28,7 @@
 **Status:** 🔄 IN PROGRESS  
 **Payment:** ✅ PAID (₦840,000)  
 **Deadline:** Feb 12, 2025 (4 weeks)  
-**Days Remaining:** 29 days
+**Days Remaining:** 15 days
 
 ### 🔵 MILESTONE 2: Copy Trading Engine
 
@@ -61,35 +61,35 @@
 
 #### 🎯 Tasks
 
-- [ ] **Setup Development Environment**
-  - [ ] Install Rust, Anchor CLI, Solana CLI
-  - [ ] Configure Solana devnet connection
-  - [ ] Set up local validator (optional but helpful)
-  - [ ] Create GitHub repo and initial commit
+- [x] **Setup Development Environment**
+  - [x] Install Rust, Anchor CLI, Solana CLI
+  - [x] Configure Solana devnet connection
+  - [x] Set up local validator (optional but helpful)
+  - [x] Create GitHub repo and initial commit
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
-- [ ] **Vault Program Architecture**
-  - [ ] Design Vault struct (copier, master, balance, risk params)
-  - [ ] Design VaultConfig struct
-  - [ ] Plan PDA derivation strategy
+- [x] **Vault Program Architecture**
+  - [x] Design Vault struct (copier, master, balance, risk params)
+  - [x] Design VaultConfig struct
+  - [x] Plan PDA derivation strategy
   - **Est. Time:** 6 hours
   - **Blocker?** ❌ None
 
-- [ ] **Initialize Vault Instruction**
-  - [ ] Build `initialize_vault()` function
-  - [ ] Implement PDA creation logic
-  - [ ] Add account validation
-  - [ ] Write unit tests
+- [x] **Initialize Vault Instruction**
+  - [x] Build `initialize_vault()` function
+  - [x] Implement PDA creation logic
+  - [x] Add account validation
+  - [x] Write unit tests
   - **Est. Time:** 12 hours
   - **Blocker?** ⚠️ Anchor learning curve
 
-- [ ] **Deposit Function**
-  - [ ] Build `deposit()` instruction
-  - [ ] Handle SOL transfers
-  - [ ] Handle SPL token transfers (USDC)
-  - [ ] Update vault balance tracking
-  - [ ] Write tests
+- [x] **Deposit Function**
+  - [x] Build `deposit()` instruction
+  - [x] Handle SOL transfers
+  - [x] Handle SPL token transfers (USDC)
+  - [x] Update vault balance tracking
+  - [x] Write tests
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ SPL token handling
 

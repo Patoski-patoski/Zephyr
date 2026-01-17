@@ -5,13 +5,16 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-zephyr = "3vz7ARNEp7k6GdEi9mpcLbfuJRRhyhJEK2BiRjpQi9CN"
+zephyr = "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
+
+[programs.devnet]
+zephyr = "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "localnet"
+cluster = "devnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
