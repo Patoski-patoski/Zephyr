@@ -93,11 +93,11 @@
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ SPL token handling
 
-- [ ] **Withdraw Function**
-  - [ ] Build `withdraw()` instruction
-  - [ ] Add withdrawal validation (can't withdraw more than balance)
-  - [ ] Handle SOL and token withdrawals
-  - [ ] Write tests
+- [x] **Withdraw Function**
+  - [x] Build `withdraw()` instruction
+  - [x] Add withdrawal validation (can't withdraw more than balance)
+  - [x] Handle SOL and token withdrawals
+  - [x] Write tests
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
@@ -115,22 +115,22 @@
 
 #### 🎯 Tasks_1
 
-- [ ] **Project Setup**
+- [x] **Project Setup**
 
-  - [ ] Initialize Node.js + TypeScript project
-  - [ ] Set up Express.js
-  - [ ] Configure PostgreSQL database
-  - [ ] Set up Prisma/TypeORM
-  - [ ] Create .env configuration
+  - [x] Initialize Node.js + TypeScript project
+  - [x] Set up Express.js
+  - [x] Configure PostgreSQL database
+  - [x] Set up Prisma/TypeORM
+  - [x] Create .env configuration
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
-- [ ] **Database Schema Design**
-  - [ ] Users table (wallet_address, display_name, bio, avatar)
-  - [ ] Vaults table (id, copier_id, master_id, balance, risk_params)
-  - [ ] Trades table (vault_id, token, amount, type, timestamp)
-  - [ ] Create migrations
-  - [ ] Seed test data
+- [x] **Database Schema Design**
+  - [x] Users table (wallet_address, display_name, bio, avatar)
+  - [x] Vaults table (id, copier_id, master_id, balance, risk_params)
+  - [x] Trades table (vault_id, token, amount, type, timestamp)
+  - [x] Create migrations
+  - [x] Seed test data
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
@@ -998,7 +998,7 @@
 
 | Risk | Impact | Mitigation | Status |
 
-|------|--------|-----------|--------|
+|-----------|--------------------|-----------------|-----------------|
 | Milestone 2 complexity (Real-time execution) | High | Start Jupiter learning early, allocate extra time | ⚠️ MONITOR |
 | Milestone 3 feature overload | Medium | Simplify features if needed, push non-critical to M4 | ⚠️ MONITOR |
 | Client slow on infrastructure (AWS, RPC) | Medium | Request early, have fallback plans | ⚠️ MONITOR |
@@ -1085,7 +1085,7 @@
 
 | Date | Event | Action |
 
-|------|-------|--------|
+|----------------|----------------|---------------|
 | Jan 14, 2025 | Project start | Begin M1 work |
 | Feb 7, 2025 | M1 soft deadline | Buffer before deadline |
 | Feb 12, 2025 | M1 hard deadline | Submit deliverables |
@@ -1126,7 +1126,7 @@
 ## 🎉 MOTIVATIONAL MILESTONES
 
 - **₦840k received** ✅ (Completed!)
-- **First vault created on devnet** 🎯
+- **First vault created on devnet** ✅ (Completed!)
 - **First successful copy trade** 🎯
 - **₦1,260k earned (M2 paid)** 🎯
 - **₦1,680k earned (M3 paid)** 🎯
@@ -1136,6 +1136,6 @@
 
 ---
 
-**You've got this, Patrick! 💪 Now go build something amazing.**
+**You've got this, boy! 💪 Now go build something amazing.**
 
-### Last updated: January 13, 2026
+### Last updated: January 18, 2026
