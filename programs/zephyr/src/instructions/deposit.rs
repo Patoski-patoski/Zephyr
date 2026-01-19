@@ -32,11 +32,11 @@ pub struct Deposit<'info> {
 pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     require!(amount > 0, VaultError::InvalidAmount);
     
-    let vault = &mut ctx.accounts.vault;
-    let copier = &ctx.accounts.copier;
+    let vault: &mut Account<'_, Vault> = &mut ctx.accounts.vault;
+    let copier: &Signer<'_> = &ctx.accounts.copier;
     
     // Transfer SOL from copier to vault PDA
-    let transfer_ix = system_program::Transfer {
+    let transfer_ix: system_program::Transfer<'_> = system_program::Transfer {
         from: copier.to_account_info(),
         to: vault.to_account_info(),
     };

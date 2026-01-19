@@ -15,17 +15,24 @@ import { PublicKey } from "@solana/web3.js";
  */
 export function verifySignature(
     publicKey: string,
-    signature: string | Uint8Array,
+    signature: any,
     message: string
 ): boolean {
     try {
         // convert public key from base58 to Uint8Array
         const publicKeyBytes = new PublicKey(publicKey).toBytes();
 
-        // convert signature to Uint8Array if it's a string
-        const signatureBytes = typeof signature === "string"
-        ? bs58.decode(signature)
-        : signature;
+        // convert signature to Uint8Array
+        let signatureBytes: Uint8Array;
+        if (typeof signature === "string") {
+            signatureBytes = bs58.decode(signature);
+        } else if (signature && typeof signature === 'object' && Object.keys(signature).length > 0) {
+            // A Uint8Array from the client comes as an object with numeric keys after JSON.stringify
+            signatureBytes = Uint8Array.from(Object.values(signature));
+        } else {
+            console.error('Unsupported signature format received. Expected a base58 string or a JSON-stringified Uint8Array object.');
+            return false;
+        }
 
         // convert message to Uint8Array
         const messageBytes = new TextEncoder().encode(message);
@@ -39,7 +46,7 @@ export function verifySignature(
         return isValid;
 
     } catch (error) {
-        console.error("Error verifying signature:", error);
+        console.error("Error verifying signature:", (error as Error).message);
         return false;
     }
 }

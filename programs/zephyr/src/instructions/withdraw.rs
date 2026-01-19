@@ -30,8 +30,8 @@ pub struct Withdraw<'info> {
 pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
     require!(amount > 0, VaultError::InvalidAmount);
     
-    let vault = &mut ctx.accounts.vault;
-    let copier = &ctx.accounts.copier;
+    let vault: &mut Account<'_, Vault> = &mut ctx.accounts.vault;
+    let copier: &Signer<'_> = &ctx.accounts.copier;
     
     // Check sufficient balance
     require!(
@@ -44,7 +44,7 @@ pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
     let min_balance = rent.minimum_balance(Vault::LEN);
     
     // Ensure we don't withdraw below rent-exempt minimum
-    let available_balance = vault
+    let available_balance: u64 = vault
         .to_account_info()
         .lamports()
         .checked_sub(min_balance)
