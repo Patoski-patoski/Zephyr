@@ -71,6 +71,8 @@ function generateNonce(): string {
 
 /**
  * Validate Solana public key format.
+ * @param publicKey - The public key string to validate.
+ * @returns True if valid, false otherwise.
  */
 export function isValidPublicKey(publicKey: string): boolean {
     try{
