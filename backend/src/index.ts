@@ -5,11 +5,14 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import morgan from 'morgan';
 
+import swaggerUi from 'swagger-ui-express';
+import yaml from 'js-yaml';
+import fs from 'fs';
+import path from 'path';
+
 import { prisma } from './database/client';
 import AuthRoutes from './routes/auth';
 import UserRoutes from './routes/users';
-import swaggerJSDoc from 'swagger-jsdoc';
-import swaggerUi from 'swagger-ui-express';
 
 dotenv.config();
 
@@ -34,28 +37,14 @@ app.get('/api/v1', (req, res) => {
   });
 });
 
-// Swagger/OpenAPI configuration
-const swaggerOptions = {
-  swaggerDefinition: {
-    openapi: '3.0.0',
-    info: {
-      title: 'Zephyr API',
-      version: '1.0.0',
-      description: 'API documentation for the Zephyr backend service.',
-    },
-    servers: [
-      {
-        url: `http://localhost:${process.env.PORT || 3000}`,
-      },
-    ],
-  },
-  apis: ['./src/routes/*.ts'], // Path to the API docs
-};
-
-const swaggerSpec = swaggerJSDoc(swaggerOptions);
-
-// API documentation route
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Load and serve OpenAPI specification from YAML file
+try {
+  const openApiPath = path.resolve(process.cwd(), 'openapi.yaml');
+  const openApiSpec = yaml.load(fs.readFileSync(openApiPath, 'utf8'));
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
+} catch (e) {
+  console.error('Failed to load or parse openapi.yaml for API docs:', e);
+}
 
 // Routes
 app.use('/api/auth', AuthRoutes);

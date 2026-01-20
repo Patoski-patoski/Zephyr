@@ -8,48 +8,12 @@ import {
 import { authenticate } from '../middleware/auth';
 
 import { prisma } from '../database/client';
-import { use } from 'chai';
 
 const router = express.Router();
 
 /**
- * @swagger
- * /auth/nonce:
- *   post:
- *     summary: Generate a nonce for wallet authentication
- *     tags: [Auth]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required:
- *               - walletAddress
- *             properties:
- *               walletAddress:
- *                 type: string
- *                 description: The public key of the user's Solana wallet.
- *             example:
- *               walletAddress: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
- *     responses:
- *       '200':
- *         description: Nonce and message generated successfully.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                   description: The challenge message to be signed by the user's wallet.
- *                 nonce:
- *                   type: string
- *                   description: The unique, single-use nonce.
- *       '400':
- *         description: Invalid or missing wallet address.
- *       '500':
- *         description: Internal server error.
+ * POST /api/auth/nonce
+ * Generate a nonce message for the client to sign.
  */
 router.post('/nonce', async (req, res) => {
     try{
