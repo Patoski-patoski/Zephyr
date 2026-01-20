@@ -7,9 +7,9 @@ import morgan from 'morgan';
 
 import { prisma } from './database/client';
 import AuthRoutes from './routes/auth';
-
-// install that dev dependency used to log endpoints to the console
-// 
+import UserRoutes from './routes/users';
+import swaggerJSDoc from 'swagger-jsdoc';
+import swaggerUi from 'swagger-ui-express';
 
 dotenv.config();
 
@@ -24,14 +24,50 @@ app.use(morgan('dev'));
 // API routes
 app.get('/api/v1', (req, res) => {
   res.json({ 
-    message: 'Zephyr API v1',
-    version: '1.0.0'
+    message: 'Zephyr API v1', 
+    version: '1.0.0',
+    endpoints: {
+      auth: '/api/auth',
+      users: '/api/users',
+      docs: '/api-docs'
+    },
   });
 });
 
-// auth routes
-app.use('/api/auth', AuthRoutes);
+// Swagger/OpenAPI configuration
+const swaggerOptions = {
+  swaggerDefinition: {
+    openapi: '3.0.0',
+    info: {
+      title: 'Zephyr API',
+      version: '1.0.0',
+      description: 'API documentation for the Zephyr backend service.',
+    },
+    servers: [
+      {
+        url: `http://localhost:${process.env.PORT || 3000}`,
+      },
+    ],
+  },
+  apis: ['./src/routes/*.ts'], // Path to the API docs
+};
 
+const swaggerSpec = swaggerJSDoc(swaggerOptions);
+
+// API documentation route
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// Routes
+app.use('/api/auth', AuthRoutes);
+app.use('/api/users', UserRoutes);
+
+// 404 handler
+app.use((req, res) => {
+    res.status(404).json({
+        error: 'Endpoint not found',
+        message: `Route ${req.method} ${req.originalUrl} does not exist`
+    });
+});
 // database & health check
 app.get('/health', async (req, res) => {
     try {
@@ -58,13 +94,14 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
   console.error(err.stack);
   res.status(500).json({ 
     error: 'Internal server error',
-    message: err.message 
+    message: err.message
   });
 });
 
 // Start server
 app.listen(PORT, () => {
   console.log(`🚀 Zephyr backend running on port ${PORT}`);
-  console.log(`📡 Health check: http://localhost:${PORT}/health`);
+  console.log(`📡 Health: http://localhost:${PORT}/health`);
   console.log(`🔐 Auth: http://localhost:${PORT}/api/auth`);
+  console.log(`👤 Users: http://localhost:${PORT}/api/users`);
 });
