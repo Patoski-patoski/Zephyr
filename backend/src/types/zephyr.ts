@@ -2,7 +2,11 @@
  * Program IDL in camelCase format in order to be used in JS/TS.
  *
  * Note that this is only a type helper and is not the actual IDL. The original
+<<<<<<< HEAD
  * IDL can be found at `smart_contract/target/idl/zephyr.json`.
+=======
+ * IDL can be found at `target/idl/zephyr.json`.
+>>>>>>> cd445ef29766da3084a0e8c4a686bbf3e4c0ee4c
  */
 export type Zephyr = {
   "address": "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3",
