@@ -31,11 +31,7 @@ model Vault {
   balance           BigInt @default(0)
   totalDeposited    BigInt @default(0)
   maxLossPct        Int
-<<<<<<< HEAD
   maxTradeSizePct  Int
-=======
-  maxTradesSizePct  Int
->>>>>>> cd445ef29766da3084a0e8c4a686bbf3e4c0ee4c
   maxDrawdownPct    Int
   isPaused          Boolean @default(false)
   createdAt         DateTime @default(now())
