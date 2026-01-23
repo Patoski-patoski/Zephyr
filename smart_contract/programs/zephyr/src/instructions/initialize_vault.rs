@@ -1,3 +1,5 @@
+// smart_contract/programs/zephyr/src/instructions/initialize_vault
+
 use anchor_lang::prelude::*;
 use crate::state::*;
 use crate::errors::VaultError;
@@ -34,7 +36,7 @@ pub struct InitializeVault<'info> {
 /// Handler for initialize_vault instruction
 pub fn handler(
     ctx: Context<InitializeVault>,
-    bump: u8,
+    // bump: u8,
     risk_params: RiskParams,
 ) -> Result<()> {
     // Validate risk parameters
@@ -52,7 +54,7 @@ pub fn handler(
     );
     
     // Initialize vault
-    let vault = &mut ctx.accounts.vault;
+    let vault: &mut Account<'_, Vault> = &mut ctx.accounts.vault;
     vault.copier = ctx.accounts.copier.key();
     vault.master = ctx.accounts.master.key();
     vault.balance = 0;
@@ -60,7 +62,7 @@ pub fn handler(
     vault.risk_params = risk_params;
     vault.stats = VaultStats::default();
     vault.is_paused = false;
-    vault.bump = bump;
+    vault.bump = ctx.bumps.vault;
     
     msg!("Vault initialized: copier={}, master={}", 
          vault.copier, vault.master);

@@ -1,12 +1,13 @@
-//programs/zephyr/src/state/vault.rs
+// smart_contract programs/zephyr/src/state/vault.rs
 
 use anchor_lang::prelude::*;
-use serde::{Deserialize, Serialize};
+use serde::{ Deserialize, Serialize };
 
 /// Represents a copy trading vault.
 /// Each vault is a 1:1 relationship between a copier and master trader
 
 #[account]
+#[derive(InitSpace)]
 pub struct Vault {
     /// The copier who owns this vault
     pub copier: Pubkey,
@@ -34,7 +35,7 @@ pub struct Vault {
 }
 
 /// Risk management parameters (set by copier)
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Serialize, Deserialize)]
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Serialize, Deserialize, InitSpace)]
 #[serde(rename_all = "camelCase")]
 pub struct RiskParams {
     /// Maximum loss as percentage (e.g., 20 = 20%)
@@ -48,7 +49,7 @@ pub struct RiskParams {
 }
 
 /// Vault performance statistics
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default)]
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default, InitSpace)]
 pub struct VaultStats {
     /// highest balance reached (for high-water mark)
     pub peak_balance: u64,
@@ -70,7 +71,7 @@ impl Vault {
         32 + // copier pubkey
         32 + // master pubkey
         8  + // balance
-        8  + // balance
+        8  + // total_deposited
         3  + // risk_params (3 u8s)
         8 + 4 + 4 + 8 + // stats
         1 +  // is paused
