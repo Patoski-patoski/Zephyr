@@ -649,7 +649,17 @@ paths:
           in: query
           schema:
             type: integer
-            default: 10
+            default: 20
+            minimum: 1
+            maximum: 100
+            description: Number of results per page
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+            description: Pagination offset
       responses:
         '200':
           description: Vaults retrieved successfully
@@ -664,6 +674,15 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Vault'
+                  pagination:
+                    type: object
+                    properties:
+                      limit:
+                        type: integer
+                      offset:
+                        type: integer
+                  total:
+                    type: integer
         '400':
           description: Invalid parameters
           content:
@@ -671,7 +690,83 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '500':
-          description: Internal server error
+          description: Failed to fetch vaults
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/{address}:
+    get:
+      summary: Get vault details
+      description: Get detailed information about a specific vault
+      tags: [Vaults]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Vault PDA address
+      responses:
+        '200':
+          description: Vault details retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  vault:
+                    $ref: '#/components/schemas/Vault'
+        '400':
+          description: Invalid vault address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/{address}/sync:
+    post:
+      summary: Sync vault from blockchain
+      description: Manually trigger vault data sync from blockchain
+      tags: [Vaults]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Vault PDA address
+      responses:
+        '200':
+          description: Vault synced successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  vault:
+                    $ref: '#/components/schemas/Vault'
+                  message:
+                    type: string
+        '400':
+          description: Invalid vault address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Failed to sync vault
           content:
             application/json:
               schema:
