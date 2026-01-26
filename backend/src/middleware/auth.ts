@@ -1,3 +1,4 @@
+import { UnauthorizedError, ForbiddenError, InternalServerError } from "../utils/errors/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { verifytoken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "../database/client";
@@ -31,21 +32,13 @@ export async function authenticate(
         // Extract token from Authorization header
         const token = extractTokenFromHeader(req.headers.authorization);
         if(!token){
-            res.status(401).json({
-                error: 'Authentication required',
-                message: 'No token provided'
-            });
-            return;
+            throw new UnauthorizedError('No token provided');
         }
 
         // Verify token
         const payload = verifytoken(token);
         if(!payload){
-            res.status(401).json({
-                error: 'Invalid or expired token',
-                message: "Token is invalid or expired"
-            });
-            return;
+            throw new UnauthorizedError('Invalid or expired token');
         }
 
         // Fetch user from database
@@ -61,11 +54,7 @@ export async function authenticate(
         });
 
         if (!user) {
-            res.status(401).json({
-                error: 'User not found',
-                message: 'The user associated with this token does not exist'
-            });
-            return;
+            throw new UnauthorizedError('The user associated with this token does not exist');
         }
 
         // Attach user to request object
@@ -80,10 +69,7 @@ export async function authenticate(
         next();
     } catch (error) {
         console.error("Authentication error:", (error as Error).message);
-        res.status(500).json({
-            error: 'Authentication failed',
-            message: 'An error occurred while processing your authentication'
-        });
+        next(new InternalServerError('An error occurred during authentication'));
     }
 }
 
@@ -140,21 +126,13 @@ export async function optionalAuthenticate(
 export function requireOwnership(walletAddressParam: string = 'address') {
     return (req: Request, res: Response, next: NextFunction): void => {
         if(!req.user){
-            res.status(401).json({
-                error: 'Authentication required',
-                message: 'You must be authenticated to access this resource'
-            });
-            return;
+            throw new UnauthorizedError('Authentication required to access this resource');
         }
 
         const targetWalletAddress = req.params[walletAddressParam];
 
         if(req.user.walletAddress !== targetWalletAddress){
-            res.status(403).json({
-                error: 'Forbidden',
-                message: 'You do not have permission to access this resource'
-            });
-            return;
+            throw new ForbiddenError('You do not have permission to access this resource');
         }
         next();
     };

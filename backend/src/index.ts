@@ -16,7 +16,7 @@ import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 
 import { indexer } from "./services/IndexerService";
-import _default from "bs58";
+import { ApiError, InternalServerError } from "./utils/errors/ApiError"; // Import custom error classes
 
 dotenv.config();
 
@@ -30,21 +30,17 @@ app.use(morgan("dev"));
 app.use(express.static(path.join(__dirname, ".../../app")));
 
 // database & health check
-app.get("/health", async (req, res) => {
+app.get("/health", async (req, res, next) => { // Add 'next' for error propagation
   try {
     // test db connection
-    await prisma.$queryRaw`SELECt 1`;
+    await prisma.$queryRaw`SELECT 1`;
     res.json({
       status: "ok",
       database: "connected",
       timeStamp: new Date().toISOString(),
     });
   } catch (error) {
-    res.status(500).json({
-      status: "error",
-      database: "disconnected",
-      error: (error as Error).message,
-    });
+    next(new InternalServerError('Database connection failed')); // Propagate to error middleware
   }
 });
 
@@ -77,11 +73,8 @@ app.use("/api/users", UserRoutes);
 app.use("/api/vaults", VaultRoutes);
 
 // 404 handler
-app.use((req, res) => {
-  res.status(404).json({
-    error: "Endpoint not found",
-    message: `Route ${req.method} ${req.originalUrl} does not exist`,
-  });
+app.use((req, res, next) => { // Add 'next' here
+  next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
 });
 
 // Error handling middleware
@@ -92,10 +85,20 @@ app.use(
     res: express.Response,
     next: express.NextFunction,
   ) => {
-    console.error(err.stack);
-    res.status(500).json({
-      error: "Internal server error",
-      message: err.message,
+    // Log the error for debugging
+    console.error(err);
+
+    if (err instanceof ApiError) {
+      return res.status(err.statusCode).json({
+        status: err.status,
+        message: err.message,
+      });
+    }
+
+    // For any other unexpected errors, send a generic 500
+    return res.status(500).json({
+      status: 'error',
+      message: 'Something went wrong!', // Generic message for unhandled errors
     });
   },
 );

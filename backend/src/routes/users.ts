@@ -2,6 +2,7 @@ import express from 'express';
 import { authenticate, requireOwnership } from '../middleware/auth';
 import { prisma } from '../database/client';
 import { isValidPublicKey } from '../utils/auth';
+import { BadRequestError, NotFoundError, InternalServerError } from '../utils/errors/ApiError';
 
 const router = express.Router();
 
@@ -10,15 +11,13 @@ const router = express.Router();
  * Get user profile by wallet address.
  * PUBLIC - no auth required
  */
-router.get('/:address', async (req, res) => {
+router.get('/:address', async (req, res, next) => {
     try {
         const rawAddress = req.params.address;
         const address = Array.isArray(rawAddress) ? rawAddress[0] : rawAddress;
 
         if(!isValidPublicKey(address)) {
-            return res.status(400).json({
-                error: 'Invalid wallet address'
-            });
+            throw new BadRequestError('Invalid wallet address');
         }
 
         const user = await prisma.user.findUnique({
@@ -34,9 +33,7 @@ router.get('/:address', async (req, res) => {
         });
 
         if(!user) {
-            return res.status(404).json({
-                error: 'User not found'
-            });
+            throw new NotFoundError('User not found');
         }
 
         res.json({
@@ -45,9 +42,7 @@ router.get('/:address', async (req, res) => {
         });
     } catch (error) {
         console.error("Get user error:", (error as Error).message);
-        res.status(500).json({
-            error: 'Failed to fetch user'
-        });
+        next(new InternalServerError('Failed to fetch user'));
     }
 });
 
@@ -56,7 +51,7 @@ router.get('/:address', async (req, res) => {
  * Update user profile
  * PROTECTED - Requires authentication and ownership
  */
-router.put('/:address', authenticate, requireOwnership("address"), async (req, res) => {
+router.put('/:address', authenticate, requireOwnership("address"), async (req, res, next) => {
     try {
         const rawAddress = req.params.address;
         const address = Array.isArray(rawAddress) ? rawAddress[0] : rawAddress;
@@ -64,19 +59,13 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
 
         // validates inputs
         if(displayName && typeof displayName !== 'string') {
-            return res.status(400).json({
-                error: 'Invalid displayName'
-            });
+            throw new BadRequestError('Invalid displayName');
         }
         if(bio && typeof bio !== 'string') {
-            return res.status(400).json({
-                error: 'Invalid bio'
-            });
+            throw new BadRequestError('Invalid bio');
         }
         if(avatar && typeof avatar !== 'string') {
-            return res.status(400).json({
-                error: 'Invalid avatar URL'
-            });
+            throw new BadRequestError('Invalid avatar URL');
         }
 
         // update user
@@ -100,13 +89,10 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
             success: true,
             user: updatedUser 
         });
-    } catch (error) {
-        console.error("Update user error:", (error as Error).message);
-        res.status(500).json({
-            error: 'Failed to update user' 
-        });
-    }
-});
+        } catch (error) {
+            console.error("Update user error:", (error as Error).message);
+            next(new InternalServerError('Failed to update user'));
+        }});
 
 
 /**
@@ -114,14 +100,12 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
  * Get vaults created by user (as copier or master)
  * PUBLIC - no auth required
  */
-router.get('/:address/vaults', async (req, res) => {
+router.get('/:address/vaults', async (req, res, next) => {
     try {
         const { address } = req.params;
 
         if(!isValidPublicKey(address)) {
-            return res.status(400).json({
-                error: 'Invalid wallet address'
-            });
+            throw new BadRequestError('Invalid wallet address');
         }
 
         const user = await prisma.user.findUnique({
@@ -153,9 +137,7 @@ router.get('/:address/vaults', async (req, res) => {
         });
 
         if (!user) {
-            return res.status(404).json({
-                error: 'User not found'
-            });
+            throw new NotFoundError('User not found');
         }
 
         res.json({
@@ -165,9 +147,7 @@ router.get('/:address/vaults', async (req, res) => {
         });
     } catch (error) {
         console.error('Get user vaults error:', (error as Error).message);
-        res.status(500).json({
-            error: 'Failed to fetch user vaults'
-        });
+        next(new InternalServerError('Failed to fetch user vaults'));
     }
 });
 

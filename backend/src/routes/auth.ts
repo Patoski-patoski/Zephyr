@@ -1,29 +1,27 @@
 import express from 'express';
 import { generateToken } from '../utils/jwt';
-import { 
+import {
     verifySignature,
     isValidPublicKey,
-    generateAuthMessage 
+    generateAuthMessage
 } from '../utils/auth';
 import { authenticate } from '../middleware/auth';
+import { BadRequestError, UnauthorizedError, InternalServerError } from '../utils/errors/ApiError';
 
 import { prisma } from '../database/client';
 
 const router = express.Router();
-
 /**
  * POST /api/auth/nonce
  * Generate a nonce message for the client to sign.
  */
-router.post('/nonce', async (req, res) => {
+router.post('/nonce', async (req, res, next) => {
     try{
         const { walletAddress } = req.body;
 
         // Validate wallet address
         if(!walletAddress || !isValidPublicKey(walletAddress)) {
-            return res.status(400).json({
-                error: 'Invalid wallet address'
-            });
+            throw new BadRequestError('Invalid wallet address');
         }
 
         // Generate auth message
@@ -37,9 +35,7 @@ router.post('/nonce', async (req, res) => {
         });
     } catch (error) {
         console.error("Error generating nonce:", error);
-        return res.status(500).json({
-            error: 'Failed to generate nonce'
-        });
+        next(new InternalServerError('Failed to generate nonce'));
     }
 });
 
@@ -47,20 +43,16 @@ router.post('/nonce', async (req, res) => {
  * POST /api/auth/verify
  * Verify the signed message and issue a JWT.
  */
-router.post('/verify', async (req, res) => {
+router.post('/verify', async (req, res, next) => {
     try{
         const { walletAddress, signature, message } = req.body;
 
         if (!walletAddress || !signature || !message) {
-            return res.status(400).json({
-                error: 'Missing required fields: walletAddress, signature, or message'
-            });
+            throw new BadRequestError('Missing required fields: walletAddress, signature, or message');
         }
 
         if(!isValidPublicKey(walletAddress)) {
-            return res.status(400).json({
-                error: 'Invalid wallet address'
-            });
+            throw new BadRequestError('Invalid wallet address');
         }
 
         // Validate inputs
@@ -71,9 +63,7 @@ router.post('/verify', async (req, res) => {
         );
 
         if(!isValid) {
-            return res.status(401).json({
-                error: 'Invalid signature'
-            });
+            throw new UnauthorizedError('Invalid signature');
         }
 
         // Check if user exists, if not create
@@ -109,9 +99,7 @@ router.post('/verify', async (req, res) => {
         });
     } catch (error) {
         console.error("Error verifying signature:", (error as Error).message);
-        res.status(500).json({
-            error: 'Authentication failed'
-        });
+        next(new InternalServerError('Authentication failed'));
     }
 });
 
@@ -132,13 +120,10 @@ router.get('/me', authenticate, async (req, res) => {
  * Refresh JWT token.
  * PROTECTED ROUTE - Requires authentication
  */
-router.post('/refresh', authenticate, async (req, res) => {
+router.post('/refresh', authenticate, async (req, res, next) => {
     try {
         if (!req.user){
-            return res.status(401).json({
-                error: 'Authentication required',
-                message: 'No user information found in request'
-            });
+            throw new UnauthorizedError('No user information found in request');
         }
 
         // Generate new JWT
@@ -151,12 +136,9 @@ router.post('/refresh', authenticate, async (req, res) => {
             success: true,
             token
         });
-    } catch (error) {
-        console.error("Token refresh error", (error as Error).message);
-        res.status(500).json({
-            error: 'Failed to refresh token'
-        });   
-    }
-});
+        } catch (error) {
+            console.error("Token refresh error", (error as Error).message);
+            next(new InternalServerError('Failed to refresh token'));
+        }});
 
 export default router;

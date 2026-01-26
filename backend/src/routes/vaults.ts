@@ -7,8 +7,7 @@ import { authenticate, requireOwnership } from "../middleware/auth";
 import { calculatePnL, syncVaultFromChain } from "../services/vault";
 import { isValidPublicKey } from "../utils/auth";
 import { getVaultAccount, getVaultPDA, getBalance } from "../services/solana";
-import { off } from "node:cluster";
-import { request } from "node:http";
+import { BadRequestError, UnauthorizedError, NotFoundError, InternalServerError } from "../utils/errors/ApiError";
 
 const router = express.Router();
 
@@ -19,45 +18,29 @@ const router = express.Router();
  * PROTECTED ROUTE
  */
 
-router.post("/initialize", authenticate, async (req, res) => {
+router.post("/initialize", authenticate, async (req, res, next) => {
   try {
     const { masterAddress, maxLossPct, maxTradeSizePct, maxDrawdownPct } =
       req.body;
 
     if (!req.user) {
-      return res.status(401).json({
-        error: "Authentication required",
-      });
+      throw new UnauthorizedError("Authentication required");
     }
 
     // Validate inputs
     if (!masterAddress || !isValidPublicKey(masterAddress)) {
-      return res.status(400).json({
-        error: "Invalid master wallet Address",
-      });
+      throw new BadRequestError("Invalid master wallet Address");
     }
     if (!maxLossPct || maxLossPct < 1 || maxLossPct > 100) {
-      return res
-        .json({
-          error: "maxLossPct must be between 1 and 100",
-        })
-        .status(400);
+      throw new BadRequestError("maxLossPct must be between 1 and 100");
     }
 
     if (!maxTradeSizePct || maxTradeSizePct < 1 || maxTradeSizePct > 100) {
-      return res
-        .json({
-          error: "maxTradeSizePct must be between 1 and 100",
-        })
-        .status(400);
+      throw new BadRequestError("maxTradeSizePct must be between 1 and 100");
     }
 
     if (!maxDrawdownPct || maxDrawdownPct < 1 || maxDrawdownPct > 100) {
-      return res
-        .json({
-          error: "maxDrawdownPct must be between 1 and 100",
-        })
-        .status(400);
+      throw new BadRequestError("maxDrawdownPct must be between 1 and 100");
     }
 
     // check of master user exists, create if not
@@ -85,10 +68,7 @@ router.post("/initialize", authenticate, async (req, res) => {
     });
 
     if (existingVault) {
-      return res.status(400).json({
-        error: "Vault already exists for this copier-master pair",
-        vaultAddress: vaultPDA.toString(),
-      });
+      throw new BadRequestError("Vault already exists for this copier-master pair");
     }
 
     // return initialization data entry for frontend to create/sign transaction
@@ -109,9 +89,7 @@ router.post("/initialize", authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error("Vault initialization error", (error as Error).message);
-    res.status(500).json({
-      error: "failed to prepare proper vault initialization data",
-    });
+    next(new InternalServerError('Failed to prepare proper vault initialization data'));
   }
 });
 
@@ -120,20 +98,16 @@ router.post("/initialize", authenticate, async (req, res) => {
  * Confirm vault creation after user has signed and sent transaction on-chain
  * PROTECTED ROUTE
  */
-router.post("/confirm", authenticate, async (req, res) => {
+router.post("/confirm", authenticate, async (req, res, next) => {
   try {
     const { vaultAddress, signature } = req.body;
 
     if (!vaultAddress || !isValidPublicKey(vaultAddress)) {
-      return res.status(400).json({
-        error: "Invalid vault address",
-      });
+      throw new BadRequestError("Invalid vault address");
     }
 
     if (!signature) {
-      return res.status(400).json({
-        error: "Transaction signature is required",
-      });
+      throw new BadRequestError("Transaction signature is required");
     }
 
     // sync vault from on-chain to database
@@ -147,9 +121,7 @@ router.post("/confirm", authenticate, async (req, res) => {
     });
   } catch (error) {
     console.error("Vault confirmation error", (error as Error).message);
-    res.status(500).json({
-      error: "Failed to confirm vault creation",
-    });
+    next(new InternalServerError('Failed to confirm vault creation'));
   }
 });
 
@@ -159,7 +131,7 @@ router.post("/confirm", authenticate, async (req, res) => {
  * PUBLic
  */
 
-router.get("/", async (req, res) => {
+router.get("/", async (req, res, next) => {
   try {
     const { copier, master, limit = "20", offset = "0" } = req.query;
 
@@ -225,9 +197,7 @@ router.get("/", async (req, res) => {
     });
   } catch (error) {
     console.error("list vaults error", (error as Error).message);
-    res.status(400).json({
-      error: "Failure to fetch vaults",
-    });
+    next(new InternalServerError('Failed to fetch vaults'));
   }
 });
 
@@ -237,14 +207,12 @@ router.get("/", async (req, res) => {
  * PUBLIC
  */
 
-router.get("/:address", async (req, res) => {
+router.get("/:address", async (req, res, next) => {
   try {
     const address = req.params.address;
 
-    if (!isValidPublicKey) {
-      return res.status(400).json({
-        error: "Invalid vault address",
-      });
+    if (!isValidPublicKey(address)) { // Fixed: Pass 'address' to isValidPublicKey
+      throw new BadRequestError("Invalid vault address");
     }
 
     // sync vault from blockchain first
@@ -262,9 +230,11 @@ router.get("/:address", async (req, res) => {
     });
   } catch (error) {
     console.error("Get vault error", (error as Error).message);
-    res.status(400).json({
-      error: "Vault not found",
-    });
+    if ((error as Error).message.includes("Vault account not found on-chain")) {
+      next(new NotFoundError('Vault not found'));
+    } else {
+      next(new InternalServerError('Failed to fetch vault details'));
+    }
   }
 });
 
@@ -273,23 +243,19 @@ router.get("/:address", async (req, res) => {
  * Get current vault balance from blockchain
  * PUBLIC
  */
-router.get("/:address/balance", async (req, res) => {
+router.get("/:address/balance", async (req, res, next) => {
   try {
     const address = req.params.address;
 
     if (!isValidPublicKey(address)) {
-      return res.status(400).json({
-        error: "Invalid vault address",
-      });
+      throw new BadRequestError("Invalid vault address");
     }
 
     const balance = await getBalance(address);
     const vaultData = await getVaultAccount(address);
 
     if (!vaultData) {
-      return res.status(404).json({
-        error: "Vault not found",
-      });
+      throw new NotFoundError("Vault not found");
     }
 
     res.json({
@@ -300,9 +266,7 @@ router.get("/:address/balance", async (req, res) => {
     });
   } catch (error) {
     console.error("Get balance error", (error as Error).message);
-    res.status(400).json({
-      error: "Failed to fetch vault balance",
-    });
+    next(new InternalServerError('Failed to fetch vault balance'));
   }
 });
 
@@ -312,14 +276,12 @@ router.get("/:address/balance", async (req, res) => {
  * PUBLIC (but could be rate-limited)
  */
 
-router.post("/:address/sync", async (req, res) => {
+router.post("/:address/sync", async (req, res, next) => {
   try {
     const address = req.params.address;
 
     if (!isValidPublicKey(address)) {
-      return res.status(400).json({
-        error: "Invalid vault address",
-      });
+      throw new BadRequestError("Invalid vault address");
     }
 
     const vault = await syncVaultFromChain(address);
@@ -335,9 +297,7 @@ router.post("/:address/sync", async (req, res) => {
     });
   } catch (error) {
     console.error("Sync vault error", (error as Error).message);
-    res.status(400).json({
-      error: "Failed to sync vault",
-    });
+    next(new InternalServerError('Failed to sync vault'));
   }
 });
 
