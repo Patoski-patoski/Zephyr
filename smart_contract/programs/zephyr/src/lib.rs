@@ -9,6 +9,7 @@ pub mod errors;
 pub mod state;
 
 use instructions::*;
+use state::RiskParams;
 
 #[program]
 pub mod zephyr {
@@ -17,10 +18,9 @@ pub mod zephyr {
     /// Initialize a new copy trading vault
     pub fn initialize_vault(
         ctx: Context<InitializeVault>,
-        bump: u8,
-        risk_params: state::vault::RiskParams
+        risk_params: RiskParams,
     ) -> Result<()> {
-        instructions::initialize_vault::handler(ctx, bump, risk_params)
+        instructions::initialize_vault::handler(ctx, risk_params)
     }
 
     /// Deposit funds into vault
