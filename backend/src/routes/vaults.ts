@@ -6,7 +6,6 @@ import { prisma } from "../database/client";
 
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { calculatePnL, syncVaultFromChain } from "../services/vault";
-
 import {
   getVaultAccount,
   getVaultPDA,
