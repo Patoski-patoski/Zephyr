@@ -1,4 +1,9 @@
-import { UnauthorizedError, ForbiddenError, InternalServerError } from "../utils/errors/ApiError";
+import { 
+    UnauthorizedError,
+    ForbiddenError,
+    InternalServerError,
+    ApiError 
+} from "../utils/errors/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { verifytoken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "../database/client";
@@ -35,6 +40,9 @@ export async function authenticate(
             throw new UnauthorizedError('No token provided');
         }
 
+        console.log("token", token);
+        
+
         // Verify token
         const payload = verifytoken(token);
         if(!payload){
@@ -68,8 +76,7 @@ export async function authenticate(
         // continue to next middle/route handler
         next();
     } catch (error) {
-        console.error("Authentication error:", (error as Error).message);
-        next(new InternalServerError('An error occurred during authentication'));
+        next(error)
     }
 }
 

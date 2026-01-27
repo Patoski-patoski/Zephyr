@@ -1,15 +1,31 @@
 import express from "express";
+import { z } from 'zod';
 import { PublicKey } from "@solana/web3.js";
 
 import { prisma } from "../database/client";
 
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { calculatePnL, syncVaultFromChain } from "../services/vault";
-import { isValidPublicKey } from "../utils/auth";
-import { getVaultAccount, getVaultPDA, getBalance } from "../services/solana";
-import { BadRequestError, UnauthorizedError, NotFoundError, InternalServerError } from "../utils/errors/ApiError";
+
+import {
+  getVaultAccount,
+  getVaultPDA,
+  getBalance 
+} from "../services/solana";
+import {
+  BadRequestError,
+  UnauthorizedError,
+  NotFoundError
+} from "../utils/errors/ApiError";
+import {
+  vaultAddressSchema, 
+  vaultInitializeSchema,
+  listVaultsSchema,
+  vaultConfirmSchema } from "./schema";
+import { serializeBigInt } from "../utils/serialization";
 
 const router = express.Router();
+
 
 /**
  * POST /api/vaults/initialize
@@ -21,26 +37,10 @@ const router = express.Router();
 router.post("/initialize", authenticate, async (req, res, next) => {
   try {
     const { masterAddress, maxLossPct, maxTradeSizePct, maxDrawdownPct } =
-      req.body;
+      vaultInitializeSchema.parse(req.body);
 
     if (!req.user) {
       throw new UnauthorizedError("Authentication required");
-    }
-
-    // Validate inputs
-    if (!masterAddress || !isValidPublicKey(masterAddress)) {
-      throw new BadRequestError("Invalid master wallet Address");
-    }
-    if (!maxLossPct || maxLossPct < 1 || maxLossPct > 100) {
-      throw new BadRequestError("maxLossPct must be between 1 and 100");
-    }
-
-    if (!maxTradeSizePct || maxTradeSizePct < 1 || maxTradeSizePct > 100) {
-      throw new BadRequestError("maxTradeSizePct must be between 1 and 100");
-    }
-
-    if (!maxDrawdownPct || maxDrawdownPct < 1 || maxDrawdownPct > 100) {
-      throw new BadRequestError("maxDrawdownPct must be between 1 and 100");
     }
 
     // check of master user exists, create if not
@@ -85,11 +85,14 @@ router.post("/initialize", authenticate, async (req, res, next) => {
           maxDrawdownPct,
         },
       },
-      message: "Sign transaction on frongtend to initialize vault",
+      message: "Sign transaction on frontend to initialize vault",
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+    }
     console.error("Vault initialization error", (error as Error).message);
-    next(new InternalServerError('Failed to prepare proper vault initialization data'));
+    next(error);
   }
 });
 
@@ -100,28 +103,23 @@ router.post("/initialize", authenticate, async (req, res, next) => {
  */
 router.post("/confirm", authenticate, async (req, res, next) => {
   try {
-    const { vaultAddress, signature } = req.body;
-
-    if (!vaultAddress || !isValidPublicKey(vaultAddress)) {
-      throw new BadRequestError("Invalid vault address");
-    }
-
-    if (!signature) {
-      throw new BadRequestError("Transaction signature is required");
-    }
+    const { vaultAddress, signature } = vaultConfirmSchema.parse(req.body);
 
     // sync vault from on-chain to database
     const vault = await syncVaultFromChain(vaultAddress);
 
     return res.json({
       success: true,
-      vault,
+      vault: serializeBigInt(vault), // Apply serialization
       signature,
       message: "Vault successfully created and synced from chain",
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+    }
     console.error("Vault confirmation error", (error as Error).message);
-    next(new InternalServerError('Failed to confirm vault creation'));
+    next(error);
   }
 });
 
@@ -133,11 +131,11 @@ router.post("/confirm", authenticate, async (req, res, next) => {
 
 router.get("/", async (req, res, next) => {
   try {
-    const { copier, master, limit = "20", offset = "0" } = req.query;
+    const { copier, master, limit, offset } = listVaultsSchema.parse(req.query);
 
     const filters: any = {};
 
-    if (copier && typeof copier === "string") {
+    if (copier) {
       const copierUser = await prisma.user.findUnique({
         where: { walletAddress: copier },
       });
@@ -146,7 +144,7 @@ router.get("/", async (req, res, next) => {
       }
     }
 
-    if (master && typeof master === "string") {
+    if (master) {
       const masterUser = await prisma.user.findUnique({
         where: { walletAddress: master },
       });
@@ -157,8 +155,8 @@ router.get("/", async (req, res, next) => {
 
     const vaults = await prisma.vault.findMany({
       where: filters,
-      take: parseInt(limit as string),
-      skip: parseInt(offset as string),
+      take: limit,
+      skip: offset,
       include: {
         copier: {
           select: {
@@ -179,6 +177,7 @@ router.get("/", async (req, res, next) => {
         createdAt: "desc",
       },
     });
+    console.log("Vaults retrieved from DB:", vaults);
 
     // Add PnL calculations
     const vaultsWithPnL = vaults.map((vault) => ({
@@ -188,16 +187,19 @@ router.get("/", async (req, res, next) => {
 
     res.json({
       success: true,
-      vaults: vaultsWithPnL,
+      vaults: serializeBigInt(vaultsWithPnL), // Apply serialization to the array
       pagination: {
-        limit: parseInt(limit as string),
-        offset: parseInt(offset as string),
+        limit,
+        offset,
         total: await prisma.vault.count({ where: filters }),
       },
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+    }
     console.error("list vaults error", (error as Error).message);
-    next(new InternalServerError('Failed to fetch vaults'));
+    next(error);
   }
 });
 
@@ -209,11 +211,7 @@ router.get("/", async (req, res, next) => {
 
 router.get("/:address", async (req, res, next) => {
   try {
-    const address = req.params.address;
-
-    if (!isValidPublicKey(address)) { // Fixed: Pass 'address' to isValidPublicKey
-      throw new BadRequestError("Invalid vault address");
-    }
+    const { address } = vaultAddressSchema.parse(req.params);
 
     // sync vault from blockchain first
     const vault = await syncVaultFromChain(address);
@@ -223,18 +221,17 @@ router.get("/:address", async (req, res, next) => {
 
     res.json({
       success: true,
-      vault: {
+      vault: serializeBigInt({ // Apply serialization to the combined object
         ...vault,
         pnl,
-      },
+      }),
     });
   } catch (error) {
-    console.error("Get vault error", (error as Error).message);
-    if ((error as Error).message.includes("Vault account not found on-chain")) {
-      next(new NotFoundError('Vault not found'));
-    } else {
-      next(new InternalServerError('Failed to fetch vault details'));
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
     }
+    console.error("Get vault error", (error as Error).message);
+    next(error);
   }
 });
 
@@ -245,11 +242,7 @@ router.get("/:address", async (req, res, next) => {
  */
 router.get("/:address/balance", async (req, res, next) => {
   try {
-    const address = req.params.address;
-
-    if (!isValidPublicKey(address)) {
-      throw new BadRequestError("Invalid vault address");
-    }
+    const { address } = vaultAddressSchema.parse(req.params);
 
     const balance = await getBalance(address);
     const vaultData = await getVaultAccount(address);
@@ -261,12 +254,15 @@ router.get("/:address/balance", async (req, res, next) => {
     res.json({
       success: true,
       balance: balance.toString(),
-      balanceSOL: balance / 1e9, // converts lamports to SOL
-      stats: vaultData.stats,
+      balanceSOL: Number(balance) / 1e9, // converts lamports to SOL
+      stats: serializeBigInt(vaultData.stats), // Apply serialization to stats
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+    }
     console.error("Get balance error", (error as Error).message);
-    next(new InternalServerError('Failed to fetch vault balance'));
+    next(error);
   }
 });
 
@@ -278,26 +274,25 @@ router.get("/:address/balance", async (req, res, next) => {
 
 router.post("/:address/sync", async (req, res, next) => {
   try {
-    const address = req.params.address;
-
-    if (!isValidPublicKey(address)) {
-      throw new BadRequestError("Invalid vault address");
-    }
+    const { address } = vaultAddressSchema.parse(req.params);
 
     const vault = await syncVaultFromChain(address);
     const pnl = calculatePnL(vault);
 
     res.json({
       success: true,
-      vault: {
+      vault: serializeBigInt({ // Apply serialization to the combined object
         ...vault,
+        message: "Vault synced successfully",
         pnl,
-      },
-      message: "Vault synced successfully",
+      }),
     });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+    }
     console.error("Sync vault error", (error as Error).message);
-    next(new InternalServerError('Failed to sync vault'));
+    next(error);
   }
 });
 

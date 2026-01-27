@@ -1,4 +1,5 @@
 import express from 'express';
+import { z } from 'zod';
 import { generateToken } from '../utils/jwt';
 import {
     verifySignature,
@@ -6,23 +7,33 @@ import {
     generateAuthMessage
 } from '../utils/auth';
 import { authenticate } from '../middleware/auth';
-import { BadRequestError, UnauthorizedError, InternalServerError } from '../utils/errors/ApiError';
+import { BadRequestError, UnauthorizedError } from '../utils/errors/ApiError';
 
 import { prisma } from '../database/client';
 
 const router = express.Router();
+
+const nonceRequestSchema = z.object({
+    walletAddress: z.string().refine(isValidPublicKey, {
+        message: 'Invalid wallet address',
+    }),
+});
+
+const verifyRequestSchema = z.object({
+    walletAddress: z.string().refine(isValidPublicKey, {
+        message: 'Invalid wallet address',
+    }),
+    signature: z.string().min(1, 'Signature is required'),
+    message: z.string().min(1, 'Message is required'),
+});
+
 /**
  * POST /api/auth/nonce
  * Generate a nonce message for the client to sign.
  */
 router.post('/nonce', async (req, res, next) => {
     try{
-        const { walletAddress } = req.body;
-
-        // Validate wallet address
-        if(!walletAddress || !isValidPublicKey(walletAddress)) {
-            throw new BadRequestError('Invalid wallet address');
-        }
+        const { walletAddress } = nonceRequestSchema.parse(req.body);
 
         // Generate auth message
         const { message, nonce } = generateAuthMessage();
@@ -34,8 +45,11 @@ router.post('/nonce', async (req, res, next) => {
             nonce
         });
     } catch (error) {
+        if (error instanceof z.ZodError) {
+            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+        }
         console.error("Error generating nonce:", error);
-        next(new InternalServerError('Failed to generate nonce'));
+        next(error);
     }
 });
 
@@ -45,15 +59,7 @@ router.post('/nonce', async (req, res, next) => {
  */
 router.post('/verify', async (req, res, next) => {
     try{
-        const { walletAddress, signature, message } = req.body;
-
-        if (!walletAddress || !signature || !message) {
-            throw new BadRequestError('Missing required fields: walletAddress, signature, or message');
-        }
-
-        if(!isValidPublicKey(walletAddress)) {
-            throw new BadRequestError('Invalid wallet address');
-        }
+        const { walletAddress, signature, message } = verifyRequestSchema.parse(req.body);
 
         // Validate inputs
         const isValid = verifySignature(
@@ -98,8 +104,11 @@ router.post('/verify', async (req, res, next) => {
             },
         });
     } catch (error) {
+        if (error instanceof z.ZodError) {
+            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+        }
         console.error("Error verifying signature:", (error as Error).message);
-        next(new InternalServerError('Authentication failed'));
+        next(error);
     }
 });
 
@@ -138,7 +147,7 @@ router.post('/refresh', authenticate, async (req, res, next) => {
         });
         } catch (error) {
             console.error("Token refresh error", (error as Error).message);
-            next(new InternalServerError('Failed to refresh token'));
+            next(error);
         }});
 
 export default router;

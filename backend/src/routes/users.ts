@@ -1,10 +1,23 @@
 import express from 'express';
+import { z } from 'zod';
 import { authenticate, requireOwnership } from '../middleware/auth';
 import { prisma } from '../database/client';
 import { isValidPublicKey } from '../utils/auth';
-import { BadRequestError, NotFoundError, InternalServerError } from '../utils/errors/ApiError';
+import { BadRequestError, NotFoundError } from '../utils/errors/ApiError';
 
 const router = express.Router();
+
+const updateUserBodySchema = z.object({
+    displayName: z.string().min(1).optional(),
+    bio: z.string().min(1).optional(),
+    avatar: z.string().url().optional(),
+});
+
+const userAddressSchema = z.object({
+    address: z.string().refine(isValidPublicKey, {
+        message: 'Invalid wallet address',
+    }),
+});
 
 /**
  * GET /api/users/:address
@@ -13,12 +26,7 @@ const router = express.Router();
  */
 router.get('/:address', async (req, res, next) => {
     try {
-        const rawAddress = req.params.address;
-        const address = Array.isArray(rawAddress) ? rawAddress[0] : rawAddress;
-
-        if(!isValidPublicKey(address)) {
-            throw new BadRequestError('Invalid wallet address');
-        }
+        const { address } = userAddressSchema.parse(req.params);
 
         const user = await prisma.user.findUnique({
             where: { walletAddress: address },
@@ -41,8 +49,11 @@ router.get('/:address', async (req, res, next) => {
             user 
         });
     } catch (error) {
+        if (error instanceof z.ZodError) {
+            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+        }
         console.error("Get user error:", (error as Error).message);
-        next(new InternalServerError('Failed to fetch user'));
+        next(error);
     }
 });
 
@@ -55,27 +66,13 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
     try {
         const rawAddress = req.params.address;
         const address = Array.isArray(rawAddress) ? rawAddress[0] : rawAddress;
-        const { displayName, bio, avatar } = req.body;
-
-        // validates inputs
-        if(displayName && typeof displayName !== 'string') {
-            throw new BadRequestError('Invalid displayName');
-        }
-        if(bio && typeof bio !== 'string') {
-            throw new BadRequestError('Invalid bio');
-        }
-        if(avatar && typeof avatar !== 'string') {
-            throw new BadRequestError('Invalid avatar URL');
-        }
+        
+        const validatedBody = updateUserBodySchema.parse(req.body);
 
         // update user
         const updatedUser = await prisma.user.update({
             where: { walletAddress: address },
-            data: {
-                ...(displayName !== undefined && { displayName }),
-                ...(bio !== undefined && { bio }),
-                ...(avatar !== undefined && { avatar }),
-            },
+            data: validatedBody,
             select: {
               id: true,
               walletAddress: true,
@@ -90,8 +87,11 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
             user: updatedUser 
         });
         } catch (error) {
+            if (error instanceof z.ZodError) {
+                return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+            }
             console.error("Update user error:", (error as Error).message);
-            next(new InternalServerError('Failed to update user'));
+            next(error);
         }});
 
 
@@ -102,11 +102,7 @@ router.put('/:address', authenticate, requireOwnership("address"), async (req, r
  */
 router.get('/:address/vaults', async (req, res, next) => {
     try {
-        const { address } = req.params;
-
-        if(!isValidPublicKey(address)) {
-            throw new BadRequestError('Invalid wallet address');
-        }
+        const { address } = userAddressSchema.parse(req.params);
 
         const user = await prisma.user.findUnique({
             where: { walletAddress: address },
@@ -146,8 +142,11 @@ router.get('/:address/vaults', async (req, res, next) => {
             vaultsAsMaster: user.masterVaults
         });
     } catch (error) {
+        if (error instanceof z.ZodError) {
+            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
+        }
         console.error('Get user vaults error:', (error as Error).message);
-        next(new InternalServerError('Failed to fetch user vaults'));
+        next(error);
     }
 });
 

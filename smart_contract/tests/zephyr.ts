@@ -26,6 +26,7 @@ describe("zephyr", () => {
       ],
       program.programId
     );
+    console.log("Derived Vault PDA:", vaultPda.toBase58()); // Log the vaultPda
   });
 
   it("Initializes a vault", async () => {
@@ -36,7 +37,7 @@ describe("zephyr", () => {
     };
 
     const tx = await program.methods
-      .initializeVault(vaultBump, riskParams)
+      .initializeVault(riskParams)
       .accountsPartial({
         copier: copier.publicKey,
         master: master.publicKey,

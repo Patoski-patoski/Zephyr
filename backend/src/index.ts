@@ -16,7 +16,11 @@ import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 
 import { indexer } from "./services/IndexerService";
-import { ApiError, InternalServerError } from "./utils/errors/ApiError"; // Import custom error classes
+import { 
+  ApiError,
+  InternalServerError,
+  NotFoundError 
+} from "./utils/errors/ApiError"; // Import custom error classes
 
 dotenv.config();
 
@@ -63,7 +67,19 @@ app.get("/api/v1", (req, res) => {
       users: "/api/users",
       vaults: "/api/vaults",
       docs: "/api-docs",
+      idl: "/idl/zephyr.json", // Document the new IDL endpoint
     },
+  });
+});
+
+// Serve Solana IDL
+app.get("/idl/zephyr.json", (req, res) => {
+  const idlPath = path.resolve(__dirname, "./idl/solana_program.json");
+  res.sendFile(idlPath, (err) => {
+    if (err) {
+      console.error("Error serving IDL file:", err);
+      res.status(404).json({ error: "IDL file not found" });
+    }
   });
 });
 

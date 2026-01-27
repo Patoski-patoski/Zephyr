@@ -69,16 +69,16 @@ export async function getVaultAccount(vaultAddress: string) {
 /**
  * Get SOL balance of a given wallet address
  * @param walletAddress string
- * @return number balance in SOL
+ * @return Promise<bigint> balance in lamports
  */
-export async function getBalance(walletAddress: string): Promise<number> {
+export async function getBalance(walletAddress: string): Promise<bigint> {
   try {
     const pubkey = new PublicKey(walletAddress);
-    const balance = await connection.getBalance(pubkey);
-    return balance / 1e9; // convert lamports to SOL
+    const balance = await connection.getBalance(pubkey); // balance is a number (lamports)
+    return BigInt(balance); // Convert to BigInt directly
   } catch (error) {
     console.error("Error fetching balance:", (error as Error).message);
-    return 0;
+    return 0n; // Return 0n for BigInt type
   }
 }
 
