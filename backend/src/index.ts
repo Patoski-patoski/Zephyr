@@ -16,15 +16,16 @@ import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 
 import { indexer } from "./services/IndexerService";
-import { 
+import {
   ApiError,
   InternalServerError,
-  NotFoundError 
-} from "./utils/errors/ApiError"; // Import custom error classes
+  NotFoundError,
+} from "./utils/errors/ApiError";
 
 dotenv.config();
 
 const app = express();
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
 // Middleware
@@ -34,7 +35,7 @@ app.use(morgan("dev"));
 app.use(express.static(path.join(__dirname, ".../../app")));
 
 // database & health check
-app.get("/health", async (req, res, next) => { // Add 'next' for error propagation
+app.get("/health", async (req, res, next) => {
   try {
     // test db connection
     await prisma.$queryRaw`SELECT 1`;
@@ -44,7 +45,7 @@ app.get("/health", async (req, res, next) => { // Add 'next' for error propagati
       timeStamp: new Date().toISOString(),
     });
   } catch (error) {
-    next(new InternalServerError('Database connection failed')); // Propagate to error middleware
+    next(new InternalServerError("Database connection failed")); // Propagate to error middleware
   }
 });
 
@@ -67,7 +68,7 @@ app.get("/api/v1", (req, res) => {
       users: "/api/users",
       vaults: "/api/vaults",
       docs: "/api-docs",
-      idl: "/idl/zephyr.json", // Document the new IDL endpoint
+      idl: "/idl/zephyr.json",
     },
   });
 });
@@ -89,8 +90,11 @@ app.use("/api/users", UserRoutes);
 app.use("/api/vaults", VaultRoutes);
 
 // 404 handler
-app.use((req, res, next) => { // Add 'next' here
-  next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
+app.use((req, res, next) => {
+  // Add 'next' here
+  next(
+    new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`),
+  );
 });
 
 // Error handling middleware
@@ -113,8 +117,8 @@ app.use(
 
     // For any other unexpected errors, send a generic 500
     return res.status(500).json({
-      status: 'error',
-      message: 'Something went wrong!', // Generic message for unhandled errors
+      status: "error",
+      message: "Something went wrong!", // Generic message for unhandled errors
     });
   },
 );

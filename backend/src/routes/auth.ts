@@ -1,127 +1,114 @@
-import express from 'express';
-import { z } from 'zod';
-import { generateToken } from '../utils/jwt';
-import {
-    verifySignature,
-    isValidPublicKey,
-    generateAuthMessage
-} from '../utils/auth';
-import { authenticate } from '../middleware/auth';
-import { BadRequestError, UnauthorizedError } from '../utils/errors/ApiError';
+// backend/src/routes/auth.ts
 
-import { prisma } from '../database/client';
+import express from "express";
+import { z } from "zod";
+
+import { generateToken } from "../utils/jwt";
+import { verifySignature, generateAuthMessage } from "../utils/auth";
+import { authenticate } from "../middleware/auth";
+import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
+import { handleZodError } from "../utils/errors/zodError";
+import { nonceRequestSchema, verifyRequestSchema } from "./schema";
+
+import { prisma } from "../database/client";
 
 const router = express.Router();
-
-const nonceRequestSchema = z.object({
-    walletAddress: z.string().refine(isValidPublicKey, {
-        message: 'Invalid wallet address',
-    }),
-});
-
-const verifyRequestSchema = z.object({
-    walletAddress: z.string().refine(isValidPublicKey, {
-        message: 'Invalid wallet address',
-    }),
-    signature: z.string().min(1, 'Signature is required'),
-    message: z.string().min(1, 'Message is required'),
-});
 
 /**
  * POST /api/auth/nonce
  * Generate a nonce message for the client to sign.
  */
-router.post('/nonce', async (req, res, next) => {
-    try{
-        const { walletAddress } = nonceRequestSchema.parse(req.body);
+router.post("/nonce", async (req, res, next) => {
+  try {
+    const { walletAddress } = nonceRequestSchema.parse(req.body);
 
-        // Generate auth message
-        const { message, nonce } = generateAuthMessage();
+    // Generate auth message
+    const { message, nonce } = generateAuthMessage();
 
-        // store nonce temporarily( you could use Redis for production)
-        // for now, we'll just return it and verify in the next step
-        return res.json({
-            message,
-            nonce
-        });
-    } catch (error) {
-        if (error instanceof z.ZodError) {
-            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-        }
-        console.error("Error generating nonce:", error);
-        next(error);
+    // store nonce temporarily( you could use Redis for production)
+    // for now, we'll just return it and verify in the next step
+    return res.json({
+      message,
+      nonce,
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return next(
+        new BadRequestError(error.issues.map((e) => e.message).join(", ")),
+      );
     }
+    console.error("Error generating nonce:", error);
+    next(error);
+  }
 });
 
 /**
  * POST /api/auth/verify
  * Verify the signed message and issue a JWT.
  */
-router.post('/verify', async (req, res, next) => {
-    try{
-        const { walletAddress, signature, message } = verifyRequestSchema.parse(req.body);
+router.post("/verify", async (req, res, next) => {
+  try {
 
-        // Validate inputs
-        const isValid = verifySignature(
-            walletAddress,
-            signature,
-            message
-        );
+    const {
+        walletAddress,
+        signature,
+        message 
+    } = verifyRequestSchema.parse(req.body,);
 
-        if(!isValid) {
-            throw new UnauthorizedError('Invalid signature');
-        }
+    // Validate inputs
+    const isValid = verifySignature(walletAddress, signature, message);
 
-        // Check if user exists, if not create
-        let user = await prisma.user.findUnique({
-            where: { walletAddress }
-        });
-
-        if(!user) {
-            user = await prisma.user.create({
-                data: { 
-                    walletAddress,
-                    displayName: `User_${walletAddress.slice(0, 5)}`,
-                },
-            });
-        }
-
-        // Generate JWT 
-        const token = generateToken({
-            walletAdress: user.walletAddress,
-            userId: user.id
-        });
-
-        res.json({
-            success: true,
-            token,
-            user: {
-                id: user.id,
-                walletAddress: user.walletAddress,
-                displayName: user.displayName,
-                bio: user.bio,
-                avatar: user.avatar
-            },
-        });
-    } catch (error) {
-        if (error instanceof z.ZodError) {
-            return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-        }
-        console.error("Error verifying signature:", (error as Error).message);
-        next(error);
+    if (!isValid) {
+      throw new UnauthorizedError("Invalid signature");
     }
+
+    // Check if user exists, if not create
+    let user = await prisma.user.findUnique({
+      where: { walletAddress },
+    });
+
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          walletAddress,
+          displayName: `User_${walletAddress.slice(0, 5)}`,
+        },
+      });
+    }
+
+    // Generate JWT
+    const token = generateToken({
+      walletAdress: user.walletAddress,
+      userId: user.id,
+    });
+
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        walletAddress: user.walletAddress,
+        displayName: user.displayName,
+        bio: user.bio,
+        avatar: user.avatar,
+      },
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
 });
 
 /**
  * GET /api/auth/me
  * Get current authenticated user info.
  */
-router.get('/me', authenticate, async (req, res) => {
-    // this route should be protected by auth middleware
-    res.json({
-        success: true,
-        user: req.user
-    });
+router.get("/me", authenticate, async (req, res) => {
+  // this route should be protected by auth middleware
+  res.json({
+    success: true,
+    user: req.user,
+  }).status(200);
 });
 
 /**
@@ -129,25 +116,26 @@ router.get('/me', authenticate, async (req, res) => {
  * Refresh JWT token.
  * PROTECTED ROUTE - Requires authentication
  */
-router.post('/refresh', authenticate, async (req, res, next) => {
-    try {
-        if (!req.user){
-            throw new UnauthorizedError('No user information found in request');
-        }
+router.post("/refresh", authenticate, async (req, res, next) => {
+  try {
+    if (!req.user) {
+      throw new UnauthorizedError("No user information found in request");
+    }
 
-        // Generate new JWT
-        const token = generateToken({
-            walletAdress: req.user.walletAddress,
-            userId: req.user.id
-        });
+    // Generate new JWT
+    const token = generateToken({
+      walletAdress: req.user.walletAddress,
+      userId: req.user.id,
+    });
 
-        res.json({
-            success: true,
-            token
-        });
-        } catch (error) {
-            console.error("Token refresh error", (error as Error).message);
-            next(error);
-        }});
+    res.json({
+      success: true,
+      token,
+    }).status(200);
+  } catch (error) {
+    console.error("Token refresh error", (error as Error).message);
+    next(error);
+  }
+});
 
 export default router;

@@ -1,30 +1,32 @@
 import express from "express";
-import { z } from 'zod';
+import { z } from "zod";
 import { PublicKey } from "@solana/web3.js";
 
 import { prisma } from "../database/client";
 
-import { authenticate, requireOwnership } from "../middleware/auth";
+import { authenticate } from "../middleware/auth";
 import { calculatePnL, syncVaultFromChain } from "../services/vault";
-import {
-  getVaultAccount,
-  getVaultPDA,
-  getBalance 
-} from "../services/solana";
+import { getVaultAccount, getVaultPDA, getBalance } from "../services/solana";
+
 import {
   BadRequestError,
   UnauthorizedError,
-  NotFoundError
+  NotFoundError,
 } from "../utils/errors/ApiError";
+
+import { handleZodError } from "../utils/errors/zodError";
+
 import {
-  vaultAddressSchema, 
+  vaultAddressSchema,
   vaultInitializeSchema,
-  listVaultsSchema,
-  vaultConfirmSchema } from "./schema";
+  vaultConfirmSchema,
+  ListVaultsCursorQuery,
+  listVaultsCursorSchema
+} from "./schema";
+
 import { serializeBigInt } from "../utils/serialization";
 
 const router = express.Router();
-
 
 /**
  * POST /api/vaults/initialize
@@ -67,7 +69,9 @@ router.post("/initialize", authenticate, async (req, res, next) => {
     });
 
     if (existingVault) {
-      throw new BadRequestError("Vault already exists for this copier-master pair");
+      throw new BadRequestError(
+        "Vault already exists for this copier-master pair",
+      );
     }
 
     // return initialization data entry for frontend to create/sign transaction
@@ -87,10 +91,7 @@ router.post("/initialize", authenticate, async (req, res, next) => {
       message: "Sign transaction on frontend to initialize vault",
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
-    console.error("Vault initialization error", (error as Error).message);
+    handleZodError(error, next);
     next(error);
   }
 });
@@ -109,14 +110,12 @@ router.post("/confirm", authenticate, async (req, res, next) => {
 
     return res.json({
       success: true,
-      vault: serializeBigInt(vault), // Apply serialization
+      vault: serializeBigInt(vault),
       signature,
       message: "Vault successfully created and synced from chain",
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
+    handleZodError(error, next);
     console.error("Vault confirmation error", (error as Error).message);
     next(error);
   }
@@ -130,32 +129,33 @@ router.post("/confirm", authenticate, async (req, res, next) => {
 
 router.get("/", async (req, res, next) => {
   try {
-    const { copier, master, limit, offset } = listVaultsSchema.parse(req.query);
+    const { copier, master, limit, cursor }: ListVaultsCursorQuery =
+    listVaultsCursorSchema.parse(req.query);
 
-    const filters: any = {};
+    const where: any = {};
 
-    if (copier) {
-      const copierUser = await prisma.user.findUnique({
-        where: { walletAddress: copier },
-      });
-      if (copierUser) {
-        filters.copierId = copierUser.id;
-      }
-    }
-
-    if (master) {
-      const masterUser = await prisma.user.findUnique({
-        where: { walletAddress: master },
-      });
-      if (masterUser) {
-        filters.masterId = masterUser.id;
-      }
-    }
+    if (copier) where.copier = { walletAddress: copier };
+    if (master) where.master = { walletAddress: master };
 
     const vaults = await prisma.vault.findMany({
-      where: filters,
-      take: limit,
-      skip: offset,
+      where,
+      take: limit + 1,
+
+      ...(cursor && {
+        cursor: {
+          createdAt_id: {
+            createdAt: cursor.createdAt,
+            id: cursor.id,
+          },
+        },
+        skip: 1,
+      }),
+
+      orderBy: [
+        { createdAt: "desc" },
+        { id: "desc" },
+      ],
+
       include: {
         copier: {
           select: {
@@ -172,31 +172,38 @@ router.get("/", async (req, res, next) => {
           },
         },
       },
-      orderBy: {
-        createdAt: "desc",
-      },
     });
+
+  
     console.log("Vaults retrieved from DB:", vaults);
 
+    const hasNextPage = vaults.length > limit;
+    const items = hasNextPage ? vaults.slice(0, limit) : vaults;
+    const lastItem = items[items.length - 1];
+
+    const nextCursor = hasNextPage
+    ? {
+        createdAt: lastItem.createdAt,
+        id: lastItem.id,
+      }
+    : null;
+
     // Add PnL calculations
-    const vaultsWithPnL = vaults.map((vault) => ({
+    const vaultsWithPnL = items.map((vault) => ({
       ...vault,
       pnl: calculatePnL(vault),
     }));
 
     res.json({
       success: true,
-      vaults: serializeBigInt(vaultsWithPnL), // Apply serialization to the array
-      pagination: {
-        limit,
-        offset,
-        total: await prisma.vault.count({ where: filters }),
+      vaults: serializeBigInt(vaultsWithPnL),
+      pageinfo: {
+        hasNextPage,
+        nextCursor,
       },
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
+    handleZodError(error, next);
     console.error("list vaults error", (error as Error).message);
     next(error);
   }
@@ -220,15 +227,13 @@ router.get("/:address", async (req, res, next) => {
 
     res.json({
       success: true,
-      vault: serializeBigInt({ // Apply serialization to the combined object
+      vault: serializeBigInt({
         ...vault,
         pnl,
       }),
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
+    handleZodError(error, next);
     console.error("Get vault error", (error as Error).message);
     next(error);
   }
@@ -257,9 +262,7 @@ router.get("/:address/balance", async (req, res, next) => {
       stats: serializeBigInt(vaultData.stats), // Apply serialization to stats
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
+    handleZodError(error, next);
     console.error("Get balance error", (error as Error).message);
     next(error);
   }
@@ -280,16 +283,14 @@ router.post("/:address/sync", async (req, res, next) => {
 
     res.json({
       success: true,
-      vault: serializeBigInt({ // Apply serialization to the combined object
+      vault: serializeBigInt({
         ...vault,
         message: "Vault synced successfully",
         pnl,
       }),
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-        return next(new BadRequestError(error.issues.map(e => e.message).join(', ')));
-    }
+    handleZodError(error, next);
     console.error("Sync vault error", (error as Error).message);
     next(error);
   }

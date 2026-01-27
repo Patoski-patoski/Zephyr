@@ -8,56 +8,57 @@ datasource db {
 }
 
 model User {
-  id            String @id @default(cuid())
-  walletAddress String @unique
-  displayName   String? 
+  id            String   @id @default(cuid())
+  walletAddress String   @unique
+  displayName   String?
   bio           String?
   avatar        String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   // relations
-  vaults Vault[] @relation("VaultCopier")
+  vaults       Vault[] @relation("VaultCopier")
   masterVaults Vault[] @relation("VaultMaster")
 
   @@map("users")
 }
 
 model Vault {
-  id                String @id @default(cuid())
-  vaultAddress      String @unique // on-chain PDA address
-  copierId          String
-  masterId          String
-  balance           BigInt @default(0)
-  totalDeposited    BigInt @default(0)
-  maxLossPct        Int
-  maxTradeSizePct   Int
-  maxDrawdownPct    Int
-  isPaused          Boolean @default(false)
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id              String   @id @default(cuid())
+  vaultAddress    String   @unique // on-chain PDA address
+  copierId        String
+  masterId        String
+  balance         BigInt   @default(0)
+  totalDeposited  BigInt   @default(0)
+  maxLossPct      Int
+  maxTradeSizePct Int
+  maxDrawdownPct  Int
+  isPaused        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   // relations
-  copier            User @relation("VaultCopier", fields: [copierId], references: [id])
-  master            User @relation("VaultMaster", fields: [masterId], references: [id])
-  trades            Trade[]
+  copier User    @relation("VaultCopier", fields: [copierId], references: [id])
+  master User    @relation("VaultMaster", fields: [masterId], references: [id])
+  trades Trade[]
 
+  @@unique([createdAt, id], name: "createdAt_id")
   @@map("vaults")
 }
 
 model Trade {
-  id          String @id @default(cuid())
-  vaultId     String
-  signature   String @unique // Solana transaction signature
-  tokenMint   String
-  amount      BigInt
-  type        String  // "BUY" or "SELL"
-  price       Float
-  successful  Boolean @default(true)
-  timestamp   DateTime @default(now())
+  id         String   @id @default(cuid())
+  vaultId    String
+  signature  String   @unique // Solana transaction signature
+  tokenMint  String
+  amount     BigInt
+  type       String // "BUY" or "SELL"
+  price      Float
+  successful Boolean  @default(true)
+  timestamp  DateTime @default(now())
 
   // Relations
-  vault       Vault   @relation(fields: [vaultId], references: [id])
+  vault Vault @relation(fields: [vaultId], references: [id])
 
   @@map("trades")
 }
