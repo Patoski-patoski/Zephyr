@@ -2,8 +2,14 @@
 
 import express from "express";
 import { z } from "zod";
+import bcrypt from "bcryptjs";
 
-import { generateToken } from "../utils/jwt";
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+} from "../utils/jwt";
 import { verifySignature, generateAuthMessage } from "../utils/auth";
 import { authenticate } from "../middleware/auth";
 import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
@@ -74,14 +80,14 @@ router.post("/verifyx", authLimiter, async (req, res, next) => {
     }
 
     // Generate JWT
-    const token = generateToken({
+    const accessToken = generateAccessToken({
       walletAddress: user.walletAddress,
       userId: user.id,
     });
 
     res.json({
       success: true,
-      token,
+      accessToken,
       user: {
         id: user.id,
         walletAddress: user.walletAddress,
@@ -136,15 +142,35 @@ router.post('/verify', authLimiter, async (req, res) => {
       });
     }
     
-    // Generate JWT token
-    const token = generateToken({
+    // Generate Access and Refresh Tokens
+    const accessToken = generateAccessToken({
       walletAddress: user.walletAddress,
       userId: user.id,
     });
+    const refreshToken = generateRefreshToken({
+      userId: user.id,
+    });
     
+    // Store hashed refresh token in the database
+    const salt = await bcrypt.genSalt(10);
+    const hashedRefreshToken = await bcrypt.hash(refreshToken, salt);
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { refreshToken: hashedRefreshToken },
+    });
+    
+    // Send refresh token as an HttpOnly cookie
+    res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+    });
+
     res.json({
       success: true,
-      token,
+      accessToken,
       user: {
         id: user.id,
         walletAddress: user.walletAddress,
@@ -177,31 +203,100 @@ router.get("/me", authenticate, authLimiter, async (req, res) => {
 
 /**
  * POST /api/auth/refresh
- * Refresh JWT token.
- * PROTECTED ROUTE - Requires authentication
+ * Refresh JWT token using a refresh token from cookies.
  */
-router.post("/refresh", authenticate, authLimiter, async (req, res, next) => {
-  try {
-    if (!req.user) {
-      throw new UnauthorizedError("No user information found in request");
+router.post("/refresh", authLimiter, async (req, res, next) => {
+    try {
+        const refreshToken = req.cookies.refreshToken;
+        if (!refreshToken) {
+            throw new UnauthorizedError("No refresh token provided");
+        }
+
+        const payload = verifyRefreshToken(refreshToken);
+        if (!payload) {
+            throw new UnauthorizedError("Invalid or expired refresh token");
+        }
+
+        const user = await prisma.user.findUnique({
+            where: { id: payload.userId },
+        });
+
+        if (!user || !user.refreshToken) {
+            // This could happen if the user logs out, invalidating the token
+            throw new UnauthorizedError("No refresh token found for this user");
+        }
+
+        const isValidRefreshToken = await bcrypt.compare(refreshToken, user.refreshToken);
+        if (!isValidRefreshToken) {
+            throw new UnauthorizedError("Invalid refresh token");
+        }
+
+        // --- Refresh Token Rotation ---
+        // Generate new tokens
+        const newAccessToken = generateAccessToken({
+            walletAddress: user.walletAddress,
+            userId: user.id,
+        });
+
+        const newRefreshToken = generateRefreshToken({
+            userId: user.id,
+        });
+
+        // Store hashed new refresh token
+        const salt = await bcrypt.genSalt(10);
+        const hashedNewRefreshToken = await bcrypt.hash(newRefreshToken, salt);
+
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { refreshToken: hashedNewRefreshToken },
+        });
+
+        // Send new refresh token in cookie
+        res.cookie('refreshToken', newRefreshToken, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === 'production',
+            sameSite: 'strict',
+            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+        });
+
+        res.json({
+            success: true,
+            accessToken: newAccessToken,
+        });
+
+    } catch (error) {
+        // Clear the cookie on any refresh error to prevent reuse of invalid tokens
+        res.clearCookie('refreshToken');
+        next(error);
     }
+});
 
-    // Generate new JWT
-    const token = generateToken({
-      walletAddress: req.user.walletAddress,
-      userId: req.user.id,
-    });
-
-    res
-      .json({
-        success: true,
-        token,
-      })
-      .status(200);
-  } catch (error) {
-    console.error("Token refresh error", (error as Error).message);
-    next(error);
-  }
+router.post("/logout", async (req, res, next) => {
+    try {
+        const refreshToken = req.cookies.refreshToken;
+        if (refreshToken) {
+            // We don't strictly need to verify the token to logout,
+            // but finding the user to nullify their token is good practice.
+            const payload = verifyRefreshToken(refreshToken);
+            if (payload) {
+                await prisma.user.updateMany({
+                    where: { 
+                        id: payload.userId,
+                        refreshToken: { not: null },
+                    },
+                    data: { refreshToken: null },
+                });
+            }
+        }
+        
+        // Clear the cookie on the client regardless
+        res.clearCookie('refreshToken');
+        res.status(200).json({ success: true, message: "Logged out successfully" });
+    } catch (error) {
+        // Even if there's an error, try to clear the cookie and respond
+        res.clearCookie('refreshToken');
+        res.status(200).json({ success: true, message: "Logged out" });
+    }
 });
 
 export default router;

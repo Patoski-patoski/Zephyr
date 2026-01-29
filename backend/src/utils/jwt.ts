@@ -1,12 +1,16 @@
 import jwt from 'jsonwebtoken';
 
-const JWT_SECRET = process.env.JWT_SECRET || "jesus_is_the_secret_key";
-const JWT_EXPIRATION = '7d'; // tokens valid for 7 days
+// Use separate secrets for access and refresh tokens
+const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET || "access_secret_key";
+const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+
+const ACCESS_TOKEN_EXPIRATION = '15m';
+const REFRESH_TOKEN_EXPIRATION = '7d';
 
 /**
- * JWT Payload interface
+ * Access Token Payload interface
  */
-export interface JWTPayload {
+export interface AccessTokenPayload {
     walletAddress: string;
     userId: string;
     iat?: number;
@@ -14,25 +18,58 @@ export interface JWTPayload {
 }
 
 /**
- * Generate a JWT for authenticated user.
- * @param payload - The payload to include in the JWT.
+ * Refresh Token Payload interface
+ */
+export interface RefreshTokenPayload {
+    userId: string;
+    iat?: number;
+    exp?: number;
+}
+
+/**
+ * Generate an Access Token for an authenticated user.
+ * @param payload - The payload to include in the token.
  * @returns Signed JWT string.
  */
-export function generateToken(payload: Omit<JWTPayload, 'iat' | 'exp'>): string {
-    return jwt.sign(payload, JWT_SECRET, {
-        expiresIn: JWT_EXPIRATION
+export function generateAccessToken(payload: Omit<AccessTokenPayload, 'iat' | 'exp'>): string {
+    return jwt.sign(payload, ACCESS_TOKEN_SECRET, {
+        expiresIn: ACCESS_TOKEN_EXPIRATION
+    });
+}
+
+/**
+ * Generate a Refresh Token for an authenticated user.
+ * @param payload - The payload to include in the token.
+ * @returns Signed JWT string.
+ */
+export function generateRefreshToken(payload: Omit<RefreshTokenPayload, 'iat' | 'exp'>): string {
+    return jwt.sign(payload, REFRESH_TOKEN_SECRET, {
+        expiresIn: REFRESH_TOKEN_EXPIRATION
     });
 }
  
 /**
- * Verify and decode a JWT.
+ * Verify and decode an Access Token.
  * @param token - The JWT string to verify.
- * @returns Decoded JWT payload or null.
- * @throws Error if token is invalid or expired.
+ * @returns Decoded payload or null if invalid.
  */
-export function verifytoken(token: string): JWTPayload | null {
+export function verifyAccessToken(token: string): AccessTokenPayload | null {
     try{
-        const decoded = jwt.verify(token, JWT_SECRET) as JWTPayload;
+        const decoded = jwt.verify(token, ACCESS_TOKEN_SECRET) as AccessTokenPayload;
+        return decoded;
+    } catch (error) {
+        return null;
+    }
+}
+
+/**
+ * Verify and decode a Refresh Token.
+ * @param token - The JWT string to verify.
+ * @returns Decoded payload or null if invalid.
+ */
+export function verifyRefreshToken(token: string): RefreshTokenPayload | null {
+    try{
+        const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
         return decoded;
     } catch (error) {
         return null;

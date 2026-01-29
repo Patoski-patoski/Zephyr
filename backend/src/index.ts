@@ -5,6 +5,7 @@ import { rateLimit } from 'express-rate-limit';
 import cors from "cors";
 import dotenv from "dotenv";
 import morgan from "morgan";
+import cookieParser from "cookie-parser";
 
 import swaggerUi from "swagger-ui-express";
 import yaml from "js-yaml";
@@ -54,6 +55,7 @@ app.use(cors({
 }));
 
 app.use(express.json());
+app.use(cookieParser());
 app.use(morgan("dev"));
 app.use(express.static(path.join(__dirname, ".../../app")));
 

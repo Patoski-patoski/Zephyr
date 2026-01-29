@@ -7,7 +7,7 @@ import {
     ApiError 
 } from "../utils/errors/ApiError";
 import { Request, Response, NextFunction } from "express";
-import { verifytoken, extractTokenFromHeader } from "../utils/jwt";
+import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "../database/client";
 
 // Extend Express Request interface to include user
@@ -43,7 +43,7 @@ export async function authenticate(
         }
 
         // Verify token
-        const payload = verifytoken(token);
+        const payload = verifyAccessToken(token);
         if(!payload){
             throw new UnauthorizedError('Invalid or expired token');
         }
@@ -92,7 +92,7 @@ export async function optionalAuthenticate(
     try{
         const token = extractTokenFromHeader(req.headers.authorization);
         if(token){
-            const payload = verifytoken(token);
+            const payload = verifyAccessToken(token);
             if(payload){
                 const user = await prisma.user.findUnique({
                     where: {id: payload.userId},

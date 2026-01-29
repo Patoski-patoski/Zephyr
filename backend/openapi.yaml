@@ -302,8 +302,23 @@ paths:
       responses:
         '200':
           description: User profile returned successfully.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/User'
         '401':
           description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+          
+   
 
   /api/auth/refresh:
     post:
