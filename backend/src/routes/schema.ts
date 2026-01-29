@@ -50,7 +50,10 @@ const verifyRequestSchema = z.object({
   walletAddress: z.string().refine(isValidPublicKey, {
     message: "Invalid wallet address",
   }),
-  signature: z.string().min(1, "Signature is required"),
+  signature: z.union([
+    z.string().min(1, "Signature is required"),
+    z.array(z.number()).min(1, "Signature is required"),
+  ]),
   message: z.string().min(1, "Message is required"),
 });
 

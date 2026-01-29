@@ -7,7 +7,6 @@ import bcrypt from "bcryptjs";
 import {
   generateAccessToken,
   generateRefreshToken,
-  verifyAccessToken,
   verifyRefreshToken,
 } from "../utils/jwt";
 import { verifySignature, generateAuthMessage } from "../utils/auth";
@@ -17,7 +16,6 @@ import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
 import { authLimiter } from "../middleware/rateLimiter";
 import { prisma } from "../database/client";
-import { isValidPublicKey } from "../utils/auth";
 
 const router = express.Router();
 
@@ -52,7 +50,7 @@ router.post("/nonce", authLimiter, async (req, res, next) => {
  * POST /api/auth/verify
  * Verify the signed message and issue a JWT.
  */
-router.post("/verifyx", authLimiter, async (req, res, next) => {
+router.post("/verify", authLimiter, async (req, res, next) => {
   try {
     const { walletAddress, signature, message } = verifyRequestSchema.parse(
       req.body,
@@ -79,69 +77,6 @@ router.post("/verifyx", authLimiter, async (req, res, next) => {
       });
     }
 
-    // Generate JWT
-    const accessToken = generateAccessToken({
-      walletAddress: user.walletAddress,
-      userId: user.id,
-    });
-
-    res.json({
-      success: true,
-      accessToken,
-      user: {
-        id: user.id,
-        walletAddress: user.walletAddress,
-        displayName: user.displayName,
-        bio: user.bio,
-        avatar: user.avatar,
-      },
-    });
-  } catch (error) {
-    handleZodError(error, next);
-    next(error);
-  }
-});
-
-router.post('/verify', authLimiter, async (req, res) => {
-  try {
-    const { walletAddress, signature, message } = req.body;
-    
-    // Validate inputs
-    if (!walletAddress || !signature || !message) {
-      return res.status(400).json({
-        error: 'Missing required fields: walletAddress, signature, message',
-      });
-    }
-    
-    if (!isValidPublicKey(walletAddress)) {
-      return res.status(400).json({
-        error: 'Invalid wallet address',
-      });
-    }
-    
-    // Verify signature
-    const isValid = verifySignature(walletAddress, signature, message);
-    
-    if (!isValid) {
-      return res.status(401).json({
-        error: 'Invalid signature',
-      });
-    }
-    
-    // Check if user exists, create if not
-    let user = await prisma.user.findUnique({
-      where: { walletAddress },
-    });
-    
-    if (!user) {
-      user = await prisma.user.create({
-        data: {
-          walletAddress,
-          displayName: `User_${walletAddress.slice(0, 4)}`,
-        },
-      });
-    }
-    
     // Generate Access and Refresh Tokens
     const accessToken = generateAccessToken({
       walletAddress: user.walletAddress,
@@ -152,7 +87,7 @@ router.post('/verify', authLimiter, async (req, res) => {
     });
     
     // Store hashed refresh token in the database
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt();
     const hashedRefreshToken = await bcrypt.hash(refreshToken, salt);
 
     await prisma.user.update({
@@ -180,10 +115,8 @@ router.post('/verify', authLimiter, async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Verification error:', error);
-    res.status(500).json({
-      error: 'Authentication failed',
-    });
+    handleZodError(error, next);
+    next(error);
   }
 });
 
@@ -243,7 +176,7 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
         });
 
         // Store hashed new refresh token
-        const salt = await bcrypt.genSalt(10);
+        const salt = await bcrypt.genSalt();
         const hashedNewRefreshToken = await bcrypt.hash(newRefreshToken, salt);
 
         await prisma.user.update({
@@ -280,7 +213,7 @@ router.post("/logout", async (req, res, next) => {
             const payload = verifyRefreshToken(refreshToken);
             if (payload) {
                 await prisma.user.updateMany({
-                    where: { 
+                    where: {
                         id: payload.userId,
                         refreshToken: { not: null },
                     },

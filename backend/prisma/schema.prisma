@@ -38,6 +38,8 @@ model Vault {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  status          VaultStatus @default(pending)
+
   // relations
   copier User    @relation("VaultCopier", fields: [copierId], references: [id])
   master User    @relation("VaultMaster", fields: [masterId], references: [id])
@@ -62,4 +64,11 @@ model Trade {
   vault Vault @relation(fields: [vaultId], references: [id])
 
   @@map("trades")
+}
+
+enum VaultStatus {
+  pending     // created in DB, waiting for on-chain confirmation
+  confirmed     // Exists on-chain
+  unconfirmed // Not found on-chain (possible issue)
+  failed      // Transaction failed
 }
