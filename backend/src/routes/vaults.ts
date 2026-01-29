@@ -1,10 +1,10 @@
 import express from "express";
-import { z } from "zod";
 import { PublicKey } from "@solana/web3.js";
 
 import { prisma } from "../database/client";
 
 import { authenticate } from "../middleware/auth";
+import { syncLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
 import { calculatePnL, syncVaultFromChain } from "../services/vault";
 import { getVaultAccount, getVaultPDA, getBalance } from "../services/solana";
 
@@ -21,10 +21,10 @@ import {
   vaultInitializeSchema,
   vaultConfirmSchema,
   ListVaultsCursorQuery,
-  listVaultsCursorSchema
+  listVaultsCursorSchema,
 } from "./schema";
-
 import { serializeBigInt } from "../utils/serialization";
+
 
 const router = express.Router();
 
@@ -35,66 +35,71 @@ const router = express.Router();
  * PROTECTED ROUTE
  */
 
-router.post("/initialize", authenticate, async (req, res, next) => {
-  try {
-    const { masterAddress, maxLossPct, maxTradeSizePct, maxDrawdownPct } =
-      vaultInitializeSchema.parse(req.body);
+router.post(
+  "/initialize",
+  authenticate,
+  walletAddressLimiter,
+  async (req, res, next) => {
+    try {
+      const { masterAddress, maxLossPct, maxTradeSizePct, maxDrawdownPct } =
+        vaultInitializeSchema.parse(req.body);
 
-    if (!req.user) {
-      throw new UnauthorizedError("Authentication required");
-    }
+      if (!req.user) {
+        throw new UnauthorizedError("Authentication required");
+      }
 
-    // check of master user exists, create if not
-    let master = await prisma.user.findUnique({
-      where: { walletAddress: masterAddress },
-    });
-
-    if (!master) {
-      master = await prisma.user.create({
-        data: {
-          walletAddress: masterAddress,
-          displayName: `Trader_${masterAddress.slice(0, 5)}`,
-        },
+      // check of master user exists, create if not
+      let master = await prisma.user.findUnique({
+        where: { walletAddress: masterAddress },
       });
-    }
 
-    // Derive vault PDA
-    const copierPubKey = new PublicKey(req.user.walletAddress);
-    const masterPubKey = new PublicKey(masterAddress);
-    const [vaultPDA, bump] = getVaultPDA(copierPubKey, masterPubKey);
+      if (!master) {
+        master = await prisma.user.create({
+          data: {
+            walletAddress: masterAddress,
+            displayName: `Trader_${masterAddress.slice(0, 5)}`,
+          },
+        });
+      }
 
-    // check if vault already exists on-chain
-    const existingVault = await prisma.vault.findUnique({
-      where: { vaultAddress: vaultPDA.toString() },
-    });
+      // Derive vault PDA
+      const copierPubKey = new PublicKey(req.user.walletAddress);
+      const masterPubKey = new PublicKey(masterAddress);
+      const [vaultPDA, bump] = getVaultPDA(copierPubKey, masterPubKey);
 
-    if (existingVault) {
-      throw new BadRequestError(
-        "Vault already exists for this copier-master pair",
-      );
-    }
+      // check if vault already exists on-chain
+      const existingVault = await prisma.vault.findUnique({
+        where: { vaultAddress: vaultPDA.toString() },
+      });
 
-    // return initialization data entry for frontend to create/sign transaction
-    return res.json({
-      success: true,
-      data: {
-        vaultAddress: vaultPDA.toString(),
-        bump: bump,
-        copierAddress: req.user.walletAddress,
-        masterAddress: masterAddress,
-        riskParams: {
-          maxLossPct,
-          maxTradeSizePct,
-          maxDrawdownPct,
+      if (existingVault) {
+        throw new BadRequestError(
+          "Vault already exists for this copier-master pair",
+        );
+      }
+
+      // return initialization data entry for frontend to create/sign transaction
+      return res.json({
+        success: true,
+        data: {
+          vaultAddress: vaultPDA.toString(),
+          bump: bump,
+          copierAddress: req.user.walletAddress,
+          masterAddress: masterAddress,
+          riskParams: {
+            maxLossPct,
+            maxTradeSizePct,
+            maxDrawdownPct,
+          },
         },
-      },
-      message: "Sign transaction on frontend to initialize vault",
-    });
-  } catch (error) {
-    handleZodError(error, next);
-    next(error);
-  }
-});
+        message: "Sign transaction on frontend to initialize vault",
+      });
+    } catch (error) {
+      handleZodError(error, next);
+      next(error);
+    }
+  },
+);
 
 /**
  * POST /api/vaults/confirm
@@ -130,7 +135,7 @@ router.post("/confirm", authenticate, async (req, res, next) => {
 router.get("/", async (req, res, next) => {
   try {
     const { copier, master, limit, cursor }: ListVaultsCursorQuery =
-    listVaultsCursorSchema.parse(req.query);
+      listVaultsCursorSchema.parse(req.query);
 
     const where: any = {};
 
@@ -151,10 +156,7 @@ router.get("/", async (req, res, next) => {
         skip: 1,
       }),
 
-      orderBy: [
-        { createdAt: "desc" },
-        { id: "desc" },
-      ],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
 
       include: {
         copier: {
@@ -174,7 +176,6 @@ router.get("/", async (req, res, next) => {
       },
     });
 
-  
     console.log("Vaults retrieved from DB:", vaults);
 
     const hasNextPage = vaults.length > limit;
@@ -182,11 +183,11 @@ router.get("/", async (req, res, next) => {
     const lastItem = items[items.length - 1];
 
     const nextCursor = hasNextPage
-    ? {
-        createdAt: lastItem.createdAt,
-        id: lastItem.id,
-      }
-    : null;
+      ? {
+          createdAt: lastItem.createdAt,
+          id: lastItem.id,
+        }
+      : null;
 
     // Add PnL calculations
     const vaultsWithPnL = items.map((vault) => ({
@@ -274,7 +275,7 @@ router.get("/:address/balance", async (req, res, next) => {
  * PUBLIC (but could be rate-limited)
  */
 
-router.post("/:address/sync", async (req, res, next) => {
+router.post("/:address/sync", syncLimiter, async (req, res, next) => {
   try {
     const { address } = vaultAddressSchema.parse(req.params);
 

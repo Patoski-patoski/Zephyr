@@ -1,3 +1,5 @@
+import { rateLimit } from "express-rate-limit";
+
 import { 
     UnauthorizedError,
     ForbiddenError,
@@ -39,9 +41,6 @@ export async function authenticate(
         if(!token){
             throw new UnauthorizedError('No token provided');
         }
-
-        console.log("token", token);
-        
 
         // Verify token
         const payload = verifytoken(token);

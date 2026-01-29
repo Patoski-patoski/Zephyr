@@ -168,8 +168,6 @@ class SolanaIndexer {
       if (log.includes("initialize_vault") || log.includes("InitializeVault")) {
         return "VAULT_CREATED";
       }
-      const deposit = "DEPOSIT";
-
       if (log.includes("deposit") || log.includes("Deposit")) {
         return "DEPOSIT";
       }

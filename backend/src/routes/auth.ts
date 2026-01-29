@@ -9,8 +9,9 @@ import { authenticate } from "../middleware/auth";
 import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
-
+import { authLimiter } from "../middleware/rateLimiter";
 import { prisma } from "../database/client";
+import { isValidPublicKey } from "../utils/auth";
 
 const router = express.Router();
 
@@ -18,14 +19,14 @@ const router = express.Router();
  * POST /api/auth/nonce
  * Generate a nonce message for the client to sign.
  */
-router.post("/nonce", async (req, res, next) => {
+router.post("/nonce", authLimiter, async (req, res, next) => {
   try {
     const { walletAddress } = nonceRequestSchema.parse(req.body);
 
     // Generate auth message
     const { message, nonce } = generateAuthMessage();
 
-    // store nonce temporarily( you could use Redis for production)
+    // store nonce temporarily(we could use Redis for production)
     // for now, we'll just return it and verify in the next step
     return res.json({
       message,
@@ -37,7 +38,6 @@ router.post("/nonce", async (req, res, next) => {
         new BadRequestError(error.issues.map((e) => e.message).join(", ")),
       );
     }
-    console.error("Error generating nonce:", error);
     next(error);
   }
 });
@@ -46,14 +46,11 @@ router.post("/nonce", async (req, res, next) => {
  * POST /api/auth/verify
  * Verify the signed message and issue a JWT.
  */
-router.post("/verify", async (req, res, next) => {
+router.post("/verifyx", authLimiter, async (req, res, next) => {
   try {
-
-    const {
-        walletAddress,
-        signature,
-        message 
-    } = verifyRequestSchema.parse(req.body,);
+    const { walletAddress, signature, message } = verifyRequestSchema.parse(
+      req.body,
+    );
 
     // Validate inputs
     const isValid = verifySignature(walletAddress, signature, message);
@@ -78,7 +75,7 @@ router.post("/verify", async (req, res, next) => {
 
     // Generate JWT
     const token = generateToken({
-      walletAdress: user.walletAddress,
+      walletAddress: user.walletAddress,
       userId: user.id,
     });
 
@@ -99,16 +96,83 @@ router.post("/verify", async (req, res, next) => {
   }
 });
 
+router.post('/verify', authLimiter, async (req, res) => {
+  try {
+    const { walletAddress, signature, message } = req.body;
+    
+    // Validate inputs
+    if (!walletAddress || !signature || !message) {
+      return res.status(400).json({
+        error: 'Missing required fields: walletAddress, signature, message',
+      });
+    }
+    
+    if (!isValidPublicKey(walletAddress)) {
+      return res.status(400).json({
+        error: 'Invalid wallet address',
+      });
+    }
+    
+    // Verify signature
+    const isValid = verifySignature(walletAddress, signature, message);
+    
+    if (!isValid) {
+      return res.status(401).json({
+        error: 'Invalid signature',
+      });
+    }
+    
+    // Check if user exists, create if not
+    let user = await prisma.user.findUnique({
+      where: { walletAddress },
+    });
+    
+    if (!user) {
+      user = await prisma.user.create({
+        data: {
+          walletAddress,
+          displayName: `User_${walletAddress.slice(0, 4)}`,
+        },
+      });
+    }
+    
+    // Generate JWT token
+    const token = generateToken({
+      walletAddress: user.walletAddress,
+      userId: user.id,
+    });
+    
+    res.json({
+      success: true,
+      token,
+      user: {
+        id: user.id,
+        walletAddress: user.walletAddress,
+        displayName: user.displayName,
+        bio: user.bio,
+        avatar: user.avatar,
+      },
+    });
+  } catch (error) {
+    console.error('Verification error:', error);
+    res.status(500).json({
+      error: 'Authentication failed',
+    });
+  }
+});
+
 /**
  * GET /api/auth/me
  * Get current authenticated user info.
  */
-router.get("/me", authenticate, async (req, res) => {
+router.get("/me", authenticate, authLimiter, async (req, res) => {
   // this route should be protected by auth middleware
-  res.json({
-    success: true,
-    user: req.user,
-  }).status(200);
+  res
+    .json({
+      success: true,
+      user: req.user,
+    })
+    .status(200);
 });
 
 /**
@@ -116,7 +180,7 @@ router.get("/me", authenticate, async (req, res) => {
  * Refresh JWT token.
  * PROTECTED ROUTE - Requires authentication
  */
-router.post("/refresh", authenticate, async (req, res, next) => {
+router.post("/refresh", authenticate, authLimiter, async (req, res, next) => {
   try {
     if (!req.user) {
       throw new UnauthorizedError("No user information found in request");
@@ -124,14 +188,16 @@ router.post("/refresh", authenticate, async (req, res, next) => {
 
     // Generate new JWT
     const token = generateToken({
-      walletAdress: req.user.walletAddress,
+      walletAddress: req.user.walletAddress,
       userId: req.user.id,
     });
 
-    res.json({
-      success: true,
-      token,
-    }).status(200);
+    res
+      .json({
+        success: true,
+        token,
+      })
+      .status(200);
   } catch (error) {
     console.error("Token refresh error", (error as Error).message);
     next(error);

@@ -61,7 +61,7 @@
     <div id="result"></div>
     
     <script>
-        const API_URL = 'http://localhost:3000/api/auth';
+        const API_URL = 'https://da0f423465dd.ngrok-free.app/api/auth';
         let walletAddress = null;
         
         async function connect() {
@@ -102,6 +102,8 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ walletAddress })
                 });
+
+                console.log("Nonce", nonceResp);
                 
                 const { message, nonce } = await nonceResp.json();
                 
@@ -119,11 +121,12 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         walletAddress,
-                        signature: Array.from(signedMessage.signature), // Convert Uint8Array to array
+                        signature: Array.from(signedMessage.signature),
                         message
                     })
                 });
-                
+
+                console.log("verifyResp", verifyResp);
                 const result = await verifyResp.json();
                 
                 if (result.success) {

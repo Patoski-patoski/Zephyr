@@ -38,6 +38,7 @@ const listVaultsCursorSchema = z.object({
 });
 
 type ListVaultsCursorQuery = z.infer<typeof listVaultsCursorSchema>;
+
 //auth schema
 const nonceRequestSchema = z.object({
   walletAddress: z.string().refine(isValidPublicKey, {

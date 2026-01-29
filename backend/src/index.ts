@@ -1,6 +1,7 @@
 // backend/src/index.ts
 
 import express from "express";
+import { rateLimit } from 'express-rate-limit';
 import cors from "cors";
 import dotenv from "dotenv";
 import morgan from "morgan";
@@ -25,11 +26,33 @@ import {
 dotenv.config();
 
 const app = express();
-app.disable("x-powered-by");
+app.set("trust proxy", 1);
+// app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 mins
+  limit: 100, // limit each IP to 100 requests per `window` (here, per 15 minutes)
+  standardHeaders: true,
+  legacyHeaders: false,
+  ipv6Subnet: 52,
+})
+
 // Middleware
-app.use(cors());
+app.use(limiter);
+app.use(cors({
+  'origin': [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5500",
+    "http://127.0.0.1:5500"
+  ],
+  methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
+
 app.use(express.json());
 app.use(morgan("dev"));
 app.use(express.static(path.join(__dirname, ".../../app")));

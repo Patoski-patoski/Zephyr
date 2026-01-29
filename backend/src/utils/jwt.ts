@@ -7,7 +7,7 @@ const JWT_EXPIRATION = '7d'; // tokens valid for 7 days
  * JWT Payload interface
  */
 export interface JWTPayload {
-    walletAdress: string;
+    walletAddress: string;
     userId: string;
     iat?: number;
     exp?: number;

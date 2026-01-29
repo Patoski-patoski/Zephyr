@@ -1,5 +1,6 @@
 import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
+import { profileUpdateLimiter } from '../middleware/rateLimiter';
 import { prisma } from "../database/client";
 import { NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
@@ -52,6 +53,7 @@ router.put(
   "/:address",
   authenticate,
   requireOwnership("address"),
+  profileUpdateLimiter,
   async (req, res, next) => {
     try {
       const rawAddress = req.params.address;
