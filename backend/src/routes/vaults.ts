@@ -220,8 +220,11 @@ router.get("/:address", async (req, res, next) => {
   try {
     const { address } = vaultAddressSchema.parse(req.params);
 
-    // sync vault from blockchain first
     const vault = await syncVaultFromChain(address);
+
+    if (!vault) {
+      throw new NotFoundError("Vault not found or failed to sync");
+    }
 
     // calculate PnL
     const pnl = calculatePnL(vault);
@@ -280,6 +283,11 @@ router.post("/:address/sync", syncLimiter, async (req, res, next) => {
     const { address } = vaultAddressSchema.parse(req.params);
 
     const vault = await syncVaultFromChain(address);
+
+    if (!vault) {
+      throw new NotFoundError("Vault not found or failed to sync");
+    }
+    
     const pnl = calculatePnL(vault);
 
     res.json({
