@@ -24,6 +24,7 @@ import {
   listVaultsCursorSchema,
 } from "./schema";
 import { serializeBigInt } from "../utils/serialization";
+import { nullable } from "zod";
 
 
 const router = express.Router();
@@ -47,7 +48,10 @@ router.post(
       if (!req.user) {
         throw new UnauthorizedError("Authentication required");
       }
-
+      if (req.user.walletAddress === masterAddress) {
+        throw new BadRequestError("Copier and master wallet addresses cannot be the same")
+      }
+     
       // check of master user exists, create if not
       let master = await prisma.user.findUnique({
         where: { walletAddress: masterAddress },
@@ -305,4 +309,16 @@ router.post("/:address/sync", syncLimiter, async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/vaults/limits
+ * Gets the vault deposit limit
+ */
+router.get("/limits", (req, res) => {
+  res.json({
+    minDeposit: 0.01,
+    maxDeposit: 1000,
+    recommendedMin: 0.1,
+    currency: "SOL"
+  });
+});
 export default router;

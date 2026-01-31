@@ -1,7 +1,6 @@
 import {
   Connection,
   PublicKey,
-  ParsedTransactionMeta,
   ParsedTransactionWithMeta,
 } from "@solana/web3.js";
 import { getConnection, getProgramId, getVaultAccount } from "./solana";

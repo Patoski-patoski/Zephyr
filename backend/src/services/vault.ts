@@ -23,8 +23,7 @@ export async function syncVaultFromChain(vaultAddress: string) {
        await prisma.vault.update({
          where: { vaultAddress },
          data: { 
-           status: 'unconfirmed', // Only if you add status field
-           // OR add a comment/note
+           status: 'unconfirmed',
          },
        });
        console.log(`Marked vault ${vaultAddress} as unconfirmed in database`);
@@ -39,7 +38,7 @@ export async function syncVaultFromChain(vaultAddress: string) {
    // find copier and master users in database
    let copierUser = await prisma.user.upsert({
      where: { walletAddress: vaultData.copier.toString() },
-     update: {}, 
+     update: {},
      create: {
        walletAddress: vaultData.copier.toString(),
        displayName: `Copier_${vaultData.copier.toString().slice(0, 5)}`,
@@ -68,6 +67,7 @@ export async function syncVaultFromChain(vaultAddress: string) {
      },
      create: {
        vaultAddress,
+       customName: `Vault ${vaultAddress.slice(0, 4)}...${vaultAddress.slice(-4)}`,
        copierId: copierUser.id,
        masterId: masterUser.id,
        balance: balanceLamports,

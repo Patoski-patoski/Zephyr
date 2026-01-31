@@ -27,6 +27,7 @@ model User {
 model Vault {
   id              String   @id @default(cuid())
   vaultAddress    String   @unique // on-chain PDA address
+  customName      String?   // optional custom vault name
   copierId        String
   masterId        String
   balance         BigInt   @default(0)

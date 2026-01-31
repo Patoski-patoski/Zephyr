@@ -18,6 +18,7 @@ import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 
 import { indexer } from "./services/IndexerService";
+import { globalLimiter } from "./middleware/rateLimiter";
 import {
   ApiError,
   InternalServerError,
@@ -28,19 +29,12 @@ dotenv.config();
 
 const app = express();
 app.set("trust proxy", 1);
-// app.disable("x-powered-by");
+app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
 
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 mins
-  limit: 100, // limit each IP to 100 requests per `window` (here, per 15 minutes)
-  standardHeaders: true,
-  legacyHeaders: false,
-  ipv6Subnet: 52,
-})
-
 // Middleware
-app.use(limiter);
+
+app.use(globalLimiter);
 app.use(cors({
   'origin': [
     "http://localhost:5173",

@@ -4,8 +4,8 @@ import jwt from 'jsonwebtoken';
 const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET || "access_secret_key";
 const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
 
-const ACCESS_TOKEN_EXPIRATION = '15m';
-const REFRESH_TOKEN_EXPIRATION = '7d';
+const ACCESS_TOKEN_EXPIRATION = '7d';
+const REFRESH_TOKEN_EXPIRATION = '14d';
 
 /**
  * Access Token Payload interface

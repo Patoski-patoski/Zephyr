@@ -22,7 +22,7 @@ export const authLimiter = rateLimit({
   skipSuccessfulRequests: true, // Don't count successful auths
   message: {
     error: 'AUTH_RATE_LIMIT_EXCEEDED',
-    message: 'Too many authentication attempts. Please try again in 15 minutes.',
+    message: 'Too many authentication attempts. Please try again later.',
   },
 });
 

@@ -56,15 +56,58 @@ components:
         displayName:
           type: string
           nullable: true
+        bio:
+          type: string
+          nullable: true
         avatar:
           type: string
           nullable: true
         createdAt:
           type: string
           format: date-time
-        updateAt:
+        updatedAt:
           type: string
           format: date-time
+
+    UserPublicProfile:
+      type: object
+      description: Publicly visible user profile data.
+      properties:
+        id:
+          type: string
+          format: uuid
+        walletAddress:
+          type: string
+          example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+        displayName:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        avatar:
+          type: string
+          nullable: true
+    
+    UserVerify:
+      type: object
+      description: Verified returned data.
+      properties:
+        id:
+          type: string
+          format: uuid
+        walletAddress:
+          type: string
+          example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+        displayName:
+          type: string
+          nullable: true
+        bio:
+          type: string
+          nullable: true
+        avatar:
+          type: string
+          nullable: true
     
     Vault:
       type: object
@@ -268,11 +311,11 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  token:
+                  accessToken:
                     type: string
                     description: JWT token for authenticated requests
                   user:
-                    $ref: '#/components/schemas/User'
+                    $ref: '#/components/schemas/UserVerify'
         '400':
           description: Missing required fields
           content:
@@ -310,7 +353,7 @@ paths:
                   success:
                     type: boolean
                   user:
-                    $ref: '#/components/schemas/User'
+                    $ref: '#/components/schemas/UserPublicProfile'
         '401':
           description: Authentication required.
           content:
@@ -318,7 +361,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
           
-   
+
 
   /api/auth/refresh:
     post:
@@ -782,6 +825,45 @@ paths:
                 $ref: '#/components/schemas/Error'
         '500':
           description: Failed to sync vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/limits:
+    get:
+      summary: Get vault deposit limits
+      description: Returns minimum, maximum, and recommended deposit limits for vaults.
+      tags: [Vaults]
+      responses:
+        '200':
+          description: Vault limits retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  minDeposit:
+                    type: number
+                    format: float
+                    example: 0.01
+                    description: Minimum deposit amount in SOL.
+                  maxDeposit:
+                    type: number
+                    format: float
+                    example: 1000
+                    description: Maximum deposit amount in SOL.
+                  recommendedMin:
+                    type: number
+                    format: float
+                    example: 0.1
+                    description: Recommended minimum deposit amount in SOL.
+                  currency:
+                    type: string
+                    example: "SOL"
+                    description: The currency type for the limits.
+        '500':
+          description: Internal server error
           content:
             application/json:
               schema:
