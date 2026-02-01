@@ -9,6 +9,7 @@ import {
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "../database/client";
+import logger from "../config/logger";
 
 // Extend Express Request interface to include user
 declare global {
@@ -119,7 +120,7 @@ export async function optionalAuthenticate(
         // continue to next middle/route handler
         next();
     } catch (error) {
-        console.error("Optional authentication error:", (error as Error).message);
+        logger.warn("Optional authentication error:", (error as Error).message);
         // even on error, continue without user
         next();
     }

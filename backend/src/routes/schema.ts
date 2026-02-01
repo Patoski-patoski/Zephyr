@@ -69,6 +69,7 @@ const vaultInitializeSchema = z.object({
 const vaultConfirmSchema = z.object({
   vaultAddress: z.string().refine(isValidPublicKey),
   signature: z.string(),
+  customName: z.string().min(1).optional(),
 });
 
 const listVaultsSchema = z.object({

@@ -3,6 +3,7 @@ import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 
 import { Zephyr } from "../target/types/zephyr";
 import idl from "../target/idl/zephyr.json";
+import logger from "../config/logger";
 
 const SOLANA_RPC_URL =
   process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
@@ -61,7 +62,7 @@ export async function getVaultAccount(vaultAddress: string) {
 
     return vaultAcccount;
   } catch (error) {
-    console.error("Error fetching vault account:", (error as Error).message);
+    logger.error("Error fetching vault account:", (error as Error).message);
     return null;
   }
 }
@@ -77,7 +78,7 @@ export async function getBalance(walletAddress: string): Promise<bigint> {
     const balance = await connection.getBalance(pubkey); // balance is a number (lamports)
     return BigInt(balance); // Convert to BigInt directly
   } catch (error) {
-    console.error("Error fetching balance:", (error as Error).message);
+    logger.error("Error fetching balance:", (error as Error).message);
     return 0n; // Return 0n for BigInt type
   }
 }

@@ -24,6 +24,7 @@ import {
   listVaultsCursorSchema,
 } from "./schema";
 import { serializeBigInt } from "../utils/serialization";
+import logger from "../config/logger";
 import { nullable } from "zod";
 
 
@@ -112,10 +113,10 @@ router.post(
  */
 router.post("/confirm", authenticate, async (req, res, next) => {
   try {
-    const { vaultAddress, signature } = vaultConfirmSchema.parse(req.body);
+    const { vaultAddress, signature, customName } = vaultConfirmSchema.parse(req.body);
 
     // sync vault from on-chain to database
-    const vault = await syncVaultFromChain(vaultAddress);
+    const vault = await syncVaultFromChain(vaultAddress, customName);
 
     return res.json({
       success: true,
@@ -125,7 +126,7 @@ router.post("/confirm", authenticate, async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    console.error("Vault confirmation error", (error as Error).message);
+    logger.error("Vault confirmation error", (error as Error).message);
     next(error);
   }
 });
@@ -180,7 +181,7 @@ router.get("/", async (req, res, next) => {
       },
     });
 
-    console.log("Vaults retrieved from DB:", vaults);
+    logger.debug("Vaults retrieved from DB:", vaults);
 
     const hasNextPage = vaults.length > limit;
     const items = hasNextPage ? vaults.slice(0, limit) : vaults;
@@ -209,7 +210,7 @@ router.get("/", async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    console.error("list vaults error", (error as Error).message);
+    logger.error("list vaults error", (error as Error).message);
     next(error);
   }
 });
@@ -242,7 +243,7 @@ router.get("/:address", async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    console.error("Get vault error", (error as Error).message);
+    logger.error("Get vault error", (error as Error).message);
     next(error);
   }
 });
@@ -271,7 +272,7 @@ router.get("/:address/balance", async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    console.error("Get balance error", (error as Error).message);
+    logger.error("Get balance error", (error as Error).message);
     next(error);
   }
 });
@@ -304,7 +305,7 @@ router.post("/:address/sync", syncLimiter, async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    console.error("Sync vault error", (error as Error).message);
+    logger.error("Sync vault error", (error as Error).message);
     next(error);
   }
 });

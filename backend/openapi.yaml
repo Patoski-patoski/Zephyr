@@ -660,6 +660,10 @@ paths:
                 signature:
                   type: string
                   description: Transaction signature
+                customName:
+                  type: string
+                  description: Optional custom name for the vault.
+                  nullable: true
       responses:
         '200':
           description: Vault confirmed and synced

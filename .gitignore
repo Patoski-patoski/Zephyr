@@ -36,3 +36,6 @@ reports.md
 zephyr_tracker.md
 commit.txt
 presentation.md
+app
+*.pdf
+*.png

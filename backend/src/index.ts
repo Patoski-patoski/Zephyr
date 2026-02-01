@@ -1,7 +1,6 @@
 // backend/src/index.ts
 
 import express from "express";
-import { rateLimit } from 'express-rate-limit';
 import cors from "cors";
 import dotenv from "dotenv";
 import morgan from "morgan";
@@ -18,7 +17,10 @@ import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 
 import { indexer } from "./services/IndexerService";
+import logger from "./config/logger";
+import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
+import { logPerformance } from "./utils/performanceLogger";
 import {
   ApiError,
   InternalServerError,
@@ -28,6 +30,7 @@ import {
 dotenv.config();
 
 const app = express();
+
 app.set("trust proxy", 1);
 app.disable("x-powered-by");
 const PORT = process.env.PORT || 3000;
@@ -35,6 +38,7 @@ const PORT = process.env.PORT || 3000;
 // Middleware
 
 app.use(globalLimiter);
+app.use(requestLogger);
 app.use(cors({
   'origin': [
     "http://localhost:5173",
@@ -50,7 +54,12 @@ app.use(cors({
 
 app.use(express.json());
 app.use(cookieParser());
-app.use(morgan("dev"));
+// Morgan stream to pipe logs to winston
+const stream = {
+  write: (message: string) => logger.http(message.trim()),
+};
+
+app.use(morgan("dev", { stream }));
 app.use(express.static(path.join(__dirname, ".../../app")));
 
 // database & health check
@@ -74,7 +83,7 @@ try {
   const openApiSpec = yaml.load(fs.readFileSync(openApiPath, "utf8"));
   app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
 } catch (e) {
-  console.error("Failed to load or parse openapi.yaml for API docs:", e);
+  logger.error("Failed to load or parse openapi.yaml for API docs:", e);
 }
 
 // API routes
@@ -97,7 +106,7 @@ app.get("/idl/zephyr.json", (req, res) => {
   const idlPath = path.resolve(__dirname, "./idl/solana_program.json");
   res.sendFile(idlPath, (err) => {
     if (err) {
-      console.error("Error serving IDL file:", err);
+      logger.error("Error serving IDL file:", err);
       res.status(404).json({ error: "IDL file not found" });
     }
   });
@@ -125,7 +134,7 @@ app.use(
     next: express.NextFunction,
   ) => {
     // Log the error for debugging
-    console.error(err);
+    logger.error(err);
 
     if (err instanceof ApiError) {
       return res.status(err.statusCode).json({
@@ -144,26 +153,28 @@ app.use(
 
 // Start server
 app.listen(PORT, async () => {
-  console.log(`🚀 Zephyr backend running on port ${PORT}`);
-  console.log(`📡 Health: http://localhost:${PORT}/health`);
-  console.log(`🔐 Auth: http://localhost:${PORT}/api/auth`);
-  console.log(`👤 Users: http://localhost:${PORT}/api/users`);
-  console.log(`🏦 Vaults: http://localhost:${PORT}/api/vaults`);
-  console.log(`🎨 UI: http://localhost:${PORT}/vault-test.html`);
+  logger.info(`🚀 Zephyr backend running on port ${PORT}`);
+  logger.info(`📡 Health: http://localhost:${PORT}/health`);
+  logger.info(`🔐 Auth: http://localhost:${PORT}/api/auth`);
+  logger.info(`👤 Users: http://localhost:${PORT}/api/users`);
+  logger.info(`🏦 Vaults: http://localhost:${PORT}/api/vaults`);
+  logger.info(`🎨 UI: http://localhost:${PORT}/vault-test.html`);
 
   // Start blockchain indexer
-  console.log("\n Starting blockchain indexer...");
+  logger.info("\n Starting blockchain indexer...");
   await indexer.start();
   // Sync all existing vaults on startup
-  console.log("\n🔄 Syncing existing vaults...");
+  logger.info("\n🔄 Syncing existing vaults...");
+  
   await indexer.syncAllVaults();
 
-  console.log("\n✅ Server fully initialized\n");
+  logger.info("\n✅ Server fully initialized\n");
 });
+
 
 // Graceful shutdown
 process.on("SIGINT", () => {
-  console.log("\n🛑 Shutting down gracefully...");
+  logger.info("\n🛑 Shutting down gracefully...");
   indexer.stop();
   process.exit(0);
 });

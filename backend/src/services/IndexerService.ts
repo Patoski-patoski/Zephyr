@@ -7,6 +7,9 @@ import { getConnection, getProgramId, getVaultAccount } from "./solana";
 import { syncVaultFromChain } from "./vault";
 import { prisma } from "../database/client";
 
+import logger from '../config/logger';
+const log = logger.child({ module: 'IndexerService' });
+
 class SolanaIndexer {
   private connection: Connection;
   private programId: PublicKey;
@@ -23,13 +26,13 @@ class SolanaIndexer {
    */
   public async start() {
     if (this.isRunning) {
-      console.log("Indexer already running");
+      log.info("Indexer already running");
       return;
     }
 
     this.isRunning = true;
-    console.log(" Starting solana indexer");
-    console.log(`Monitoring program: ${this.programId.toString()}`);
+    log.info('Starting blockchain indexer');
+    log.info('Monitoring program', this.programId.toString());
 
     // subscribe to logs for our programs
     this.connection.onLogs(

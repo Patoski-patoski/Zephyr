@@ -1,18 +1,28 @@
 import { prisma } from "../database/client";
+import logger from "../config/logger";
 import { getVaultAccount, getBalance } from "./solana";
+import { logPerformance } from "../utils/performanceLogger";
+import { createChildLogger } from '../config/logger';
+
+
+const log = createChildLogger('VaultService');
 
 /**
 * sync vault data from on-chain to database
 * @param vaultAddress string
 * @return vault object from database or null if not found on-chain
 */
-export async function syncVaultFromChain(vaultAddress: string) {
+export async function syncVaultFromChain(
+  vaultAddress: string,
+  customName?: string,
+) {
  try {
    // fetch vault account data from on-chain
+   log.info('Starting vault sync', { vaultAddress });
    const vaultData = await getVaultAccount(vaultAddress);
    
    if (!vaultData) {
-     console.warn(`⚠️ Vault ${vaultAddress} not found on-chain`);
+     logger.warn(`⚠️ Vault ${vaultAddress} not found on-chain`);
      
      // Optional: Mark vault as unconfirmed in DB
      const existingVault = await prisma.vault.findUnique({
@@ -26,7 +36,7 @@ export async function syncVaultFromChain(vaultAddress: string) {
            status: 'unconfirmed',
          },
        });
-       console.log(`Marked vault ${vaultAddress} as unconfirmed in database`);
+       logger.info(`Marked vault ${vaultAddress} as unconfirmed in database`);
      }
      
      return null; // Return null instead of throwing
@@ -67,7 +77,7 @@ export async function syncVaultFromChain(vaultAddress: string) {
      },
      create: {
        vaultAddress,
-       customName: `Vault ${vaultAddress.slice(0, 4)}...${vaultAddress.slice(-4)}`,
+       customName: customName || `Vault ${vaultAddress.slice(0, 4)}...${vaultAddress.slice(-4)}`,
        copierId: copierUser.id,
        masterId: masterUser.id,
        balance: balanceLamports,
@@ -98,11 +108,11 @@ export async function syncVaultFromChain(vaultAddress: string) {
      },
    });
    
-   console.log(`✅ Vault ${vaultAddress} synced successfully`);
+   log.info('✅ Vault sync successful', { vaultAddress });
    return vault;
    
  } catch (error) {
-   console.error(`❌ Error syncing vault ${vaultAddress}:`, error);
+   log.error('❌ Vault sync failed', { vaultAddress, error });
    // Return null instead of throwing - allows bulk sync to continue
    return null;
  }
