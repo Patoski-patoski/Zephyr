@@ -19,7 +19,10 @@ export async function syncVaultFromChain(
  try {
    // fetch vault account data from on-chain
    log.info('Starting vault sync', { vaultAddress });
-   const vaultData = await getVaultAccount(vaultAddress);
+   const vaultData = await logPerformance(
+    `getVaultAccount:${vaultAddress}`,
+    () => getVaultAccount(vaultAddress)
+  );
    
    if (!vaultData) {
      logger.warn(`⚠️ Vault ${vaultAddress} not found on-chain`);
@@ -43,7 +46,10 @@ export async function syncVaultFromChain(
    }
 
    // Get balance from on-chain (now returns bigint)
-   const balanceLamports = await getBalance(vaultAddress);
+   const balanceLamports = await logPerformance(
+    `getBalance:${vaultAddress}`,
+    () => getBalance(vaultAddress)
+  );
 
    // find copier and master users in database
    let copierUser = await prisma.user.upsert({
@@ -64,49 +70,52 @@ export async function syncVaultFromChain(
      },
    });
 
-   const vault = await prisma.vault.upsert({
-     where: { vaultAddress },
-     update: {
-       balance: balanceLamports,
-       totalDeposited: BigInt(vaultData.totalDeposited.toString()),
-       maxLossPct: vaultData.riskParams.maxLossPct,
-       maxTradeSizePct: vaultData.riskParams.maxTradeSizePct,
-       maxDrawdownPct: vaultData.riskParams.maxDrawdownPct,
-       isPaused: vaultData.isPaused,
-       status: 'confirmed',
-     },
-     create: {
-       vaultAddress,
-       customName: customName || `Vault ${vaultAddress.slice(0, 4)}...${vaultAddress.slice(-4)}`,
-       copierId: copierUser.id,
-       masterId: masterUser.id,
-       balance: balanceLamports,
-       totalDeposited: BigInt(vaultData.totalDeposited.toString()),
-       maxLossPct: vaultData.riskParams.maxLossPct,
-       maxTradeSizePct: vaultData.riskParams.maxTradeSizePct,
-       maxDrawdownPct: vaultData.riskParams.maxDrawdownPct,
-       isPaused: vaultData.isPaused,
-       status: 'confirmed',
-     },
-     include: {
-       copier: {
-         select: {
-           id: true,
-           walletAddress: true,
-           displayName: true,
-           avatar: true,
-         },
-       },
-       master: {
-         select: {
-           id: true,
-           walletAddress: true,
-           displayName: true,
-           avatar: true,
-         },
-       },
-     },
-   });
+   const vault = await logPerformance(
+    `prisma.vault.upsert:${vaultAddress}`,
+    () => prisma.vault.upsert({
+      where: { vaultAddress },
+      update: {
+        balance: balanceLamports,
+        totalDeposited: BigInt(vaultData.totalDeposited.toString()),
+        maxLossPct: vaultData.riskParams.maxLossPct,
+        maxTradeSizePct: vaultData.riskParams.maxTradeSizePct,
+        maxDrawdownPct: vaultData.riskParams.maxDrawdownPct,
+        isPaused: vaultData.isPaused,
+        status: 'confirmed',
+      },
+      create: {
+        vaultAddress,
+        customName: customName || `Vault ${vaultAddress.slice(0, 4)}...${vaultAddress.slice(-4)}`,
+        copierId: copierUser.id,
+        masterId: masterUser.id,
+        balance: balanceLamports,
+        totalDeposited: BigInt(vaultData.totalDeposited.toString()),
+        maxLossPct: vaultData.riskParams.maxLossPct,
+        maxTradeSizePct: vaultData.riskParams.maxTradeSizePct,
+        maxDrawdownPct: vaultData.riskParams.maxDrawdownPct,
+        isPaused: vaultData.isPaused,
+        status: 'confirmed',
+      },
+      include: {
+        copier: {
+          select: {
+            id: true,
+            walletAddress: true,
+            displayName: true,
+            avatar: true,
+          },
+        },
+        master: {
+          select: {
+            id: true,
+            walletAddress: true,
+            displayName: true,
+            avatar: true,
+          },
+        },
+      },
+    })
+  );
    
    log.info('✅ Vault sync successful', { vaultAddress });
    return vault;
