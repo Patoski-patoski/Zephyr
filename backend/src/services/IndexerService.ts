@@ -3,7 +3,7 @@ import {
   PublicKey,
   ParsedTransactionWithMeta,
 } from "@solana/web3.js";
-import { getConnection, getProgramId, getVaultAccount } from "./solana";
+import solanaService from "./solana";
 import { syncVaultFromChain } from "./vault";
 import { prisma } from "../database/client";
 
@@ -17,8 +17,8 @@ class SolanaIndexer {
   private lastProcessedSlot: number = 0;
 
   constructor() {
-    this.connection = getConnection();
-    this.programId = getProgramId();
+    this.connection = solanaService.getConnection();
+    this.programId = solanaService.getProgramId();
   }
 
   /**
@@ -70,14 +70,14 @@ class SolanaIndexer {
       });
 
       if (!tx) {
-        console.warn(`⚠️ Transaction not found`);
+        log.warn(`⚠️ Transaction not found`);
         return;
       }
 
       // Process transaction
       await this.processTransaction(tx, signature);
     } catch (error) {
-      console.error(
+      log.error(
         `❌ Error processing transaction: ${(error as Error).message}`,
       );
     }
@@ -103,7 +103,7 @@ class SolanaIndexer {
         const accountInfo = await this.connection.getAccountInfo(pubkey);
         if (accountInfo && accountInfo.owner.equals(this.programId)) {
           // check if it's a vault account
-          const vaultAccount = await getVaultAccount(pubkey.toString());
+          const vaultAccount = await solanaService.getVaultAccount(pubkey.toString());
           if (vaultAccount) {
             vaultaccounts.push(pubkey);
           }
@@ -114,7 +114,7 @@ class SolanaIndexer {
         }
       }
     } catch (error) {
-      console.error(
+      log.error(
         "❌ Error processing transaction:",
         (error as Error).message,
       );
@@ -152,7 +152,7 @@ class SolanaIndexer {
         vault,
       });
     } catch (error) {
-      console.error(
+      log.error(
         `❌ Error handling vault update for ${vaultAddress}:`,
         (error as Error).message,
       );
@@ -201,7 +201,7 @@ class SolanaIndexer {
       console.log("Vault synced successfully");
       return vault;
     } catch (error) {
-      console.error(`Error syncing vault:`, error);
+      log.error(`Error syncing vault:`, error);
       throw error;
     }
   }
@@ -223,12 +223,12 @@ class SolanaIndexer {
         try {
           await this.syncVault(vault.vaultAddress);
         } catch (error) {
-          console.error(`Failed to sync vault ${vault.vaultAddress}:`, error);
+          log.error(`Failed to sync vault ${vault.vaultAddress}:`, error);
         }
       }
       console.log("✅ All vaults synced");
     } catch (error) {
-      console.error("❌ Error syncing all vaults:", error);
+      log.error("❌ Error syncing all vaults:", error);
     }
   }
 }

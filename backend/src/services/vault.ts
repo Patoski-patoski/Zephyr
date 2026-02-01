@@ -1,6 +1,6 @@
 import { prisma } from "../database/client";
 import logger from "../config/logger";
-import { getVaultAccount, getBalance } from "./solana";
+import solanaService from "./solana";
 import { logPerformance } from "../utils/performanceLogger";
 import { createChildLogger } from '../config/logger';
 
@@ -21,7 +21,7 @@ export async function syncVaultFromChain(
    log.info('Starting vault sync', { vaultAddress });
    const vaultData = await logPerformance(
     `getVaultAccount:${vaultAddress}`,
-    () => getVaultAccount(vaultAddress)
+    () => solanaService.getVaultAccount(vaultAddress)
   );
    
    if (!vaultData) {
@@ -48,7 +48,7 @@ export async function syncVaultFromChain(
    // Get balance from on-chain (now returns bigint)
    const balanceLamports = await logPerformance(
     `getBalance:${vaultAddress}`,
-    () => getBalance(vaultAddress)
+    () => solanaService.getBalance(vaultAddress)
   );
 
    // find copier and master users in database
