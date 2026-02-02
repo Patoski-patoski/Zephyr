@@ -61,7 +61,8 @@
     <div id="result"></div>
     
     <script>
-        const API_URL = 'https://da0f423465dd.ngrok-free.app/api/auth';
+        const API_URL = 'https://0e14cca7cfb4.ngrok-free.app/api/auth';
+        // const API_URL = 'http://localhost:3000/api/auth';
         let walletAddress = null;
         
         async function connect() {
@@ -70,6 +71,8 @@
             
             try {
                 // Check if Phantom is installed
+                console.log("hereeeeeee");
+                
                 if (!window.solana || !window.solana.isPhantom) {
                     alert('Please install Phantom wallet: https://phantom.app/');
                     return;

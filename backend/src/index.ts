@@ -119,6 +119,7 @@ class Server {
       });
     });
 
+
     // API routes
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
