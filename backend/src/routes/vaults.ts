@@ -5,8 +5,9 @@ import { prisma } from "../database/client";
 
 import { authenticate } from "../middleware/auth";
 import { syncLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
-import { calculatePnL, syncVaultFromChain } from "../services/vault";
-import { getVaultAccount, getVaultPDA, getBalance } from "../services/solana";
+import  vaultService from "../services/Vaultservice";
+import { userService } from "../services/UserService";
+import solanaService from "../services/SolanaService";
 
 import {
   BadRequestError,
@@ -25,7 +26,6 @@ import {
 } from "./schema";
 import { serializeBigInt } from "../utils/serialization";
 import logger from "../config/logger";
-import { nullable } from "zod";
 
 
 const router = express.Router();
@@ -54,23 +54,15 @@ router.post(
       }
      
       // check of master user exists, create if not
-      let master = await prisma.user.findUnique({
-        where: { walletAddress: masterAddress },
-      });
-
-      if (!master) {
-        master = await prisma.user.create({
-          data: {
-            walletAddress: masterAddress,
-            displayName: `Trader_${masterAddress.slice(0, 5)}`,
-          },
-        });
-      }
+      let master = await userService.findOrCreateUser(
+        masterAddress,
+        `Trader_${masterAddress.slice(0, 5)}`
+      );
 
       // Derive vault PDA
       const copierPubKey = new PublicKey(req.user.walletAddress);
       const masterPubKey = new PublicKey(masterAddress);
-      const [vaultPDA, bump] = getVaultPDA(copierPubKey, masterPubKey);
+      const [vaultPDA, bump] = solanaService.getVaultPDA(copierPubKey, masterPubKey);
 
       // check if vault already exists on-chain
       const existingVault = await prisma.vault.findUnique({
@@ -116,7 +108,7 @@ router.post("/confirm", authenticate, async (req, res, next) => {
     const { vaultAddress, signature, customName } = vaultConfirmSchema.parse(req.body);
 
     // sync vault from on-chain to database
-    const vault = await syncVaultFromChain(vaultAddress, customName);
+    const vault = await vaultService.syncVaultFromChain(vaultAddress, customName);
 
     return res.json({
       success: true,
@@ -147,39 +139,12 @@ router.get("/", async (req, res, next) => {
     if (copier) where.copier = { walletAddress: copier };
     if (master) where.master = { walletAddress: master };
 
-    const vaults = await prisma.vault.findMany({
-      where,
-      take: limit + 1,
-
-      ...(cursor && {
-        cursor: {
-          createdAt_id: {
-            createdAt: cursor.createdAt,
-            id: cursor.id,
-          },
-        },
-        skip: 1,
-      }),
-
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-
-      include: {
-        copier: {
-          select: {
-            walletAddress: true,
-            displayName: true,
-            avatar: true,
-          },
-        },
-        master: {
-          select: {
-            walletAddress: true,
-            displayName: true,
-            avatar: true,
-          },
-        },
-      },
-    });
+    const vaults = await vaultService.getVaults(
+      copier,
+      master,
+      limit,
+      cursor,
+    );
 
     logger.debug("Vaults retrieved from DB:", vaults);
 
@@ -197,7 +162,7 @@ router.get("/", async (req, res, next) => {
     // Add PnL calculations
     const vaultsWithPnL = items.map((vault) => ({
       ...vault,
-      pnl: calculatePnL(vault),
+      pnl: vaultService.calculatePnL(vault),
     }));
 
     res.json({
@@ -225,14 +190,16 @@ router.get("/:address", async (req, res, next) => {
   try {
     const { address } = vaultAddressSchema.parse(req.params);
 
-    const vault = await syncVaultFromChain(address);
+const vault = await vaultService.getVaultByAddress(address);
 
     if (!vault) {
-      throw new NotFoundError("Vault not found or failed to sync");
+      throw new NotFoundError("Vault not found");
     }
 
-    // calculate PnL
-    const pnl = calculatePnL(vault);
+    const pnl = vaultService.calculatePnL({ 
+      balance: vault.balance, 
+      totalDeposited: vault.totalDeposited 
+    });
 
     res.json({
       success: true,
@@ -257,8 +224,8 @@ router.get("/:address/balance", async (req, res, next) => {
   try {
     const { address } = vaultAddressSchema.parse(req.params);
 
-    const balance = await getBalance(address);
-    const vaultData = await getVaultAccount(address);
+    const balance = await solanaService.getBalance(address);
+    const vaultData = await solanaService.getVaultAccount(address);
 
     if (!vaultData) {
       throw new NotFoundError("Vault not found");
@@ -287,13 +254,13 @@ router.post("/:address/sync", syncLimiter, async (req, res, next) => {
   try {
     const { address } = vaultAddressSchema.parse(req.params);
 
-    const vault = await syncVaultFromChain(address);
+    const vault = await vaultService.syncVaultFromChain(address);
 
     if (!vault) {
       throw new NotFoundError("Vault not found or failed to sync");
     }
     
-    const pnl = calculatePnL(vault);
+    const pnl = vaultService.calculatePnL({ balance: vault.balance, totalDeposited: vault.totalDeposited });
 
     res.json({
       success: true,

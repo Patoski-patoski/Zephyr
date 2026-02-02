@@ -1,10 +1,7 @@
-import { rateLimit } from "express-rate-limit";
 
 import { 
     UnauthorizedError,
     ForbiddenError,
-    InternalServerError,
-    ApiError 
 } from "../utils/errors/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
