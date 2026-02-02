@@ -126,12 +126,10 @@ router.post("/verify", authLimiter, async (req, res, next) => {
  */
 router.get("/me", authenticate, authLimiter, async (req, res) => {
   // this route should be protected by auth middleware
-  res
-    .json({
+  res.json({
       success: true,
       user: req.user,
-    })
-    .status(200);
+    });
 });
 
 /**

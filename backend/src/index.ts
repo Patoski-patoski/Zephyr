@@ -167,8 +167,13 @@ class Server {
       // Start blockchain indexer
       logger.info("\n Starting blockchain indexer...");
       await indexer.start();
-      logger.info("\n🔄 Syncing existing vaults...");
-      await indexer.syncAllVaults();
+      logger.info("\n🔄 Syncing existing vaults...");try {
+        await indexer.syncAllVaults();
+      } catch (err) {
+        logger.error('Indexer failed, continuing startup', err);
+      }
+      
+      // await indexer.syncAllVaults();
       logger.info("\n✅ Server fully initialized\n");
     });
 
