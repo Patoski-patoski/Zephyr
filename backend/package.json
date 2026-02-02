@@ -27,11 +27,8 @@
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/ws": "^8.18.1",
-    "js-yaml": "^4.1.1",
-    "morgan": "^1.10.1",
     "nodemon": "^3.1.11",
     "prisma": "^7.3.0",
-    "swagger-ui-express": "^5.0.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.9.3"
   },
@@ -56,6 +53,9 @@
     "tweetnacl": "^1.0.3",
     "winston": "^3.19.0",
     "ws": "^8.19.0",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "morgan": "^1.10.1",
+    "swagger-ui-express": "^5.0.1",
+    "js-yaml": "^4.1.1"
   }
 }
