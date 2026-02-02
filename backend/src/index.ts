@@ -107,6 +107,15 @@ class Server {
         },
       });
     });
+    
+    this.app.get("/", (_req, res) => {
+      res.status(200).json({
+        service: "Zephyr Backend",
+        status: "ok",
+        uptime: process.uptime(),
+      });
+    });
+    
 
     // Serve Solana IDL
     this.app.get("/idl/zephyr.json", (req, res) => {
