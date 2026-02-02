@@ -53,7 +53,7 @@ class Server {
         "http://127.0.0.1:5500"
       ],
       methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Content-Type", "Authorization"],
+      allowedHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning'],
       credentials: true
     }));
     this.app.use(express.json());
@@ -167,7 +167,8 @@ class Server {
       // Start blockchain indexer
       logger.info("\n Starting blockchain indexer...");
       await indexer.start();
-      logger.info("\n🔄 Syncing existing vaults...");try {
+      logger.info("\n🔄 Syncing existing vaults...");
+      try {
         await indexer.syncAllVaults();
       } catch (err) {
         logger.error('Indexer failed, continuing startup', err);
