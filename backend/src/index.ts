@@ -33,13 +33,14 @@ class Server {
   constructor() {
     this.app = express();
     this.port = Number(process.env.PORT) || 3000;
+  
     this.initializeMiddleware();
+    this.initializeHealthCheck();
     this.initializeRoutes();
     this.initializeSwagger();
     this.initializeErrorHandling();
-    this.initializeHealthCheck();
   }
-
+  
   private initializeMiddleware() {
     this.app.set("trust proxy", 1);
     this.app.disable("x-powered-by");
@@ -146,6 +147,15 @@ class Server {
   }
 
   private initializeErrorHandling() {
+    const IGNORED_PATHS = ["/favicon.ico", "/robots.txt"];
+
+    this.app.use((req, res, next) => {
+      if (IGNORED_PATHS.includes(req.path)) {
+        return res.sendStatus(204);
+      }
+      next();
+    });
+
     // 404 handler
     this.app.use((req, res, next) => {
       next(
@@ -156,51 +166,51 @@ class Server {
     });
 
     // Error handling middleware
-    this.app.use((
-      err: Error,
-      req: express.Request,
-      res: express.Response,
-      _next: express.NextFunction
-    ) => {
-    
-      if (err instanceof NotFoundError) {
-        logger.warn({
-          message: err.message,
-          method: req.method,
-          path: req.originalUrl,
-          statusCode: 404,
-        });
-    
-        return res.status(404).json({
-          status: "fail",
-          message: err.message,
-        });
-      }
-    
-      if (err instanceof ApiError) {
-        if (err.statusCode < 500) {
+    this.app.use(
+      (
+        err: Error,
+        req: express.Request,
+        res: express.Response,
+        _next: express.NextFunction,
+      ) => {
+        if (err instanceof NotFoundError) {
           logger.warn({
             message: err.message,
-            statusCode: err.statusCode,
+            method: req.method,
+            path: req.originalUrl,
+            statusCode: 404,
           });
-        } else {
-          logger.error(err);
+
+          return res.status(404).json({
+            status: "fail",
+            message: err.message,
+          });
         }
-    
-        return res.status(err.statusCode).json({
-          status: err.status,
-          message: err.message,
+
+        if (err instanceof ApiError) {
+          if (err.statusCode < 500) {
+            logger.warn({
+              message: err.message,
+              statusCode: err.statusCode,
+            });
+          } else {
+            logger.error(err);
+          }
+
+          return res.status(err.statusCode).json({
+            status: err.status,
+            message: err.message,
+          });
+        }
+
+        logger.error(err);
+
+        return res.status(500).json({
+          status: "error",
+          message: "Something went wrong",
         });
-      }
-    
-      logger.error(err);
-    
-      return res.status(500).json({
-        status: "error",
-        message: "Something went wrong",
-      });
-    });
-    
+      },
+    );
   }
 
   public async start() {
