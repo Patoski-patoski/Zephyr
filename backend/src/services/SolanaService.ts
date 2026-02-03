@@ -16,7 +16,7 @@ class SolanaService {
   private program: Program<Zephyr>;
 
   constructor() {
-    logger.info(`Using Solana RPC URL: ${SOLANA_RPC_URL}`);
+    logger.info(`Program ID: ${PROGRAM_ID}`);
     this.connection = new Connection(SOLANA_RPC_URL, "confirmed");
     this.program = this.initializeProgram();
   }
