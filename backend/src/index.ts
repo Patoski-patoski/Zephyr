@@ -1,3 +1,5 @@
+//backend/src/index.ts
+
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -45,17 +47,23 @@ class Server {
     // Middleware
     this.app.use(globalLimiter);
     this.app.use(requestLogger);
-    this.app.use(cors({
-      origin: [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5500",
-        "http://127.0.0.1:5500"
-      ],
-      methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-      allowedHeaders: ['Content-Type', 'Authorization', 'ngrok-skip-browser-warning'],
-      credentials: true
-    }));
+    this.app.use(
+      cors({
+        origin: [
+          "http://localhost:5173",
+          "http://127.0.0.1:5173",
+          "http://localhost:5500",
+          "http://127.0.0.1:5500",
+        ],
+        methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "ngrok-skip-browser-warning",
+        ],
+        credentials: true,
+      }),
+    );
     this.app.use(express.json());
     this.app.use(cookieParser());
 
@@ -87,7 +95,11 @@ class Server {
     try {
       const openApiPath = path.resolve(process.cwd(), "openapi.yaml");
       const openApiSpec = yaml.load(fs.readFileSync(openApiPath, "utf8"));
-      this.app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
+      this.app.use(
+        "/api-docs",
+        swaggerUi.serve,
+        swaggerUi.setup(openApiSpec as any),
+      );
     } catch (e) {
       logger.error("Failed to load or parse openapi.yaml for API docs:", e);
     }
@@ -107,7 +119,7 @@ class Server {
         },
       });
     });
-    
+
     this.app.get("/", (_req, res) => {
       res.status(200).json({
         service: "Zephyr Backend",
@@ -115,7 +127,6 @@ class Server {
         uptime: process.uptime(),
       });
     });
-    
 
     // Serve Solana IDL
     this.app.get("/idl/zephyr.json", (req, res) => {
@@ -128,7 +139,6 @@ class Server {
       });
     });
 
-
     // API routes
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
@@ -138,30 +148,59 @@ class Server {
   private initializeErrorHandling() {
     // 404 handler
     this.app.use((req, res, next) => {
-      next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
+      next(
+        new NotFoundError(
+          `Route ${req.method} ${req.originalUrl} does not exist`,
+        ),
+      );
     });
 
     // Error handling middleware
     this.app.use((
-      err: Error, 
-      req: express.Request, 
-      res: express.Response, 
-      next: express.NextFunction) => {
-        
-      logger.error(err);
-
+      err: Error,
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction
+    ) => {
+    
+      if (err instanceof NotFoundError) {
+        logger.warn({
+          message: err.message,
+          method: req.method,
+          path: req.originalUrl,
+          statusCode: 404,
+        });
+    
+        return res.status(404).json({
+          status: "fail",
+          message: err.message,
+        });
+      }
+    
       if (err instanceof ApiError) {
+        if (err.statusCode < 500) {
+          logger.warn({
+            message: err.message,
+            statusCode: err.statusCode,
+          });
+        } else {
+          logger.error(err);
+        }
+    
         return res.status(err.statusCode).json({
           status: err.status,
           message: err.message,
         });
       }
-
+    
+      logger.error(err);
+    
       return res.status(500).json({
         status: "error",
-        message: "Something went wrong!", // Generic message for unhandled errors
+        message: "Something went wrong",
       });
     });
+    
   }
 
   public async start() {
@@ -180,9 +219,9 @@ class Server {
       try {
         await indexer.syncAllVaults();
       } catch (err) {
-        logger.error('Indexer failed, continuing startup', err);
+        logger.error("Indexer failed, continuing startup", err);
       }
-      
+
       // await indexer.syncAllVaults();
       logger.info("\n✅ Server fully initialized\n");
     });
