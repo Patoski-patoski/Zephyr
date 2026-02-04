@@ -385,7 +385,8 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   User: 'User',
-  Vault: 'Vault',
+  MasterExecutionVault: 'MasterExecutionVault',
+  CopierVault: 'CopierVault',
   Trade: 'Trade'
 } as const
 
@@ -402,7 +403,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "vault" | "trade"
+    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -480,77 +481,151 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
-    Vault: {
-      payload: Prisma.$VaultPayload<ExtArgs>
-      fields: Prisma.VaultFieldRefs
+    MasterExecutionVault: {
+      payload: Prisma.$MasterExecutionVaultPayload<ExtArgs>
+      fields: Prisma.MasterExecutionVaultFieldRefs
       operations: {
         findUnique: {
-          args: Prisma.VaultFindUniqueArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload> | null
+          args: Prisma.MasterExecutionVaultFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload> | null
         }
         findUniqueOrThrow: {
-          args: Prisma.VaultFindUniqueOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         findFirst: {
-          args: Prisma.VaultFindFirstArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload> | null
+          args: Prisma.MasterExecutionVaultFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload> | null
         }
         findFirstOrThrow: {
-          args: Prisma.VaultFindFirstOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         findMany: {
-          args: Prisma.VaultFindManyArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>[]
+          args: Prisma.MasterExecutionVaultFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>[]
         }
         create: {
-          args: Prisma.VaultCreateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         createMany: {
-          args: Prisma.VaultCreateManyArgs<ExtArgs>
+          args: Prisma.MasterExecutionVaultCreateManyArgs<ExtArgs>
           result: BatchPayload
         }
         createManyAndReturn: {
-          args: Prisma.VaultCreateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>[]
+          args: Prisma.MasterExecutionVaultCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>[]
         }
         delete: {
-          args: Prisma.VaultDeleteArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         update: {
-          args: Prisma.VaultUpdateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         deleteMany: {
-          args: Prisma.VaultDeleteManyArgs<ExtArgs>
+          args: Prisma.MasterExecutionVaultDeleteManyArgs<ExtArgs>
           result: BatchPayload
         }
         updateMany: {
-          args: Prisma.VaultUpdateManyArgs<ExtArgs>
+          args: Prisma.MasterExecutionVaultUpdateManyArgs<ExtArgs>
           result: BatchPayload
         }
         updateManyAndReturn: {
-          args: Prisma.VaultUpdateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>[]
+          args: Prisma.MasterExecutionVaultUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>[]
         }
         upsert: {
-          args: Prisma.VaultUpsertArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultPayload>
+          args: Prisma.MasterExecutionVaultUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterExecutionVaultPayload>
         }
         aggregate: {
-          args: Prisma.VaultAggregateArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AggregateVault>
+          args: Prisma.MasterExecutionVaultAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMasterExecutionVault>
         }
         groupBy: {
-          args: Prisma.VaultGroupByArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.VaultGroupByOutputType>[]
+          args: Prisma.MasterExecutionVaultGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterExecutionVaultGroupByOutputType>[]
         }
         count: {
-          args: Prisma.VaultCountArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.VaultCountAggregateOutputType> | number
+          args: Prisma.MasterExecutionVaultCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterExecutionVaultCountAggregateOutputType> | number
+        }
+      }
+    }
+    CopierVault: {
+      payload: Prisma.$CopierVaultPayload<ExtArgs>
+      fields: Prisma.CopierVaultFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.CopierVaultFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.CopierVaultFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        findFirst: {
+          args: Prisma.CopierVaultFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.CopierVaultFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        findMany: {
+          args: Prisma.CopierVaultFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>[]
+        }
+        create: {
+          args: Prisma.CopierVaultCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        createMany: {
+          args: Prisma.CopierVaultCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.CopierVaultCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>[]
+        }
+        delete: {
+          args: Prisma.CopierVaultDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        update: {
+          args: Prisma.CopierVaultUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        deleteMany: {
+          args: Prisma.CopierVaultDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.CopierVaultUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.CopierVaultUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>[]
+        }
+        upsert: {
+          args: Prisma.CopierVaultUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$CopierVaultPayload>
+        }
+        aggregate: {
+          args: Prisma.CopierVaultAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateCopierVault>
+        }
+        groupBy: {
+          args: Prisma.CopierVaultGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CopierVaultGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.CopierVaultCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.CopierVaultCountAggregateOutputType> | number
         }
       }
     }
@@ -674,6 +749,8 @@ export const UserScalarFieldEnum = {
   bio: 'bio',
   avatar: 'avatar',
   refreshToken: 'refreshToken',
+  isMaster: 'isMaster',
+  isVerified: 'isVerified',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -681,36 +758,76 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
-export const VaultScalarFieldEnum = {
+export const MasterExecutionVaultScalarFieldEnum = {
   id: 'id',
-  vaultAddress: 'vaultAddress',
+  vaultPda: 'vaultPda',
+  masterWallet: 'masterWallet',
+  programId: 'programId',
+  bump: 'bump',
+  successFeePercent: 'successFeePercent',
+  volumeFeePercent: 'volumeFeePercent',
+  totalVolume: 'totalVolume',
+  totalFeesEarned: 'totalFeesEarned',
+  totalTrades: 'totalTrades',
+  isActive: 'isActive',
+  isPaused: 'isPaused',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  lastTradeAt: 'lastTradeAt'
+} as const
+
+export type MasterExecutionVaultScalarFieldEnum = (typeof MasterExecutionVaultScalarFieldEnum)[keyof typeof MasterExecutionVaultScalarFieldEnum]
+
+
+export const CopierVaultScalarFieldEnum = {
+  id: 'id',
+  vaultPda: 'vaultPda',
+  copierWallet: 'copierWallet',
   customName: 'customName',
-  copierId: 'copierId',
-  masterId: 'masterId',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  masterExecutionVaultPda: 'masterExecutionVaultPda',
+  programId: 'programId',
+  bump: 'bump',
   balance: 'balance',
   totalDeposited: 'totalDeposited',
   maxLossPct: 'maxLossPct',
   maxTradeSizePct: 'maxTradeSizePct',
   maxDrawdownPct: 'maxDrawdownPct',
+  copyRatio: 'copyRatio',
+  autoCopy: 'autoCopy',
+  status: 'status',
+  isActive: 'isActive',
   isPaused: 'isPaused',
+  totalPnL: 'totalPnL',
+  totalTrades: 'totalTrades',
+  winRate: 'winRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
-  status: 'status'
+  lastTradeAt: 'lastTradeAt'
 } as const
 
-export type VaultScalarFieldEnum = (typeof VaultScalarFieldEnum)[keyof typeof VaultScalarFieldEnum]
+export type CopierVaultScalarFieldEnum = (typeof CopierVaultScalarFieldEnum)[keyof typeof CopierVaultScalarFieldEnum]
 
 
 export const TradeScalarFieldEnum = {
   id: 'id',
-  vaultId: 'vaultId',
+  vaultPda: 'vaultPda',
+  vaultType: 'vaultType',
+  masterTradeId: 'masterTradeId',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  copierVaultId: 'copierVaultId',
   signature: 'signature',
-  tokenMint: 'tokenMint',
-  amount: 'amount',
-  type: 'type',
-  price: 'price',
-  successful: 'successful',
-  timestamp: 'timestamp'
+  tokenIn: 'tokenIn',
+  tokenOut: 'tokenOut',
+  amountIn: 'amountIn',
+  amountOut: 'amountOut',
+  slippage: 'slippage',
+  priceImpact: 'priceImpact',
+  route: 'route',
+  status: 'status',
+  errorMessage: 'errorMessage',
+  executedAt: 'executedAt',
+  confirmedAt: 'confirmedAt'
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]
@@ -722,6 +839,14 @@ export const SortOrder = {
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
 export const QueryMode = {
@@ -738,6 +863,15 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
 
 
@@ -761,6 +895,13 @@ export type ListStringFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaMod
 
 
 /**
+ * Reference to a field of type 'Boolean'
+ */
+export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+    
+
+
+/**
  * Reference to a field of type 'DateTime'
  */
 export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime'>
@@ -771,20 +912,6 @@ export type DateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel
  * Reference to a field of type 'DateTime[]'
  */
 export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DateTime[]'>
-    
-
-
-/**
- * Reference to a field of type 'BigInt'
- */
-export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
-    
-
-
-/**
- * Reference to a field of type 'BigInt[]'
- */
-export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
     
 
 
@@ -803,9 +930,30 @@ export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
- * Reference to a field of type 'Boolean'
+ * Reference to a field of type 'Decimal'
  */
-export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
+export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
+    
+
+
+/**
+ * Reference to a field of type 'Decimal[]'
+ */
+export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BigInt'
+ */
+export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
+    
+
+
+/**
+ * Reference to a field of type 'BigInt[]'
+ */
+export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
     
 
 
@@ -820,6 +968,48 @@ export type EnumVaultStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'VaultStatus[]'
  */
 export type ListEnumVaultStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'VaultType'
+ */
+export type EnumVaultTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultType'>
+    
+
+
+/**
+ * Reference to a field of type 'VaultType[]'
+ */
+export type ListEnumVaultTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultType[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
+ * Reference to a field of type 'TradeStatus'
+ */
+export type EnumTradeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TradeStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'TradeStatus[]'
+ */
+export type ListEnumTradeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TradeStatus[]'>
     
 
 
@@ -932,7 +1122,8 @@ export type PrismaClientOptions = ({
 }
 export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
-  vault?: Prisma.VaultOmit
+  masterExecutionVault?: Prisma.MasterExecutionVaultOmit
+  copierVault?: Prisma.CopierVaultOmit
   trade?: Prisma.TradeOmit
 }
 

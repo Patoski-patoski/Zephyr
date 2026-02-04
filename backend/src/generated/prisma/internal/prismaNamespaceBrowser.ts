@@ -52,7 +52,8 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   User: 'User',
-  Vault: 'Vault',
+  MasterExecutionVault: 'MasterExecutionVault',
+  CopierVault: 'CopierVault',
   Trade: 'Trade'
 } as const
 
@@ -79,6 +80,8 @@ export const UserScalarFieldEnum = {
   bio: 'bio',
   avatar: 'avatar',
   refreshToken: 'refreshToken',
+  isMaster: 'isMaster',
+  isVerified: 'isVerified',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -86,36 +89,76 @@ export const UserScalarFieldEnum = {
 export type UserScalarFieldEnum = (typeof UserScalarFieldEnum)[keyof typeof UserScalarFieldEnum]
 
 
-export const VaultScalarFieldEnum = {
+export const MasterExecutionVaultScalarFieldEnum = {
   id: 'id',
-  vaultAddress: 'vaultAddress',
+  vaultPda: 'vaultPda',
+  masterWallet: 'masterWallet',
+  programId: 'programId',
+  bump: 'bump',
+  successFeePercent: 'successFeePercent',
+  volumeFeePercent: 'volumeFeePercent',
+  totalVolume: 'totalVolume',
+  totalFeesEarned: 'totalFeesEarned',
+  totalTrades: 'totalTrades',
+  isActive: 'isActive',
+  isPaused: 'isPaused',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  lastTradeAt: 'lastTradeAt'
+} as const
+
+export type MasterExecutionVaultScalarFieldEnum = (typeof MasterExecutionVaultScalarFieldEnum)[keyof typeof MasterExecutionVaultScalarFieldEnum]
+
+
+export const CopierVaultScalarFieldEnum = {
+  id: 'id',
+  vaultPda: 'vaultPda',
+  copierWallet: 'copierWallet',
   customName: 'customName',
-  copierId: 'copierId',
-  masterId: 'masterId',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  masterExecutionVaultPda: 'masterExecutionVaultPda',
+  programId: 'programId',
+  bump: 'bump',
   balance: 'balance',
   totalDeposited: 'totalDeposited',
   maxLossPct: 'maxLossPct',
   maxTradeSizePct: 'maxTradeSizePct',
   maxDrawdownPct: 'maxDrawdownPct',
+  copyRatio: 'copyRatio',
+  autoCopy: 'autoCopy',
+  status: 'status',
+  isActive: 'isActive',
   isPaused: 'isPaused',
+  totalPnL: 'totalPnL',
+  totalTrades: 'totalTrades',
+  winRate: 'winRate',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
-  status: 'status'
+  lastTradeAt: 'lastTradeAt'
 } as const
 
-export type VaultScalarFieldEnum = (typeof VaultScalarFieldEnum)[keyof typeof VaultScalarFieldEnum]
+export type CopierVaultScalarFieldEnum = (typeof CopierVaultScalarFieldEnum)[keyof typeof CopierVaultScalarFieldEnum]
 
 
 export const TradeScalarFieldEnum = {
   id: 'id',
-  vaultId: 'vaultId',
+  vaultPda: 'vaultPda',
+  vaultType: 'vaultType',
+  masterTradeId: 'masterTradeId',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  copierVaultId: 'copierVaultId',
   signature: 'signature',
-  tokenMint: 'tokenMint',
-  amount: 'amount',
-  type: 'type',
-  price: 'price',
-  successful: 'successful',
-  timestamp: 'timestamp'
+  tokenIn: 'tokenIn',
+  tokenOut: 'tokenOut',
+  amountIn: 'amountIn',
+  amountOut: 'amountOut',
+  slippage: 'slippage',
+  priceImpact: 'priceImpact',
+  route: 'route',
+  status: 'status',
+  errorMessage: 'errorMessage',
+  executedAt: 'executedAt',
+  confirmedAt: 'confirmedAt'
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]
@@ -127,6 +170,14 @@ export const SortOrder = {
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
 
 
 export const QueryMode = {
@@ -143,4 +194,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 

@@ -3,9 +3,10 @@ node_modules
 .env
 
 # Prisma migration files
-# prisma/migrations/
+prisma/migrations/
 
+dist
 architecture.md
-#generated
+generated
 logs
 GEMINI.md

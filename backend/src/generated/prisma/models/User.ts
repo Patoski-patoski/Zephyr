@@ -31,6 +31,8 @@ export type UserMinAggregateOutputType = {
   bio: string | null
   avatar: string | null
   refreshToken: string | null
+  isMaster: boolean | null
+  isVerified: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -42,6 +44,8 @@ export type UserMaxAggregateOutputType = {
   bio: string | null
   avatar: string | null
   refreshToken: string | null
+  isMaster: boolean | null
+  isVerified: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -53,6 +57,8 @@ export type UserCountAggregateOutputType = {
   bio: number
   avatar: number
   refreshToken: number
+  isMaster: number
+  isVerified: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -66,6 +72,8 @@ export type UserMinAggregateInputType = {
   bio?: true
   avatar?: true
   refreshToken?: true
+  isMaster?: true
+  isVerified?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -77,6 +85,8 @@ export type UserMaxAggregateInputType = {
   bio?: true
   avatar?: true
   refreshToken?: true
+  isMaster?: true
+  isVerified?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -88,6 +98,8 @@ export type UserCountAggregateInputType = {
   bio?: true
   avatar?: true
   refreshToken?: true
+  isMaster?: true
+  isVerified?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -172,6 +184,8 @@ export type UserGroupByOutputType = {
   bio: string | null
   avatar: string | null
   refreshToken: string | null
+  isMaster: boolean
+  isVerified: boolean
   createdAt: Date
   updatedAt: Date
   _count: UserCountAggregateOutputType | null
@@ -204,10 +218,12 @@ export type UserWhereInput = {
   bio?: Prisma.StringNullableFilter<"User"> | string | null
   avatar?: Prisma.StringNullableFilter<"User"> | string | null
   refreshToken?: Prisma.StringNullableFilter<"User"> | string | null
+  isMaster?: Prisma.BoolFilter<"User"> | boolean
+  isVerified?: Prisma.BoolFilter<"User"> | boolean
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
-  vaults?: Prisma.VaultListRelationFilter
-  masterVaults?: Prisma.VaultListRelationFilter
+  masterExecutionVault?: Prisma.XOR<Prisma.MasterExecutionVaultNullableScalarRelationFilter, Prisma.MasterExecutionVaultWhereInput> | null
+  copierVaults?: Prisma.CopierVaultListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -217,10 +233,12 @@ export type UserOrderByWithRelationInput = {
   bio?: Prisma.SortOrderInput | Prisma.SortOrder
   avatar?: Prisma.SortOrderInput | Prisma.SortOrder
   refreshToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  isMaster?: Prisma.SortOrder
+  isVerified?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
-  vaults?: Prisma.VaultOrderByRelationAggregateInput
-  masterVaults?: Prisma.VaultOrderByRelationAggregateInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultOrderByWithRelationInput
+  copierVaults?: Prisma.CopierVaultOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -233,10 +251,12 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   bio?: Prisma.StringNullableFilter<"User"> | string | null
   avatar?: Prisma.StringNullableFilter<"User"> | string | null
   refreshToken?: Prisma.StringNullableFilter<"User"> | string | null
+  isMaster?: Prisma.BoolFilter<"User"> | boolean
+  isVerified?: Prisma.BoolFilter<"User"> | boolean
   createdAt?: Prisma.DateTimeFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"User"> | Date | string
-  vaults?: Prisma.VaultListRelationFilter
-  masterVaults?: Prisma.VaultListRelationFilter
+  masterExecutionVault?: Prisma.XOR<Prisma.MasterExecutionVaultNullableScalarRelationFilter, Prisma.MasterExecutionVaultWhereInput> | null
+  copierVaults?: Prisma.CopierVaultListRelationFilter
 }, "id" | "walletAddress">
 
 export type UserOrderByWithAggregationInput = {
@@ -246,6 +266,8 @@ export type UserOrderByWithAggregationInput = {
   bio?: Prisma.SortOrderInput | Prisma.SortOrder
   avatar?: Prisma.SortOrderInput | Prisma.SortOrder
   refreshToken?: Prisma.SortOrderInput | Prisma.SortOrder
+  isMaster?: Prisma.SortOrder
+  isVerified?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.UserCountOrderByAggregateInput
@@ -263,6 +285,8 @@ export type UserScalarWhereWithAggregatesInput = {
   bio?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   avatar?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
   refreshToken?: Prisma.StringNullableWithAggregatesFilter<"User"> | string | null
+  isMaster?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
+  isVerified?: Prisma.BoolWithAggregatesFilter<"User"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"User"> | Date | string
 }
@@ -274,10 +298,12 @@ export type UserCreateInput = {
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  vaults?: Prisma.VaultCreateNestedManyWithoutCopierInput
-  masterVaults?: Prisma.VaultCreateNestedManyWithoutMasterInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutUserInput
+  copierVaults?: Prisma.CopierVaultCreateNestedManyWithoutCopierInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -287,10 +313,12 @@ export type UserUncheckedCreateInput = {
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  vaults?: Prisma.VaultUncheckedCreateNestedManyWithoutCopierInput
-  masterVaults?: Prisma.VaultUncheckedCreateNestedManyWithoutMasterInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUncheckedCreateNestedOneWithoutUserInput
+  copierVaults?: Prisma.CopierVaultUncheckedCreateNestedManyWithoutCopierInput
 }
 
 export type UserUpdateInput = {
@@ -300,10 +328,12 @@ export type UserUpdateInput = {
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vaults?: Prisma.VaultUpdateManyWithoutCopierNestedInput
-  masterVaults?: Prisma.VaultUpdateManyWithoutMasterNestedInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutUserNestedInput
+  copierVaults?: Prisma.CopierVaultUpdateManyWithoutCopierNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -313,10 +343,12 @@ export type UserUncheckedUpdateInput = {
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vaults?: Prisma.VaultUncheckedUpdateManyWithoutCopierNestedInput
-  masterVaults?: Prisma.VaultUncheckedUpdateManyWithoutMasterNestedInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUncheckedUpdateOneWithoutUserNestedInput
+  copierVaults?: Prisma.CopierVaultUncheckedUpdateManyWithoutCopierNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -326,6 +358,8 @@ export type UserCreateManyInput = {
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -337,6 +371,8 @@ export type UserUpdateManyMutationInput = {
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -348,6 +384,8 @@ export type UserUncheckedUpdateManyInput = {
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -359,6 +397,8 @@ export type UserCountOrderByAggregateInput = {
   bio?: Prisma.SortOrder
   avatar?: Prisma.SortOrder
   refreshToken?: Prisma.SortOrder
+  isMaster?: Prisma.SortOrder
+  isVerified?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -370,6 +410,8 @@ export type UserMaxOrderByAggregateInput = {
   bio?: Prisma.SortOrder
   avatar?: Prisma.SortOrder
   refreshToken?: Prisma.SortOrder
+  isMaster?: Prisma.SortOrder
+  isVerified?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -381,6 +423,8 @@ export type UserMinOrderByAggregateInput = {
   bio?: Prisma.SortOrder
   avatar?: Prisma.SortOrder
   refreshToken?: Prisma.SortOrder
+  isMaster?: Prisma.SortOrder
+  isVerified?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -398,164 +442,184 @@ export type NullableStringFieldUpdateOperationsInput = {
   set?: string | null
 }
 
+export type BoolFieldUpdateOperationsInput = {
+  set?: boolean
+}
+
 export type DateTimeFieldUpdateOperationsInput = {
   set?: Date | string
 }
 
-export type UserCreateNestedOneWithoutVaultsInput = {
-  create?: Prisma.XOR<Prisma.UserCreateWithoutVaultsInput, Prisma.UserUncheckedCreateWithoutVaultsInput>
-  connectOrCreate?: Prisma.UserCreateOrConnectWithoutVaultsInput
+export type UserCreateNestedOneWithoutMasterExecutionVaultInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedCreateWithoutMasterExecutionVaultInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMasterExecutionVaultInput
   connect?: Prisma.UserWhereUniqueInput
 }
 
-export type UserCreateNestedOneWithoutMasterVaultsInput = {
-  create?: Prisma.XOR<Prisma.UserCreateWithoutMasterVaultsInput, Prisma.UserUncheckedCreateWithoutMasterVaultsInput>
-  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMasterVaultsInput
+export type UserUpdateOneRequiredWithoutMasterExecutionVaultNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedCreateWithoutMasterExecutionVaultInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMasterExecutionVaultInput
+  upsert?: Prisma.UserUpsertWithoutMasterExecutionVaultInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutMasterExecutionVaultInput, Prisma.UserUpdateWithoutMasterExecutionVaultInput>, Prisma.UserUncheckedUpdateWithoutMasterExecutionVaultInput>
+}
+
+export type UserCreateNestedOneWithoutCopierVaultsInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCopierVaultsInput, Prisma.UserUncheckedCreateWithoutCopierVaultsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCopierVaultsInput
   connect?: Prisma.UserWhereUniqueInput
 }
 
-export type UserUpdateOneRequiredWithoutVaultsNestedInput = {
-  create?: Prisma.XOR<Prisma.UserCreateWithoutVaultsInput, Prisma.UserUncheckedCreateWithoutVaultsInput>
-  connectOrCreate?: Prisma.UserCreateOrConnectWithoutVaultsInput
-  upsert?: Prisma.UserUpsertWithoutVaultsInput
+export type UserUpdateOneRequiredWithoutCopierVaultsNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutCopierVaultsInput, Prisma.UserUncheckedCreateWithoutCopierVaultsInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutCopierVaultsInput
+  upsert?: Prisma.UserUpsertWithoutCopierVaultsInput
   connect?: Prisma.UserWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutVaultsInput, Prisma.UserUpdateWithoutVaultsInput>, Prisma.UserUncheckedUpdateWithoutVaultsInput>
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutCopierVaultsInput, Prisma.UserUpdateWithoutCopierVaultsInput>, Prisma.UserUncheckedUpdateWithoutCopierVaultsInput>
 }
 
-export type UserUpdateOneRequiredWithoutMasterVaultsNestedInput = {
-  create?: Prisma.XOR<Prisma.UserCreateWithoutMasterVaultsInput, Prisma.UserUncheckedCreateWithoutMasterVaultsInput>
-  connectOrCreate?: Prisma.UserCreateOrConnectWithoutMasterVaultsInput
-  upsert?: Prisma.UserUpsertWithoutMasterVaultsInput
-  connect?: Prisma.UserWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutMasterVaultsInput, Prisma.UserUpdateWithoutMasterVaultsInput>, Prisma.UserUncheckedUpdateWithoutMasterVaultsInput>
-}
-
-export type UserCreateWithoutVaultsInput = {
+export type UserCreateWithoutMasterExecutionVaultInput = {
   id?: string
   walletAddress: string
   displayName?: string | null
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  masterVaults?: Prisma.VaultCreateNestedManyWithoutMasterInput
+  copierVaults?: Prisma.CopierVaultCreateNestedManyWithoutCopierInput
 }
 
-export type UserUncheckedCreateWithoutVaultsInput = {
+export type UserUncheckedCreateWithoutMasterExecutionVaultInput = {
   id?: string
   walletAddress: string
   displayName?: string | null
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  masterVaults?: Prisma.VaultUncheckedCreateNestedManyWithoutMasterInput
+  copierVaults?: Prisma.CopierVaultUncheckedCreateNestedManyWithoutCopierInput
 }
 
-export type UserCreateOrConnectWithoutVaultsInput = {
+export type UserCreateOrConnectWithoutMasterExecutionVaultInput = {
   where: Prisma.UserWhereUniqueInput
-  create: Prisma.XOR<Prisma.UserCreateWithoutVaultsInput, Prisma.UserUncheckedCreateWithoutVaultsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedCreateWithoutMasterExecutionVaultInput>
 }
 
-export type UserCreateWithoutMasterVaultsInput = {
+export type UserUpsertWithoutMasterExecutionVaultInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedUpdateWithoutMasterExecutionVaultInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedCreateWithoutMasterExecutionVaultInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutMasterExecutionVaultInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutMasterExecutionVaultInput, Prisma.UserUncheckedUpdateWithoutMasterExecutionVaultInput>
+}
+
+export type UserUpdateWithoutMasterExecutionVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  copierVaults?: Prisma.CopierVaultUpdateManyWithoutCopierNestedInput
+}
+
+export type UserUncheckedUpdateWithoutMasterExecutionVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
+  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  copierVaults?: Prisma.CopierVaultUncheckedUpdateManyWithoutCopierNestedInput
+}
+
+export type UserCreateWithoutCopierVaultsInput = {
   id?: string
   walletAddress: string
   displayName?: string | null
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  vaults?: Prisma.VaultCreateNestedManyWithoutCopierInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutUserInput
 }
 
-export type UserUncheckedCreateWithoutMasterVaultsInput = {
+export type UserUncheckedCreateWithoutCopierVaultsInput = {
   id?: string
   walletAddress: string
   displayName?: string | null
   bio?: string | null
   avatar?: string | null
   refreshToken?: string | null
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
-  vaults?: Prisma.VaultUncheckedCreateNestedManyWithoutCopierInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUncheckedCreateNestedOneWithoutUserInput
 }
 
-export type UserCreateOrConnectWithoutMasterVaultsInput = {
+export type UserCreateOrConnectWithoutCopierVaultsInput = {
   where: Prisma.UserWhereUniqueInput
-  create: Prisma.XOR<Prisma.UserCreateWithoutMasterVaultsInput, Prisma.UserUncheckedCreateWithoutMasterVaultsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCopierVaultsInput, Prisma.UserUncheckedCreateWithoutCopierVaultsInput>
 }
 
-export type UserUpsertWithoutVaultsInput = {
-  update: Prisma.XOR<Prisma.UserUpdateWithoutVaultsInput, Prisma.UserUncheckedUpdateWithoutVaultsInput>
-  create: Prisma.XOR<Prisma.UserCreateWithoutVaultsInput, Prisma.UserUncheckedCreateWithoutVaultsInput>
+export type UserUpsertWithoutCopierVaultsInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutCopierVaultsInput, Prisma.UserUncheckedUpdateWithoutCopierVaultsInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutCopierVaultsInput, Prisma.UserUncheckedCreateWithoutCopierVaultsInput>
   where?: Prisma.UserWhereInput
 }
 
-export type UserUpdateToOneWithWhereWithoutVaultsInput = {
+export type UserUpdateToOneWithWhereWithoutCopierVaultsInput = {
   where?: Prisma.UserWhereInput
-  data: Prisma.XOR<Prisma.UserUpdateWithoutVaultsInput, Prisma.UserUncheckedUpdateWithoutVaultsInput>
+  data: Prisma.XOR<Prisma.UserUpdateWithoutCopierVaultsInput, Prisma.UserUncheckedUpdateWithoutCopierVaultsInput>
 }
 
-export type UserUpdateWithoutVaultsInput = {
+export type UserUpdateWithoutCopierVaultsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
   displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  masterVaults?: Prisma.VaultUpdateManyWithoutMasterNestedInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutUserNestedInput
 }
 
-export type UserUncheckedUpdateWithoutVaultsInput = {
+export type UserUncheckedUpdateWithoutCopierVaultsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
   displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isMaster?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  isVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  masterVaults?: Prisma.VaultUncheckedUpdateManyWithoutMasterNestedInput
-}
-
-export type UserUpsertWithoutMasterVaultsInput = {
-  update: Prisma.XOR<Prisma.UserUpdateWithoutMasterVaultsInput, Prisma.UserUncheckedUpdateWithoutMasterVaultsInput>
-  create: Prisma.XOR<Prisma.UserCreateWithoutMasterVaultsInput, Prisma.UserUncheckedCreateWithoutMasterVaultsInput>
-  where?: Prisma.UserWhereInput
-}
-
-export type UserUpdateToOneWithWhereWithoutMasterVaultsInput = {
-  where?: Prisma.UserWhereInput
-  data: Prisma.XOR<Prisma.UserUpdateWithoutMasterVaultsInput, Prisma.UserUncheckedUpdateWithoutMasterVaultsInput>
-}
-
-export type UserUpdateWithoutMasterVaultsInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
-  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vaults?: Prisma.VaultUpdateManyWithoutCopierNestedInput
-}
-
-export type UserUncheckedUpdateWithoutMasterVaultsInput = {
-  id?: Prisma.StringFieldUpdateOperationsInput | string
-  walletAddress?: Prisma.StringFieldUpdateOperationsInput | string
-  displayName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  bio?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  avatar?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  refreshToken?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vaults?: Prisma.VaultUncheckedUpdateManyWithoutCopierNestedInput
+  masterExecutionVault?: Prisma.MasterExecutionVaultUncheckedUpdateOneWithoutUserNestedInput
 }
 
 
@@ -564,13 +628,11 @@ export type UserUncheckedUpdateWithoutMasterVaultsInput = {
  */
 
 export type UserCountOutputType = {
-  vaults: number
-  masterVaults: number
+  copierVaults: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  vaults?: boolean | UserCountOutputTypeCountVaultsArgs
-  masterVaults?: boolean | UserCountOutputTypeCountMasterVaultsArgs
+  copierVaults?: boolean | UserCountOutputTypeCountCopierVaultsArgs
 }
 
 /**
@@ -586,15 +648,8 @@ export type UserCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensi
 /**
  * UserCountOutputType without action
  */
-export type UserCountOutputTypeCountVaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.VaultWhereInput
-}
-
-/**
- * UserCountOutputType without action
- */
-export type UserCountOutputTypeCountMasterVaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.VaultWhereInput
+export type UserCountOutputTypeCountCopierVaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.CopierVaultWhereInput
 }
 
 
@@ -605,10 +660,12 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   bio?: boolean
   avatar?: boolean
   refreshToken?: boolean
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: boolean
   updatedAt?: boolean
-  vaults?: boolean | Prisma.User$vaultsArgs<ExtArgs>
-  masterVaults?: boolean | Prisma.User$masterVaultsArgs<ExtArgs>
+  masterExecutionVault?: boolean | Prisma.User$masterExecutionVaultArgs<ExtArgs>
+  copierVaults?: boolean | Prisma.User$copierVaultsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -619,6 +676,8 @@ export type UserSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   bio?: boolean
   avatar?: boolean
   refreshToken?: boolean
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -630,6 +689,8 @@ export type UserSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   bio?: boolean
   avatar?: boolean
   refreshToken?: boolean
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["user"]>
@@ -641,14 +702,16 @@ export type UserSelectScalar = {
   bio?: boolean
   avatar?: boolean
   refreshToken?: boolean
+  isMaster?: boolean
+  isVerified?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "walletAddress" | "displayName" | "bio" | "avatar" | "refreshToken" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
+export type UserOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "walletAddress" | "displayName" | "bio" | "avatar" | "refreshToken" | "isMaster" | "isVerified" | "createdAt" | "updatedAt", ExtArgs["result"]["user"]>
 export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  vaults?: boolean | Prisma.User$vaultsArgs<ExtArgs>
-  masterVaults?: boolean | Prisma.User$masterVaultsArgs<ExtArgs>
+  masterExecutionVault?: boolean | Prisma.User$masterExecutionVaultArgs<ExtArgs>
+  copierVaults?: boolean | Prisma.User$copierVaultsArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -657,8 +720,8 @@ export type UserIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
 export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "User"
   objects: {
-    vaults: Prisma.$VaultPayload<ExtArgs>[]
-    masterVaults: Prisma.$VaultPayload<ExtArgs>[]
+    masterExecutionVault: Prisma.$MasterExecutionVaultPayload<ExtArgs> | null
+    copierVaults: Prisma.$CopierVaultPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -667,6 +730,8 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     bio: string | null
     avatar: string | null
     refreshToken: string | null
+    isMaster: boolean
+    isVerified: boolean
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["user"]>
@@ -1063,8 +1128,8 @@ readonly fields: UserFieldRefs;
  */
 export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  vaults<T extends Prisma.User$vaultsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$vaultsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VaultPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
-  masterVaults<T extends Prisma.User$masterVaultsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$masterVaultsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$VaultPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  masterExecutionVault<T extends Prisma.User$masterExecutionVaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$masterExecutionVaultArgs<ExtArgs>>): Prisma.Prisma__MasterExecutionVaultClient<runtime.Types.Result.GetResult<Prisma.$MasterExecutionVaultPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  copierVaults<T extends Prisma.User$copierVaultsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$copierVaultsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$CopierVaultPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1100,6 +1165,8 @@ export interface UserFieldRefs {
   readonly bio: Prisma.FieldRef<"User", 'String'>
   readonly avatar: Prisma.FieldRef<"User", 'String'>
   readonly refreshToken: Prisma.FieldRef<"User", 'String'>
+  readonly isMaster: Prisma.FieldRef<"User", 'Boolean'>
+  readonly isVerified: Prisma.FieldRef<"User", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"User", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"User", 'DateTime'>
 }
@@ -1490,51 +1557,46 @@ export type UserDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
 }
 
 /**
- * User.vaults
+ * User.masterExecutionVault
  */
-export type User$vaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type User$masterExecutionVaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
-   * Select specific fields to fetch from the Vault
+   * Select specific fields to fetch from the MasterExecutionVault
    */
-  select?: Prisma.VaultSelect<ExtArgs> | null
+  select?: Prisma.MasterExecutionVaultSelect<ExtArgs> | null
   /**
-   * Omit specific fields from the Vault
+   * Omit specific fields from the MasterExecutionVault
    */
-  omit?: Prisma.VaultOmit<ExtArgs> | null
+  omit?: Prisma.MasterExecutionVaultOmit<ExtArgs> | null
   /**
    * Choose, which related nodes to fetch as well
    */
-  include?: Prisma.VaultInclude<ExtArgs> | null
-  where?: Prisma.VaultWhereInput
-  orderBy?: Prisma.VaultOrderByWithRelationInput | Prisma.VaultOrderByWithRelationInput[]
-  cursor?: Prisma.VaultWhereUniqueInput
-  take?: number
-  skip?: number
-  distinct?: Prisma.VaultScalarFieldEnum | Prisma.VaultScalarFieldEnum[]
+  include?: Prisma.MasterExecutionVaultInclude<ExtArgs> | null
+  where?: Prisma.MasterExecutionVaultWhereInput
 }
 
 /**
- * User.masterVaults
+ * User.copierVaults
  */
-export type User$masterVaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type User$copierVaultsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
-   * Select specific fields to fetch from the Vault
+   * Select specific fields to fetch from the CopierVault
    */
-  select?: Prisma.VaultSelect<ExtArgs> | null
+  select?: Prisma.CopierVaultSelect<ExtArgs> | null
   /**
-   * Omit specific fields from the Vault
+   * Omit specific fields from the CopierVault
    */
-  omit?: Prisma.VaultOmit<ExtArgs> | null
+  omit?: Prisma.CopierVaultOmit<ExtArgs> | null
   /**
    * Choose, which related nodes to fetch as well
    */
-  include?: Prisma.VaultInclude<ExtArgs> | null
-  where?: Prisma.VaultWhereInput
-  orderBy?: Prisma.VaultOrderByWithRelationInput | Prisma.VaultOrderByWithRelationInput[]
-  cursor?: Prisma.VaultWhereUniqueInput
+  include?: Prisma.CopierVaultInclude<ExtArgs> | null
+  where?: Prisma.CopierVaultWhereInput
+  orderBy?: Prisma.CopierVaultOrderByWithRelationInput | Prisma.CopierVaultOrderByWithRelationInput[]
+  cursor?: Prisma.CopierVaultWhereUniqueInput
   take?: number
   skip?: number
-  distinct?: Prisma.VaultScalarFieldEnum | Prisma.VaultScalarFieldEnum[]
+  distinct?: Prisma.CopierVaultScalarFieldEnum | Prisma.CopierVaultScalarFieldEnum[]
 }
 
 /**

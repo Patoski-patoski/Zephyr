@@ -1,292 +1,158 @@
 import express from "express";
-import { PublicKey } from "@solana/web3.js";
-
-import { prisma } from "../database/client";
-
 import { authenticate } from "../middleware/auth";
-import { syncLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
-import  vaultService from "../services/Vaultservice";
-import { userService } from "../services/UserService";
-import solanaService from "../services/SolanaService";
-
-import {
-  BadRequestError,
-  UnauthorizedError,
-  NotFoundError,
-} from "../utils/errors/ApiError";
-
+import { masterVaultService } from "../services/MasterVaultService";
+import { copierVaultService } from "../services/CopierVaultService";
+import { NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
-
-import {
-  vaultAddressSchema,
-  vaultInitializeSchema,
-  vaultConfirmSchema,
-  ListVaultsCursorQuery,
-  listVaultsCursorSchema,
-} from "./schema";
+import { masterVaultCreateSchema, copierVaultCreateSchema, vaultAddressSchema } from "./schema";
 import { serializeBigInt } from "../utils/serialization";
-import logger from "../config/logger";
-
 
 const router = express.Router();
 
-/**
- * POST /api/vaults/initialize
- * Prepare vault initialization data (returns PDA and params)
- * User will then sign transaction on client side to create vault
- * PROTECTED ROUTE
- */
-
-router.post(
-  "/initialize",
-  authenticate,
-  walletAddressLimiter,
-  async (req, res, next) => {
-    try {
-      const { masterAddress, maxLossPct, maxTradeSizePct, maxDrawdownPct } =
-        vaultInitializeSchema.parse(req.body);
-
-      if (!req.user) {
-        throw new UnauthorizedError("Authentication required");
-      }
-      if (req.user.walletAddress === masterAddress) {
-        throw new BadRequestError("Copier and master wallet addresses cannot be the same")
-      }
-     
-      // check of master user exists, create if not
-      let master = await userService.findOrCreateUser(
-        masterAddress,
-        `Trader_${masterAddress.slice(0, 5)}`
-      );
-
-      // Derive vault PDA
-      const copierPubKey = new PublicKey(req.user.walletAddress);
-      const masterPubKey = new PublicKey(masterAddress);
-      const [vaultPDA, bump] = solanaService.getVaultPDA(copierPubKey, masterPubKey);
-
-      // check if vault already exists on-chain
-      const existingVault = await prisma.vault.findUnique({
-        where: { vaultAddress: vaultPDA.toString() },
-      });
-
-      if (existingVault) {
-        throw new BadRequestError(
-          "Vault already exists for this copier-master pair",
-        );
-      }
-
-      // return initialization data entry for frontend to create/sign transaction
-      return res.json({
-        success: true,
-        data: {
-          vaultAddress: vaultPDA.toString(),
-          bump: bump,
-          copierAddress: req.user.walletAddress,
-          masterAddress: masterAddress,
-          riskParams: {
-            maxLossPct,
-            maxTradeSizePct,
-            maxDrawdownPct,
-          },
-        },
-        message: "Sign transaction on frontend to initialize vault",
-      });
-    } catch (error) {
-      handleZodError(error, next);
-      next(error);
-    }
-  },
-);
+// ============================================
+// MASTER VAULT ROUTES
+// ============================================
 
 /**
- * POST /api/vaults/confirm
- * Confirm vault creation after user has signed and sent transaction on-chain
- * PROTECTED ROUTE
+ * POST /api/vaults/master
+ * Create or update a Master Execution Vault for the authenticated user.
  */
-router.post("/confirm", authenticate, async (req, res, next) => {
+router.post("/master", authenticate, async (req, res, next) => {
   try {
-    const { vaultAddress, signature, customName } = vaultConfirmSchema.parse(req.body);
+    const { masterWallet } = masterVaultCreateSchema.parse(req.body);
+    // TODO: Add check to ensure req.user.walletAddress matches masterWallet for security
 
-    // sync vault from on-chain to database
-    const vault = await vaultService.syncVaultFromChain(vaultAddress, customName);
-
-    return res.json({
+    const masterVault = await masterVaultService.createOrUpdateMasterVault(masterWallet);
+    res.status(201).json({
       success: true,
-      vault: serializeBigInt(vault),
-      signature,
-      message: "Vault successfully created and synced from chain",
+      message: "Master Execution Vault created or updated successfully.",
+      data: serializeBigInt(masterVault),
     });
   } catch (error) {
     handleZodError(error, next);
-    logger.error("Vault confirmation error", (error as Error).message);
     next(error);
   }
 });
 
 /**
- * GET /api/vaults
- * List all vaults (with filters)
- * PUBLic
+ * GET /api/vaults/master
+ * Get all active Master Execution Vaults for the leaderboard.
  */
+router.get("/master", async (req, res, next) => {
+    try {
+        const masterVaults = await masterVaultService.getAllActiveMasterVaults();
+        res.json({
+            success: true,
+            data: serializeBigInt(masterVaults),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
-router.get("/", async (req, res, next) => {
+/**
+ * GET /api/vaults/master/:masterWallet
+ * Get a specific Master Execution Vault by the master's wallet address.
+ */
+router.get("/master/:masterWallet", async (req, res, next) => {
   try {
-    const { copier, master, limit, cursor }: ListVaultsCursorQuery =
-      listVaultsCursorSchema.parse(req.query);
-
-    const where: any = {};
-
-    if (copier) where.copier = { walletAddress: copier };
-    if (master) where.master = { walletAddress: master };
-
-    const vaults = await vaultService.getVaults(
-      copier,
-      master,
-      limit,
-      cursor,
-    );
-
-    logger.debug("Vaults retrieved from DB:", vaults);
-
-    const hasNextPage = vaults.length > limit;
-    const items = hasNextPage ? vaults.slice(0, limit) : vaults;
-    const lastItem = items[items.length - 1];
-
-    const nextCursor = hasNextPage
-      ? {
-          createdAt: lastItem.createdAt,
-          id: lastItem.id,
-        }
-      : null;
-
-    // Add PnL calculations
-    const vaultsWithPnL = items.map((vault) => ({
-      ...vault,
-      pnl: vaultService.calculatePnL(vault),
-    }));
-
+    const { masterWallet } = req.params;
+    const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
+    if (!masterVault) {
+      throw new NotFoundError("Master Execution Vault not found");
+    }
     res.json({
       success: true,
-      vaults: serializeBigInt(vaultsWithPnL),
-      pageinfo: {
-        hasNextPage,
-        nextCursor,
-      },
+      data: serializeBigInt(masterVault),
     });
   } catch (error) {
-    handleZodError(error, next);
-    logger.error("list vaults error", (error as Error).message);
     next(error);
   }
 });
+
+// ============================================
+// COPIER VAULT ROUTES
+// ============================================
+
+/**
+ * POST /api/vaults/copier
+ * Create a new Copier Vault for the authenticated user to follow a master.
+ */
+router.post("/copier", authenticate, async (req, res, next) => {
+  try {
+    const { masterWallet, riskParams, customName } = copierVaultCreateSchema.parse(req.body);
+    const copierWallet = req.user!.walletAddress;
+
+    const copierVault = await copierVaultService.createCopierVault(
+      copierWallet,
+      masterWallet,
+      riskParams,
+      customName
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Copier Vault created successfully.",
+      data: serializeBigInt(copierVault),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+/**
+ * GET /api/vaults/copier/:copierWallet
+ * Get all copier vaults for a specific copier.
+ */
+router.get("/copier/:copierWallet", async (req, res, next) => {
+  try {
+    const { copierWallet } = req.params;
+    const vaults = await copierVaultService.getCopierVaultsForCopier(copierWallet);
+    res.json({
+      success: true,
+      data: serializeBigInt(vaults),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+
+// ============================================
+// GENERIC VAULT ROUTES
+// ============================================
 
 /**
  * GET /api/vaults/:address
- * Get vault details by address
- * PUBLIC
+ * Get vault details by its PDA. Determines if it's a master or copier vault.
  */
-
 router.get("/:address", async (req, res, next) => {
-  try {
-    const { address } = vaultAddressSchema.parse(req.params);
-
-const vault = await vaultService.getVaultByAddress(address);
-
-    if (!vault) {
-      throw new NotFoundError("Vault not found");
+    try {
+      const { address } = vaultAddressSchema.parse(req.params);
+  
+      let vault: any = await masterVaultService.getMasterVaultByPDA(address);
+      let vaultType = "master";
+  
+      if (!vault) {
+        vault = await copierVaultService.getCopierVaultByPDA(address);
+        vaultType = "copier";
+      }
+  
+      if (!vault) {
+        throw new NotFoundError("Vault not found with the specified address.");
+      }
+  
+      res.json({
+        success: true,
+        vaultType,
+        data: serializeBigInt(vault),
+      });
+    } catch (error) {
+        handleZodError(error, next);
+        next(error);
     }
-
-    const pnl = vaultService.calculatePnL({ 
-      balance: vault.balance, 
-      totalDeposited: vault.totalDeposited 
-    });
-
-    res.json({
-      success: true,
-      vault: serializeBigInt({
-        ...vault,
-        pnl,
-      }),
-    });
-  } catch (error) {
-    handleZodError(error, next);
-    logger.error("Get vault error", (error as Error).message);
-    next(error);
-  }
-});
-
-/**
- * GET /api/vaults/:address/balance
- * Get current vault balance from blockchain
- * PUBLIC
- */
-router.get("/:address/balance", async (req, res, next) => {
-  try {
-    const { address } = vaultAddressSchema.parse(req.params);
-
-    const balance = await solanaService.getBalance(address);
-    const vaultData = await solanaService.getVaultAccount(address);
-
-    if (!vaultData) {
-      throw new NotFoundError("Vault not found");
-    }
-
-    res.json({
-      success: true,
-      balance: balance.toString(),
-      balanceSOL: Number(balance) / 1e9, // converts lamports to SOL
-      stats: serializeBigInt(vaultData.stats), // Apply serialization to stats
-    });
-  } catch (error) {
-    handleZodError(error, next);
-    logger.error("Get balance error", (error as Error).message);
-    next(error);
-  }
-});
-
-/**
- * POST /api/vaults/:address/sync
- * Manually sync vault from blockchain to database
- * PUBLIC (but could be rate-limited)
- */
-
-router.post("/:address/sync", syncLimiter, async (req, res, next) => {
-  try {
-    const { address } = vaultAddressSchema.parse(req.params);
-
-    const vault = await vaultService.syncVaultFromChain(address);
-
-    if (!vault) {
-      throw new NotFoundError("Vault not found or failed to sync");
-    }
-    
-    const pnl = vaultService.calculatePnL({ balance: vault.balance, totalDeposited: vault.totalDeposited });
-
-    res.json({
-      success: true,
-      vault: serializeBigInt({
-        ...vault,
-        message: "Vault synced successfully",
-        pnl,
-      }),
-    });
-  } catch (error) {
-    handleZodError(error, next);
-    logger.error("Sync vault error", (error as Error).message);
-    next(error);
-  }
-});
-
-/**
- * GET /api/vaults/limits
- * Gets the vault deposit limit
- */
-router.get("/limits", (req, res) => {
-  res.json({
-    minDeposit: 0.01,
-    maxDeposit: 1000,
-    recommendedMin: 0.1,
-    currency: "SOL"
   });
-});
+
 export default router;
+

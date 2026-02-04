@@ -59,16 +59,21 @@ const verifyRequestSchema = z.object({
 
 // vault schema
 
-const vaultInitializeSchema = z.object({
-  masterAddress: z.string().refine(isValidPublicKey),
-  maxLossPct: z.number().min(1).max(100),
-  maxTradeSizePct: z.number().min(1).max(100),
-  maxDrawdownPct: z.number().min(1).max(100),
+const masterVaultCreateSchema = z.object({
+  masterWallet: z.string().refine(isValidPublicKey, {
+    message: "Invalid master wallet address",
+  }),
 });
 
-const vaultConfirmSchema = z.object({
-  vaultAddress: z.string().refine(isValidPublicKey),
-  signature: z.string(),
+const copierVaultCreateSchema = z.object({
+  masterWallet: z.string().refine(isValidPublicKey, {
+    message: "Invalid master wallet address",
+  }),
+  riskParams: z.object({
+    maxLossPct: z.number().int().min(1).max(100),
+    maxTradeSizePct: z.number().int().min(1).max(100),
+    maxDrawdownPct: z.number().int().min(1).max(100),
+  }),
   customName: z.string().min(1).optional(),
 });
 
@@ -105,8 +110,8 @@ export {
   updateUserBodySchema,
   userAddressSchema,
   vaultAddressSchema,
-  vaultInitializeSchema,
-  vaultConfirmSchema,
+  masterVaultCreateSchema,
+  copierVaultCreateSchema,
   listVaultsSchema,
   publicKeySchema,
   paginationSchema,

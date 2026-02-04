@@ -23,10 +23,15 @@ export * from './enums';
  */
 export type User = Prisma.UserModel
 /**
- * Model Vault
+ * Model MasterExecutionVault
  * 
  */
-export type Vault = Prisma.VaultModel
+export type MasterExecutionVault = Prisma.MasterExecutionVaultModel
+/**
+ * Model CopierVault
+ * 
+ */
+export type CopierVault = Prisma.CopierVaultModel
 /**
  * Model Trade
  * 

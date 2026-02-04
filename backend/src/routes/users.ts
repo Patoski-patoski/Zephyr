@@ -97,24 +97,30 @@ router.get("/:address/vaults", async (req, res, next) => {
     const user = await prisma.user.findUnique({
       where: { walletAddress: address },
       include: {
-        vaults: {
+        copierVaults: { // Relation for when this user is a copier
           include: {
-            master: {
+            masterExecutionVault: { // Include the master vault details
               select: {
-                walletAddress: true,
-                displayName: true,
-                avatar: true,
+                masterWallet: true,
+                vaultPda: true,
+                user: { // Include master user details
+                  select: {
+                    walletAddress: true,
+                    displayName: true,
+                    avatar: true,
+                  },
+                },
               },
             },
           },
         },
-        masterVaults: {
+        masterExecutionVault: { // Relation for when this user is a master
           include: {
-            copier: {
+            copierVaults: { // Include copier vaults under this master
               select: {
-                walletAddress: true,
-                displayName: true,
-                avatar: true,
+                vaultPda: true,
+                copierWallet: true,
+                // ... other fields you might want to show for copiers
               },
             },
           },
@@ -128,8 +134,8 @@ router.get("/:address/vaults", async (req, res, next) => {
 
     res.json({
       success: true,
-      vaultsAsCopier: user.vaults,
-      vaultsAsMaster: user.masterVaults,
+      copierVaults: user.copierVaults,
+      masterExecutionVault: user.masterExecutionVault,
     });
   } catch (error) {
     handleZodError(error, next);

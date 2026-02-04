@@ -9,6 +9,7 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/User'
-export type * from './models/Vault'
+export type * from './models/MasterExecutionVault'
+export type * from './models/CopierVault'
 export type * from './models/Trade'
 export type * from './commonInputTypes'

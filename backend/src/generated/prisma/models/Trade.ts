@@ -27,97 +27,155 @@ export type AggregateTrade = {
 }
 
 export type TradeAvgAggregateOutputType = {
-  amount: number | null
-  price: number | null
+  amountIn: runtime.Decimal | null
+  amountOut: runtime.Decimal | null
+  slippage: runtime.Decimal | null
+  priceImpact: runtime.Decimal | null
 }
 
 export type TradeSumAggregateOutputType = {
-  amount: bigint | null
-  price: number | null
+  amountIn: runtime.Decimal | null
+  amountOut: runtime.Decimal | null
+  slippage: runtime.Decimal | null
+  priceImpact: runtime.Decimal | null
 }
 
 export type TradeMinAggregateOutputType = {
   id: string | null
-  vaultId: string | null
+  vaultPda: string | null
+  vaultType: $Enums.VaultType | null
+  masterTradeId: string | null
+  masterExecutionVaultId: string | null
+  copierVaultId: string | null
   signature: string | null
-  tokenMint: string | null
-  amount: bigint | null
-  type: string | null
-  price: number | null
-  successful: boolean | null
-  timestamp: Date | null
+  tokenIn: string | null
+  tokenOut: string | null
+  amountIn: runtime.Decimal | null
+  amountOut: runtime.Decimal | null
+  slippage: runtime.Decimal | null
+  priceImpact: runtime.Decimal | null
+  status: $Enums.TradeStatus | null
+  errorMessage: string | null
+  executedAt: Date | null
+  confirmedAt: Date | null
 }
 
 export type TradeMaxAggregateOutputType = {
   id: string | null
-  vaultId: string | null
+  vaultPda: string | null
+  vaultType: $Enums.VaultType | null
+  masterTradeId: string | null
+  masterExecutionVaultId: string | null
+  copierVaultId: string | null
   signature: string | null
-  tokenMint: string | null
-  amount: bigint | null
-  type: string | null
-  price: number | null
-  successful: boolean | null
-  timestamp: Date | null
+  tokenIn: string | null
+  tokenOut: string | null
+  amountIn: runtime.Decimal | null
+  amountOut: runtime.Decimal | null
+  slippage: runtime.Decimal | null
+  priceImpact: runtime.Decimal | null
+  status: $Enums.TradeStatus | null
+  errorMessage: string | null
+  executedAt: Date | null
+  confirmedAt: Date | null
 }
 
 export type TradeCountAggregateOutputType = {
   id: number
-  vaultId: number
+  vaultPda: number
+  vaultType: number
+  masterTradeId: number
+  masterExecutionVaultId: number
+  copierVaultId: number
   signature: number
-  tokenMint: number
-  amount: number
-  type: number
-  price: number
-  successful: number
-  timestamp: number
+  tokenIn: number
+  tokenOut: number
+  amountIn: number
+  amountOut: number
+  slippage: number
+  priceImpact: number
+  route: number
+  status: number
+  errorMessage: number
+  executedAt: number
+  confirmedAt: number
   _all: number
 }
 
 
 export type TradeAvgAggregateInputType = {
-  amount?: true
-  price?: true
+  amountIn?: true
+  amountOut?: true
+  slippage?: true
+  priceImpact?: true
 }
 
 export type TradeSumAggregateInputType = {
-  amount?: true
-  price?: true
+  amountIn?: true
+  amountOut?: true
+  slippage?: true
+  priceImpact?: true
 }
 
 export type TradeMinAggregateInputType = {
   id?: true
-  vaultId?: true
+  vaultPda?: true
+  vaultType?: true
+  masterTradeId?: true
+  masterExecutionVaultId?: true
+  copierVaultId?: true
   signature?: true
-  tokenMint?: true
-  amount?: true
-  type?: true
-  price?: true
-  successful?: true
-  timestamp?: true
+  tokenIn?: true
+  tokenOut?: true
+  amountIn?: true
+  amountOut?: true
+  slippage?: true
+  priceImpact?: true
+  status?: true
+  errorMessage?: true
+  executedAt?: true
+  confirmedAt?: true
 }
 
 export type TradeMaxAggregateInputType = {
   id?: true
-  vaultId?: true
+  vaultPda?: true
+  vaultType?: true
+  masterTradeId?: true
+  masterExecutionVaultId?: true
+  copierVaultId?: true
   signature?: true
-  tokenMint?: true
-  amount?: true
-  type?: true
-  price?: true
-  successful?: true
-  timestamp?: true
+  tokenIn?: true
+  tokenOut?: true
+  amountIn?: true
+  amountOut?: true
+  slippage?: true
+  priceImpact?: true
+  status?: true
+  errorMessage?: true
+  executedAt?: true
+  confirmedAt?: true
 }
 
 export type TradeCountAggregateInputType = {
   id?: true
-  vaultId?: true
+  vaultPda?: true
+  vaultType?: true
+  masterTradeId?: true
+  masterExecutionVaultId?: true
+  copierVaultId?: true
   signature?: true
-  tokenMint?: true
-  amount?: true
-  type?: true
-  price?: true
-  successful?: true
-  timestamp?: true
+  tokenIn?: true
+  tokenOut?: true
+  amountIn?: true
+  amountOut?: true
+  slippage?: true
+  priceImpact?: true
+  route?: true
+  status?: true
+  errorMessage?: true
+  executedAt?: true
+  confirmedAt?: true
   _all?: true
 }
 
@@ -209,14 +267,23 @@ export type TradeGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
 
 export type TradeGroupByOutputType = {
   id: string
-  vaultId: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId: string | null
+  masterExecutionVaultId: string | null
+  copierVaultId: string | null
   signature: string
-  tokenMint: string
-  amount: bigint
-  type: string
-  price: number
-  successful: boolean
-  timestamp: Date
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal
+  amountOut: runtime.Decimal
+  slippage: runtime.Decimal
+  priceImpact: runtime.Decimal | null
+  route: runtime.JsonValue | null
+  status: $Enums.TradeStatus
+  errorMessage: string | null
+  executedAt: Date
+  confirmedAt: Date | null
   _count: TradeCountAggregateOutputType | null
   _avg: TradeAvgAggregateOutputType | null
   _sum: TradeSumAggregateOutputType | null
@@ -244,28 +311,52 @@ export type TradeWhereInput = {
   OR?: Prisma.TradeWhereInput[]
   NOT?: Prisma.TradeWhereInput | Prisma.TradeWhereInput[]
   id?: Prisma.StringFilter<"Trade"> | string
-  vaultId?: Prisma.StringFilter<"Trade"> | string
+  vaultPda?: Prisma.StringFilter<"Trade"> | string
+  vaultType?: Prisma.EnumVaultTypeFilter<"Trade"> | $Enums.VaultType
+  masterTradeId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  masterExecutionVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  copierVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
   signature?: Prisma.StringFilter<"Trade"> | string
-  tokenMint?: Prisma.StringFilter<"Trade"> | string
-  amount?: Prisma.BigIntFilter<"Trade"> | bigint | number
-  type?: Prisma.StringFilter<"Trade"> | string
-  price?: Prisma.FloatFilter<"Trade"> | number
-  successful?: Prisma.BoolFilter<"Trade"> | boolean
-  timestamp?: Prisma.DateTimeFilter<"Trade"> | Date | string
-  vault?: Prisma.XOR<Prisma.VaultScalarRelationFilter, Prisma.VaultWhereInput>
+  tokenIn?: Prisma.StringFilter<"Trade"> | string
+  tokenOut?: Prisma.StringFilter<"Trade"> | string
+  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.JsonNullableFilter<"Trade">
+  status?: Prisma.EnumTradeStatusFilter<"Trade"> | $Enums.TradeStatus
+  errorMessage?: Prisma.StringNullableFilter<"Trade"> | string | null
+  executedAt?: Prisma.DateTimeFilter<"Trade"> | Date | string
+  confirmedAt?: Prisma.DateTimeNullableFilter<"Trade"> | Date | string | null
+  masterExecutionVault?: Prisma.XOR<Prisma.MasterExecutionVaultNullableScalarRelationFilter, Prisma.MasterExecutionVaultWhereInput> | null
+  copierVault?: Prisma.XOR<Prisma.CopierVaultNullableScalarRelationFilter, Prisma.CopierVaultWhereInput> | null
+  masterTrade?: Prisma.XOR<Prisma.TradeNullableScalarRelationFilter, Prisma.TradeWhereInput> | null
+  copiedTrades?: Prisma.TradeListRelationFilter
 }
 
 export type TradeOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  vaultId?: Prisma.SortOrder
+  vaultPda?: Prisma.SortOrder
+  vaultType?: Prisma.SortOrder
+  masterTradeId?: Prisma.SortOrderInput | Prisma.SortOrder
+  masterExecutionVaultId?: Prisma.SortOrderInput | Prisma.SortOrder
+  copierVaultId?: Prisma.SortOrderInput | Prisma.SortOrder
   signature?: Prisma.SortOrder
-  tokenMint?: Prisma.SortOrder
-  amount?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  price?: Prisma.SortOrder
-  successful?: Prisma.SortOrder
-  timestamp?: Prisma.SortOrder
-  vault?: Prisma.VaultOrderByWithRelationInput
+  tokenIn?: Prisma.SortOrder
+  tokenOut?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrderInput | Prisma.SortOrder
+  route?: Prisma.SortOrderInput | Prisma.SortOrder
+  status?: Prisma.SortOrder
+  errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
+  executedAt?: Prisma.SortOrder
+  confirmedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  masterExecutionVault?: Prisma.MasterExecutionVaultOrderByWithRelationInput
+  copierVault?: Prisma.CopierVaultOrderByWithRelationInput
+  masterTrade?: Prisma.TradeOrderByWithRelationInput
+  copiedTrades?: Prisma.TradeOrderByRelationAggregateInput
 }
 
 export type TradeWhereUniqueInput = Prisma.AtLeast<{
@@ -274,26 +365,47 @@ export type TradeWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.TradeWhereInput | Prisma.TradeWhereInput[]
   OR?: Prisma.TradeWhereInput[]
   NOT?: Prisma.TradeWhereInput | Prisma.TradeWhereInput[]
-  vaultId?: Prisma.StringFilter<"Trade"> | string
-  tokenMint?: Prisma.StringFilter<"Trade"> | string
-  amount?: Prisma.BigIntFilter<"Trade"> | bigint | number
-  type?: Prisma.StringFilter<"Trade"> | string
-  price?: Prisma.FloatFilter<"Trade"> | number
-  successful?: Prisma.BoolFilter<"Trade"> | boolean
-  timestamp?: Prisma.DateTimeFilter<"Trade"> | Date | string
-  vault?: Prisma.XOR<Prisma.VaultScalarRelationFilter, Prisma.VaultWhereInput>
+  vaultPda?: Prisma.StringFilter<"Trade"> | string
+  vaultType?: Prisma.EnumVaultTypeFilter<"Trade"> | $Enums.VaultType
+  masterTradeId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  masterExecutionVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  copierVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  tokenIn?: Prisma.StringFilter<"Trade"> | string
+  tokenOut?: Prisma.StringFilter<"Trade"> | string
+  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.JsonNullableFilter<"Trade">
+  status?: Prisma.EnumTradeStatusFilter<"Trade"> | $Enums.TradeStatus
+  errorMessage?: Prisma.StringNullableFilter<"Trade"> | string | null
+  executedAt?: Prisma.DateTimeFilter<"Trade"> | Date | string
+  confirmedAt?: Prisma.DateTimeNullableFilter<"Trade"> | Date | string | null
+  masterExecutionVault?: Prisma.XOR<Prisma.MasterExecutionVaultNullableScalarRelationFilter, Prisma.MasterExecutionVaultWhereInput> | null
+  copierVault?: Prisma.XOR<Prisma.CopierVaultNullableScalarRelationFilter, Prisma.CopierVaultWhereInput> | null
+  masterTrade?: Prisma.XOR<Prisma.TradeNullableScalarRelationFilter, Prisma.TradeWhereInput> | null
+  copiedTrades?: Prisma.TradeListRelationFilter
 }, "id" | "signature">
 
 export type TradeOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  vaultId?: Prisma.SortOrder
+  vaultPda?: Prisma.SortOrder
+  vaultType?: Prisma.SortOrder
+  masterTradeId?: Prisma.SortOrderInput | Prisma.SortOrder
+  masterExecutionVaultId?: Prisma.SortOrderInput | Prisma.SortOrder
+  copierVaultId?: Prisma.SortOrderInput | Prisma.SortOrder
   signature?: Prisma.SortOrder
-  tokenMint?: Prisma.SortOrder
-  amount?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  price?: Prisma.SortOrder
-  successful?: Prisma.SortOrder
-  timestamp?: Prisma.SortOrder
+  tokenIn?: Prisma.SortOrder
+  tokenOut?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrderInput | Prisma.SortOrder
+  route?: Prisma.SortOrderInput | Prisma.SortOrder
+  status?: Prisma.SortOrder
+  errorMessage?: Prisma.SortOrderInput | Prisma.SortOrder
+  executedAt?: Prisma.SortOrder
+  confirmedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.TradeCountOrderByAggregateInput
   _avg?: Prisma.TradeAvgOrderByAggregateInput
   _max?: Prisma.TradeMaxOrderByAggregateInput
@@ -306,97 +418,171 @@ export type TradeScalarWhereWithAggregatesInput = {
   OR?: Prisma.TradeScalarWhereWithAggregatesInput[]
   NOT?: Prisma.TradeScalarWhereWithAggregatesInput | Prisma.TradeScalarWhereWithAggregatesInput[]
   id?: Prisma.StringWithAggregatesFilter<"Trade"> | string
-  vaultId?: Prisma.StringWithAggregatesFilter<"Trade"> | string
+  vaultPda?: Prisma.StringWithAggregatesFilter<"Trade"> | string
+  vaultType?: Prisma.EnumVaultTypeWithAggregatesFilter<"Trade"> | $Enums.VaultType
+  masterTradeId?: Prisma.StringNullableWithAggregatesFilter<"Trade"> | string | null
+  masterExecutionVaultId?: Prisma.StringNullableWithAggregatesFilter<"Trade"> | string | null
+  copierVaultId?: Prisma.StringNullableWithAggregatesFilter<"Trade"> | string | null
   signature?: Prisma.StringWithAggregatesFilter<"Trade"> | string
-  tokenMint?: Prisma.StringWithAggregatesFilter<"Trade"> | string
-  amount?: Prisma.BigIntWithAggregatesFilter<"Trade"> | bigint | number
-  type?: Prisma.StringWithAggregatesFilter<"Trade"> | string
-  price?: Prisma.FloatWithAggregatesFilter<"Trade"> | number
-  successful?: Prisma.BoolWithAggregatesFilter<"Trade"> | boolean
-  timestamp?: Prisma.DateTimeWithAggregatesFilter<"Trade"> | Date | string
+  tokenIn?: Prisma.StringWithAggregatesFilter<"Trade"> | string
+  tokenOut?: Prisma.StringWithAggregatesFilter<"Trade"> | string
+  amountIn?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.DecimalNullableWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.JsonNullableWithAggregatesFilter<"Trade">
+  status?: Prisma.EnumTradeStatusWithAggregatesFilter<"Trade"> | $Enums.TradeStatus
+  errorMessage?: Prisma.StringNullableWithAggregatesFilter<"Trade"> | string | null
+  executedAt?: Prisma.DateTimeWithAggregatesFilter<"Trade"> | Date | string
+  confirmedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Trade"> | Date | string | null
 }
 
 export type TradeCreateInput = {
   id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
-  vault: Prisma.VaultCreateNestedOneWithoutTradesInput
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutTradesInput
+  copierVault?: Prisma.CopierVaultCreateNestedOneWithoutTradesInput
+  masterTrade?: Prisma.TradeCreateNestedOneWithoutCopiedTradesInput
+  copiedTrades?: Prisma.TradeCreateNestedManyWithoutMasterTradeInput
 }
 
 export type TradeUncheckedCreateInput = {
   id?: string
-  vaultId: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  masterExecutionVaultId?: string | null
+  copierVaultId?: string | null
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedCreateNestedManyWithoutMasterTradeInput
 }
 
 export type TradeUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  vault?: Prisma.VaultUpdateOneRequiredWithoutTradesNestedInput
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutTradesNestedInput
+  copierVault?: Prisma.CopierVaultUpdateOneWithoutTradesNestedInput
+  masterTrade?: Prisma.TradeUpdateOneWithoutCopiedTradesNestedInput
+  copiedTrades?: Prisma.TradeUpdateManyWithoutMasterTradeNestedInput
 }
 
 export type TradeUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  vaultId?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedUpdateManyWithoutMasterTradeNestedInput
 }
 
 export type TradeCreateManyInput = {
   id?: string
-  vaultId: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  masterExecutionVaultId?: string | null
+  copierVaultId?: string | null
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
 }
 
 export type TradeUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type TradeUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  vaultId?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type TradeListRelationFilter = {
@@ -409,148 +595,310 @@ export type TradeOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type TradeNullableScalarRelationFilter = {
+  is?: Prisma.TradeWhereInput | null
+  isNot?: Prisma.TradeWhereInput | null
+}
+
 export type TradeCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  vaultId?: Prisma.SortOrder
+  vaultPda?: Prisma.SortOrder
+  vaultType?: Prisma.SortOrder
+  masterTradeId?: Prisma.SortOrder
+  masterExecutionVaultId?: Prisma.SortOrder
+  copierVaultId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
-  tokenMint?: Prisma.SortOrder
-  amount?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  price?: Prisma.SortOrder
-  successful?: Prisma.SortOrder
-  timestamp?: Prisma.SortOrder
+  tokenIn?: Prisma.SortOrder
+  tokenOut?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrder
+  route?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  errorMessage?: Prisma.SortOrder
+  executedAt?: Prisma.SortOrder
+  confirmedAt?: Prisma.SortOrder
 }
 
 export type TradeAvgOrderByAggregateInput = {
-  amount?: Prisma.SortOrder
-  price?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrder
 }
 
 export type TradeMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  vaultId?: Prisma.SortOrder
+  vaultPda?: Prisma.SortOrder
+  vaultType?: Prisma.SortOrder
+  masterTradeId?: Prisma.SortOrder
+  masterExecutionVaultId?: Prisma.SortOrder
+  copierVaultId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
-  tokenMint?: Prisma.SortOrder
-  amount?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  price?: Prisma.SortOrder
-  successful?: Prisma.SortOrder
-  timestamp?: Prisma.SortOrder
+  tokenIn?: Prisma.SortOrder
+  tokenOut?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  errorMessage?: Prisma.SortOrder
+  executedAt?: Prisma.SortOrder
+  confirmedAt?: Prisma.SortOrder
 }
 
 export type TradeMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  vaultId?: Prisma.SortOrder
+  vaultPda?: Prisma.SortOrder
+  vaultType?: Prisma.SortOrder
+  masterTradeId?: Prisma.SortOrder
+  masterExecutionVaultId?: Prisma.SortOrder
+  copierVaultId?: Prisma.SortOrder
   signature?: Prisma.SortOrder
-  tokenMint?: Prisma.SortOrder
-  amount?: Prisma.SortOrder
-  type?: Prisma.SortOrder
-  price?: Prisma.SortOrder
-  successful?: Prisma.SortOrder
-  timestamp?: Prisma.SortOrder
+  tokenIn?: Prisma.SortOrder
+  tokenOut?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrder
+  status?: Prisma.SortOrder
+  errorMessage?: Prisma.SortOrder
+  executedAt?: Prisma.SortOrder
+  confirmedAt?: Prisma.SortOrder
 }
 
 export type TradeSumOrderByAggregateInput = {
-  amount?: Prisma.SortOrder
-  price?: Prisma.SortOrder
+  amountIn?: Prisma.SortOrder
+  amountOut?: Prisma.SortOrder
+  slippage?: Prisma.SortOrder
+  priceImpact?: Prisma.SortOrder
 }
 
-export type TradeCreateNestedManyWithoutVaultInput = {
-  create?: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput> | Prisma.TradeCreateWithoutVaultInput[] | Prisma.TradeUncheckedCreateWithoutVaultInput[]
-  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutVaultInput | Prisma.TradeCreateOrConnectWithoutVaultInput[]
-  createMany?: Prisma.TradeCreateManyVaultInputEnvelope
+export type TradeCreateNestedManyWithoutMasterExecutionVaultInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput> | Prisma.TradeCreateWithoutMasterExecutionVaultInput[] | Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput | Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput[]
+  createMany?: Prisma.TradeCreateManyMasterExecutionVaultInputEnvelope
   connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
 }
 
-export type TradeUncheckedCreateNestedManyWithoutVaultInput = {
-  create?: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput> | Prisma.TradeCreateWithoutVaultInput[] | Prisma.TradeUncheckedCreateWithoutVaultInput[]
-  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutVaultInput | Prisma.TradeCreateOrConnectWithoutVaultInput[]
-  createMany?: Prisma.TradeCreateManyVaultInputEnvelope
+export type TradeUncheckedCreateNestedManyWithoutMasterExecutionVaultInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput> | Prisma.TradeCreateWithoutMasterExecutionVaultInput[] | Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput | Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput[]
+  createMany?: Prisma.TradeCreateManyMasterExecutionVaultInputEnvelope
   connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
 }
 
-export type TradeUpdateManyWithoutVaultNestedInput = {
-  create?: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput> | Prisma.TradeCreateWithoutVaultInput[] | Prisma.TradeUncheckedCreateWithoutVaultInput[]
-  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutVaultInput | Prisma.TradeCreateOrConnectWithoutVaultInput[]
-  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutVaultInput[]
-  createMany?: Prisma.TradeCreateManyVaultInputEnvelope
+export type TradeUpdateManyWithoutMasterExecutionVaultNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput> | Prisma.TradeCreateWithoutMasterExecutionVaultInput[] | Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput | Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutMasterExecutionVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutMasterExecutionVaultInput[]
+  createMany?: Prisma.TradeCreateManyMasterExecutionVaultInputEnvelope
   set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
-  update?: Prisma.TradeUpdateWithWhereUniqueWithoutVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutVaultInput[]
-  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutVaultInput | Prisma.TradeUpdateManyWithWhereWithoutVaultInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutMasterExecutionVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutMasterExecutionVaultInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutMasterExecutionVaultInput | Prisma.TradeUpdateManyWithWhereWithoutMasterExecutionVaultInput[]
   deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
 }
 
-export type TradeUncheckedUpdateManyWithoutVaultNestedInput = {
-  create?: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput> | Prisma.TradeCreateWithoutVaultInput[] | Prisma.TradeUncheckedCreateWithoutVaultInput[]
-  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutVaultInput | Prisma.TradeCreateOrConnectWithoutVaultInput[]
-  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutVaultInput[]
-  createMany?: Prisma.TradeCreateManyVaultInputEnvelope
+export type TradeUncheckedUpdateManyWithoutMasterExecutionVaultNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput> | Prisma.TradeCreateWithoutMasterExecutionVaultInput[] | Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput | Prisma.TradeCreateOrConnectWithoutMasterExecutionVaultInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutMasterExecutionVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutMasterExecutionVaultInput[]
+  createMany?: Prisma.TradeCreateManyMasterExecutionVaultInputEnvelope
   set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
   connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
-  update?: Prisma.TradeUpdateWithWhereUniqueWithoutVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutVaultInput[]
-  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutVaultInput | Prisma.TradeUpdateManyWithWhereWithoutVaultInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutMasterExecutionVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutMasterExecutionVaultInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutMasterExecutionVaultInput | Prisma.TradeUpdateManyWithWhereWithoutMasterExecutionVaultInput[]
   deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
 }
 
-export type FloatFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
+export type TradeCreateNestedManyWithoutCopierVaultInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput> | Prisma.TradeCreateWithoutCopierVaultInput[] | Prisma.TradeUncheckedCreateWithoutCopierVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopierVaultInput | Prisma.TradeCreateOrConnectWithoutCopierVaultInput[]
+  createMany?: Prisma.TradeCreateManyCopierVaultInputEnvelope
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
 }
 
-export type TradeCreateWithoutVaultInput = {
+export type TradeUncheckedCreateNestedManyWithoutCopierVaultInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput> | Prisma.TradeCreateWithoutCopierVaultInput[] | Prisma.TradeUncheckedCreateWithoutCopierVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopierVaultInput | Prisma.TradeCreateOrConnectWithoutCopierVaultInput[]
+  createMany?: Prisma.TradeCreateManyCopierVaultInputEnvelope
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+}
+
+export type TradeUpdateManyWithoutCopierVaultNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput> | Prisma.TradeCreateWithoutCopierVaultInput[] | Prisma.TradeUncheckedCreateWithoutCopierVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopierVaultInput | Prisma.TradeCreateOrConnectWithoutCopierVaultInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutCopierVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutCopierVaultInput[]
+  createMany?: Prisma.TradeCreateManyCopierVaultInputEnvelope
+  set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutCopierVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutCopierVaultInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutCopierVaultInput | Prisma.TradeUpdateManyWithWhereWithoutCopierVaultInput[]
+  deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
+}
+
+export type TradeUncheckedUpdateManyWithoutCopierVaultNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput> | Prisma.TradeCreateWithoutCopierVaultInput[] | Prisma.TradeUncheckedCreateWithoutCopierVaultInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopierVaultInput | Prisma.TradeCreateOrConnectWithoutCopierVaultInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutCopierVaultInput | Prisma.TradeUpsertWithWhereUniqueWithoutCopierVaultInput[]
+  createMany?: Prisma.TradeCreateManyCopierVaultInputEnvelope
+  set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutCopierVaultInput | Prisma.TradeUpdateWithWhereUniqueWithoutCopierVaultInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutCopierVaultInput | Prisma.TradeUpdateManyWithWhereWithoutCopierVaultInput[]
+  deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
+}
+
+export type TradeCreateNestedOneWithoutCopiedTradesInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopiedTradesInput, Prisma.TradeUncheckedCreateWithoutCopiedTradesInput>
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopiedTradesInput
+  connect?: Prisma.TradeWhereUniqueInput
+}
+
+export type TradeCreateNestedManyWithoutMasterTradeInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput> | Prisma.TradeCreateWithoutMasterTradeInput[] | Prisma.TradeUncheckedCreateWithoutMasterTradeInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterTradeInput | Prisma.TradeCreateOrConnectWithoutMasterTradeInput[]
+  createMany?: Prisma.TradeCreateManyMasterTradeInputEnvelope
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+}
+
+export type TradeUncheckedCreateNestedManyWithoutMasterTradeInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput> | Prisma.TradeCreateWithoutMasterTradeInput[] | Prisma.TradeUncheckedCreateWithoutMasterTradeInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterTradeInput | Prisma.TradeCreateOrConnectWithoutMasterTradeInput[]
+  createMany?: Prisma.TradeCreateManyMasterTradeInputEnvelope
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+}
+
+export type EnumVaultTypeFieldUpdateOperationsInput = {
+  set?: $Enums.VaultType
+}
+
+export type NullableDecimalFieldUpdateOperationsInput = {
+  set?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  decrement?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  multiply?: runtime.Decimal | runtime.DecimalJsLike | number | string
+  divide?: runtime.Decimal | runtime.DecimalJsLike | number | string
+}
+
+export type EnumTradeStatusFieldUpdateOperationsInput = {
+  set?: $Enums.TradeStatus
+}
+
+export type TradeUpdateOneWithoutCopiedTradesNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutCopiedTradesInput, Prisma.TradeUncheckedCreateWithoutCopiedTradesInput>
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopiedTradesInput
+  upsert?: Prisma.TradeUpsertWithoutCopiedTradesInput
+  disconnect?: Prisma.TradeWhereInput | boolean
+  delete?: Prisma.TradeWhereInput | boolean
+  connect?: Prisma.TradeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TradeUpdateToOneWithWhereWithoutCopiedTradesInput, Prisma.TradeUpdateWithoutCopiedTradesInput>, Prisma.TradeUncheckedUpdateWithoutCopiedTradesInput>
+}
+
+export type TradeUpdateManyWithoutMasterTradeNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput> | Prisma.TradeCreateWithoutMasterTradeInput[] | Prisma.TradeUncheckedCreateWithoutMasterTradeInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterTradeInput | Prisma.TradeCreateOrConnectWithoutMasterTradeInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutMasterTradeInput | Prisma.TradeUpsertWithWhereUniqueWithoutMasterTradeInput[]
+  createMany?: Prisma.TradeCreateManyMasterTradeInputEnvelope
+  set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutMasterTradeInput | Prisma.TradeUpdateWithWhereUniqueWithoutMasterTradeInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutMasterTradeInput | Prisma.TradeUpdateManyWithWhereWithoutMasterTradeInput[]
+  deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
+}
+
+export type TradeUncheckedUpdateManyWithoutMasterTradeNestedInput = {
+  create?: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput> | Prisma.TradeCreateWithoutMasterTradeInput[] | Prisma.TradeUncheckedCreateWithoutMasterTradeInput[]
+  connectOrCreate?: Prisma.TradeCreateOrConnectWithoutMasterTradeInput | Prisma.TradeCreateOrConnectWithoutMasterTradeInput[]
+  upsert?: Prisma.TradeUpsertWithWhereUniqueWithoutMasterTradeInput | Prisma.TradeUpsertWithWhereUniqueWithoutMasterTradeInput[]
+  createMany?: Prisma.TradeCreateManyMasterTradeInputEnvelope
+  set?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  disconnect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  delete?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  connect?: Prisma.TradeWhereUniqueInput | Prisma.TradeWhereUniqueInput[]
+  update?: Prisma.TradeUpdateWithWhereUniqueWithoutMasterTradeInput | Prisma.TradeUpdateWithWhereUniqueWithoutMasterTradeInput[]
+  updateMany?: Prisma.TradeUpdateManyWithWhereWithoutMasterTradeInput | Prisma.TradeUpdateManyWithWhereWithoutMasterTradeInput[]
+  deleteMany?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
+}
+
+export type TradeCreateWithoutMasterExecutionVaultInput = {
   id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  copierVault?: Prisma.CopierVaultCreateNestedOneWithoutTradesInput
+  masterTrade?: Prisma.TradeCreateNestedOneWithoutCopiedTradesInput
+  copiedTrades?: Prisma.TradeCreateNestedManyWithoutMasterTradeInput
 }
 
-export type TradeUncheckedCreateWithoutVaultInput = {
+export type TradeUncheckedCreateWithoutMasterExecutionVaultInput = {
   id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  copierVaultId?: string | null
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedCreateNestedManyWithoutMasterTradeInput
 }
 
-export type TradeCreateOrConnectWithoutVaultInput = {
+export type TradeCreateOrConnectWithoutMasterExecutionVaultInput = {
   where: Prisma.TradeWhereUniqueInput
-  create: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput>
+  create: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput>
 }
 
-export type TradeCreateManyVaultInputEnvelope = {
-  data: Prisma.TradeCreateManyVaultInput | Prisma.TradeCreateManyVaultInput[]
+export type TradeCreateManyMasterExecutionVaultInputEnvelope = {
+  data: Prisma.TradeCreateManyMasterExecutionVaultInput | Prisma.TradeCreateManyMasterExecutionVaultInput[]
   skipDuplicates?: boolean
 }
 
-export type TradeUpsertWithWhereUniqueWithoutVaultInput = {
+export type TradeUpsertWithWhereUniqueWithoutMasterExecutionVaultInput = {
   where: Prisma.TradeWhereUniqueInput
-  update: Prisma.XOR<Prisma.TradeUpdateWithoutVaultInput, Prisma.TradeUncheckedUpdateWithoutVaultInput>
-  create: Prisma.XOR<Prisma.TradeCreateWithoutVaultInput, Prisma.TradeUncheckedCreateWithoutVaultInput>
+  update: Prisma.XOR<Prisma.TradeUpdateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedUpdateWithoutMasterExecutionVaultInput>
+  create: Prisma.XOR<Prisma.TradeCreateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedCreateWithoutMasterExecutionVaultInput>
 }
 
-export type TradeUpdateWithWhereUniqueWithoutVaultInput = {
+export type TradeUpdateWithWhereUniqueWithoutMasterExecutionVaultInput = {
   where: Prisma.TradeWhereUniqueInput
-  data: Prisma.XOR<Prisma.TradeUpdateWithoutVaultInput, Prisma.TradeUncheckedUpdateWithoutVaultInput>
+  data: Prisma.XOR<Prisma.TradeUpdateWithoutMasterExecutionVaultInput, Prisma.TradeUncheckedUpdateWithoutMasterExecutionVaultInput>
 }
 
-export type TradeUpdateManyWithWhereWithoutVaultInput = {
+export type TradeUpdateManyWithWhereWithoutMasterExecutionVaultInput = {
   where: Prisma.TradeScalarWhereInput
-  data: Prisma.XOR<Prisma.TradeUpdateManyMutationInput, Prisma.TradeUncheckedUpdateManyWithoutVaultInput>
+  data: Prisma.XOR<Prisma.TradeUpdateManyMutationInput, Prisma.TradeUncheckedUpdateManyWithoutMasterExecutionVaultInput>
 }
 
 export type TradeScalarWhereInput = {
@@ -558,139 +906,679 @@ export type TradeScalarWhereInput = {
   OR?: Prisma.TradeScalarWhereInput[]
   NOT?: Prisma.TradeScalarWhereInput | Prisma.TradeScalarWhereInput[]
   id?: Prisma.StringFilter<"Trade"> | string
-  vaultId?: Prisma.StringFilter<"Trade"> | string
+  vaultPda?: Prisma.StringFilter<"Trade"> | string
+  vaultType?: Prisma.EnumVaultTypeFilter<"Trade"> | $Enums.VaultType
+  masterTradeId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  masterExecutionVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
+  copierVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
   signature?: Prisma.StringFilter<"Trade"> | string
-  tokenMint?: Prisma.StringFilter<"Trade"> | string
-  amount?: Prisma.BigIntFilter<"Trade"> | bigint | number
-  type?: Prisma.StringFilter<"Trade"> | string
-  price?: Prisma.FloatFilter<"Trade"> | number
-  successful?: Prisma.BoolFilter<"Trade"> | boolean
-  timestamp?: Prisma.DateTimeFilter<"Trade"> | Date | string
+  tokenIn?: Prisma.StringFilter<"Trade"> | string
+  tokenOut?: Prisma.StringFilter<"Trade"> | string
+  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.JsonNullableFilter<"Trade">
+  status?: Prisma.EnumTradeStatusFilter<"Trade"> | $Enums.TradeStatus
+  errorMessage?: Prisma.StringNullableFilter<"Trade"> | string | null
+  executedAt?: Prisma.DateTimeFilter<"Trade"> | Date | string
+  confirmedAt?: Prisma.DateTimeNullableFilter<"Trade"> | Date | string | null
 }
 
-export type TradeCreateManyVaultInput = {
+export type TradeCreateWithoutCopierVaultInput = {
   id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
   signature: string
-  tokenMint: string
-  amount: bigint | number
-  type: string
-  price: number
-  successful?: boolean
-  timestamp?: Date | string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutTradesInput
+  masterTrade?: Prisma.TradeCreateNestedOneWithoutCopiedTradesInput
+  copiedTrades?: Prisma.TradeCreateNestedManyWithoutMasterTradeInput
 }
 
-export type TradeUpdateWithoutVaultInput = {
+export type TradeUncheckedCreateWithoutCopierVaultInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  masterExecutionVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedCreateNestedManyWithoutMasterTradeInput
+}
+
+export type TradeCreateOrConnectWithoutCopierVaultInput = {
+  where: Prisma.TradeWhereUniqueInput
+  create: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput>
+}
+
+export type TradeCreateManyCopierVaultInputEnvelope = {
+  data: Prisma.TradeCreateManyCopierVaultInput | Prisma.TradeCreateManyCopierVaultInput[]
+  skipDuplicates?: boolean
+}
+
+export type TradeUpsertWithWhereUniqueWithoutCopierVaultInput = {
+  where: Prisma.TradeWhereUniqueInput
+  update: Prisma.XOR<Prisma.TradeUpdateWithoutCopierVaultInput, Prisma.TradeUncheckedUpdateWithoutCopierVaultInput>
+  create: Prisma.XOR<Prisma.TradeCreateWithoutCopierVaultInput, Prisma.TradeUncheckedCreateWithoutCopierVaultInput>
+}
+
+export type TradeUpdateWithWhereUniqueWithoutCopierVaultInput = {
+  where: Prisma.TradeWhereUniqueInput
+  data: Prisma.XOR<Prisma.TradeUpdateWithoutCopierVaultInput, Prisma.TradeUncheckedUpdateWithoutCopierVaultInput>
+}
+
+export type TradeUpdateManyWithWhereWithoutCopierVaultInput = {
+  where: Prisma.TradeScalarWhereInput
+  data: Prisma.XOR<Prisma.TradeUpdateManyMutationInput, Prisma.TradeUncheckedUpdateManyWithoutCopierVaultInput>
+}
+
+export type TradeCreateWithoutCopiedTradesInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutTradesInput
+  copierVault?: Prisma.CopierVaultCreateNestedOneWithoutTradesInput
+  masterTrade?: Prisma.TradeCreateNestedOneWithoutCopiedTradesInput
+}
+
+export type TradeUncheckedCreateWithoutCopiedTradesInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  masterExecutionVaultId?: string | null
+  copierVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+}
+
+export type TradeCreateOrConnectWithoutCopiedTradesInput = {
+  where: Prisma.TradeWhereUniqueInput
+  create: Prisma.XOR<Prisma.TradeCreateWithoutCopiedTradesInput, Prisma.TradeUncheckedCreateWithoutCopiedTradesInput>
+}
+
+export type TradeCreateWithoutMasterTradeInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultCreateNestedOneWithoutTradesInput
+  copierVault?: Prisma.CopierVaultCreateNestedOneWithoutTradesInput
+  copiedTrades?: Prisma.TradeCreateNestedManyWithoutMasterTradeInput
+}
+
+export type TradeUncheckedCreateWithoutMasterTradeInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterExecutionVaultId?: string | null
+  copierVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedCreateNestedManyWithoutMasterTradeInput
+}
+
+export type TradeCreateOrConnectWithoutMasterTradeInput = {
+  where: Prisma.TradeWhereUniqueInput
+  create: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput>
+}
+
+export type TradeCreateManyMasterTradeInputEnvelope = {
+  data: Prisma.TradeCreateManyMasterTradeInput | Prisma.TradeCreateManyMasterTradeInput[]
+  skipDuplicates?: boolean
+}
+
+export type TradeUpsertWithoutCopiedTradesInput = {
+  update: Prisma.XOR<Prisma.TradeUpdateWithoutCopiedTradesInput, Prisma.TradeUncheckedUpdateWithoutCopiedTradesInput>
+  create: Prisma.XOR<Prisma.TradeCreateWithoutCopiedTradesInput, Prisma.TradeUncheckedCreateWithoutCopiedTradesInput>
+  where?: Prisma.TradeWhereInput
+}
+
+export type TradeUpdateToOneWithWhereWithoutCopiedTradesInput = {
+  where?: Prisma.TradeWhereInput
+  data: Prisma.XOR<Prisma.TradeUpdateWithoutCopiedTradesInput, Prisma.TradeUncheckedUpdateWithoutCopiedTradesInput>
+}
+
+export type TradeUpdateWithoutCopiedTradesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutTradesNestedInput
+  copierVault?: Prisma.CopierVaultUpdateOneWithoutTradesNestedInput
+  masterTrade?: Prisma.TradeUpdateOneWithoutCopiedTradesNestedInput
 }
 
-export type TradeUncheckedUpdateWithoutVaultInput = {
+export type TradeUncheckedUpdateWithoutCopiedTradesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
-export type TradeUncheckedUpdateManyWithoutVaultInput = {
+export type TradeUpsertWithWhereUniqueWithoutMasterTradeInput = {
+  where: Prisma.TradeWhereUniqueInput
+  update: Prisma.XOR<Prisma.TradeUpdateWithoutMasterTradeInput, Prisma.TradeUncheckedUpdateWithoutMasterTradeInput>
+  create: Prisma.XOR<Prisma.TradeCreateWithoutMasterTradeInput, Prisma.TradeUncheckedCreateWithoutMasterTradeInput>
+}
+
+export type TradeUpdateWithWhereUniqueWithoutMasterTradeInput = {
+  where: Prisma.TradeWhereUniqueInput
+  data: Prisma.XOR<Prisma.TradeUpdateWithoutMasterTradeInput, Prisma.TradeUncheckedUpdateWithoutMasterTradeInput>
+}
+
+export type TradeUpdateManyWithWhereWithoutMasterTradeInput = {
+  where: Prisma.TradeScalarWhereInput
+  data: Prisma.XOR<Prisma.TradeUpdateManyMutationInput, Prisma.TradeUncheckedUpdateManyWithoutMasterTradeInput>
+}
+
+export type TradeCreateManyMasterExecutionVaultInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  copierVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+}
+
+export type TradeUpdateWithoutMasterExecutionVaultInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
   signature?: Prisma.StringFieldUpdateOperationsInput | string
-  tokenMint?: Prisma.StringFieldUpdateOperationsInput | string
-  amount?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
-  type?: Prisma.StringFieldUpdateOperationsInput | string
-  price?: Prisma.FloatFieldUpdateOperationsInput | number
-  successful?: Prisma.BoolFieldUpdateOperationsInput | boolean
-  timestamp?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  copierVault?: Prisma.CopierVaultUpdateOneWithoutTradesNestedInput
+  masterTrade?: Prisma.TradeUpdateOneWithoutCopiedTradesNestedInput
+  copiedTrades?: Prisma.TradeUpdateManyWithoutMasterTradeNestedInput
 }
 
+export type TradeUncheckedUpdateWithoutMasterExecutionVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedUpdateManyWithoutMasterTradeNestedInput
+}
+
+export type TradeUncheckedUpdateManyWithoutMasterExecutionVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type TradeCreateManyCopierVaultInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterTradeId?: string | null
+  masterExecutionVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+}
+
+export type TradeUpdateWithoutCopierVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutTradesNestedInput
+  masterTrade?: Prisma.TradeUpdateOneWithoutCopiedTradesNestedInput
+  copiedTrades?: Prisma.TradeUpdateManyWithoutMasterTradeNestedInput
+}
+
+export type TradeUncheckedUpdateWithoutCopierVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedUpdateManyWithoutMasterTradeNestedInput
+}
+
+export type TradeUncheckedUpdateManyWithoutCopierVaultInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterTradeId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+export type TradeCreateManyMasterTradeInput = {
+  id?: string
+  vaultPda: string
+  vaultType: $Enums.VaultType
+  masterExecutionVaultId?: string | null
+  copierVaultId?: string | null
+  signature: string
+  tokenIn: string
+  tokenOut: string
+  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: $Enums.TradeStatus
+  errorMessage?: string | null
+  executedAt?: Date | string
+  confirmedAt?: Date | string | null
+}
+
+export type TradeUpdateWithoutMasterTradeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  masterExecutionVault?: Prisma.MasterExecutionVaultUpdateOneWithoutTradesNestedInput
+  copierVault?: Prisma.CopierVaultUpdateOneWithoutTradesNestedInput
+  copiedTrades?: Prisma.TradeUpdateManyWithoutMasterTradeNestedInput
+}
+
+export type TradeUncheckedUpdateWithoutMasterTradeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  copiedTrades?: Prisma.TradeUncheckedUpdateManyWithoutMasterTradeNestedInput
+}
+
+export type TradeUncheckedUpdateManyWithoutMasterTradeInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultPda?: Prisma.StringFieldUpdateOperationsInput | string
+  vaultType?: Prisma.EnumVaultTypeFieldUpdateOperationsInput | $Enums.VaultType
+  masterExecutionVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  copierVaultId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  signature?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
+  tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
+  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
+  route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  status?: Prisma.EnumTradeStatusFieldUpdateOperationsInput | $Enums.TradeStatus
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  executedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  confirmedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+}
+
+
+/**
+ * Count Type TradeCountOutputType
+ */
+
+export type TradeCountOutputType = {
+  copiedTrades: number
+}
+
+export type TradeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  copiedTrades?: boolean | TradeCountOutputTypeCountCopiedTradesArgs
+}
+
+/**
+ * TradeCountOutputType without action
+ */
+export type TradeCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TradeCountOutputType
+   */
+  select?: Prisma.TradeCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * TradeCountOutputType without action
+ */
+export type TradeCountOutputTypeCountCopiedTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TradeWhereInput
+}
 
 
 export type TradeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  vaultId?: boolean
+  vaultPda?: boolean
+  vaultType?: boolean
+  masterTradeId?: boolean
+  masterExecutionVaultId?: boolean
+  copierVaultId?: boolean
   signature?: boolean
-  tokenMint?: boolean
-  amount?: boolean
-  type?: boolean
-  price?: boolean
-  successful?: boolean
-  timestamp?: boolean
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  tokenIn?: boolean
+  tokenOut?: boolean
+  amountIn?: boolean
+  amountOut?: boolean
+  slippage?: boolean
+  priceImpact?: boolean
+  route?: boolean
+  status?: boolean
+  errorMessage?: boolean
+  executedAt?: boolean
+  confirmedAt?: boolean
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
+  copiedTrades?: boolean | Prisma.Trade$copiedTradesArgs<ExtArgs>
+  _count?: boolean | Prisma.TradeCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
 export type TradeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  vaultId?: boolean
+  vaultPda?: boolean
+  vaultType?: boolean
+  masterTradeId?: boolean
+  masterExecutionVaultId?: boolean
+  copierVaultId?: boolean
   signature?: boolean
-  tokenMint?: boolean
-  amount?: boolean
-  type?: boolean
-  price?: boolean
-  successful?: boolean
-  timestamp?: boolean
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  tokenIn?: boolean
+  tokenOut?: boolean
+  amountIn?: boolean
+  amountOut?: boolean
+  slippage?: boolean
+  priceImpact?: boolean
+  route?: boolean
+  status?: boolean
+  errorMessage?: boolean
+  executedAt?: boolean
+  confirmedAt?: boolean
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
 export type TradeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  vaultId?: boolean
+  vaultPda?: boolean
+  vaultType?: boolean
+  masterTradeId?: boolean
+  masterExecutionVaultId?: boolean
+  copierVaultId?: boolean
   signature?: boolean
-  tokenMint?: boolean
-  amount?: boolean
-  type?: boolean
-  price?: boolean
-  successful?: boolean
-  timestamp?: boolean
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  tokenIn?: boolean
+  tokenOut?: boolean
+  amountIn?: boolean
+  amountOut?: boolean
+  slippage?: boolean
+  priceImpact?: boolean
+  route?: boolean
+  status?: boolean
+  errorMessage?: boolean
+  executedAt?: boolean
+  confirmedAt?: boolean
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
 }, ExtArgs["result"]["trade"]>
 
 export type TradeSelectScalar = {
   id?: boolean
-  vaultId?: boolean
+  vaultPda?: boolean
+  vaultType?: boolean
+  masterTradeId?: boolean
+  masterExecutionVaultId?: boolean
+  copierVaultId?: boolean
   signature?: boolean
-  tokenMint?: boolean
-  amount?: boolean
-  type?: boolean
-  price?: boolean
-  successful?: boolean
-  timestamp?: boolean
+  tokenIn?: boolean
+  tokenOut?: boolean
+  amountIn?: boolean
+  amountOut?: boolean
+  slippage?: boolean
+  priceImpact?: boolean
+  route?: boolean
+  status?: boolean
+  errorMessage?: boolean
+  executedAt?: boolean
+  confirmedAt?: boolean
 }
 
-export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "vaultId" | "signature" | "tokenMint" | "amount" | "type" | "price" | "successful" | "timestamp", ExtArgs["result"]["trade"]>
+export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "vaultPda" | "vaultType" | "masterTradeId" | "masterExecutionVaultId" | "copierVaultId" | "signature" | "tokenIn" | "tokenOut" | "amountIn" | "amountOut" | "slippage" | "priceImpact" | "route" | "status" | "errorMessage" | "executedAt" | "confirmedAt", ExtArgs["result"]["trade"]>
 export type TradeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
+  copiedTrades?: boolean | Prisma.Trade$copiedTradesArgs<ExtArgs>
+  _count?: boolean | Prisma.TradeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type TradeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
 }
 export type TradeIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  vault?: boolean | Prisma.VaultDefaultArgs<ExtArgs>
+  masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
+  copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
+  masterTrade?: boolean | Prisma.Trade$masterTradeArgs<ExtArgs>
 }
 
 export type $TradePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Trade"
   objects: {
-    vault: Prisma.$VaultPayload<ExtArgs>
+    masterExecutionVault: Prisma.$MasterExecutionVaultPayload<ExtArgs> | null
+    copierVault: Prisma.$CopierVaultPayload<ExtArgs> | null
+    masterTrade: Prisma.$TradePayload<ExtArgs> | null
+    copiedTrades: Prisma.$TradePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
-    vaultId: string
+    vaultPda: string
+    vaultType: $Enums.VaultType
+    masterTradeId: string | null
+    masterExecutionVaultId: string | null
+    copierVaultId: string | null
     signature: string
-    tokenMint: string
-    amount: bigint
-    type: string
-    price: number
-    successful: boolean
-    timestamp: Date
+    tokenIn: string
+    tokenOut: string
+    amountIn: runtime.Decimal
+    amountOut: runtime.Decimal
+    slippage: runtime.Decimal
+    priceImpact: runtime.Decimal | null
+    route: runtime.JsonValue | null
+    status: $Enums.TradeStatus
+    errorMessage: string | null
+    executedAt: Date
+    confirmedAt: Date | null
   }, ExtArgs["result"]["trade"]>
   composites: {}
 }
@@ -1085,7 +1973,10 @@ readonly fields: TradeFieldRefs;
  */
 export interface Prisma__TradeClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  vault<T extends Prisma.VaultDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.VaultDefaultArgs<ExtArgs>>): Prisma.Prisma__VaultClient<runtime.Types.Result.GetResult<Prisma.$VaultPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  masterExecutionVault<T extends Prisma.Trade$masterExecutionVaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Trade$masterExecutionVaultArgs<ExtArgs>>): Prisma.Prisma__MasterExecutionVaultClient<runtime.Types.Result.GetResult<Prisma.$MasterExecutionVaultPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  copierVault<T extends Prisma.Trade$copierVaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Trade$copierVaultArgs<ExtArgs>>): Prisma.Prisma__CopierVaultClient<runtime.Types.Result.GetResult<Prisma.$CopierVaultPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  masterTrade<T extends Prisma.Trade$masterTradeArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Trade$masterTradeArgs<ExtArgs>>): Prisma.Prisma__TradeClient<runtime.Types.Result.GetResult<Prisma.$TradePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  copiedTrades<T extends Prisma.Trade$copiedTradesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Trade$copiedTradesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TradePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1116,14 +2007,23 @@ export interface Prisma__TradeClient<T, Null = never, ExtArgs extends runtime.Ty
  */
 export interface TradeFieldRefs {
   readonly id: Prisma.FieldRef<"Trade", 'String'>
-  readonly vaultId: Prisma.FieldRef<"Trade", 'String'>
+  readonly vaultPda: Prisma.FieldRef<"Trade", 'String'>
+  readonly vaultType: Prisma.FieldRef<"Trade", 'VaultType'>
+  readonly masterTradeId: Prisma.FieldRef<"Trade", 'String'>
+  readonly masterExecutionVaultId: Prisma.FieldRef<"Trade", 'String'>
+  readonly copierVaultId: Prisma.FieldRef<"Trade", 'String'>
   readonly signature: Prisma.FieldRef<"Trade", 'String'>
-  readonly tokenMint: Prisma.FieldRef<"Trade", 'String'>
-  readonly amount: Prisma.FieldRef<"Trade", 'BigInt'>
-  readonly type: Prisma.FieldRef<"Trade", 'String'>
-  readonly price: Prisma.FieldRef<"Trade", 'Float'>
-  readonly successful: Prisma.FieldRef<"Trade", 'Boolean'>
-  readonly timestamp: Prisma.FieldRef<"Trade", 'DateTime'>
+  readonly tokenIn: Prisma.FieldRef<"Trade", 'String'>
+  readonly tokenOut: Prisma.FieldRef<"Trade", 'String'>
+  readonly amountIn: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly amountOut: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly slippage: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly priceImpact: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly route: Prisma.FieldRef<"Trade", 'Json'>
+  readonly status: Prisma.FieldRef<"Trade", 'TradeStatus'>
+  readonly errorMessage: Prisma.FieldRef<"Trade", 'String'>
+  readonly executedAt: Prisma.FieldRef<"Trade", 'DateTime'>
+  readonly confirmedAt: Prisma.FieldRef<"Trade", 'DateTime'>
 }
     
 
@@ -1517,6 +2417,87 @@ export type TradeDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Limit how many Trades to delete.
    */
   limit?: number
+}
+
+/**
+ * Trade.masterExecutionVault
+ */
+export type Trade$masterExecutionVaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the MasterExecutionVault
+   */
+  select?: Prisma.MasterExecutionVaultSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the MasterExecutionVault
+   */
+  omit?: Prisma.MasterExecutionVaultOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MasterExecutionVaultInclude<ExtArgs> | null
+  where?: Prisma.MasterExecutionVaultWhereInput
+}
+
+/**
+ * Trade.copierVault
+ */
+export type Trade$copierVaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the CopierVault
+   */
+  select?: Prisma.CopierVaultSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the CopierVault
+   */
+  omit?: Prisma.CopierVaultOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.CopierVaultInclude<ExtArgs> | null
+  where?: Prisma.CopierVaultWhereInput
+}
+
+/**
+ * Trade.masterTrade
+ */
+export type Trade$masterTradeArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Trade
+   */
+  select?: Prisma.TradeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Trade
+   */
+  omit?: Prisma.TradeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TradeInclude<ExtArgs> | null
+  where?: Prisma.TradeWhereInput
+}
+
+/**
+ * Trade.copiedTrades
+ */
+export type Trade$copiedTradesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Trade
+   */
+  select?: Prisma.TradeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Trade
+   */
+  omit?: Prisma.TradeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TradeInclude<ExtArgs> | null
+  where?: Prisma.TradeWhereInput
+  orderBy?: Prisma.TradeOrderByWithRelationInput | Prisma.TradeOrderByWithRelationInput[]
+  cursor?: Prisma.TradeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TradeScalarFieldEnum | Prisma.TradeScalarFieldEnum[]
 }
 
 /**

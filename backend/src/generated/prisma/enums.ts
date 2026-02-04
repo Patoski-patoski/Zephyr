@@ -17,3 +17,20 @@ export const VaultStatus = {
 } as const
 
 export type VaultStatus = (typeof VaultStatus)[keyof typeof VaultStatus]
+
+
+export const VaultType = {
+  MASTER: 'MASTER',
+  COPIER: 'COPIER'
+} as const
+
+export type VaultType = (typeof VaultType)[keyof typeof VaultType]
+
+
+export const TradeStatus = {
+  PENDING: 'PENDING',
+  CONFIRMED: 'CONFIRMED',
+  FAILED: 'FAILED'
+} as const
+
+export type TradeStatus = (typeof TradeStatus)[keyof typeof TradeStatus]

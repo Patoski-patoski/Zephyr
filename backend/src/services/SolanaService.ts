@@ -33,7 +33,10 @@ class SolanaService {
     return new Program<Zephyr>(idl as Zephyr, provider);
   }
 
-  public getVaultPDA(copierPubkey: PublicKey, masterPubkey: PublicKey): [PublicKey, number] {
+  public getVaultPDA(
+    copierPubkey: PublicKey,
+    masterPubkey: PublicKey,
+  ): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("vault"), copierPubkey.toBuffer(), masterPubkey.toBuffer()],
       PROGRAM_ID,
@@ -49,6 +52,14 @@ class SolanaService {
       logger.error("Error fetching vault account:", (error as Error).message);
       return null;
     }
+  }
+
+  // Add this method to your SolanaService class
+  public getMasterVaultPDA(masterPubkey: PublicKey): [PublicKey, number] {
+    return PublicKey.findProgramAddressSync(
+      [Buffer.from("master_vault"), masterPubkey.toBuffer()],
+      PROGRAM_ID,
+    );
   }
 
   public async getBalance(walletAddress: string): Promise<bigint> {
