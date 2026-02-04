@@ -4,7 +4,11 @@ import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
 import { NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
-import { masterVaultCreateSchema, copierVaultCreateSchema, vaultAddressSchema } from "./schema";
+import {
+  masterVaultCreateSchema,
+  copierVaultCreateSchema,
+  vaultAddressSchema
+} from "./schema";
 import { serializeBigInt } from "../utils/serialization";
 
 const router = express.Router();

@@ -1,3 +1,4 @@
+// backend/src/services/MasterVaultServices
 import { PublicKey } from "@solana/web3.js";
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "../database/client";
@@ -80,10 +81,8 @@ class MasterVaultService {
     };
 
     const updateInput: MasterExecutionVaultUpdateInput = {
-      vaultPda: vaultPda.toString(), // Only update non-unique identifier if needed
-      bump,
+      bump, // only update mutable fields
       updatedAt: new Date(),
-      // Add other updatable fields here
     };
 
     const masterVault = await prisma.masterExecutionVault.upsert({
