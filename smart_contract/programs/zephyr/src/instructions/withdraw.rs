@@ -1,5 +1,7 @@
+// smart_contract/programs/zephyr/src/instructions/withdraw.rs
+
 use anchor_lang::prelude::*;
-use crate::state::*;
+use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
 
 /// Withdraw SOL from a vault
@@ -15,12 +17,12 @@ pub struct Withdraw<'info> {
         seeds = [
             b"vault",
             copier.key().as_ref(),
-            vault.master.as_ref(),
+            vault.master_vault.as_ref(),
         ],
         bump = vault.bump,
         constraint = vault.copier == copier.key() @ VaultError::UnauthorizedAccess
     )]
-    pub vault: Account<'info, Vault>,
+    pub vault: Account<'info, CopierVault>,
     
     /// System program (required for account validation)
     pub system_program: Program<'info, System>,
@@ -28,20 +30,20 @@ pub struct Withdraw<'info> {
 
 /// Handler for withdraw instruction
 pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
-    require!(amount > 0, VaultError::InvalidAmount);
+    require_gt!(amount, 0, VaultError::InvalidAmount);
     
-    let vault: &mut Account<'_, Vault> = &mut ctx.accounts.vault;
+    let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let copier: &Signer<'_> = &ctx.accounts.copier;
     
     // Check sufficient balance
-    require!(
-        vault.balance >= amount,
+    require_gte!(
+        vault.balance, amount,
         VaultError::InsufficientBalance
     );
     
     // Calculate rent-exempt minimum (we need to keep this in the vault PDA)
-    let rent = Rent::get()?;
-    let min_balance = rent.minimum_balance(Vault::LEN);
+    let rent: Rent = Rent::get()?;
+    let min_balance = rent.minimum_balance(8 + CopierVault::INIT_SPACE);
     
     // Ensure we don't withdraw below rent-exempt minimum
     let available_balance: u64 = vault
@@ -50,8 +52,8 @@ pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         .checked_sub(min_balance)
         .ok_or(VaultError::InsufficientBalance)?;
     
-    require!(
-        amount <= available_balance,
+    require_gte!(
+        available_balance, amount,
         VaultError::InsufficientBalance
     );
     

@@ -2,7 +2,7 @@
 
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
-use crate::state::*;
+use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
 

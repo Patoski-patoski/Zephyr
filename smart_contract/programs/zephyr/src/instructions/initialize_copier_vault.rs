@@ -3,7 +3,10 @@
 // Now links copier vault to Master execution Vault PDA
 
 use anchor_lang::prelude::*;
-use crate::state::{copier_vault::*, master_vault::*};
+use crate::state::{
+    copier_vault::{CopierVault, RiskParams, VaultStats},
+    master_vault::MasterExecutionVault
+};
 use crate::errors::VaultError;
 
 /// Initialize a new copier vault linked to a Master Execution Vault
@@ -14,6 +17,7 @@ pub struct InitializeCopierVault<'info> {
     #[account(mut)]
     pub copier: Signer<'info>,
 
+    /// CHECK: The master_wallet is used to derive the master_vault PDA, which is then validated.
     pub master_wallet: UncheckedAccount<'info>,
     
     /// The Master Execution Vault to copy from

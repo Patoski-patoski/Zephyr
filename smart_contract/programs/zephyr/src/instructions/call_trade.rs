@@ -1,7 +1,7 @@
 // smart_contract/prpgrams/zephyr/src/instructions/call_trade.rs
 
 use anchor_lang::prelude::*;
-use crate::state::master_vault::*;
+use crate::state::master_vault::{MasterExecutionVault};
 use crate::errors::VaultError;
 
 /// Master trader calls a trade through their Master Execution Vault

@@ -1,7 +1,7 @@
 // smart_contract/programs/zephyr/src/instructions/initialize_master_vault.rs
 
 use anchor_lang::prelude::*;
-use crate::state::master_vault::*;
+use crate::state::master_vault::{ MasterExecutionVault };
 use crate::errors::VaultError;
 
 /// Initialize a Master Execution Vault for a master trader
