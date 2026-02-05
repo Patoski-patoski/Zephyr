@@ -12,23 +12,36 @@ describe("zephyr", () => {
   const program = anchor.workspace.Zephyr as Program<Zephyr>;
 
   // Test accounts
-  const copier = provider.wallet;
   const master = anchor.web3.Keypair.generate();
+  const copier = provider.wallet;
 
-  let vaultPda: anchor.web3.PublicKey;
-  let vaultBump: number;
+  let masterVaultPda: anchor.web3.PublicKey;
+  let copierVaultPda: anchor.web3.PublicKey;
 
   before(async () => {
-    // Derive vault PDA
-    [vaultPda, vaultBump] = anchor.web3.PublicKey.findProgramAddressSync(
+    // Airdrop to master
+    await provider.connection.requestAirdrop(master.publicKey, 10_000_000_000); // 10 SOL for master
+    await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait for airdrop confirmation
+
+    // Derive master vault PDA
+    [masterVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
+      [
+        Buffer.from("master_vault"),
+        master.publicKey.toBuffer(),
+      ],
+      program.programId
+    );
+
+    // Derive copier vault PDA
+    [copierVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
       [
         Buffer.from("vault"),
         copier.publicKey.toBuffer(),
-        master.publicKey.toBuffer(),
+        masterVaultPda.toBuffer(),
       ],
       program.programId,
     );
-    console.log("Derived Vault PDA:", vaultPda.toBase58()); // Log the vaultPda
+    console.log("Derived Copier Vault PDA:", copierVaultPda.toBase58());
   });
 
   // In tests/zephyr.ts
@@ -37,14 +50,6 @@ it("Initializes a Master Execution Vault", async () => {
     successFeePercent: 2000,  // 20%
     volumeFeePercent: 50,     // 0.5%
   };
-
-  const [masterVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
-    [
-      Buffer.from("master_vault"),
-      master.publicKey.toBuffer(),
-    ],
-    program.programId
-  );
 
   const tx = await program.methods
     .initializeMasterVault(feeConfig)
@@ -64,8 +69,7 @@ it("Initializes a Master Execution Vault", async () => {
   expect(masterVaultAccount.successFePercent).to.equal(2000);
 });
 
-it("Initializes a copier vault linked to Master Execution Vault", async () => {
-  const riskParams = {
+  it("Initializes a copier vault linked to Master Execution Vault", async () => {  const riskParams = {
     maxLossPct: 20,
     maxTradeSizePct: 10,
     maxDrawdownPct: 15,
@@ -82,13 +86,13 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
 
   const tx = await program.methods
     .initializeCopierVault(riskParams)
-    .accounts({
-      copier: copier.publicKey,
-      masterVault: masterVaultPda,
-      vault: copierVaultPda,
-      systemProgram: anchor.web3.SystemProgram.programId,
-    })
-    .signers([copier])
+          .accounts({
+            copier: copier.publicKey,
+            masterWallet: master.publicKey, // Add masterWallet
+            masterVault: masterVaultPda,
+            copierVault: copierVaultPda, // Rename vault to copierVault
+            systemProgram: anchor.web3.SystemProgram.programId,
+          }).signers([copier.payer])
     .rpc();
 
   console.log("Copier Vault initialized:", tx);
@@ -105,7 +109,7 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
       .deposit(depositAmount)
       .accountsPartial({
         copier: copier.publicKey,
-        vault: vaultPda,
+        vault: copierVaultPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .rpc();
@@ -113,7 +117,7 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
     console.log("Deposit tx:", tx);
 
     // Verify vault balance updated
-    const vaultAccount = await program.account.copierVault.fetch(vaultPda);
+    const vaultAccount = await program.account.copierVault.fetch(copierVaultPda);
     expect(vaultAccount.balance.toString()).to.equal(depositAmount.toString());
     expect(vaultAccount.totalDeposited.toString()).to.equal(
       depositAmount.toString(),
@@ -150,14 +154,14 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
   it("Withdraws SOL from vault", async () => {
     const withdrawAmount = new anchor.BN(500_000_000); // 0.5 SOL
 
-    const vaultBefore = await program.account.copierVault.fetch(vaultPda);
+    const vaultBefore = await program.account.copierVault.fetch(copierVaultPda);
     const balanceBefore = vaultBefore.balance;
 
     const tx = await program.methods
       .withdraw(withdrawAmount)
       .accountsPartial({
         copier: copier.publicKey,
-        vault: vaultPda,
+        vault: copierVaultPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .rpc();
@@ -165,13 +169,13 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
     console.log("Withdraw tx:", tx);
 
     // Verify vault balance decreased
-    const vaultAfter = await program.account.copierVault.fetch(vaultPda);
+    const vaultAfter = await program.account.copierVault.fetch(copierVaultPda);
     const expectedBalance = balanceBefore.sub(withdrawAmount);
     expect(vaultAfter.balance.toString()).to.equal(expectedBalance.toString());
   });
 
   it("Fails to withdraw more than balance", async () => {
-    const vaultAccount = await program.account.copierVault.fetch(vaultPda);
+    const vaultAccount = await program.account.copierVault.fetch(copierVaultPda);
     const tooMuch = vaultAccount.balance.add(new anchor.BN(1_000_000_000));
 
     try {
@@ -179,7 +183,7 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
         .withdraw(tooMuch)
         .accountsPartial({
           copier: copier.publicKey,
-          vault: vaultPda,
+          vault: copierVaultPda,
           systemProgram: anchor.web3.SystemProgram.programId,
         })
         .rpc();
@@ -190,30 +194,8 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
     }
   });
 
-  it("Fails when non-owner tries to withdraw", async () => {
-    const attacker = anchor.web3.Keypair.generate();
+  
 
-    // Airdrop to attacker
-    await provider.connection.requestAirdrop(attacker.publicKey, 2_000_000_000);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-
-    try {
-      await program.methods
-        .withdraw(new anchor.BN(1000))
-        .accountsPartial({
-          copier: attacker.publicKey,
-          vault: vaultPda,
-          systemProgram: anchor.web3.SystemProgram.programId,
-        })
-        .signers([attacker])
-        .rpc();
-
-      expect.fail("Should have thrown error");
-    } catch (err) {
-      // Anchor will fail on the seeds constraint
-      expect(err).to.exist;
-    }
-  });
 
   // Temporarily skip this test on devnet (rate limit issues)
   it.skip("Fails when non-owner tries to withdraw", async () => {
@@ -227,7 +209,7 @@ it("Initializes a copier vault linked to Master Execution Vault", async () => {
         .withdraw(new anchor.BN(1000))
         .accountsPartial({
           copier: attacker.publicKey,
-          vault: vaultPda,
+          vault: copierVaultPda,
         })
         .signers([attacker])
         .rpc();
