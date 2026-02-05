@@ -1,23 +1,13 @@
-// smart contract/programs/zephyr/src/error.rs
+// smart_contract/programs/zephyr/src/errors.rs
 
 use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum VaultError {
-
-    #[msg("Insufficient balance for withdrawal")]
-    InsufficientBalance,
-
     #[msg("Invalid risk parameters provided")]
     InvalidRiskParams,
 
-    #[msg("The provided fee configuration exceeds protocol maximums")]
-    InvalidFeeConfig,
-
-    #[msg("invalid amount p must be greate than 0")]
-    InvalidAmount,
-
-    #[msg("vault is currently paused")]
+    #[msg("Vault is currently paused")]
     VaultPaused,
 
     #[msg("Trade size exceeds maximum allowed")]
@@ -29,13 +19,37 @@ pub enum VaultError {
     #[msg("Maximum drawdown exceeded")]
     MaxDrawdownExceeded,
 
-    #[msg("The Master Execution Vault is currently paused and cannot accept new copiers")]
-    MasterVaultPaused,
+    #[msg("Insufficient balance for withdrawal")]
+    InsufficientBalance,
 
-    #[msg("Arithemetic overflow")]
+    #[msg("Arithmetic overflow")]
     MathOverflow,
 
-    #[msg("unauthorized access - you do not own this vault")]
+    #[msg("Unauthorized access - you do not own this vault")]
     UnauthorizedAccess,
 
+    #[msg("Invalid amount - must be greater than 0")]
+    InvalidAmount,
+
+    // NEW ERRORS FOR MASTER EXECUTION VAULT
+    #[msg("Invalid fee configuration - exceeds maximum allowed")]
+    InvalidFeeConfig,
+
+    #[msg("Master vault is paused")]
+    MasterVaultPaused,
+
+    #[msg("Unauthorized - you are not the master of this vault")]
+    UnauthorizedMaster,
+
+    #[msg("Invalid trade amount")]
+    InvalidTradeAmount,
+
+    #[msg("Invalid token pair - tokens cannot be the same")]
+    InvalidTokenPair,
+
+    #[msg("Master Execution Vault not found")]
+    MasterVaultNotFound,
+
+    #[msg("Cannot execute trade from wallet - must use Master Execution Vault")]
+    TradeFromWalletNotAllowed,
 }

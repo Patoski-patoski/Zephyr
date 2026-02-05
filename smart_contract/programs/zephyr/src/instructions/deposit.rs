@@ -1,10 +1,12 @@
+// smart_contract/programs/zephyr/src/instructions/deposit.rs
+
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 use crate::state::*;
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
 
-/// Deposit SOL into a vault
+/// Deposit SOL into a copier vault
 #[derive(Accounts)]
 pub struct Deposit<'info> {
     /// The copier who owns the vault (must sign)
@@ -17,7 +19,7 @@ pub struct Deposit<'info> {
         seeds = [
             b"vault",
             copier.key().as_ref(),
-            copier.master.as_ref(),
+            vault.master_vault.as_ref(),
         ],
         bump = vault.bump,
         constraint = vault.copier == copier.key() @ VaultError::UnauthorizedAccess
@@ -30,7 +32,7 @@ pub struct Deposit<'info> {
 
 /// Handler for deposit instruction
 pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-    require!(amount > 0, VaultError::InvalidAmount);
+    require_gt!(amount, 0, VaultError::InvalidAmount);
     
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let copier: &Signer<'_> = &ctx.accounts.copier;
@@ -41,7 +43,7 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         to: vault.to_account_info(),
     };
     
-    let cpi_ctx = CpiContext::new(
+    let cpi_ctx: CpiContext<'_, '_, '_, '_, system_program::Transfer<'_>> = CpiContext::new(
         ctx.accounts.system_program.to_account_info(),
         transfer_ix,
     );
