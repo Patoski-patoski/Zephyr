@@ -1,9 +1,14 @@
+// smart contract/programs/zephyr/src/error.rs
+
 use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum VaultError {
     #[msg("Invalid risk parameters provided")]
     InvalidRiskParams,
+
+    #[msg("The provided fee configuration exceeds protocol maximums")]
+    InvalidFeeConfig,
 
     #[msg("vault is currently paused")]
     VaultPaused,
