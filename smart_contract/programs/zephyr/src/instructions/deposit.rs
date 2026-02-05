@@ -17,12 +17,12 @@ pub struct Deposit<'info> {
         seeds = [
             b"vault",
             copier.key().as_ref(),
-            vault.master.as_ref(),
+            copier.master.as_ref(),
         ],
         bump = vault.bump,
         constraint = vault.copier == copier.key() @ VaultError::UnauthorizedAccess
     )]
-    pub vault: Account<'info, Vault>,
+    pub vault: Account<'info, CopierVault>,
     
     /// System program for SOL transfers
     pub system_program: Program<'info, System>,
@@ -32,7 +32,7 @@ pub struct Deposit<'info> {
 pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     require!(amount > 0, VaultError::InvalidAmount);
     
-    let vault: &mut Account<'_, Vault> = &mut ctx.accounts.vault;
+    let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let copier: &Signer<'_> = &ctx.accounts.copier;
     
     // Transfer SOL from copier to vault PDA

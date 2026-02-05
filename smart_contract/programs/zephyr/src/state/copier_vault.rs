@@ -1,19 +1,21 @@
-// smart_contract programs/zephyr/src/state/vault.rs
+// smart_contract programs/zephyr/src/state/copier_vault.rs
 
+// Copier vault now link to Master execution vault, not master wallet
 use anchor_lang::prelude::*;
 use serde::{ Deserialize, Serialize };
 
-/// Represents a copy trading vault.
-/// Each vault is a 1:1 relationship between a copier and master trader
+/// Represents a copier's vault.
+/// CRITICAL: Links to Master Execution vault PDA. not master wallet  
 
 #[account]
 #[derive(InitSpace)]
-pub struct Vault {
+pub struct CopierVault {
     /// The copier who owns this vault
     pub copier: Pubkey,
 
-    /// The master trader being copied
-    pub master: Pubkey,
+    /// CRITICAL: Master execution Vault PDA (Not master wallet)
+    /// This ensures copiers only mirror vault-executed trades
+    pub master_vault: Pubkey,
 
     /// Current balance (in lamports for SOL, or token amount)
     pub balance: u64,
@@ -51,7 +53,7 @@ pub struct RiskParams {
 /// Vault performance statistics
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, Default, InitSpace)]
 pub struct VaultStats {
-    /// highest balance reached (for high-water mark)
+    /// Highest balance reached (for high-water mark)
     pub peak_balance: u64,
 
     /// Total number of trades executed
@@ -62,18 +64,4 @@ pub struct VaultStats {
 
     /// accumulated fees owed to master
     pub fees_owed: u64,
-}
-
-
-impl Vault {
-    /// Space needed for this account (for rent calculation)
-    pub const LEN: usize = 8 + // discriminator
-        32 + // copier pubkey
-        32 + // master pubkey
-        8  + // balance
-        8  + // total_deposited
-        3  + // risk_params (3 u8s)
-        8 + 4 + 4 + 8 + // stats
-        1 +  // is paused
-        1; // bump
 }

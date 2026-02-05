@@ -1,5 +1,5 @@
 use anchor_lang::prelude::*;
-use crate::state::vault::*;
+use crate::state::copier_vault::*;
 use crate::errors::VaultError;
 
 /// Risk management utilities
@@ -8,7 +8,7 @@ pub struct RiskChecker;
 impl RiskChecker {
     /// Check if a trade is allowed based on risk parameters
     pub fn validate_trade(
-        vault: &Vault,
+        vault: &CopierVault,
         trade_amount: u64,
     ) -> Result<()> {
         // Check if vault is paused
@@ -59,7 +59,7 @@ impl RiskChecker {
     }
 
     /// Update peak balance (for high-water mark tracking)
-    pub fn update_peak_balance(vault: &mut Vault) {
+    pub fn update_peak_balance(vault: &mut CopierVault) {
         if vault.balance > vault.stats.peak_balance {
             vault.stats.peak_balance = vault.balance;
         }

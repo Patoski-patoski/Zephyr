@@ -17,10 +17,10 @@ pub mod zephyr {
 
     /// Initialize a new copy trading vault
     pub fn initialize_vault(
-        ctx: Context<InitializeVault>,
+        ctx: Context<InitializeCopierVault>,
         risk_params: RiskParams,
     ) -> Result<()> {
-        instructions::initialize_vault::handler(ctx, risk_params)
+        instructions::initialize_copier_vault::handler(ctx, risk_params)
     }
 
     /// Deposit funds into vault
