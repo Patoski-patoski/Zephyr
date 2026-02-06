@@ -7,12 +7,16 @@ import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 import { copierVaultService } from "./CopierVaultService";
+import { VaultEventType } from "./EventListenerService";
+import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
+import { th } from "zod/v4/locales";
 
 const log = logger.child({ module: "IndexerService" });
 
 class SolanaIndexer {
+  private eventListener: EventListenerService;
   private connection: Connection;
   private programId: PublicKey;
   private isRunning: boolean = false;
@@ -20,6 +24,7 @@ class SolanaIndexer {
   constructor() {
     this.connection = solanaService.getConnection();
     this.programId = solanaService.getProgramId();
+    this.eventListener = new EventListenerService(this.connection, this.programId);
   }
 
   public async start() {
@@ -77,6 +82,16 @@ class SolanaIndexer {
           await this.syncVault(pubkey.toString());
         }
       }
+      // await this.eventListener.handleEvent({
+      //   type: VaultEventType.DEPOSIT, // or vault created, e.t.c
+      //   vaultAddress: pubkey.toString(),
+      //   timestamp: new Date(),
+      //   signature: tx.transaction.signatures[0],
+      //   data: {
+      //     amount: extractedAmount,
+      //     newBalance: vaultAccount.balance
+      //   }
+      // });
     } catch (error) {
       log.error("Error processing transaction accounts", { err: error });
     }
