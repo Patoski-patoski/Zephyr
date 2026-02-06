@@ -387,7 +387,8 @@ export const ModelName = {
   User: 'User',
   MasterExecutionVault: 'MasterExecutionVault',
   CopierVault: 'CopierVault',
-  Trade: 'Trade'
+  Trade: 'Trade',
+  VaultEvent: 'VaultEvent'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -403,7 +404,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade"
+    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade" | "vaultEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -703,6 +704,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    VaultEvent: {
+      payload: Prisma.$VaultEventPayload<ExtArgs>
+      fields: Prisma.VaultEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.VaultEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.VaultEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        findFirst: {
+          args: Prisma.VaultEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.VaultEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        findMany: {
+          args: Prisma.VaultEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>[]
+        }
+        create: {
+          args: Prisma.VaultEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        createMany: {
+          args: Prisma.VaultEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.VaultEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>[]
+        }
+        delete: {
+          args: Prisma.VaultEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        update: {
+          args: Prisma.VaultEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.VaultEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.VaultEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.VaultEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.VaultEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$VaultEventPayload>
+        }
+        aggregate: {
+          args: Prisma.VaultEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateVaultEvent>
+        }
+        groupBy: {
+          args: Prisma.VaultEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.VaultEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.VaultEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.VaultEventCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -831,6 +906,19 @@ export const TradeScalarFieldEnum = {
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]
+
+
+export const VaultEventScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  vaultAddress: 'vaultAddress',
+  timestamp: 'timestamp',
+  signature: 'signature',
+  data: 'data',
+  createdAt: 'createdAt'
+} as const
+
+export type VaultEventScalarFieldEnum = (typeof VaultEventScalarFieldEnum)[keyof typeof VaultEventScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1014,6 +1102,20 @@ export type ListEnumTradeStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$
 
 
 /**
+ * Reference to a field of type 'VaultEventType'
+ */
+export type EnumVaultEventTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultEventType'>
+    
+
+
+/**
+ * Reference to a field of type 'VaultEventType[]'
+ */
+export type ListEnumVaultEventTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultEventType[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1125,6 +1227,7 @@ export type GlobalOmitConfig = {
   masterExecutionVault?: Prisma.MasterExecutionVaultOmit
   copierVault?: Prisma.CopierVaultOmit
   trade?: Prisma.TradeOmit
+  vaultEvent?: Prisma.VaultEventOmit
 }
 
 /* Types for Logging */

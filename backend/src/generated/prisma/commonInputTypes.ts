@@ -358,6 +358,23 @@ export type EnumTradeStatusWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumTradeStatusFilter<$PrismaModel>
 }
 
+export type EnumVaultEventTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.VaultEventType | Prisma.EnumVaultEventTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel> | $Enums.VaultEventType
+}
+
+export type EnumVaultEventTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.VaultEventType | Prisma.EnumVaultEventTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumVaultEventTypeWithAggregatesFilter<$PrismaModel> | $Enums.VaultEventType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel>
+}
+
 export type NestedStringFilter<$PrismaModel = never> = {
   equals?: string | Prisma.StringFieldRefInput<$PrismaModel>
   in?: string[] | Prisma.ListStringFieldRefInput<$PrismaModel>
@@ -686,6 +703,23 @@ export type NestedEnumTradeStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumTradeStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumTradeStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumVaultEventTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.VaultEventType | Prisma.EnumVaultEventTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel> | $Enums.VaultEventType
+}
+
+export type NestedEnumVaultEventTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.VaultEventType | Prisma.EnumVaultEventTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.VaultEventType[] | Prisma.ListEnumVaultEventTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumVaultEventTypeWithAggregatesFilter<$PrismaModel> | $Enums.VaultEventType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumVaultEventTypeFilter<$PrismaModel>
 }
 
 

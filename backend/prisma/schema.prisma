@@ -214,3 +214,34 @@ enum TradeStatus {
   CONFIRMED  // Transaction confirmed on-chain
   FAILED     // Transaction failed
 }
+
+// ============================================
+// VAULT EVENT MODEL
+// ============================================
+
+model VaultEvent {
+  id           String        @id @default(cuid())
+  type         VaultEventType @map("event_type")
+  vaultAddress String        @map("vault_address") // PublicKey can be stored as string
+  timestamp    DateTime      @default(now())
+  signature    String?       @map("tx_signature") // Transaction signature, optional as some events might not have one
+  data         Json?         // Store arbitrary event data as JSON
+  
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  @@index([vaultAddress])
+  @@index([type])
+  @@index([timestamp])
+  @@map("vault_events")
+}
+
+// Define the enum for Prisma
+enum VaultEventType {
+  VAULT_CREATED
+  DEPOSIT
+  WITHDRAWAL
+  TRADE_EXECUTED
+  VAULT_PAUSED
+  VAULT_RESUMED
+}
+

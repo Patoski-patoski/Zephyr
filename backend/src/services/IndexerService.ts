@@ -7,11 +7,16 @@ import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 import { copierVaultService } from "./CopierVaultService";
-import { VaultEventType } from "./EventListenerService";
+import { VaultEventType, VaultEvent } from "./EventListenerService"; // Added VaultEvent import
+
 import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
-import { th } from "zod/v4/locales";
+import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Added Idl import
+import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
+import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
+import { Buffer } from 'buffer'; // Added Buffer import
+
 
 const log = logger.child({ module: "IndexerService" });
 
@@ -20,11 +25,25 @@ class SolanaIndexer {
   private connection: Connection;
   private programId: PublicKey;
   private isRunning: boolean = false;
+  private anchorProgram: Program<Zephyr>;
+
 
   constructor() {
     this.connection = solanaService.getConnection();
     this.programId = solanaService.getProgramId();
     this.eventListener = new EventListenerService(this.connection, this.programId);
+
+    // Create a dummy wallet for read-only operations
+    const dummyWallet = {
+      publicKey: new PublicKey("11111111111111111111111111111111"), // A placeholder public key
+      signAllTransactions: async (txs: any) => txs,
+      signTransaction: async (tx: any) => tx,
+    };
+    const provider = new AnchorProvider(this.connection, dummyWallet as Wallet, AnchorProvider.defaultOptions());
+    // Temporarily cast IDL_JSON to any to bypass type inference issue with Program constructor
+    this.anchorProgram = new Program<Zephyr>(IDL_JSON as Idl, provider); // Corrected IDL and programId arguments
+
+    // this.anchorProgram = new Program<Zephyr>(IDL_JSON as any, this.programId, provider);
   }
 
   public async start() {
@@ -82,21 +101,56 @@ class SolanaIndexer {
           await this.syncVault(pubkey.toString());
         }
       }
-      // await this.eventListener.handleEvent({
-      //   type: VaultEventType.DEPOSIT, // or vault created, e.t.c
-      //   vaultAddress: pubkey.toString(),
-      //   timestamp: new Date(),
-      //   signature: tx.transaction.signatures[0],
-      //   data: {
-      //     amount: extractedAmount,
-      //     newBalance: vaultAccount.balance
-      //   }
-      // });
+
+      // --- Event Parsing from Logs ---
+      if (tx.meta && tx.meta.logMessages) {
+        for (const logMessage of tx.meta.logMessages) {
+          // Anchor event logs start with "Program log: "
+          if (logMessage.startsWith("Program log: ")) {
+            const eventDataB64 = logMessage.substring("Program log: ".length);
+            try {
+              // Decode the base64 encoded event data
+              const eventDataBuffer = Buffer.from(eventDataB64, 'base64');
+              const event = this.anchorProgram.coder.events.decode(eventDataBuffer.toString());
+
+              if (event) {
+                if (event.name === "TradeExecutedEvent") {
+                  const tradeExecutedEventData = event.data as any; // Cast to any for now to access properties
+
+                  const vaultEvent: VaultEvent = {
+                    type: VaultEventType.TRADE_EXECUTED,
+                    vaultAddress: new PublicKey(tradeExecutedEventData.masterVault), // Assuming masterVault is the primary address
+                    timestamp: new Date(tradeExecutedEventData.timestamp.toNumber() * 1000), // Convert from Solana timestamp (s) to JS Date (ms)
+                    signature: tx.transaction.signatures[0],
+                    data: {
+                      masterVault: tradeExecutedEventData.masterVault.toBase58(),
+                      masterWallet: tradeExecutedEventData.masterWallet.toBase58(),
+                      tokenIn: tradeExecutedEventData.tokenIn.toBase58(),
+                      tokenOut: tradeExecutedEventData.tokenOut.toBase58(),
+                      amountIn: tradeExecutedEventData.amountIn.toString(), // Convert BN to string
+                      minAmountOut: tradeExecutedEventData.minAmountOut.toString(), // Convert BN to string
+                    },
+                  };
+                  await this.eventListener.handleEvent(vaultEvent);
+                }
+                // TODO: Implement logic to infer other VaultEventTypes (VAULT_CREATED, DEPOSIT, WITHDRAWAL, PAUSED, RESUMED)
+                // These might require decoding instruction data or comparing pre/post-account states.
+                // Example placeholder for other event types:
+                // if (event.name === "VaultCreatedEvent") { /* ... */ }
+                // else if (event.name === "DepositEvent") { /* ... */ }
+              }
+            } catch (e) {
+              // Log parsing errors, but don't stop processing the transaction
+              log.debug("Failed to parse log message as Anchor event", { logMessage, err: e });
+            }
+          }
+        }
+      }
+
     } catch (error) {
       log.error("Error processing transaction accounts", { err: error });
     }
   }
-
   /**
    * Sync a specific vault by its address. It will determine if it's a master
    * or copier vault and delegate to the appropriate service.

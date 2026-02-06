@@ -37,3 +37,8 @@ export type CopierVault = Prisma.CopierVaultModel
  * 
  */
 export type Trade = Prisma.TradeModel
+/**
+ * Model VaultEvent
+ * 
+ */
+export type VaultEvent = Prisma.VaultEventModel

@@ -54,7 +54,8 @@ export const ModelName = {
   User: 'User',
   MasterExecutionVault: 'MasterExecutionVault',
   CopierVault: 'CopierVault',
-  Trade: 'Trade'
+  Trade: 'Trade',
+  VaultEvent: 'VaultEvent'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -162,6 +163,19 @@ export const TradeScalarFieldEnum = {
 } as const
 
 export type TradeScalarFieldEnum = (typeof TradeScalarFieldEnum)[keyof typeof TradeScalarFieldEnum]
+
+
+export const VaultEventScalarFieldEnum = {
+  id: 'id',
+  type: 'type',
+  vaultAddress: 'vaultAddress',
+  timestamp: 'timestamp',
+  signature: 'signature',
+  data: 'data',
+  createdAt: 'createdAt'
+} as const
+
+export type VaultEventScalarFieldEnum = (typeof VaultEventScalarFieldEnum)[keyof typeof VaultEventScalarFieldEnum]
 
 
 export const SortOrder = {

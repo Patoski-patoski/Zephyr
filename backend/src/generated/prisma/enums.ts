@@ -34,3 +34,15 @@ export const TradeStatus = {
 } as const
 
 export type TradeStatus = (typeof TradeStatus)[keyof typeof TradeStatus]
+
+
+export const VaultEventType = {
+  VAULT_CREATED: 'VAULT_CREATED',
+  DEPOSIT: 'DEPOSIT',
+  WITHDRAWAL: 'WITHDRAWAL',
+  TRADE_EXECUTED: 'TRADE_EXECUTED',
+  VAULT_PAUSED: 'VAULT_PAUSED',
+  VAULT_RESUMED: 'VAULT_RESUMED'
+} as const
+
+export type VaultEventType = (typeof VaultEventType)[keyof typeof VaultEventType]
