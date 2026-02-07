@@ -52,14 +52,15 @@ it("Initializes a Master Execution Vault", async () => {
   };
 
   const tx = await program.methods
-    .initializeMasterVault(feeConfig)
-    .accounts({
-      master: master.publicKey,
-      masterVault: masterVaultPda,
-      systemProgram: anchor.web3.SystemProgram.programId,
-    })
-    .signers([master])
-    .rpc();
+  .initializeMasterVault(feeConfig)
+  .accountsPartial({
+    master: master.publicKey,
+    masterVault: masterVaultPda,
+    // masterVault PDA is auto-derived by Anchor
+    systemProgram: anchor.web3.SystemProgram.programId,
+  })
+  .signers([master])
+  .rpc();
 
   console.log("Master Vault initialized:", tx);
 
@@ -85,15 +86,15 @@ it("Initializes a Master Execution Vault", async () => {
   );
 
   const tx = await program.methods
-    .initializeCopierVault(riskParams)
-          .accounts({
-            copier: copier.publicKey,
-            masterWallet: master.publicKey, // Add masterWallet
-            masterVault: masterVaultPda,
-            copierVault: copierVaultPda, // Rename vault to copierVault
-            systemProgram: anchor.web3.SystemProgram.programId,
-          }).signers([copier.payer])
-    .rpc();
+  .initializeCopierVault(riskParams)
+  .accountsPartial({
+    copier: copier.publicKey,
+    masterWallet: master.publicKey,
+    // masterVault and copierVault are auto-derived
+    systemProgram: anchor.web3.SystemProgram.programId,
+  })
+  .signers([copier.payer])
+  .rpc();
 
   console.log("Copier Vault initialized:", tx);
 
@@ -106,14 +107,13 @@ it("Initializes a Master Execution Vault", async () => {
     const depositAmount = new anchor.BN(1_000_000_000); // 1 SOL
 
     const tx = await program.methods
-      .deposit(depositAmount)
-      .accountsPartial({
-        copier: copier.publicKey,
-        vault: copierVaultPda,
-        systemProgram: anchor.web3.SystemProgram.programId,
-      })
-      .rpc();
-
+    .deposit(depositAmount)
+    .accountsPartial({
+      copier: copier.publicKey,
+      vault: copierVaultPda,  // ❌ Might cause error
+      systemProgram: anchor.web3.SystemProgram.programId,
+    })
+    .rpc();
     console.log("Deposit tx:", tx);
 
     // Verify vault balance updated
@@ -137,7 +137,7 @@ it("Initializes a Master Execution Vault", async () => {
   
     const tx = await program.methods
       .callTrade(tradeParams)
-      .accounts({
+      .accountsPartial({
         master: master.publicKey,
         masterVault: masterVaultPda,
       })
@@ -195,8 +195,6 @@ it("Initializes a Master Execution Vault", async () => {
   });
 
   
-
-
   // Temporarily skip this test on devnet (rate limit issues)
   it.skip("Fails when non-owner tries to withdraw", async () => {
     const attacker = anchor.web3.Keypair.generate();
@@ -219,6 +217,4 @@ it("Initializes a Master Execution Vault", async () => {
       expect(err).to.exist;
     }
   });
-
-  
 });

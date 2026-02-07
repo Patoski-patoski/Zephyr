@@ -14,8 +14,9 @@ zephyr = "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
 test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 \"tests/**/*.ts\""
+

@@ -19,7 +19,7 @@ pub struct Deposit<'info> {
         seeds = [
             b"vault",
             copier.key().as_ref(),
-            vault.master_vault.as_ref(),
+            vault.master_vault.as_ref(), // Derived from stored state
         ],
         bump = vault.bump,
         constraint = vault.copier == copier.key() @ VaultError::UnauthorizedAccess
@@ -30,27 +30,39 @@ pub struct Deposit<'info> {
     pub system_program: Program<'info, System>,
 }
 
+// Emitted when SOL is deposited to a vault
+#[event]
+pub struct DepositEvent {
+    pub vault: Pubkey,
+    pub depositor: Pubkey,
+    pub amount: u64,
+    pub new_balance: u64,
+    pub timestamp: i64,
+}
+
 /// Handler for deposit instruction
 pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
-    require_gt!(amount, 0, VaultError::InvalidAmount);
+    require_gt!(amount, 0, VaultError::InvalidTradeAmount);
     
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
+    let clock: Clock = Clock::get()?;
+
     let copier: &Signer<'_> = &ctx.accounts.copier;
     
     // Transfer SOL from copier to vault PDA
-    let transfer_ix: system_program::Transfer<'_> = system_program::Transfer {
-        from: copier.to_account_info(),
-        to: vault.to_account_info(),
-    };
-    
-    let cpi_ctx: CpiContext<'_, '_, '_, '_, system_program::Transfer<'_>> = CpiContext::new(
-        ctx.accounts.system_program.to_account_info(),
-        transfer_ix,
-    );
-    
-    system_program::transfer(cpi_ctx, amount)?;
-    
-    // Update vault state
+
+    system_program::transfer(
+        CpiContext::new(
+            ctx.accounts.system_program.to_account_info(),
+            system_program::Transfer {
+                from: ctx.accounts.copier.to_account_info(),
+                to: vault.to_account_info(),
+            },
+        ),
+        amount,
+    )?;
+        
+    // 2. Update Vault Internal State
     vault.balance = vault.balance
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
@@ -59,14 +71,22 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
     
-    // Update peak balance for high-water mark
+    // 3. Update High-Water Mark
+    // We update the peak on depsoit so that the drawdown is measured
+    // from the new, higher balance.
     RiskChecker::update_peak_balance(vault);
-    
-    msg!(
-        "Deposited {} lamports to vault. New balance: {}",
+
+    // 🎯 EMIT EVENT
+    emit!(DepositEvent {
+        vault: vault.key(),
+        depositor: ctx.accounts.copier.key(),
         amount,
-        vault.balance
-    );
+        new_balance: vault.balance,
+        timestamp: clock.unix_timestamp,
+    });
+    
+    msg!("Deposited successful. New balance: {}", vault.balance);
+    msg!("Deposited {} lamports to vault {}", amount, ctx.accounts.vault.key());
     
     Ok(())
 }

@@ -4,8 +4,15 @@
 
 use anchor_lang::prelude::*;
 use crate::state::{
-    copier_vault::{CopierVault, RiskParams, VaultStats},
-    master_vault::MasterExecutionVault
+    copier_vault::{
+        CopierVault,
+        RiskParams,
+        VaultStats,
+    },
+    master_vault::{
+        MasterExecutionVault,
+        VaultCreatedEvent
+    }
 };
 use crate::errors::VaultError;
 
@@ -57,7 +64,7 @@ pub fn handler(
     ctx: Context<InitializeCopierVault>,
     risk_params: RiskParams,
 ) -> Result<()> {
-    // Validate risk parameters
+    // Validate risk parameters (Immutable Invariants)
     require!(
         risk_params.max_loss_pct > 0 && risk_params.max_loss_pct <= 100,
         VaultError::InvalidRiskParams
@@ -71,21 +78,34 @@ pub fn handler(
         VaultError::InvalidRiskParams
     );
     
-    // Initialize copier vault
+    // Initialize copier vault state
     let copier_vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
+    let clock: Clock = Clock::get()?;
+
     copier_vault.copier = ctx.accounts.copier.key();
     copier_vault.master_vault = ctx.accounts.master_vault.key(); // links to master vault PDA
     copier_vault.balance = 0;
     copier_vault.total_deposited = 0;
     copier_vault.risk_params = risk_params;
+
+    // this sets total_trades, winning_trades, copy_count, e.t.c.,  to 0
     copier_vault.stats = VaultStats::default();
+
     copier_vault.is_paused = false;
+    copier_vault.created_at = clock.unix_timestamp;
     copier_vault.bump = ctx.bumps.copier_vault;
+
+    // 🎯 EMIT EVENT (crucial for the "Vault-first" execution model)
+    emit!(VaultCreatedEvent {
+        master_vault: Some(ctx.accounts.master_vault.key()), // Provide the link
+        copier_vault: Some(ctx.accounts.copier_vault.key()),
+        master_wallet: None,
+        copier_wallet: Some(ctx.accounts.copier.key()),
+        timestamp: clock.unix_timestamp,
+    });
+
     
-    msg!("Vault initialized: copier={}, master_vault={}", 
-         copier_vault.copier,
-         copier_vault.master_vault
-    );
+    msg!("Copier Vault successfully linked to Master Vault: {}", ctx.accounts.master_vault.key());
     
     Ok(())
 }

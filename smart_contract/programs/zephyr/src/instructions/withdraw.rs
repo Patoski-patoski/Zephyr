@@ -30,7 +30,7 @@ pub struct Withdraw<'info> {
 
 /// Handler for withdraw instruction
 pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
-    require_gt!(amount, 0, VaultError::InvalidAmount);
+    require_gt!(amount, 0, VaultError::InvalidTradeAmount);
     
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let copier: &Signer<'_> = &ctx.accounts.copier;

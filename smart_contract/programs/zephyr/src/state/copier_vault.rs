@@ -32,6 +32,9 @@ pub struct CopierVault {
     /// Vault status
     pub is_paused: bool,
 
+    /// Time Created
+    pub created_at: i64, 
+
     /// Bump seed for PDA derivation
     pub bump: u8
 }
@@ -64,4 +67,10 @@ pub struct VaultStats {
 
     /// accumulated fees owed to master
     pub fees_owed: u64,
+
+    /// copy count
+    pub copy_count: u32,
+
+    /// Allocation percentage
+    pub allocation_percentage: u32,
 }

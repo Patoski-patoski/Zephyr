@@ -1,7 +1,10 @@
 // smart_contract/programs/zephyr/src/instructions/initialize_master_vault.rs
 
 use anchor_lang::prelude::*;
-use crate::state::master_vault::{ MasterExecutionVault };
+use crate::state::master_vault::{
+    MasterExecutionVault,
+    VaultCreatedEvent 
+};
 use crate::errors::VaultError;
 
 /// Initialize a Master Execution Vault for a master trader
@@ -12,7 +15,7 @@ pub struct InitializeMasterVault<'info> {
     #[account(mut)]
     pub master: Signer<'info>,
 
-    /// The aster Execution Vault PDA to create
+    /// The Master Execution Vault PDA to create
     /// Derived from: ["master_vault", master.key()]
     #[account(
         init,
@@ -37,12 +40,13 @@ pub struct FeeConfig {
     pub volume_fee_percent: u16,   // Basis points (e.g., 50 = 0.5%)
 }
 
+
 /// Handler for initialize_master_vault instruction
 pub fn handler(
     ctx: Context<InitializeMasterVault>,
     fee_config: FeeConfig,
 ) -> Result<()> {
-    // validate fee configuration
+    // Hardcoded Invariant Checks to validate fee configuration
     require!(
         fee_config.success_fee_percent <= MasterExecutionVault::MAX_SUCCESS_FEE,
         VaultError::InvalidFeeConfig
@@ -52,28 +56,32 @@ pub fn handler(
         VaultError::InvalidFeeConfig
     );
 
-    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
+    let master_vault: &mut Account<'_, MasterExecutionVault>= &mut ctx.accounts.master_vault;
+    let clock: Clock = Clock::get()?;
 
-    // Initialize Master Execution Vault
+    // Initialize Master Execution Vault State
     master_vault.master_wallet = ctx.accounts.master.key();
-    master_vault.success_fe_percent = fee_config.success_fee_percent;
+    master_vault.success_fee_percent = fee_config.success_fee_percent;
     master_vault.volume_fee_percent = fee_config.volume_fee_percent;
     master_vault.total_volume = 0;
     master_vault.total_fees_earned = 0;
     master_vault.total_trades = 0;
+    master_vault.total_deposits = 0;
     master_vault.is_paused = false;
+    master_vault.created_at = clock.unix_timestamp;
     master_vault.bump = ctx.bumps.master_vault;
 
-    msg!(
-        "Master Execution Vault initialized for master: {}",
-        master_vault.master_wallet
-    );
-    msg!(
-        "Success fee: {}bps, volume fee: {}bps",
-        master_vault.success_fe_percent,
-        master_vault.volume_fee_percent
-    );
+    // Event Emission - This is what makes events detectable(Critical for indexer)
+    emit!(VaultCreatedEvent {
+        master_vault: Some(ctx.accounts.master_vault.key()),
+        copier_vault: None,
+        master_wallet: Some(ctx.accounts.master.key()),
+        copier_wallet: None,
+        timestamp: clock.unix_timestamp
+    });
 
+    msg!("Master Execution Vault Active: {}", ctx.accounts.master_vault.key());
+    
     Ok(())
 
 }

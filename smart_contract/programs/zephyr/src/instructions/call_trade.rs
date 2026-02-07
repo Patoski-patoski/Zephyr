@@ -1,7 +1,7 @@
 // smart_contract/prpgrams/zephyr/src/instructions/call_trade.rs
 
 use anchor_lang::prelude::*;
-use crate::state::master_vault::{MasterExecutionVault};
+use crate::state::master_vault::{ MasterExecutionVault };
 use crate::errors::VaultError;
 
 /// Master trader calls a trade through their Master Execution Vault
@@ -21,6 +21,7 @@ pub struct CallTrade<'info> {
         ],
         bump = master_vault.bump,
         constraint = master_vault.master_wallet == master.key() @ VaultError::UnauthorizedMaster,
+        // GLOBAL CIRCUIT BREAKER: Fails here if the whoke vault is paused
         constraint = !master_vault.is_paused @ VaultError::MasterVaultPaused
     )]
 
@@ -39,6 +40,18 @@ pub struct TradeParams {
     pub min_amount_out: u64  // Minimum amount to receive (slippage protection)
 }
 
+/// Emitted when a trade is executed on a master vault
+#[event]
+pub struct TradeExecutedEvent {
+    pub master_vault: Pubkey,
+    pub master_wallet: Pubkey,
+    pub token_in: Pubkey,
+    pub token_out: Pubkey,
+    pub amount_in: u64,
+    pub min_amount_out: u64,
+    pub timestamp: i64,
+}
+
 /// Handle for call_trade instruction
 /// 
 /// Flow:
@@ -51,32 +64,27 @@ pub fn handler(
     ctx: Context<CallTrade>,
     trade_params: TradeParams,
 ) -> Result<()> {
-    let master_vault = &mut ctx.accounts.master_vault;
+    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
+    let clock: Clock = Clock::get()?;
 
-    // validate trade params
-    require_gt!(
-        trade_params.amount_in, 0,
-        VaultError::InvalidTradeAmount
-    );
-    require_gt!(
-        trade_params.min_amount_out, 0,
-        VaultError::InvalidTradeAmount
-    );
-    require_neq!(
-        trade_params.token_in, trade_params.token_out,
-        VaultError::InvalidTokenPair
-    );
+    // 1. Validate trade params
+    require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
+    require_gt!(trade_params.min_amount_out, 0, VaultError::InvalidTradeAmount);
+    require_neq!(trade_params.token_in, trade_params.token_out, VaultError::InvalidTokenPair);
 
-    // TODO: Execite trade via Jupiter CPI
+    // TODO: Implement actual Jupiter swap in Milestone 2
+    // For now, just update stats and emit event
     // this will be implemented in the next phase with full jupiter integration
 
-    // Update master vault stats
+    // 2. Update master vault stats
     master_vault.total_trades = master_vault
     .total_trades
     .checked_add(1)
     .ok_or(VaultError::MathOverflow)?;
 
-    // Emit event vault stats
+    // 3. 🎯 EMIT EVENT 
+    // This event is the pulse of the protocol.
+    // The IndexerService.ts will pick this up and trigger the mirror trades.
     emit!(TradeExecutedEvent {
         master_vault: master_vault.key(),
         master_wallet: master_vault.master_wallet,
@@ -84,27 +92,10 @@ pub fn handler(
         token_out: trade_params.token_out,
         amount_in: trade_params.amount_in,
         min_amount_out: trade_params.min_amount_out,
-        timestamp: Clock::get()?.unix_timestamp,
+        timestamp: clock.unix_timestamp,
     });
 
-    msg!(
-        "Trade called by master vault: {} -> {}",
-        trade_params.token_in,
-        trade_params.token_out
-    );
-
+    msg!("Master Trade Executed. Event emitted for indexers.");
     Ok(())
 }
 
-/// Event emitted when master execute a trade
-/// copier listen to this event to mirror trades
-#[event]
-pub struct TradeExecutedEvent {
-    pub master_vault: Pubkey,
-    pub master_wallet: Pubkey,
-    pub token_in: Pubkey,
-    pub token_out: Pubkey,
-    pub amount_in: u64,
-    pub min_amount_out: u64,
-    pub timestamp: i64
-}

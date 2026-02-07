@@ -6,52 +6,49 @@ use crate::errors::VaultError;
 pub struct RiskChecker;
 
 impl RiskChecker {
-    /// Check if a trade is allowed based on risk parameters
+    /// Check if a trade is allowed based on risk parameters (Immutable Invariants)
     pub fn validate_trade(
         vault: &CopierVault,
         trade_amount: u64,
     ) -> Result<()> {
-        // Check if vault is paused
-        require!(!vault.is_paused, VaultError::VaultPaused);
+        // 1. Check if vault is paused
+        require!(!vault.is_paused, VaultError::CopierVaultPaused);
 
-        // Check trade size limit
+        // 2. Trade Size Check (percentage of current balance)
         let max_trade_size: u64 = vault.balance
             .checked_mul(vault.risk_params.max_trade_size_pct as u64)
-            .unwrap()
-            .checked_div(100)
-            .unwrap();
+            .and_then(|val: u64| -> Option<u64> { val.checked_div(100) })
+            .ok_or(VaultError::MathOverflow)?;
 
         require!(
             trade_amount <= max_trade_size,
             VaultError::TradeSizeExceeded
         );
 
-        // Check maximum loss limit
+        // 3. Max Loss Check (Absolute loss relative to total deposits)
         let current_loss: u64 = vault.total_deposited
             .saturating_sub(vault.balance);
 
-        let max_loss:u64  = vault.total_deposited
+        let max_loss:u64 = vault.total_deposited
             .checked_mul(vault.risk_params.max_loss_pct as u64)
-            .unwrap()
-            .checked_div(100)
-            .unwrap();
+            .and_then(|val: u64| -> Option<u64> { val.checked_div(100) })
+            .ok_or(VaultError::MathOverflow)?;
 
         require!(
             current_loss <= max_loss,
             VaultError::MaxLossExceeded
         );
 
-        // Check drawdown limit
-        let curremt_drawdown: u64 = vault.stats.peak_balance
+        // 4. Drawdoen Check (Loss relatice to the high-water mark/peak)
+        let current_drawdown: u64 = vault.stats.peak_balance
             .saturating_sub(vault.balance);
         let max_drawdown: u64 = vault.stats.peak_balance
             .checked_mul(vault.risk_params.max_drawdown_pct as u64)
-            .unwrap()
-            .checked_div(100)
-            .unwrap();
+            .and_then(|val: u64 | -> Option<u64> { val.checked_div(100) })
+            .ok_or(VaultError::MathOverflow)?;
 
         require!(
-            curremt_drawdown <= max_drawdown,
+            current_drawdown <= max_drawdown,
             VaultError::MaxDrawdownExceeded
         );
 
