@@ -839,8 +839,9 @@ export const MasterExecutionVaultScalarFieldEnum = {
   masterWallet: 'masterWallet',
   programId: 'programId',
   bump: 'bump',
-  successFeePercent: 'successFeePercent',
-  volumeFeePercent: 'volumeFeePercent',
+  successFeeBps: 'successFeeBps',
+  volumeFeeBps: 'volumeFeeBps',
+  totalDeposits: 'totalDeposits',
   totalVolume: 'totalVolume',
   totalFeesEarned: 'totalFeesEarned',
   totalTrades: 'totalTrades',
@@ -864,10 +865,14 @@ export const CopierVaultScalarFieldEnum = {
   programId: 'programId',
   bump: 'bump',
   balance: 'balance',
+  peakBalance: 'peakBalance',
   totalDeposited: 'totalDeposited',
   maxLossPct: 'maxLossPct',
   maxTradeSizePct: 'maxTradeSizePct',
   maxDrawdownPct: 'maxDrawdownPct',
+  winningTrades: 'winningTrades',
+  feesOwed: 'feesOwed',
+  allocationPercentage: 'allocationPercentage',
   copyRatio: 'copyRatio',
   autoCopy: 'autoCopy',
   status: 'status',
@@ -894,8 +899,10 @@ export const TradeScalarFieldEnum = {
   signature: 'signature',
   tokenIn: 'tokenIn',
   tokenOut: 'tokenOut',
-  amountIn: 'amountIn',
-  amountOut: 'amountOut',
+  amountInRaw: 'amountInRaw',
+  amountOutRaw: 'amountOutRaw',
+  amountInDecimal: 'amountInDecimal',
+  amountOutDecimal: 'amountOutDecimal',
   slippage: 'slippage',
   priceImpact: 'priceImpact',
   route: 'route',
@@ -912,10 +919,12 @@ export const VaultEventScalarFieldEnum = {
   id: 'id',
   type: 'type',
   vaultAddress: 'vaultAddress',
-  timestamp: 'timestamp',
   signature: 'signature',
+  timestamp: 'timestamp',
   data: 'data',
-  createdAt: 'createdAt'
+  processed: 'processed',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type VaultEventScalarFieldEnum = (typeof VaultEventScalarFieldEnum)[keyof typeof VaultEventScalarFieldEnum]
@@ -1018,20 +1027,6 @@ export type ListIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
 
 
 /**
- * Reference to a field of type 'Decimal'
- */
-export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
-    
-
-
-/**
- * Reference to a field of type 'Decimal[]'
- */
-export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
-    
-
-
-/**
  * Reference to a field of type 'BigInt'
  */
 export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt'>
@@ -1042,6 +1037,20 @@ export type BigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 
  * Reference to a field of type 'BigInt[]'
  */
 export type ListBigIntFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BigInt[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Decimal'
+ */
+export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal'>
+    
+
+
+/**
+ * Reference to a field of type 'Decimal[]'
+ */
+export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
     
 
 

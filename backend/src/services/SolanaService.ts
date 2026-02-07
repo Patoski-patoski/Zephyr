@@ -3,6 +3,8 @@ import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
 import idl from "../target/idl/zephyr.json";
 import logger from "../config/logger";
+import { prisma } from "../database/client";
+import { th } from "zod/v4/locales";
 
 const SOLANA_RPC_URL =
   process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
@@ -46,10 +48,22 @@ class SolanaService {
   public async getVaultAccount(vaultAddress: string) {
     try {
       const vaultPubkey = new PublicKey(vaultAddress);
-      const vaultAccount = await this.program.account.vault.fetch(vaultPubkey);
-      return vaultAccount;
+      try {
+        const masterAccount =
+          await this.program.account.MasterExecutionVault.fetch(vaultPubkey);
+        return { type: "MASTER", ...masterAccount };
+      } catch (error) {
+        // if not master, try copier
+        try {
+          const copierAccount =
+            await this.program.account.CopierVault.fetch(vaultPubkey);
+          return { type: "COPIER", ...copierAccount };
+        } catch (error) {
+          return null; // not a known vault
+        }
+      }
     } catch (error) {
-      logger.error("Error fetching vault account:", (error as Error).message);
+      logger.error("Error fetching vault account:", error);
       return null;
     }
   }

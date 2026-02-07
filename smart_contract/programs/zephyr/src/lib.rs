@@ -35,6 +35,22 @@ pub mod zephyr {
         instructions::initialize_copier_vault::handler(ctx, risk_params)
     }
 
+    pub fn pause_master_vault(ctx: Context<MasterStatusUpdate>) -> Result<()> {
+        crate::instructions::master_status::pause_handler(ctx)
+    }
+
+    pub fn resume_master_vault(ctx: Context<MasterStatusUpdate>) -> Result<()> {
+        crate::instructions::master_status::resume_handler(ctx)
+    }
+
+    pub fn pause_copier_vault(ctx: Context<CopierStatusUpdate>) -> Result<()> {
+        crate::instructions::copier_status::pause_handler(ctx)
+    }
+
+    pub fn resume_copier_vault(ctx: Context<CopierStatusUpdate>) -> Result<()> {
+        crate::instructions::copier_status::resume_handler(ctx)
+    }
+
     /// Master trader calls a trade through their Master Execution Vault
     /// This is the ONLY way to execute trades that copiers will mirror
     pub fn call_trade(

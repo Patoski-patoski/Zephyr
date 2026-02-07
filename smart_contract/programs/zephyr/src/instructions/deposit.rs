@@ -47,8 +47,6 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let clock: Clock = Clock::get()?;
 
-    let copier: &Signer<'_> = &ctx.accounts.copier;
-    
     // Transfer SOL from copier to vault PDA
 
     system_program::transfer(

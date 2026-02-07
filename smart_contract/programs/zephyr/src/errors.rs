@@ -4,59 +4,72 @@ use anchor_lang::prelude::*;
 
 #[error_code]
 pub enum VaultError {
-
-    #[msg("Master vault is paused")]
+    // --- Master Vault Specific (Global) ---
+    #[msg("Master vault is currently paused")]
     MasterVaultPaused,
 
-    #[msg("Master Vault is not paused.")]
+    #[msg("Master Vault is not paused")]
     MasterVaultNotPaused,
 
     #[msg("Master Execution Vault not found")]
     MasterVaultNotFound,
 
+    #[msg("Unauthorized - you are not the master of this vault")]
+    UnauthorizedMaster,
+
+    #[msg("Invalid fee configuration - exceeds maximum allowed")]
+    InvalidFeeConfig,
+
+    // --- Copier Vault Specific (Individual) ---
     #[msg("Copier Vault is currently paused")]
     CopierVaultPaused,
 
-    #[msg("Copier Vault is not paused.")]
+    #[msg("Copier Vault is not paused")]
     CopierVaultNotPaused,
 
-    #[msg("Trade size exceeds maximum allowed")]
+    #[msg("Unauthorized access - you do not own this vault")]
+    UnauthorizedAccess,
+
+    // --- State Toggle Invariants ---
+    #[msg("Vault is already in the requested state (Paused)")]
+    VaultAlreadyPaused,
+
+    #[msg("Vault is already in the requested state (Active)")]
+    VaultNotPaused,
+
+    // --- Risk & Validation ---
+    #[msg("Trade size exceeds maximum allowed percentage")]
     TradeSizeExceeded,
 
     #[msg("Invalid risk parameters provided")]
     InvalidRiskParams,
 
-    #[msg("Maximum loss limit exceeded")]
+    #[msg("Maximum loss limit exceeded relative to total deposits")]
     MaxLossExceeded,
 
-    #[msg("Maximum drawdown exceeded")]
+    #[msg("Maximum drawdown exceeded relative to peak balance")]
     MaxDrawdownExceeded,
 
-    #[msg("Insufficient balance for withdrawal")]
+    #[msg("Invalid allocation percentage. Must be between 1 and 100")]
+    InvalidAllocationPercentage,
+
+    // --- Financial & Math ---
+    #[msg("Insufficient balance for this operation")]
     InsufficientBalance,
 
-    #[msg("Arithmetic overflow")]
+    #[msg("Arithmetic overflow or underflow occurred")]
     MathOverflow,
 
-    #[msg("Unauthorized access - you do not own this vault")]
-    UnauthorizedAccess,
+    #[msg("Invalid amount - must be greater than 0")]
+    InvalidAmount,
 
-    // NEW ERRORS FOR MASTER EXECUTION VAULT
-    #[msg("Invalid fee configuration - exceeds maximum allowed")]
-    InvalidFeeConfig,
-
-    #[msg("Unauthorized - you are not the master of this vault")]
-    UnauthorizedMaster,
-
-    #[msg("Invalid trade amount - must be greater than 0")]
+    #[msg("Invalid trade amount")]
     InvalidTradeAmount,
 
-    #[msg("Invalid token pair - tokens cannot be the same")]
+    // --- Execution Limits ---
+    #[msg("Invalid token pair - source and destination tokens cannot be the same")]
     InvalidTokenPair,
 
-    #[msg("Cannot execute trade from wallet - must use Master Execution Vault")]
+    #[msg("Direct wallet trades not allowed - must use Master Execution Vault")]
     TradeFromWalletNotAllowed,
-
-    #[msg("Invalid allocation percentage. Must be between 1 and 100.")]
-    InvalidAllocationPercentage,
 }

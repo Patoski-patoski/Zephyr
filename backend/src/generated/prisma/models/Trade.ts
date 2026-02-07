@@ -27,15 +27,19 @@ export type AggregateTrade = {
 }
 
 export type TradeAvgAggregateOutputType = {
-  amountIn: runtime.Decimal | null
-  amountOut: runtime.Decimal | null
+  amountInRaw: number | null
+  amountOutRaw: number | null
+  amountInDecimal: runtime.Decimal | null
+  amountOutDecimal: runtime.Decimal | null
   slippage: runtime.Decimal | null
   priceImpact: runtime.Decimal | null
 }
 
 export type TradeSumAggregateOutputType = {
-  amountIn: runtime.Decimal | null
-  amountOut: runtime.Decimal | null
+  amountInRaw: bigint | null
+  amountOutRaw: bigint | null
+  amountInDecimal: runtime.Decimal | null
+  amountOutDecimal: runtime.Decimal | null
   slippage: runtime.Decimal | null
   priceImpact: runtime.Decimal | null
 }
@@ -50,8 +54,10 @@ export type TradeMinAggregateOutputType = {
   signature: string | null
   tokenIn: string | null
   tokenOut: string | null
-  amountIn: runtime.Decimal | null
-  amountOut: runtime.Decimal | null
+  amountInRaw: bigint | null
+  amountOutRaw: bigint | null
+  amountInDecimal: runtime.Decimal | null
+  amountOutDecimal: runtime.Decimal | null
   slippage: runtime.Decimal | null
   priceImpact: runtime.Decimal | null
   status: $Enums.TradeStatus | null
@@ -70,8 +76,10 @@ export type TradeMaxAggregateOutputType = {
   signature: string | null
   tokenIn: string | null
   tokenOut: string | null
-  amountIn: runtime.Decimal | null
-  amountOut: runtime.Decimal | null
+  amountInRaw: bigint | null
+  amountOutRaw: bigint | null
+  amountInDecimal: runtime.Decimal | null
+  amountOutDecimal: runtime.Decimal | null
   slippage: runtime.Decimal | null
   priceImpact: runtime.Decimal | null
   status: $Enums.TradeStatus | null
@@ -90,8 +98,10 @@ export type TradeCountAggregateOutputType = {
   signature: number
   tokenIn: number
   tokenOut: number
-  amountIn: number
-  amountOut: number
+  amountInRaw: number
+  amountOutRaw: number
+  amountInDecimal: number
+  amountOutDecimal: number
   slippage: number
   priceImpact: number
   route: number
@@ -104,15 +114,19 @@ export type TradeCountAggregateOutputType = {
 
 
 export type TradeAvgAggregateInputType = {
-  amountIn?: true
-  amountOut?: true
+  amountInRaw?: true
+  amountOutRaw?: true
+  amountInDecimal?: true
+  amountOutDecimal?: true
   slippage?: true
   priceImpact?: true
 }
 
 export type TradeSumAggregateInputType = {
-  amountIn?: true
-  amountOut?: true
+  amountInRaw?: true
+  amountOutRaw?: true
+  amountInDecimal?: true
+  amountOutDecimal?: true
   slippage?: true
   priceImpact?: true
 }
@@ -127,8 +141,10 @@ export type TradeMinAggregateInputType = {
   signature?: true
   tokenIn?: true
   tokenOut?: true
-  amountIn?: true
-  amountOut?: true
+  amountInRaw?: true
+  amountOutRaw?: true
+  amountInDecimal?: true
+  amountOutDecimal?: true
   slippage?: true
   priceImpact?: true
   status?: true
@@ -147,8 +163,10 @@ export type TradeMaxAggregateInputType = {
   signature?: true
   tokenIn?: true
   tokenOut?: true
-  amountIn?: true
-  amountOut?: true
+  amountInRaw?: true
+  amountOutRaw?: true
+  amountInDecimal?: true
+  amountOutDecimal?: true
   slippage?: true
   priceImpact?: true
   status?: true
@@ -167,8 +185,10 @@ export type TradeCountAggregateInputType = {
   signature?: true
   tokenIn?: true
   tokenOut?: true
-  amountIn?: true
-  amountOut?: true
+  amountInRaw?: true
+  amountOutRaw?: true
+  amountInDecimal?: true
+  amountOutDecimal?: true
   slippage?: true
   priceImpact?: true
   route?: true
@@ -275,8 +295,10 @@ export type TradeGroupByOutputType = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal
-  amountOut: runtime.Decimal
+  amountInRaw: bigint
+  amountOutRaw: bigint | null
+  amountInDecimal: runtime.Decimal
+  amountOutDecimal: runtime.Decimal
   slippage: runtime.Decimal
   priceImpact: runtime.Decimal | null
   route: runtime.JsonValue | null
@@ -319,8 +341,10 @@ export type TradeWhereInput = {
   signature?: Prisma.StringFilter<"Trade"> | string
   tokenIn?: Prisma.StringFilter<"Trade"> | string
   tokenOut?: Prisma.StringFilter<"Trade"> | string
-  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFilter<"Trade"> | bigint | number
+  amountOutRaw?: Prisma.BigIntNullableFilter<"Trade"> | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.JsonNullableFilter<"Trade">
@@ -344,8 +368,10 @@ export type TradeOrderByWithRelationInput = {
   signature?: Prisma.SortOrder
   tokenIn?: Prisma.SortOrder
   tokenOut?: Prisma.SortOrder
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrderInput | Prisma.SortOrder
   route?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -372,8 +398,10 @@ export type TradeWhereUniqueInput = Prisma.AtLeast<{
   copierVaultId?: Prisma.StringNullableFilter<"Trade"> | string | null
   tokenIn?: Prisma.StringFilter<"Trade"> | string
   tokenOut?: Prisma.StringFilter<"Trade"> | string
-  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFilter<"Trade"> | bigint | number
+  amountOutRaw?: Prisma.BigIntNullableFilter<"Trade"> | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.JsonNullableFilter<"Trade">
@@ -397,8 +425,10 @@ export type TradeOrderByWithAggregationInput = {
   signature?: Prisma.SortOrder
   tokenIn?: Prisma.SortOrder
   tokenOut?: Prisma.SortOrder
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrderInput | Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrderInput | Prisma.SortOrder
   route?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -426,8 +456,10 @@ export type TradeScalarWhereWithAggregatesInput = {
   signature?: Prisma.StringWithAggregatesFilter<"Trade"> | string
   tokenIn?: Prisma.StringWithAggregatesFilter<"Trade"> | string
   tokenOut?: Prisma.StringWithAggregatesFilter<"Trade"> | string
-  amountIn?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntWithAggregatesFilter<"Trade"> | bigint | number
+  amountOutRaw?: Prisma.BigIntNullableWithAggregatesFilter<"Trade"> | bigint | number | null
+  amountInDecimal?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.DecimalNullableWithAggregatesFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.JsonNullableWithAggregatesFilter<"Trade">
@@ -444,8 +476,10 @@ export type TradeCreateInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -469,8 +503,10 @@ export type TradeUncheckedCreateInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -488,8 +524,10 @@ export type TradeUpdateInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -513,8 +551,10 @@ export type TradeUncheckedUpdateInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -535,8 +575,10 @@ export type TradeCreateManyInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -553,8 +595,10 @@ export type TradeUpdateManyMutationInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -574,8 +618,10 @@ export type TradeUncheckedUpdateManyInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -610,8 +656,10 @@ export type TradeCountOrderByAggregateInput = {
   signature?: Prisma.SortOrder
   tokenIn?: Prisma.SortOrder
   tokenOut?: Prisma.SortOrder
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrder
   route?: Prisma.SortOrder
@@ -622,8 +670,10 @@ export type TradeCountOrderByAggregateInput = {
 }
 
 export type TradeAvgOrderByAggregateInput = {
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrder
 }
@@ -638,8 +688,10 @@ export type TradeMaxOrderByAggregateInput = {
   signature?: Prisma.SortOrder
   tokenIn?: Prisma.SortOrder
   tokenOut?: Prisma.SortOrder
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -658,8 +710,10 @@ export type TradeMinOrderByAggregateInput = {
   signature?: Prisma.SortOrder
   tokenIn?: Prisma.SortOrder
   tokenOut?: Prisma.SortOrder
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrder
   status?: Prisma.SortOrder
@@ -669,8 +723,10 @@ export type TradeMinOrderByAggregateInput = {
 }
 
 export type TradeSumOrderByAggregateInput = {
-  amountIn?: Prisma.SortOrder
-  amountOut?: Prisma.SortOrder
+  amountInRaw?: Prisma.SortOrder
+  amountOutRaw?: Prisma.SortOrder
+  amountInDecimal?: Prisma.SortOrder
+  amountOutDecimal?: Prisma.SortOrder
   slippage?: Prisma.SortOrder
   priceImpact?: Prisma.SortOrder
 }
@@ -783,6 +839,14 @@ export type EnumVaultTypeFieldUpdateOperationsInput = {
   set?: $Enums.VaultType
 }
 
+export type NullableBigIntFieldUpdateOperationsInput = {
+  set?: bigint | number | null
+  increment?: bigint | number
+  decrement?: bigint | number
+  multiply?: bigint | number
+  divide?: bigint | number
+}
+
 export type NullableDecimalFieldUpdateOperationsInput = {
   set?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   increment?: runtime.Decimal | runtime.DecimalJsLike | number | string
@@ -840,8 +904,10 @@ export type TradeCreateWithoutMasterExecutionVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -863,8 +929,10 @@ export type TradeUncheckedCreateWithoutMasterExecutionVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -914,8 +982,10 @@ export type TradeScalarWhereInput = {
   signature?: Prisma.StringFilter<"Trade"> | string
   tokenIn?: Prisma.StringFilter<"Trade"> | string
   tokenOut?: Prisma.StringFilter<"Trade"> | string
-  amountIn?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFilter<"Trade"> | bigint | number
+  amountOutRaw?: Prisma.BigIntNullableFilter<"Trade"> | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.DecimalNullableFilter<"Trade"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.JsonNullableFilter<"Trade">
@@ -932,8 +1002,10 @@ export type TradeCreateWithoutCopierVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -955,8 +1027,10 @@ export type TradeUncheckedCreateWithoutCopierVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1000,8 +1074,10 @@ export type TradeCreateWithoutCopiedTradesInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1024,8 +1100,10 @@ export type TradeUncheckedCreateWithoutCopiedTradesInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1047,8 +1125,10 @@ export type TradeCreateWithoutMasterTradeInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1070,8 +1150,10 @@ export type TradeUncheckedCreateWithoutMasterTradeInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1110,8 +1192,10 @@ export type TradeUpdateWithoutCopiedTradesInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1134,8 +1218,10 @@ export type TradeUncheckedUpdateWithoutCopiedTradesInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1170,8 +1256,10 @@ export type TradeCreateManyMasterExecutionVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1188,8 +1276,10 @@ export type TradeUpdateWithoutMasterExecutionVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1211,8 +1301,10 @@ export type TradeUncheckedUpdateWithoutMasterExecutionVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1232,8 +1324,10 @@ export type TradeUncheckedUpdateManyWithoutMasterExecutionVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1252,8 +1346,10 @@ export type TradeCreateManyCopierVaultInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1270,8 +1366,10 @@ export type TradeUpdateWithoutCopierVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1293,8 +1391,10 @@ export type TradeUncheckedUpdateWithoutCopierVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1314,8 +1414,10 @@ export type TradeUncheckedUpdateManyWithoutCopierVaultInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1334,8 +1436,10 @@ export type TradeCreateManyMasterTradeInput = {
   signature: string
   tokenIn: string
   tokenOut: string
-  amountIn: runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw: bigint | number
+  amountOutRaw?: bigint | number | null
+  amountInDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal: runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage: runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1352,8 +1456,10 @@ export type TradeUpdateWithoutMasterTradeInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1375,8 +1481,10 @@ export type TradeUncheckedUpdateWithoutMasterTradeInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1396,8 +1504,10 @@ export type TradeUncheckedUpdateManyWithoutMasterTradeInput = {
   signature?: Prisma.StringFieldUpdateOperationsInput | string
   tokenIn?: Prisma.StringFieldUpdateOperationsInput | string
   tokenOut?: Prisma.StringFieldUpdateOperationsInput | string
-  amountIn?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
-  amountOut?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountInRaw?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
+  amountOutRaw?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
+  amountInDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  amountOutDecimal?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   slippage?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   priceImpact?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   route?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1448,8 +1558,10 @@ export type TradeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   signature?: boolean
   tokenIn?: boolean
   tokenOut?: boolean
-  amountIn?: boolean
-  amountOut?: boolean
+  amountInRaw?: boolean
+  amountOutRaw?: boolean
+  amountInDecimal?: boolean
+  amountOutDecimal?: boolean
   slippage?: boolean
   priceImpact?: boolean
   route?: boolean
@@ -1474,8 +1586,10 @@ export type TradeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   signature?: boolean
   tokenIn?: boolean
   tokenOut?: boolean
-  amountIn?: boolean
-  amountOut?: boolean
+  amountInRaw?: boolean
+  amountOutRaw?: boolean
+  amountInDecimal?: boolean
+  amountOutDecimal?: boolean
   slippage?: boolean
   priceImpact?: boolean
   route?: boolean
@@ -1498,8 +1612,10 @@ export type TradeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   signature?: boolean
   tokenIn?: boolean
   tokenOut?: boolean
-  amountIn?: boolean
-  amountOut?: boolean
+  amountInRaw?: boolean
+  amountOutRaw?: boolean
+  amountInDecimal?: boolean
+  amountOutDecimal?: boolean
   slippage?: boolean
   priceImpact?: boolean
   route?: boolean
@@ -1522,8 +1638,10 @@ export type TradeSelectScalar = {
   signature?: boolean
   tokenIn?: boolean
   tokenOut?: boolean
-  amountIn?: boolean
-  amountOut?: boolean
+  amountInRaw?: boolean
+  amountOutRaw?: boolean
+  amountInDecimal?: boolean
+  amountOutDecimal?: boolean
   slippage?: boolean
   priceImpact?: boolean
   route?: boolean
@@ -1533,7 +1651,7 @@ export type TradeSelectScalar = {
   confirmedAt?: boolean
 }
 
-export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "vaultPda" | "vaultType" | "masterTradeId" | "masterExecutionVaultId" | "copierVaultId" | "signature" | "tokenIn" | "tokenOut" | "amountIn" | "amountOut" | "slippage" | "priceImpact" | "route" | "status" | "errorMessage" | "executedAt" | "confirmedAt", ExtArgs["result"]["trade"]>
+export type TradeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "vaultPda" | "vaultType" | "masterTradeId" | "masterExecutionVaultId" | "copierVaultId" | "signature" | "tokenIn" | "tokenOut" | "amountInRaw" | "amountOutRaw" | "amountInDecimal" | "amountOutDecimal" | "slippage" | "priceImpact" | "route" | "status" | "errorMessage" | "executedAt" | "confirmedAt", ExtArgs["result"]["trade"]>
 export type TradeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   masterExecutionVault?: boolean | Prisma.Trade$masterExecutionVaultArgs<ExtArgs>
   copierVault?: boolean | Prisma.Trade$copierVaultArgs<ExtArgs>
@@ -1570,8 +1688,10 @@ export type $TradePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     signature: string
     tokenIn: string
     tokenOut: string
-    amountIn: runtime.Decimal
-    amountOut: runtime.Decimal
+    amountInRaw: bigint
+    amountOutRaw: bigint | null
+    amountInDecimal: runtime.Decimal
+    amountOutDecimal: runtime.Decimal
     slippage: runtime.Decimal
     priceImpact: runtime.Decimal | null
     route: runtime.JsonValue | null
@@ -2015,8 +2135,10 @@ export interface TradeFieldRefs {
   readonly signature: Prisma.FieldRef<"Trade", 'String'>
   readonly tokenIn: Prisma.FieldRef<"Trade", 'String'>
   readonly tokenOut: Prisma.FieldRef<"Trade", 'String'>
-  readonly amountIn: Prisma.FieldRef<"Trade", 'Decimal'>
-  readonly amountOut: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly amountInRaw: Prisma.FieldRef<"Trade", 'BigInt'>
+  readonly amountOutRaw: Prisma.FieldRef<"Trade", 'BigInt'>
+  readonly amountInDecimal: Prisma.FieldRef<"Trade", 'Decimal'>
+  readonly amountOutDecimal: Prisma.FieldRef<"Trade", 'Decimal'>
   readonly slippage: Prisma.FieldRef<"Trade", 'Decimal'>
   readonly priceImpact: Prisma.FieldRef<"Trade", 'Decimal'>
   readonly route: Prisma.FieldRef<"Trade", 'Json'>

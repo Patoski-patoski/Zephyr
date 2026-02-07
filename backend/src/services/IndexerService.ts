@@ -7,7 +7,7 @@ import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 import { copierVaultService } from "./CopierVaultService";
-import { VaultEventType, VaultEvent } from "./EventListenerService"; // Added VaultEvent import
+import { VaultEvent } from "./EventListenerService";
 
 import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
@@ -16,6 +16,8 @@ import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Add
 import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
 import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
+import { VaultEventType } from "../generated/prisma/enums";
+import { date } from "zod";
 
 const log = logger.child({ module: "IndexerService" });
 
@@ -109,7 +111,7 @@ class SolanaIndexer {
         }
       }
 
-      // --- Event Parsing from Logs ---
+      // Event Parse Logs for Event
       if (tx.meta && tx.meta.logMessages) {
         for (const logMessage of tx.meta.logMessages) {
           // Anchor event logs start with "Program log: "
@@ -122,13 +124,17 @@ class SolanaIndexer {
               const event =
                 this.anchorProgram.coder.events.decode(eventDataBuffer);
 
+              if (!event) continue;
+
               if (event) {
                 log.info("🎯 Event decoded", {
                   eventName: event.name,
                   data: event.data,
                 });
 
-                // Handle TradeExecuted Event
+                // ====================================================
+                // A. TRADE EXECUTED EVENT
+                // ====================================================
                 if (event.name === "TradeExecutedEvent") {
                   const tradeExecutedEventData = event.data as any; // Cast to any for now to access properties
 
@@ -146,66 +152,47 @@ class SolanaIndexer {
                         tradeExecutedEventData.masterWallet.toBase58(),
                       tokenIn: tradeExecutedEventData.tokenIn.toBase58(),
                       tokenOut: tradeExecutedEventData.tokenOut.toBase58(),
-                      amountIn: tradeExecutedEventData.amountIn.toString(), // Convert BN to string
+                      // Convert BN to string for EventListener to handle BigInt conversion
+                      amountIn: tradeExecutedEventData.amountIn.toString(),
                       minAmountOut:
-                        tradeExecutedEventData.minAmountOut.toString(), // Convert BN to string
+                        tradeExecutedEventData.minAmountOut.toString(),
                     },
                   };
                   await this.eventListener.handleTradeExecuted(vaultEvent);
                 }
-                // TODO: Implement logic to infer other VaultEventTypes (VAULT_CREATED, DEPOSIT, WITHDRAWAL, PAUSED, RESUMED)
-                // These might require decoding instruction data or comparing pre/post-account states.
-                // Example placeholder for other event types:
-                // if (event.name === "VaultCreatedEvent") { /* ... */ }
-                // else if (event.name === "DepositEvent") { /* ... */ }
-                else if (event.name === "VaultcreatedEvent") {
-                  const VaultcreatedEventData = event.data as any;
 
-                  // Determine vault type from the event data structure
-                  let vaultType: "master" | "copier" = "master";
-                  let vaultAddress: string;
+                // ====================================================
+                // B. VAULT CREATED EVENT
+                // ====================================================
+                else if (event.name === "VaultCreatedEvent") {
+                  const data = event.data as any;
+
+                  // Determine type based on which field is "Some" (not null)
+                  // In Anchor TS, Option<T> is usually null or the value
+                  const isMaster = data.masterVault !== null;
+                  const vaultAddress = isMaster ? data : data.copiervault;
 
                   // Check which field exists in the event to determine type
-                  if ("copierVault" in VaultcreatedEventData) {
-                    vaultType = "copier";
-                    vaultAddress = VaultcreatedEventData.copierVault.toBase58();
-                  } else if ("masterVault" in VaultcreatedEventData) {
-                    vaultType = "master";
-                    vaultAddress = VaultcreatedEventData.masterVault.toBase58();
-                  } else {
-                    log.warn(
-                      "cannot determine vault type from vaultcreatedEvent",
-                      { eventData: VaultcreatedEventData },
-                    );
-                    continue;
+                  if (vaultAddress) {
+                    await this.eventListener.handleVaultCreated({
+                      type: VaultEventType.VAULT_CREATED,
+                      vaultAddress: vaultAddress.toBase58(),
+                      timestamp: new Date(data.timestamp.toNumber() * 1000),
+                      signature: tx.transaction.signatures[0],
+                      data: {
+                        vaultType: isMaster ? "MASTER" : "COPIER",
+                        masterWallet: data.masterWallet?.toBase58(),
+                        copierWallet: data.copierWallet?.toBase58(),
+                        // Linkage
+                        masterVaultLink: data.masterVault?.toBase58(),
+                      },
+                    });
                   }
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.VAULT_CREATED,
-                    vaultAddress: new PublicKey(vaultAddress),
-                    timestamp: new Date(
-                      VaultcreatedEventData.timestamp?.toNumber() * 1000 ||
-                        Date.now(),
-                    ),
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      vaultType: vaultType,
-                      owner:
-                        vaultType === "master"
-                          ? VaultcreatedEventData.masterWallet?.toBase58()
-                          : VaultcreatedEventData.copierVault?.toBase58(),
-                      ...VaultcreatedEventData,
-                    },
-                  };
-
-                  log.info("🎉 VaultCreatedEvent detected!", {
-                    vaultType,
-                    vaultAddress,
-                    signature: tx.transaction.signatures[0],
-                  });
-                  await this.eventListener.handleVaultCreated(vaultEvent);
                 }
 
-                // Handle DepositEvent
+                // ====================================================
+                // C. DEPOSIT EVENT
+                // ====================================================
                 else if (event.name === "DepositEvent") {
                   const depositEventData = event.data as any;
 
@@ -226,7 +213,9 @@ class SolanaIndexer {
                   await this.eventListener.handleDeposit(vaultEvent);
                 }
 
-                // Handle WithdrawalEvent
+                // ====================================================
+                // B. WITHDRAWAL EVENT
+                // ====================================================
                 else if (event.name === "WithdrawalEvent") {
                   const withdrawalEventData = event.data as any;
 
@@ -246,50 +235,47 @@ class SolanaIndexer {
 
                   await this.eventListener.handleWithdrawal(vaultEvent);
                 }
-                // Handle VaultPausedEvent
-                else if (event.name === "VaultPausedEvent") {
-                  const pausedEventData = event.data as any;
+                // ====================================================
+                // D. COPIER STATUS CHANGE (Pause/Resume)
+                // ====================================================
+                else if (event.name === "StatusChanged") {
+                  const data = event.data as any;
 
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.VAULT_PAUSED,
-                    vaultAddress: pausedEventData.vault.toBase58(),
-                    timestamp: new Date(
-                      pausedEventData.timestamp?.toNumber() * 1000 ||
-                        Date.now(),
-                    ),
+                  await this.eventListener.handleStatusChange({
+                    type: VaultEventType.STATUS_CHANGED,
+                    vaultAddress: data.copierVault.toBase58(),
+                    timestamp: new Date(data.timestamp.toNumber() * 1000),
                     signature: tx.transaction.signatures[0],
                     data: {
-                      pausedBy: pausedEventData.pausedBy?.toBase58(),
+                      vaultType: "COPIER",
+                      isPaused: data.isPaused, // Boolean
+                      actionBy: data.actionBy.toBase58(),
                     },
-                  };
-                  await this.eventListener.handleEvent(vaultEvent);
+                  });
                 }
 
-                // Handle VaultResumedEvent
+                // ====================================================
+                // E. MASTER STATUS CHANGE (Pause/Resume)
+                // ====================================================
                 else if (event.name === "VaultResumedEvent") {
-                  const resumedEventData = event.data as any;
+                  const data = event.data as any;
 
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.VAULT_RESUMED,
-                    vaultAddress: resumedEventData.vault.toBase58(),
-                    timestamp: new Date(
-                      resumedEventData.timestamp?.toNumber() * 1000 ||
-                        Date.now(),
-                    ),
+                  await this.eventListener.handleStatusChange({
+                    type: VaultEventType.STATUS_CHANGED,
+                    vaultAddress: data.masterVault.toBase58(),
+                    timestamp: new Date(data.timestamp.toNumber() * 1000),
                     signature: tx.transaction.signatures[0],
                     data: {
-                      resumedBy: resumedEventData.resumedBy?.toBase58(),
+                      vaultType: "MASTER",
+                      isPaused: data.isPaused, // Boolean
+                      actionBy: data.actionBy.toBase58(),
                     },
-                  };
-                  await this.eventListener.handleEvent(vaultEvent);
+                  });
                 }
               }
             } catch (e) {
               // Log parsing errors at debug level - not all "Program data:" logs are events
-              log.debug("Failed to parse log message as Anchor event", { 
-                logMessage: logMessage.substring(0, 100), // Only log first 100 chars
-                err: (e as Error).message 
-              });
+              log.debug("Log parsing skipped", { msg: e.message });
             }
           }
         }
@@ -318,13 +304,19 @@ class SolanaIndexer {
       // This assumes master and copier vaults have a distinguishing feature,
       // e.g., the presence of a `copier` field vs a `master` field.
       if (Reflect.has(accountInfo, "master")) {
-        log.info("Vault identified as Master Execution Vault. Syncing...", { vaultAddress} );
+        log.info("Vault identified as Master Execution Vault. Syncing...", {
+          vaultAddress,
+        });
         await masterVaultService.syncMasterVaultFromChain(vaultAddress);
       } else if (Reflect.has(accountInfo, "copier")) {
-        log.info("Vault identified as Copier Vault. Syncing...", {vaultAddress} );
+        log.info("Vault identified as Copier Vault. Syncing...", {
+          vaultAddress,
+        });
         await copierVaultService.syncCopierVaultFromChain(vaultAddress);
       } else {
-        log.warn("Could not determine vault type for account.", { vaultAddress });
+        log.warn("Could not determine vault type for account.", {
+          vaultAddress,
+        });
       }
     } catch (error) {
       log.error("Error syncing vault", { err: error, vaultAddress });

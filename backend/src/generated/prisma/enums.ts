@@ -9,11 +9,22 @@
 * 🟢 You can import this file directly.
 */
 
+export const VaultEventType = {
+  VAULT_CREATED: 'VAULT_CREATED',
+  DEPOSIT: 'DEPOSIT',
+  WITHDRAWAL: 'WITHDRAWAL',
+  TRADE_EXECUTED: 'TRADE_EXECUTED',
+  STATUS_CHANGED: 'STATUS_CHANGED'
+} as const
+
+export type VaultEventType = (typeof VaultEventType)[keyof typeof VaultEventType]
+
+
 export const VaultStatus = {
-  pending: 'pending',
-  confirmed: 'confirmed',
-  unconfirmed: 'unconfirmed',
-  failed: 'failed'
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  FAILED: 'FAILED'
 } as const
 
 export type VaultStatus = (typeof VaultStatus)[keyof typeof VaultStatus]
@@ -34,15 +45,3 @@ export const TradeStatus = {
 } as const
 
 export type TradeStatus = (typeof TradeStatus)[keyof typeof TradeStatus]
-
-
-export const VaultEventType = {
-  VAULT_CREATED: 'VAULT_CREATED',
-  DEPOSIT: 'DEPOSIT',
-  WITHDRAWAL: 'WITHDRAWAL',
-  TRADE_EXECUTED: 'TRADE_EXECUTED',
-  VAULT_PAUSED: 'VAULT_PAUSED',
-  VAULT_RESUMED: 'VAULT_RESUMED'
-} as const
-
-export type VaultEventType = (typeof VaultEventType)[keyof typeof VaultEventType]
