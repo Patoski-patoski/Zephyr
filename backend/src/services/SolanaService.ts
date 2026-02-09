@@ -45,6 +45,18 @@ class SolanaService {
     );
   }
 
+  public async getCopierVaultAccount(vaultAddress: string) {
+    try {
+      const vaultPubkey = new PublicKey(vaultAddress);
+      const copierAccount =
+        await this.program.account.CopierVault.fetch(vaultPubkey);
+      return copierAccount;
+    } catch (error) {
+      logger.error("Error fetching copier vault account:", error);
+      return null;
+    }
+  }
+
   public async getVaultAccount(vaultAddress: string) {
     try {
       const vaultPubkey = new PublicKey(vaultAddress);

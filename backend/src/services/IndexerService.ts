@@ -122,7 +122,7 @@ class SolanaIndexer {
               const eventDataBuffer = Buffer.from(eventDataB64, "base64");
 
               const event =
-                this.anchorProgram.coder.events.decode(eventDataBuffer);
+                this.anchorProgram.coder.events.decode(eventDataBuffer as any);
 
               if (!event) continue;
 

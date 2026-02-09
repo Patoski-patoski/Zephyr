@@ -5,7 +5,6 @@
 pub mod initialize_copier_vault;
 pub mod initialize_master_vault;
 pub mod deposit;
-pub mod execute_trade;
 pub mod call_trade;
 pub mod withdraw;
 pub mod master_status;

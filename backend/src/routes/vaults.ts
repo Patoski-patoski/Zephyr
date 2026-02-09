@@ -2,7 +2,7 @@ import express from "express";
 import { authenticate } from "../middleware/auth";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
-import { NotFoundError } from "../utils/errors/ApiError";
+import { ForbiddenError, NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import {
   masterVaultCreateSchema,
@@ -21,10 +21,14 @@ const router = express.Router();
  * POST /api/vaults/master
  * Create or update a Master Execution Vault for the authenticated user.
  */
-router.post("/master", authenticate, async (req, res, next) => {
+router.post("/master_vault", authenticate, async (req, res, next) => {
   try {
     const { masterWallet } = masterVaultCreateSchema.parse(req.body);
-    // TODO: Add check to ensure req.user.walletAddress matches masterWallet for security
+
+    if (req.user?.walletAddress !== masterWallet) {
+      // Throw a custom security error if wallets do not match
+      throw new ForbiddenError("Unauthorized access: Wallet address does not match.");
+    }
 
     const masterVault = await masterVaultService.createOrUpdateMasterVault(masterWallet);
     res.status(201).json({
@@ -42,7 +46,7 @@ router.post("/master", authenticate, async (req, res, next) => {
  * GET /api/vaults/master
  * Get all active Master Execution Vaults for the leaderboard.
  */
-router.get("/master", async (req, res, next) => {
+router.get("/master_vault", async (req, res, next) => {
     try {
         const masterVaults = await masterVaultService.getAllActiveMasterVaults();
         res.json({
@@ -79,10 +83,10 @@ router.get("/master/:masterWallet", async (req, res, next) => {
 // ============================================
 
 /**
- * POST /api/vaults/copier
+ * POST /api/vaults/copier_vault
  * Create a new Copier Vault for the authenticated user to follow a master.
  */
-router.post("/copier", authenticate, async (req, res, next) => {
+router.post("/copier_vault", authenticate, async (req, res, next) => {
   try {
     const { masterWallet, riskParams, customName } = copierVaultCreateSchema.parse(req.body);
     const copierWallet = req.user!.walletAddress;

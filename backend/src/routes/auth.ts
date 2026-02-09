@@ -25,8 +25,8 @@ const router = express.Router();
  */
 router.post("/nonce", authLimiter, async (req, res, next) => {
   try {
-    const { walletAddress } = nonceRequestSchema.parse(req.body);
 
+    nonceRequestSchema.parse(req.body).walletAddress;
     // Generate auth message
     const { message, nonce } = generateAuthMessage();
 
@@ -52,7 +52,7 @@ router.post("/nonce", authLimiter, async (req, res, next) => {
  */
 router.post("/verify", authLimiter, async (req, res, next) => {
   try {
-    const { walletAddress, signature, message } = verifyRequestSchema.parse(
+    const {walletAddress, signature, message } = verifyRequestSchema.parse(
       req.body,
     );
 
@@ -99,7 +99,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
     res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
+        sameSite: 'lax', // Changed from 'strict' to 'Lax'
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
 

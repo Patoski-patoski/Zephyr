@@ -16,8 +16,8 @@ const router = express.Router();
  */
 router.get("/:address", async (req, res, next) => {
   try {
-    const { address } = userAddressSchema.parse(req.params);
-
+    const address = userAddressSchema.parse(req.params).address;
+    
     const user = await prisma.user.findUnique({
       where: { walletAddress: address },
       select: {

@@ -196,12 +196,12 @@
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-- [ ] **Event Listener Foundation**
-  - [ ] Detect when vault is created
-  - [ ] Detect when deposit happens
-  - [ ] Detect when withdrawal happens
-  - [ ] Detect when trade is executed from Master Execution Vault
-  - [ ] Store events in database
+- [x] **Event Listener Foundation**
+  - [x] Detect when vault is created
+  - [x] Detect when deposit happens
+  - [x] Detect when withdrawal happens
+  - [x] Detect when trade is executed from Master Execution Vault
+  - [x] Store events in database
   - **Est. Time:** 12 hours
   - **Blocker?** ❌ None
 
@@ -248,16 +248,6 @@
   - **Blocker?** ⚠️ Signature verification
   - **WHY CRITICAL:** Enforces all trades go through vault
 
-- [ ] **Jupiter CPI Integration (Foundation)**
-  - [ ] Research Jupiter CPI (Cross-Program Invocation)
-  - [ ] Set up Jupiter program interaction
-  - [ ] Build basic swap instruction via CPI
-  - [ ] Test swap execution from Master Execution Vault (not wallet)
-  - [ ] Verify trade signature comes from vault PDA
-  - **Est. Time:** 16 hours
-  - **Blocker?** ⚠️ Jupiter SDK learning curve
-  - **WHY CRITICAL:** Enables vault-to-Jupiter swaps
-
 - [x] **Update Copier Vault Logic**
   - [x] Modify copier vault to store linked Master Execution Vault address
   - [x] Add validation: copier vault only listens to Master Execution Vault
@@ -301,21 +291,21 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 #### 🎯 Tasks_3
 
-- [ ] **Smart Contract ↔ Backend Integration**
-  - [ ] Create Master Execution Vault via API call
-  - [ ] Link copier vault to Master Execution Vault via API
-  - [ ] Execute test trade via Master Execution Vault
+- [x] **Smart Contract ↔ Backend Integration**
+  - [x] Create Master Execution Vault via API call
+  - [x] Link copier vault to Master Execution Vault via API
+  - [x] Execute test trade via Master Execution Vault
   - [ ] Verify copier vault mirrors trade
-  - [ ] Verify on-chain data matches database
+  - [x] Verify on-chain data matches database
   - **Est. Time:** 12 hours
   - **Blocker?** ⚠️ Transaction signing
 
-- [ ] **API Documentation**
-  - [ ] Set up Swagger/Postman collection
-  - [ ] Document all endpoints (including new vault endpoints)
-  - [ ] Add example requests/responses
-  - [ ] Document Master Execution Vault flow
-  - [ ] Share with client/frontend team
+- [x] **API Documentation**
+  - [x] Set up Swagger/Postman collection
+  - [x] Document all endpoints (including new vault endpoints)
+  - [x] Add example requests/responses
+  - [x] Document Master Execution Vault flow
+  - [x] Share with client/frontend team
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
@@ -324,8 +314,8 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Test fee enforcement
   - [ ] Test trade rejection from wallet
   - [ ] Test with multiple copiers
-  - [ ] Fix any bugs found
-  - [ ] Edge case testing
+  - [x] Fix any bugs found
+  - [x] Edge case testing
   - **Est. Time:** 16 hours
   - **Blocker?** ❌ None
 
@@ -342,18 +332,18 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
-- [ ] **Git Repository Cleanup**
-  - [ ] Write comprehensive README
-  - [ ] Add Master Execution Vault documentation
-  - [ ] Add setup instructions
-  - [ ] Document environment variables
-  - [ ] Clean up code comments
-  - [ ] Push final version
+- [x] **Git Repository Cleanup**
+  - [x] Write comprehensive README
+  - [x] Add Master Execution Vault documentation
+  - [x] Add setup instructions
+  - [x] Document environment variables
+  - [x] Clean up code comments
+  - [x] Push final version
   - **Est. Time:** 5 hours
   - **Blocker?** ❌ None
 
-- [ ] **Milestone 1 Submission**
-  - [ ] Email client with:
+- [x] **Milestone 1 Submission**
+  - [x] Email client with:
     - Demo video link
     - GitHub repo access
     - API documentation
@@ -380,7 +370,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 #### 🎯 Tasks_4
 
-- [ ] **Observer Pattern Design**
+- [x] **Observer Pattern Design**
 
   - [ ] Create `TradeObserver` interface
   - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault, not wallet)
@@ -434,6 +424,16 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 **Focus:** Advanced Swap Logic
 
 #### 🎯 Tasks_5
+
+- [ ] **Jupiter CPI Integration (Foundation)**
+  - [ ] Research Jupiter CPI (Cross-Program Invocation)
+  - [ ] Set up Jupiter program interaction
+  - [ ] Build basic swap instruction via CPI
+  - [ ] Test swap execution from Master Execution Vault (not wallet)
+  - [ ] Verify trade signature comes from vault PDA
+  - **Est. Time:** 16 hours
+  - **Blocker?** ⚠️ Jupiter SDK learning curve
+  - **WHY CRITICAL:** Enables vault-to-Jupiter swaps
 
 - [ ] **Jupiter SDK Advanced Features**
   - [ ] Implement best route calculation

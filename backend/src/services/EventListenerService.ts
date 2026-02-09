@@ -2,7 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "../database/client";
-import { TradeStatus, VaultEventType, VaultStatus } from "../generated/prisma/enums";
+import { TradeStatus, VaultEventType, VaultStatus, VaultType } from "../generated/prisma/enums";
 import logger from "../config/logger";
 import { Decimal } from "@prisma/client/runtime/client";
 
@@ -55,7 +55,6 @@ class EventListenerService {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          status: VaultStatus.ACTIVE,
           isActive: true,
         },
       });
@@ -97,7 +96,7 @@ class EventListenerService {
     // We use BigInt for Precision
 
     // update vault balance in database
-    if (event.data && event.data.VaultType === "master") {
+    if (event.data && event.data.vaultType === "MASTER") {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
@@ -109,7 +108,7 @@ class EventListenerService {
       await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
-          balance: event.data.newBalance,
+          balance: BigInt(event.data.newBalance),
           updatedAt: new Date(),
         },
       });
@@ -168,8 +167,8 @@ class EventListenerService {
         tokenIn, 
         tokenOut, 
         amountIn, 
+        minAmountOut, // Add minAmountOut
         masterVault,
-        timestamp,
         signature
     } = event.data;
 
@@ -178,6 +177,7 @@ class EventListenerService {
       tokenIn: tokenIn,
       tokenOut: tokenOut,
       amountIn: amountIn,
+      minAmountOut: minAmountOut, // Log minAmountOut
       signature: signature,
     });
 
@@ -186,33 +186,29 @@ class EventListenerService {
     // DUAL-COLUMN ACCOUNTING
     // 1. Raw BigInt (Lamports)
     const amountInRaw = BigInt(amountIn);
+    const amountOutRaw = BigInt(minAmountOut); // Calculate amountOutRaw
     
     // 2. Decimal (Human Readable) - Assuming 9 decimals for SOL (You should fetch actual token decimals)
     const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
+    const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
     // Create the Trade Record
     await prisma.trade.create({
         data: {
             signature: signature,
             vaultPda: masterVault, // The master vault that executed it
-            vaultType: "MASTER",
+            vaultType: VaultType.MASTER,
             tokenIn: tokenIn,
             tokenOut: tokenOut,
 
             // critical: Storing both formats
             amountInRaw: amountInRaw,
-            amountOutDecimal: amountInDecimal,
-
-            // Status is confirmed because we read this from a finalized block
-            status: TradeStatus.CONFIRMED,
-
-            // link to the master vault
-            masterExecutionVault: {
-                connect: { vaultPda: masterVault }
-            },
-            executedAt: timestamp
+            amountOutRaw: amountOutRaw, // Store amountOutRaw
+            amountInDecimal: amountInDecimal, // Store amountInDecimal
+            amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
+            slippage: new Decimal(0), // Added default slippage
         }
-    });
+    })
 
     // 🎯 TRIGGER COPY TRADING (Milestone 2)
     // This is where you would push a job to a Redis queue 

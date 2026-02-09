@@ -16,6 +16,7 @@ export class ApiError extends Error {
     }
 }
 
+
 export class BadRequestError extends ApiError {
     constructor(message = 'Bad Request') {
         super(message, 400);

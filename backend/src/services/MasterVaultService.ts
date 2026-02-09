@@ -21,19 +21,21 @@ class MasterVaultService {
     log.info("Syncing master vault from chain...", { vaultPda });
     try {
       const onChainData = await solanaService.getVaultAccount(vaultPda);
-      if (!onChainData) {
-        log.warn("Vault not found on-chain. Marking as inactive for now.", { vaultPda });
+      if (!onChainData || onChainData.type !== "MASTER") {
+        log.warn("Vault not found on-chain or is not a Master Vault. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isActive: false });
       }
 
       const createData: MasterExecutionVaultCreateInput = {
         vaultPda: vaultPda,
         // masterWallet is part of the user relation, don't specify directly in create
+        
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
-        successFeePercent: 20.0, // Default value for creation
-        volumeFeePercent: 0.5,   // Default value for creation
-        user: { connect: { walletAddress: onChainData.master.toString() } },
+        successFeeBps: 2000, // Default value for creation
+        volumeFeeBps: 50,   // Default value for creation
+        user: {
+          connect: { walletAddress: (onChainData as any).master_wallet.toString() } },
       };
 
       const updateData: MasterExecutionVaultUpdateInput = {
@@ -75,8 +77,8 @@ class MasterVaultService {
       vaultPda: vaultPda.toString(),
       programId,
       bump,
-      successFeePercent: 20.0,
-      volumeFeePercent: 0.5,
+      successFeeBps: 2000,
+      volumeFeeBps: 50,
       user: { connect: { walletAddress: masterWallet } },
     };
 

@@ -66,8 +66,9 @@ it("Initializes a Master Execution Vault", async () => {
 
   // Verify
   const masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPda);
+  console.log("Fetched masterVaultAccount:", masterVaultAccount); // Add this line
   expect(masterVaultAccount.masterWallet.toString()).to.equal(master.publicKey.toString());
-  expect(masterVaultAccount.successFePercent).to.equal(2000);
+  expect(masterVaultAccount.successFeePercent).to.equal(2000);
 });
 
   it("Initializes a copier vault linked to Master Execution Vault", async () => {  const riskParams = {

@@ -62,6 +62,8 @@ export async function authenticate(
             throw new UnauthorizedError('The user associated with this token does not exist');
         }
 
+        // }
+
         // Attach user to request object
         req.user = {
             id: user.id,
