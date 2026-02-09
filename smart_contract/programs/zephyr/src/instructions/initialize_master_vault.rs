@@ -3,9 +3,10 @@
 use anchor_lang::prelude::*;
 use crate::state::master_vault::{
     MasterExecutionVault,
-    VaultCreatedEvent 
+    VaultCreatedEvent
 };
 use crate::errors::VaultError;
+use crate::state::Config;
 
 /// Initialize a Master Execution Vault for a master trader
 /// THis vault enforces all copy trading rules and fee collection
@@ -30,6 +31,12 @@ pub struct InitializeMasterVault<'info> {
     )]
     pub master_vault: Account<'info, MasterExecutionVault>,
 
+    #[account(
+        seeds = [Config::SEED],
+        bump = config.bump
+    )]
+    pub config: Account<'info, Config>,
+
     pub system_program: Program<'info, System>
 }
 
@@ -48,11 +55,11 @@ pub fn handler(
 ) -> Result<()> {
     // Hardcoded Invariant Checks to validate fee configuration
     require!(
-        fee_config.success_fee_percent <= MasterExecutionVault::MAX_SUCCESS_FEE,
+        fee_config.success_fee_percent <= ctx.accounts.config.max_success_fee,
         VaultError::InvalidFeeConfig
     );
     require!(
-        fee_config.volume_fee_percent <= MasterExecutionVault::MAX_VOLUME_FEE,
+        fee_config.volume_fee_percent <= ctx.accounts.config.max_volume_fee,
         VaultError::InvalidFeeConfig
     );
 
@@ -81,7 +88,7 @@ pub fn handler(
     });
 
     msg!("Master Execution Vault Active: {}", ctx.accounts.master_vault.key());
-    
+
     Ok(())
 
 }

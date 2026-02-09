@@ -32,13 +32,6 @@ pub struct MasterExecutionVault {
     pub bump: u8,
 }
 
-impl MasterExecutionVault {
-    /// Maximum fee percentages (Immutable Invariants)
-    /// Hardcoded to prevent governance or masters from exceeding protocol limits.
-    pub const MAX_SUCCESS_FEE: u16 = 5000;  // 50%
-    pub const MAX_VOLUME_FEE: u16 = 1000;  // 1000bps = 10%
-}
-
 #[event]
 pub struct VaultCreatedEvent {
     /// Master vault address (Some if master, None if copier)

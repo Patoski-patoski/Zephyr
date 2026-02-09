@@ -7,3 +7,4 @@ pub mod config;
 
 pub use copier_vault::{RiskParams};
 pub use master_vault::*;
+pub use config::*;

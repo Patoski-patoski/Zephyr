@@ -27,6 +27,25 @@ pub mod zephyr {
        instructions::initialize_master_vault::handler(ctx, fee_config)
     }
 
+    /// Initialize program config
+    pub fn initialize_config(
+        ctx: Context<InitializeConfig>,
+        platform_fee_bps: u16,
+        trader_fee_bps: u16,
+        max_success_fee: u16,
+        max_volume_fee: u16,
+        max_risk_pct: u8,
+    ) -> Result<()> {
+        instructions::initialize_config::handler(
+            ctx,
+            platform_fee_bps,
+            trader_fee_bps,
+            max_success_fee,
+            max_volume_fee,
+            max_risk_pct,
+        )
+    }
+
     /// Initialize copier vault linked to a Master Execution Vault
     pub fn initialize_copier_vault(
         ctx: Context<InitializeCopierVault>,
@@ -74,5 +93,25 @@ pub mod zephyr {
         amount: u64,
     ) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
+    }
+
+    pub fn update_config(
+        ctx: Context<UpdateConfig>,
+        platform_fee_bps: Option<u16>,
+        trader_fee_bps: Option<u16>,
+        max_success_fee: Option<u16>,
+        max_volume_fee: Option<u16>,
+        max_risk_pct: Option<u8>,
+        new_admin: Option<Pubkey>,
+    ) -> Result<()> {
+        instructions::update_config::handler(
+            ctx,
+            platform_fee_bps,
+            trader_fee_bps,
+            max_success_fee,
+            max_volume_fee,
+            max_risk_pct,
+            new_admin,
+        )
     }
 }

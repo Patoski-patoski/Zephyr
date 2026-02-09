@@ -12,7 +12,8 @@ use crate::state::{
     master_vault::{
         MasterExecutionVault,
         VaultCreatedEvent
-    }
+    },
+    config::Config
 };
 use crate::errors::VaultError;
 
@@ -55,6 +56,12 @@ pub struct InitializeCopierVault<'info> {
         bump
     )]
     pub copier_vault: Account<'info, CopierVault>,
+
+    #[account(
+        seeds = [Config::SEED],
+        bump = config.bump
+    )]
+    pub config: Account<'info, Config>,
     
     pub system_program: Program<'info, System>,
 }
@@ -64,17 +71,19 @@ pub fn handler(
     ctx: Context<InitializeCopierVault>,
     risk_params: RiskParams,
 ) -> Result<()> {
-    // Validate risk parameters (Immutable Invariants)
+    let config: &Account<'_, Config> = &ctx.accounts.config;
+
+    // Validate risk parameters against global config (Immutable Invariants)
     require!(
-        risk_params.max_loss_pct > 0 && risk_params.max_loss_pct <= 100,
+        risk_params.max_loss_pct > 0 && risk_params.max_loss_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
     );
     require!(
-        risk_params.max_trade_size_pct > 0 && risk_params.max_trade_size_pct <= 100,
+        risk_params.max_trade_size_pct > 0 && risk_params.max_trade_size_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
     );
     require!(
-        risk_params.max_drawdown_pct > 0 && risk_params.max_drawdown_pct <= 100,
+        risk_params.max_drawdown_pct > 0 && risk_params.max_drawdown_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
     );
     
