@@ -8,14 +8,6 @@ import { Decimal } from "@prisma/client/runtime/client";
 
 const log = logger.child({ module: "EventListener" });
 
-// export enum VaultEventType {
-//   VAULT_CREATED = "VAULT_CREATED",
-//   DEPOSIT = "DEPOSIT",
-//   WITHDRAWAL = "WITHDRAWAL",
-//   TRADE_EXECUTED = "TRADE_EXECUTED",
-//   VAULT_PAUSED = "VAULT_PAUSED",
-//   VAULT_RESUMED = "VAULT_RESUMED",
-// }
 
 export interface VaultEvent {
   type: VaultEventType;
@@ -25,17 +17,30 @@ export interface VaultEvent {
   data: Record<string, any>; // Raw data payload
 }
 
+/**
+ * EventListenerService listens to on-chain vault events and 
+ * synchronizes them into the database.
+ * It centralizes event handling, logging, and persistence for
+ * vault lifecycle, balance, trade, and status changes.
+ */
 class EventListenerService {
   private connection: Connection;
   private programId: PublicKey;
 
+  /**
+   * Create a new EventListenerService bound to a Solana connection and program.
+   * It uses the provided connection and program identifier to interpret and 
+   * handle incoming events.
+   */
   constructor(connection: Connection, programId: PublicKey) {
     this.connection = connection;
     this.programId = programId;
   }
 
   /**
-   * Process and log vault creation events
+   * Handle a vault creation event and confirm its activation in the database.
+   * This logs the creation, persists the event, 
+   * and marks the corresponding vault as active.
    */
   public async handleVaultCreated(event: VaultEvent) {
     log.info("🎉 Vault Created Event Detected", {
@@ -76,8 +81,9 @@ class EventListenerService {
   }
 
   /**
-   * Handle Deposits
-   * Triggers: DEPOSIT
+   * Handle a deposit event and update vault balances accordingly.
+   * This logs the deposit, records the event, and adjusts copier
+   * or master vault balances in the database.
    */
   public async handleDeposit(event: VaultEvent) {
     const { amount, vaultAddress, newBalance, signature, depositor } =
@@ -128,8 +134,9 @@ class EventListenerService {
   }
 
   /**
-   * Process and log withdrawal events
-   * Triggers: WITHDRAWAL
+   * Handle a withdrawal event and reduce the tracked vault balance.
+   * This logs the withdrawal, stores the event, and updates the
+   * copier vault balance in the database.
    */
   public async handleWithdrawal(event: VaultEvent) {
     const { amount, newBalance, signature, withdrawer, vaultAddress } =
@@ -156,10 +163,9 @@ class EventListenerService {
   }
 
   /**
-   * Handle Trades (The Core Logic)
-   * Process and log trade execution events
-   * Triggers: TRADE_EXECUTED
-   * This is critical for milestone 2
+   * Handle a trade execution event and record the trade for the master vault.
+   * This creates an accounting entry for the trade in both raw and
+   * decimal formats and emits logs for downstream copy trading.
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
@@ -228,8 +234,9 @@ class EventListenerService {
   }
 
   /**
-   * Handle Status Changes (Unified)
-   * Triggers: STATUS_CHANGED
+   * Handle a unified status change event for master and copier vaults.
+   * This updates the pause status of the target vault and records
+   * the status change event.
    */
   async handleStatusChange(event: VaultEvent) {
     const {isPaused, actionBy, vaultAddress, vaultType} = event.data;
@@ -258,12 +265,13 @@ class EventListenerService {
 
 
   /**
-   * Store event in database for persistence and monitoring
+   * Store a vault event for persistence and monitoring.
+   * This ensures events are recorded once, serializing payloads
+   * safely for database storage.
    */
   private async storeEvent(event: VaultEvent) {
     try {
       //. simple logging table for monitoring
-      // I may eventually create a VaultEvent table in the schema if i want persistence
 
       // For now, i'll use winston logger which can also be configured to
       // - write to files
@@ -313,7 +321,9 @@ class EventListenerService {
   }
 
   /**
-   * Main event dispatcher
+   * Dispatch an incoming vault event to the appropriate handler.
+   * This routes events by type, applies error handling, and logs
+   * unknown or failed cases.
    */
   async handleEvent(event: VaultEvent) {
     try {
@@ -353,7 +363,9 @@ class EventListenerService {
   }
 
   /**
-   * Get recent events across all vaults
+   * Get all stored events for a specific vault.
+   * This returns events ordered from most recent to oldest
+   * for the given vault address.
    */
   async getRecentEvents(limit: number = 100) {
     return await prisma.vaultEvent.findMany({
@@ -363,7 +375,9 @@ class EventListenerService {
   }
 
   /**
-   * Get unprocessed events (useful for retry logic)
+   * Get all events that are marked as unprocessed.
+   * This is intended for retry or background processing flows
+   * that need pending events.
    */
   async getUnprocessedEvents() {
     return await prisma.vaultEvent.findMany({
@@ -373,7 +387,9 @@ class EventListenerService {
   }
 
   /**
-   * Mark event as processed
+   * Mark a specific event as processed.
+   * This updates the event record so it is not returned as
+   * pending in subsequent queries.
    */
   async markEventAsProcessed(signature: string) {
     await prisma.vaultEvent.update({

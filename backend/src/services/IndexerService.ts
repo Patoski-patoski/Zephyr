@@ -17,7 +17,11 @@ import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
 import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
 import { VaultEventType } from "../generated/prisma/enums";
-import { date } from "zod";
+import { handleTradeExecutedEvent } from "./eventHandlers/handleTradeExecutedEvent";
+import { handleVaultCreatedEvent } from "./eventHandlers/handleVaultCreatedEvent";
+import { handleDepositEvent } from "./eventHandlers/handleDepositEvent";
+import { handleWithdrawalEvent } from "./eventHandlers/handleWithdrawalEvent";
+import { handleStatusChangedEvent } from "./eventHandlers/handleStatusChangedEvents";
 
 const log = logger.child({ module: "IndexerService" });
 
@@ -78,7 +82,7 @@ class SolanaIndexer {
 
   private async processLogs(logs: any, context: any) {
     try {
-      const signature = logs.signature;
+      const {signature} = logs;
       log.info("Processing transaction", { signature });
 
       const tx = await this.connection.getParsedTransaction(signature, {
@@ -132,145 +136,29 @@ class SolanaIndexer {
                   data: event.data,
                 });
 
-                // ====================================================
-                // A. TRADE EXECUTED EVENT
-                // ====================================================
-                if (event.name === "TradeExecutedEvent") {
-                  const tradeExecutedEventData = event.data as any; // Cast to any for now to access properties
-
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.TRADE_EXECUTED,
-                    vaultAddress: tradeExecutedEventData.masterVault.toBase58(),
-                    timestamp: new Date(
-                      tradeExecutedEventData.timestamp.toNumber() * 1000,
-                    ), // Convert from Solana timestamp (s) to JS Date (ms)
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      masterVault:
-                        tradeExecutedEventData.masterVault.toBase58(),
-                      masterWallet:
-                        tradeExecutedEventData.masterWallet.toBase58(),
-                      tokenIn: tradeExecutedEventData.tokenIn.toBase58(),
-                      tokenOut: tradeExecutedEventData.tokenOut.toBase58(),
-                      // Convert BN to string for EventListener to handle BigInt conversion
-                      amountIn: tradeExecutedEventData.amountIn.toString(),
-                      minAmountOut:
-                        tradeExecutedEventData.minAmountOut.toString(),
-                    },
-                  };
-                  await this.eventListener.handleTradeExecuted(vaultEvent);
-                }
-
-                // ====================================================
-                // B. VAULT CREATED EVENT
-                // ====================================================
-                else if (event.name === "VaultCreatedEvent") {
-                  const data = event.data as any;
-
-                  // Determine type based on which field is "Some" (not null)
-                  // In Anchor TS, Option<T> is usually null or the value
-                  const isMaster = data.masterVault !== null;
-                  const vaultAddress = isMaster ? data : data.copiervault;
-
-                  // Check which field exists in the event to determine type
-                  if (vaultAddress) {
-                    await this.eventListener.handleVaultCreated({
-                      type: VaultEventType.VAULT_CREATED,
-                      vaultAddress: vaultAddress.toBase58(),
-                      timestamp: new Date(data.timestamp.toNumber() * 1000),
-                      signature: tx.transaction.signatures[0],
-                      data: {
-                        vaultType: isMaster ? "MASTER" : "COPIER",
-                        masterWallet: data.masterWallet?.toBase58(),
-                        copierWallet: data.copierWallet?.toBase58(),
-                        // Linkage
-                        masterVaultLink: data.masterVault?.toBase58(),
-                      },
+                // Dispatch event to appropriate handler
+                switch (event.name) {
+                  case "TradeExecutedEvent":
+                    await handleTradeExecutedEvent(event, tx, this.eventListener, log);
+                    break;
+                  case "VaultCreatedEvent":
+                    await handleVaultCreatedEvent(event, tx, this.eventListener, log);
+                    break;
+                  case "DepositEvent":
+                    await handleDepositEvent(event, tx, this.eventListener, log);
+                    break;
+                  case "WithdrawalEvent":
+                    await handleWithdrawalEvent(event, tx, this.eventListener, log);
+                    break;
+                  case "StatusChanged":
+                  case "VaultResumedEvent": // Both handled by the same function
+                    await handleStatusChangedEvent(event, tx, this.eventListener, log);
+                    break;
+                  default:
+                    log.warn(`Unhandled event type: ${event.name}`, {
+                      eventName: event.name,
+                      data: event.data,
                     });
-                  }
-                }
-
-                // ====================================================
-                // C. DEPOSIT EVENT
-                // ====================================================
-                else if (event.name === "DepositEvent") {
-                  const depositEventData = event.data as any;
-
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.DEPOSIT,
-                    vaultAddress: depositEventData.vault.toBase58(),
-                    timestamp: new Date(
-                      depositEventData.timestamp?.toNumber() * 1000 ||
-                        Date.now(),
-                    ),
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      depositor: depositEventData.depositor?.toBase58(),
-                      amount: depositEventData.amount?.toString(),
-                      newBalance: depositEventData.newBalance?.toString(),
-                    },
-                  };
-                  await this.eventListener.handleDeposit(vaultEvent);
-                }
-
-                // ====================================================
-                // B. WITHDRAWAL EVENT
-                // ====================================================
-                else if (event.name === "WithdrawalEvent") {
-                  const withdrawalEventData = event.data as any;
-
-                  const vaultEvent: VaultEvent = {
-                    type: VaultEventType.WITHDRAWAL,
-                    vaultAddress: withdrawalEventData.vault.toBase58(),
-                    timestamp: new Date(
-                      withdrawalEventData.timestamp?.toNumber() * 1000 ||
-                        Date.now(),
-                    ),
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      withdrawer: withdrawalEventData.withdrawer?.toBase58(),
-                      amount: withdrawalEventData.amount?.toString(),
-                    },
-                  };
-
-                  await this.eventListener.handleWithdrawal(vaultEvent);
-                }
-                // ====================================================
-                // D. COPIER STATUS CHANGE (Pause/Resume)
-                // ====================================================
-                else if (event.name === "StatusChanged") {
-                  const data = event.data as any;
-
-                  await this.eventListener.handleStatusChange({
-                    type: VaultEventType.STATUS_CHANGED,
-                    vaultAddress: data.copierVault.toBase58(),
-                    timestamp: new Date(data.timestamp.toNumber() * 1000),
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      vaultType: "COPIER",
-                      isPaused: data.isPaused, // Boolean
-                      actionBy: data.actionBy.toBase58(),
-                    },
-                  });
-                }
-
-                // ====================================================
-                // E. MASTER STATUS CHANGE (Pause/Resume)
-                // ====================================================
-                else if (event.name === "VaultResumedEvent") {
-                  const data = event.data as any;
-
-                  await this.eventListener.handleStatusChange({
-                    type: VaultEventType.STATUS_CHANGED,
-                    vaultAddress: data.masterVault.toBase58(),
-                    timestamp: new Date(data.timestamp.toNumber() * 1000),
-                    signature: tx.transaction.signatures[0],
-                    data: {
-                      vaultType: "MASTER",
-                      isPaused: data.isPaused, // Boolean
-                      actionBy: data.actionBy.toBase58(),
-                    },
-                  });
                 }
               }
             } catch (e) {
