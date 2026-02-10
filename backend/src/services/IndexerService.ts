@@ -7,7 +7,6 @@ import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 import { copierVaultService } from "./CopierVaultService";
-import { VaultEvent } from "./EventListenerService";
 
 import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
@@ -16,7 +15,6 @@ import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Add
 import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
 import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
-import { VaultEventType } from "../generated/prisma/enums";
 import { handleTradeExecutedEvent } from "./eventHandlers/handleTradeExecutedEvent";
 import { handleVaultCreatedEvent } from "./eventHandlers/handleVaultCreatedEvent";
 import { handleDepositEvent } from "./eventHandlers/handleDepositEvent";
@@ -25,6 +23,12 @@ import { handleStatusChangedEvent } from "./eventHandlers/handleStatusChangedEve
 
 const log = logger.child({ module: "IndexerService" });
 
+/**
+ * SolanaIndexer streams on-chain program activity and keeps vault data
+ * in sync with the blockchain. It decodes program events,
+ * routes them to domain handlers, and 
+ * reconciles vault state between on-chain accounts and the database.
+ */
 class SolanaIndexer {
   private eventListener: EventListenerService;
   private connection: Connection;
@@ -32,6 +36,11 @@ class SolanaIndexer {
   private isRunning: boolean = false;
   private anchorProgram: Program<Zephyr>;
 
+  /**
+   * Create a new SolanaIndexer wired to the current Solana connection 
+   * and program. It prepares the event listener and Anchor program
+   * context needed for log decoding and event handling.
+   */
   constructor() {
     this.connection = solanaService.getConnection();
     this.programId = solanaService.getProgramId();
@@ -57,6 +66,11 @@ class SolanaIndexer {
     // this.anchorProgram = new Program<Zephyr>(IDL_JSON as any, this.programId, provider);
   }
 
+  /**
+   * Start the Solana indexer and subscribe to on-chain program logs.
+   * This method ensures only one running instance and begins
+   * streaming events for processing.
+   */
   public async start() {
     if (this.isRunning) {
       log.info("Indexer already running");
@@ -75,11 +89,21 @@ class SolanaIndexer {
     log.info("✅ Indexer started successfully");
   }
 
+  /**
+   * Stop the Solana indexer from processing further logs.
+   * This prevents new events from being handled while leaving 
+   * existing subscriptions intact.
+   */
   public stop() {
     this.isRunning = false;
     log.info("🛑 Indexer stopped");
   }
 
+  /**
+   * Process a batch of program logs for a single transaction signature.
+   * It loads the associated transaction and forwards it for detailed 
+   * processing if found.
+   */
   private async processLogs(logs: any, context: any) {
     try {
       const {signature} = logs;
@@ -100,6 +124,12 @@ class SolanaIndexer {
     }
   }
 
+  /**
+   * Inspect a confirmed transaction to sync any related vault accounts
+   * and decode emitted events.
+   * It walks through involved accounts and log messages to trigger
+   * appropriate vault syncs and event handlers.
+   */
   private async processTransaction(tx: ParsedTransactionWithMeta) {
     try {
       const accountKeys = tx.transaction.message.accountKeys.map((acc) =>
@@ -175,6 +205,9 @@ class SolanaIndexer {
   /**
    * Sync a specific vault by its address. It will determine if it's a master
    * or copier vault and delegate to the appropriate service.
+   *
+   * This method reads the on-chain account, infers the vault type, and
+   * updates the corresponding domain model.
    */
   async syncVault(vaultAddress: string) {
     log.info("Syncing vault", { vaultAddress });
@@ -214,6 +247,8 @@ class SolanaIndexer {
 
   /**
    * Sync all known vaults from the database with their on-chain state.
+   * This iterates over every stored vault and invokes a targeted sync
+   * to reconcile any drift.
    */
   async syncAllVaults() {
     try {

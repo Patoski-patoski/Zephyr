@@ -18,9 +18,16 @@ import { NotFoundError, BadRequestError } from "../utils/errors/ApiError";
 
 const log = logger.child({ module: "CopierVaultService" });
 
+/**
+ * CopierVaultService manages copier vault lifecycles and synchronizes them
+ * with on-chain state. It coordinates creation, lookup, statistics updates,
+ * and user linkage for copier vaults.
+ */
 class CopierVaultService {
   /**
    * Fetches the on-chain state of a copier vault and updates the local database.
+   * It keeps a copier vault record aligned with its on-chain account or 
+   * deactivates it when missing.
    */
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
@@ -71,7 +78,9 @@ class CopierVaultService {
   }
 
   /**
-   * Create Copier Vault linked to a Master Execution Vault
+   * Create Copier Vault linked to a Master Execution Vault.
+   * It validates the master/copier relationship, derives the PDA, 
+   * and persists a new pending copier vault.
    */
   async createCopierVault(
     copierWallet: string,
@@ -116,10 +125,18 @@ class CopierVaultService {
     });
   }
 
+  /**
+   * Get a copier vault using its vault PDA.
+   * This is a simple repository-backed lookup by on-chain identifier.
+   */
   async getCopierVaultByPDA(vaultPda: string) {
     return copierVaultRepository.findCopierVaultByPda(vaultPda);
   }
 
+  /**
+   * Get all copier vaults that follow a given master wallet.
+   * It resolves the master vault first and then returns all linked copier vaults.
+   */
   async getCopierVaultsForMaster(masterWallet: string) {
     const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
     if (!masterVault) {
@@ -128,10 +145,19 @@ class CopierVaultService {
     return copierVaultRepository.findCopierVaultsByMasterVault(masterVault.id);
   }
 
+  /**
+   * Get all copier vaults owned by a specific copier wallet.
+   * This is useful for displaying or managing all strategies a copier is following.
+   */
   async getCopierVaultsForCopier(copierWallet: string) {
     return copierVaultRepository.findCopierVaultsByCopierWallet(copierWallet);
   }
 
+  /**
+   * Update aggregated statistics for a copier vault after a trade.
+   * It adjusts PnL, trade counts, win rate, and last trade time based 
+   * on the latest trade outcome.
+   */
   async updateCopierVaultStats(copierVaultPda: string, pnl: number, isWinningTrade: boolean) {
     const winRate = await this.calculateWinRate(copierVaultPda, isWinningTrade);
     return copierVaultRepository.updateCopierVault(copierVaultPda, {
@@ -142,6 +168,11 @@ class CopierVaultService {
     });
   }
 
+  /**
+   * Calculate the updated win rate for a copier vault after a new trade.
+   * It derives a new percentage based on historical trades and whether
+   * the latest trade was a win.
+   */
   private async calculateWinRate(copierVaultPda: string, newTradeIsWin: boolean): Promise<number> {
     const vault = await this.getCopierVaultByPDA(copierVaultPda);
     if (!vault) return 0;
@@ -153,6 +184,10 @@ class CopierVaultService {
     return (newWins / newTotalTrades) * 100;
   }
 
+  /**
+   * Ensure there is a user record for the copier wallet.
+   * It creates a simple user profile when one does not exist yet.
+   */
   private async ensureUserExists(walletAddress: string) {
     const user = await prisma.user.findUnique({ where: { walletAddress } });
     if (!user) {
