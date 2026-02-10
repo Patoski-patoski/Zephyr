@@ -2,12 +2,16 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "../database/client";
-import { TradeStatus, VaultEventType, VaultStatus, VaultType } from "../generated/prisma/enums";
+import {
+  TradeStatus,
+  VaultEventType,
+  VaultStatus,
+  VaultType,
+} from "../generated/prisma/enums";
 import logger from "../config/logger";
 import { Decimal } from "@prisma/client/runtime/client";
 
 const log = logger.child({ module: "EventListener" });
-
 
 export interface VaultEvent {
   type: VaultEventType;
@@ -18,7 +22,7 @@ export interface VaultEvent {
 }
 
 /**
- * EventListenerService listens to on-chain vault events and 
+ * EventListenerService listens to on-chain vault events and
  * synchronizes them into the database.
  * It centralizes event handling, logging, and persistence for
  * vault lifecycle, balance, trade, and status changes.
@@ -29,7 +33,7 @@ class EventListenerService {
 
   /**
    * Create a new EventListenerService bound to a Solana connection and program.
-   * It uses the provided connection and program identifier to interpret and 
+   * It uses the provided connection and program identifier to interpret and
    * handle incoming events.
    */
   constructor(connection: Connection, programId: PublicKey) {
@@ -39,7 +43,7 @@ class EventListenerService {
 
   /**
    * Handle a vault creation event and confirm its activation in the database.
-   * This logs the creation, persists the event, 
+   * This logs the creation, persists the event,
    * and marks the corresponding vault as active.
    */
   public async handleVaultCreated(event: VaultEvent) {
@@ -86,8 +90,13 @@ class EventListenerService {
    * or master vault balances in the database.
    */
   public async handleDeposit(event: VaultEvent) {
-    const { amount, vaultAddress, newBalance, signature, depositor } =
-      event.data;
+    const {
+      amount,
+      vaultAddress,
+      newBalance,
+      signature,
+      depositor
+    } = event.data;
 
     log.info("💰 Deposit Event Detected", {
       vaultAddress: vaultAddress,
@@ -139,8 +148,13 @@ class EventListenerService {
    * copier vault balance in the database.
    */
   public async handleWithdrawal(event: VaultEvent) {
-    const { amount, newBalance, signature, withdrawer, vaultAddress } =
-      event.data;
+    const {
+      amount, 
+      newBalance,
+      signature,
+      withdrawer,
+      vaultAddress 
+    } = event.data;
 
     log.info("💸 Withdrawal Event Detected", {
       vaultAddress: vaultAddress,
@@ -169,13 +183,13 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { 
-        tokenIn, 
-        tokenOut, 
-        amountIn, 
-        minAmountOut, // Add minAmountOut
-        masterVault,
-        signature
+    const {
+      tokenIn,
+      tokenOut,
+      amountIn,
+      minAmountOut,
+      masterVault,
+      signature,
     } = event.data;
 
     log.info("🔄 Trade Executed Event Detected", {
@@ -183,7 +197,7 @@ class EventListenerService {
       tokenIn: tokenIn,
       tokenOut: tokenOut,
       amountIn: amountIn,
-      minAmountOut: minAmountOut, // Log minAmountOut
+      minAmountOut: minAmountOut,
       signature: signature,
     });
 
@@ -193,31 +207,31 @@ class EventListenerService {
     // 1. Raw BigInt (Lamports)
     const amountInRaw = BigInt(amountIn);
     const amountOutRaw = BigInt(minAmountOut); // Calculate amountOutRaw
-    
+
     // 2. Decimal (Human Readable) - Assuming 9 decimals for SOL (You should fetch actual token decimals)
     const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
     // Create the Trade Record
     await prisma.trade.create({
-        data: {
-            signature: signature,
-            vaultPda: masterVault, // The master vault that executed it
-            vaultType: VaultType.MASTER,
-            tokenIn: tokenIn,
-            tokenOut: tokenOut,
+      data: {
+        signature: signature,
+        vaultPda: masterVault, // The master vault that executed it
+        vaultType: VaultType.MASTER,
+        tokenIn: tokenIn,
+        tokenOut: tokenOut,
 
-            // critical: Storing both formats
-            amountInRaw: amountInRaw,
-            amountOutRaw: amountOutRaw, // Store amountOutRaw
-            amountInDecimal: amountInDecimal, // Store amountInDecimal
-            amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
-            slippage: new Decimal(0), // Added default slippage
-        }
-    })
+        // critical: Storing both formats
+        amountInRaw: amountInRaw,
+        amountOutRaw: amountOutRaw, // Store amountOutRaw
+        amountInDecimal: amountInDecimal, // Store amountInDecimal
+        amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
+        slippage: new Decimal(0), // Added default slippage
+      },
+    });
 
     // 🎯 TRIGGER COPY TRADING (Milestone 2)
-    // This is where you would push a job to a Redis queue 
+    // This is where you would push a job to a Redis queue
     // to trigger the Copy bots.
     log.info("🚀 Triggering Copy Bots for Master:", { masterVault });
     // For now, just log which copiers should execute this trade
@@ -239,30 +253,28 @@ class EventListenerService {
    * the status change event.
    */
   async handleStatusChange(event: VaultEvent) {
-    const {isPaused, actionBy, vaultAddress, vaultType} = event.data;
+    const { isPaused, actionBy, vaultAddress, vaultType } = event.data;
 
     log.info("⚠️ Status Change Detected", {
       vaultAddress: vaultAddress,
       paused: event.data.isPaused,
-      by: actionBy
+      by: actionBy,
     });
 
-    if (vaultType === 'MASTER') {
-        await prisma.masterExecutionVault.update({
-            where: { vaultPda: event.vaultAddress },
-            data: { isPaused: isPaused }
-        });
+    if (vaultType === "MASTER") {
+      await prisma.masterExecutionVault.update({
+        where: { vaultPda: event.vaultAddress },
+        data: { isPaused: isPaused },
+      });
     } else {
-        await prisma.copierVault.update({
-            where: { vaultPda: event.vaultAddress },
-            data: { isPaused: isPaused }
-        });
+      await prisma.copierVault.update({
+        where: { vaultPda: event.vaultAddress },
+        data: { isPaused: isPaused },
+      });
     }
 
     await this.storeEvent(event);
   }
-
-
 
   /**
    * Store a vault event for persistence and monitoring.
@@ -290,9 +302,11 @@ class EventListenerService {
       }
 
       // Handle BigInt serialization for the JSON 'data' column
-      const sanitizedData = JSON.parse(JSON.stringify(event.data, (key, value) =>
-        typeof value === 'bigint' ? value.toString() : value
-      ));
+      const sanitizedData = JSON.parse(
+        JSON.stringify(event.data, (key, value) =>
+          typeof value === "bigint" ? value.toString() : value,
+        ),
+      );
 
       // store in database
       await prisma.vaultEvent.create({
@@ -353,7 +367,9 @@ class EventListenerService {
   }
 
   /**
-   * Get all events for a specific vault
+   * Get all stored events for a specific vault.
+   * This returns events ordered from most recent to oldest
+   * for the given vault address.
    */
   async getVaultEvents(vaultAddress: string) {
     return await prisma.vaultEvent.findMany({
@@ -363,9 +379,8 @@ class EventListenerService {
   }
 
   /**
-   * Get all stored events for a specific vault.
-   * This returns events ordered from most recent to oldest
-   * for the given vault address.
+   * Get a limited list of the most recent events across all vaults.
+   * This provides a global event feed ordered from newest to oldest.
    */
   async getRecentEvents(limit: number = 100) {
     return await prisma.vaultEvent.findMany({
