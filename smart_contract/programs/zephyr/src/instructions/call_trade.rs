@@ -12,6 +12,17 @@ pub struct CallTrade<'info> {
     #[account(mut)]
     pub master: Signer<'info>,
 
+    /// 1. THE GLOBAL RULES (Singleton)
+    /// We use b"config" to find the ONE global settings file.
+    #[account(
+        seeds = [crate::state::Config::SEED],
+        bump = config.bump,
+    )]  
+
+    pub config: Account<'info, crate::state::Config>,
+
+    /// 2. THE USER'S DESK (Unique)
+    /// We use the master's key to find THEIR specific vault.
     /// The Master Execution Vault that will execute the trade
     #[account(
         mut,

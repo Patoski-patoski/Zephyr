@@ -362,18 +362,77 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 ---
 
-## 📋 MONTH 2: COPY TRADING ENGINE (Feb 13 - Mar 12)
+## 🆕 NEW ARCHITECTURAL REQUIREMENTS (Added Feb 2026)
 
-### Week 5: Feb 11-17 (Observer Pattern & Real-time Monitoring)
+### **Core Config PDAs to Implement**
 
-**Focus:** Trade Mirroring System
+Based on new requirements from client, Zephyr will use **5 Config PDAs**:
 
-#### 🎯 Tasks_4
+| Config PDA | Purpose | When to Implement |
 
-- [x] **Observer Pattern Design**
+|------------|---------|-------------------|
+| **FeeConfig** | Fee percentages, fee wallet addresses | **M2 Week 5** |
+| **RiskConfig** | Protocol-wide risk caps (max drawdown, max trade size) | **M2 Week 7** |
+| **TierConfig** | Trader progression thresholds (follower counts, volume tiers) | **M3 Week 9** |
+| **ExecutionConfig** | Jupiter routing, slippage defaults | **M2 Week 6** |
+| **GovernanceConfig** | Admin authority, emergency pause powers | **M4 Week 13** |
 
+### **Key Principles**
+
+1. ✅ **Rules in code, numbers in Config PDAs**
+2. ✅ **Config PDAs are on-chain and transparent**
+3. ✅ **Only governed authorities can modify**
+4. ✅ **Fee wallet can start simple, migrate to multisig later**
+5. ✅ **Core protocol logic remains immutable**
+
+---
+
+## 📋 MILESTONE 2: COPY TRADING ENGINE (Feb 13 - Mar 12)
+
+### 🆕 **Updated with Config PDA Requirements**
+
+### Week 5: Feb 11-17 (Observer Pattern & FeeConfig PDA)
+
+**Focus:** Trade Mirroring System + Fee Configuration
+
+#### 🎯 Tasks_4 (Updated)
+
+- [ ] **🆕 FeeConfig PDA Implementation (NEW - CRITICAL)**
+  - [ ] Design `FeeConfig` account structure
+
+    ```rust
+    #[account]
+    pub struct FeeConfig {
+        pub platform_fee_bps: u16,      // Platform cut (e.g., 2000 = 20%)
+        pub success_fee_bps: u16,        // Master trader fee (e.g., 8000 = 80%)
+        pub fee_wallet: Pubkey,          // Where fees go (simple wallet → multisig later)
+        pub authority: Pubkey,           // Who can update (founder → DAO later)
+        pub bump: u8,
+    }
+    ```
+
+  - [ ] Build `initialize_fee_config()` instruction
+  - [ ] Build `update_fee_config()` instruction (authority-only)
+  - [ ] Build `update_fee_wallet()` instruction (for multisig migration)
+  - [ ] Derive FeeConfig PDA: `["fee_config"]`
+  - [ ] Write tests for config updates
+  - [ ] Document fee wallet migration strategy
+  - **Est. Time:** 10 hours
+  - **Blocker?** ❌ None
+  - **WHY CRITICAL:** Enables fee flexibility without redeployment
+
+- [ ] **Update Master Execution Vault to Read FeeConfig**
+  - [ ] Modify `initialize_master_vault()` to accept FeeConfig account
+  - [ ] Remove hard-coded fee percentages from MasterExecutionVault
+  - [ ] Read fee percentages from FeeConfig PDA at runtime
+  - [ ] Add FeeConfig validation in call_trade
+  - [ ] Write integration tests
+  - **Est. Time:** 6 hours
+  - **Blocker?** ⚠️ Requires FeeConfig PDA complete
+
+- [ ] **Observer Pattern Design**
   - [ ] Create `TradeObserver` interface
-  - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault, not wallet)
+  - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault)
   - [ ] Create `CopierVaultExecutor` class
   - [ ] Build subscription system: copier vaults → master vault
   - **Est. Time:** 10 hours
@@ -408,36 +467,62 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Test with 1 master, 1 copier
   - [ ] Test with 1 master, 5 copiers
   - [ ] Test edge cases (insufficient balance, slippage)
+  - [ ] Test fee config updates
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
-**Week 5 Goals:**
+**Week 5 Goals (Updated):**
 
+- ✅ FeeConfig PDA deployed and tested
 - ✅ Observer pattern implemented
 - ✅ Trades mirror in real-time
 - ✅ All trades execute via vaults (not wallets)
+- ✅ Fees read from Config PDA (not hard-coded)
 
 ---
 
-### Week 6: Feb 18-24 (Jupiter Integration Deep Dive)
+### Week 6: Feb 18-24 (Jupiter Integration + ExecutionConfig PDA)
 
-**Focus:** Advanced Swap Logic
+**Focus:** Advanced Swap Logic + Execution Configuration
 
-#### 🎯 Tasks_5
+#### 🎯 Tasks_5 (Updated)
+
+- [ ] **🆕 ExecutionConfig PDA Implementation (NEW)**
+  - [ ] Design `ExecutionConfig` account structure
+
+    ```rust
+    #[account]
+    pub struct ExecutionConfig {
+        pub jupiter_program_id: Pubkey,     // Jupiter aggregator address
+        pub default_slippage_bps: u16,      // Default slippage (e.g., 50 = 0.5%)
+        pub max_slippage_bps: u16,          // Maximum allowed (e.g., 500 = 5%)
+        pub priority_fee_lamports: u64,     // Transaction priority
+        pub is_jupiter_enabled: bool,       // Feature flag
+        pub authority: Pubkey,
+        pub bump: u8,
+    }
+    ```
+
+  - [ ] Build `initialize_execution_config()` instruction
+  - [ ] Build `update_execution_config()` instruction
+  - [ ] Add feature flags for different DEX integrations
+  - [ ] Write tests
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
 
 - [ ] **Jupiter CPI Integration (Foundation)**
   - [ ] Research Jupiter CPI (Cross-Program Invocation)
   - [ ] Set up Jupiter program interaction
+  - [ ] Read ExecutionConfig for Jupiter parameters
   - [ ] Build basic swap instruction via CPI
-  - [ ] Test swap execution from Master Execution Vault (not wallet)
+  - [ ] Test swap execution from Master Execution Vault
   - [ ] Verify trade signature comes from vault PDA
   - **Est. Time:** 16 hours
-  - **Blocker?** ⚠️ Jupiter SDK learning curve
-  - **WHY CRITICAL:** Enables vault-to-Jupiter swaps
+  - **Blocker?** ⚠️ Jupiter SDK learning curve + ExecutionConfig dependency
 
 - [ ] **Jupiter SDK Advanced Features**
   - [ ] Implement best route calculation
-  - [ ] Add slippage protection
+  - [ ] Add slippage protection (read from ExecutionConfig)
   - [ ] Handle multiple token swaps (A → B → C)
   - [ ] Optimize for gas fees
   - **Est. Time:** 16 hours
@@ -445,11 +530,23 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 - [ ] **Trade Validation System**
   - [ ] Pre-trade balance check
-  - [ ] Slippage tolerance validation
+  - [ ] Slippage tolerance validation (against ExecutionConfig caps)
   - [ ] Price impact calculation
   - [ ] Liquidity check
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
+
+- [ ] **Fee Collection Implementation (CRITICAL)**
+  - [ ] Read FeeConfig PDA to get fee percentages
+  - [ ] Calculate profit after Jupiter swap completes
+  - [ ] Calculate success fee (only on profit, high-water mark)
+  - [ ] Calculate volume fee (on trade amount)
+  - [ ] Transfer fees to FeeConfig.fee_wallet atomically
+  - [ ] Update Master Execution Vault stats (total_fees_earned)
+  - [ ] Emit fee collection event
+  - **Est. Time:** 12 hours
+  - **Blocker?** ⚠️ Requires Jupiter integration + FeeConfig PDA
+  - **WHY CRITICAL:** This is the revenue model enforcement
 
 - [ ] **Error Handling & Retry Logic**
   - [ ] Handle failed swaps
@@ -461,27 +558,64 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 - [ ] **Performance Optimization**
   - [ ] Batch process multiple copier trades
-  - [ ] Optimize transaction priority fees
+  - [ ] Optimize transaction priority fees (read from ExecutionConfig)
   - [ ] Reduce RPC calls
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-**Week 6 Goals:**
+**Week 6 Goals (Updated):**
 
+- ✅ ExecutionConfig PDA deployed
 - ✅ Jupiter integration complete
+- ✅ **Fee collection working end-to-end**
 - ✅ Can execute complex swaps
 - ✅ Error handling robust
 
 ---
 
-### Week 7: Feb 25 - Mar 3 (Risk Management)
+### Week 7: Feb 25 - Mar 3 (Risk Management + RiskConfig PDA)
 
-**Focus:** Risk Parameters & Safety
+**Focus:** Risk Parameters & Safety + Protocol-Level Risk Caps
 
-#### 🎯 Tasks_6
+#### 🎯 Tasks_6 (Updated)
 
-- [ ] **Risk Parameter System**
-  - [ ] Implement max position size per trade
+- [ ] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)**
+  - [ ] Design `RiskConfig` account structure
+
+    ```rust
+    #[account]
+    pub struct RiskConfig {
+        pub max_drawdown_cap_pct: u8,       // Global cap (e.g., 80 = 80%)
+        pub max_trade_size_cap_pct: u8,     // Global cap (e.g., 30 = 30%)
+        pub min_stop_loss_pct: u8,          // Minimum required (e.g., 5 = 5%)
+        pub min_vault_deposit_lamports: u64, // Minimum deposit (e.g., 0.1 SOL)
+        pub emergency_risk_override: bool,   // Can pause risky trades
+        pub authority: Pubkey,
+        pub bump: u8,
+    }
+    ```
+
+  - [ ] Build `initialize_risk_config()` instruction
+  - [ ] Build `update_risk_config()` instruction (authority-only)
+  - [ ] Build `emergency_override()` instruction (admin-only)
+  - [ ] Derive RiskConfig PDA: `["risk_config"]`
+  - [ ] Write tests
+  - **Est. Time:** 10 hours
+  - **Blocker?** ❌ None
+  - **WHY CRITICAL:** Prevents users from setting dangerously permissive values
+
+- [ ] **Update Vault Initialization to Validate Against RiskConfig**
+  - [ ] Modify `initialize_copier_vault()` to accept RiskConfig account
+  - [ ] Validate user's max_drawdown_pct ≤ RiskConfig.max_drawdown_cap_pct
+  - [ ] Validate user's max_trade_size_pct ≤ RiskConfig.max_trade_size_cap_pct
+  - [ ] Validate deposit amount ≥ RiskConfig.min_vault_deposit_lamports
+  - [ ] Return descriptive error if validation fails
+  - [ ] Write integration tests
+  - **Est. Time:** 8 hours
+  - **Blocker?** ⚠️ Requires RiskConfig PDA complete
+
+- [ ] **Risk Parameter System (Vault-Level)**
+  - [ ] Implement max position size per trade (enforced against RiskConfig caps)
   - [ ] Implement max daily loss limit
   - [ ] Implement stop-loss triggers
   - [ ] Implement take-profit triggers
@@ -492,12 +626,14 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Fixed percentage allocation
   - [ ] Kelly Criterion implementation (optional)
   - [ ] Dynamic position sizing based on volatility
+  - [ ] Validate all sizing against RiskConfig caps
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ Math complexity
 
 - [ ] **Emergency Stop System**
   - [ ] Build `pause_copying()` instruction
   - [ ] Build `emergency_withdraw()` instruction
+  - [ ] Read RiskConfig.emergency_risk_override flag
   - [ ] Add admin override capability
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
@@ -507,14 +643,17 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] `POST /api/vaults/:id/pause` (pause copying)
   - [ ] `POST /api/vaults/:id/resume` (resume copying)
   - [ ] `GET /api/vaults/:id/risk-metrics` (current risk exposure)
+  - [ ] `GET /api/config/risk` (get protocol-level risk caps from RiskConfig)
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
-**Week 7 Goals:**
+**Week 7 Goals (Updated):**
 
-- ✅ Risk management implemented
+- ✅ RiskConfig PDA deployed and enforcing caps
+- ✅ Risk management implemented at vault level
+- ✅ Protocol-level safety rails in place
 - ✅ Can pause/resume copying
-- ✅ Safety limits enforced
+- ✅ Safety limits enforced globally
 
 ---
 
@@ -522,10 +661,21 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Comprehensive Testing + Demo
 
-#### 🎯 Tasks_7
+#### 🎯 Tasks_7 (Updated)
+
+- [ ] **Config PDA Testing**
+  - [ ] Test FeeConfig updates (fee percentages, wallet migration)
+  - [ ] Test ExecutionConfig updates (slippage changes, Jupiter disable/enable)
+  - [ ] Test RiskConfig updates (cap changes, emergency override)
+  - [ ] Test authority enforcement (non-authority cannot update)
+  - [ ] Test fee wallet migration flow (simple → multisig)
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
 
 - [ ] **End-to-End Integration Testing**
-  - [ ] Test full flow: master trade → copier mirror → fee collection
+  - [ ] Test full flow: master trade → copier mirror → fee collection → fee wallet
+  - [ ] Verify fees read from FeeConfig (not hard-coded)
+  - [ ] Verify risk caps enforced from RiskConfig
   - [ ] Test with 10+ concurrent copiers
   - [ ] Test with high-frequency trades
   - [ ] Load testing
@@ -537,6 +687,8 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Network failures
   - [ ] Concurrent trades
   - [ ] Extreme slippage
+  - [ ] Config PDA read failures
+  - [ ] Fee wallet migration mid-trade
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
@@ -551,9 +703,11 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Record comprehensive demo showing:
     - Master executes trade via Master Execution Vault
     - Multiple copiers mirror trade via their vaults
-    - Risk management in action
-    - Fee collection
+    - **Fee collection in action (fees sent to FeeConfig.fee_wallet)**
+    - Risk management in action (RiskConfig caps enforced)
+    - ExecutionConfig slippage controls working
     - Emergency pause feature
+    - **Fee wallet update demonstration (simple → new address)**
   - [ ] Edit and upload
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
@@ -561,34 +715,91 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Documentation Update**
   - [ ] Update README with Milestone 2 features
   - [ ] Document copy trading flow
-  - [ ] Document risk management
-  - [ ] Document fee structure
-  - **Est. Time:** 6 hours
+  - [ ] Document Config PDA architecture
+  - [ ] Document fee collection mechanism
+  - [ ] Document risk management (vault-level vs protocol-level)
+  - [ ] Document fee structure and wallet migration strategy
+  - [ ] Document how to update Config PDAs
+  - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
 - [ ] **Milestone 2 Submission**
   - [ ] Email client with deliverables
+  - [ ] Highlight Config PDA implementation
+  - [ ] Explain fee wallet migration capability
   - [ ] Request approval
   - [ ] Request payment (₦420,000)
   - **Est. Time:** 2 hours
   - **Blocker?** ❌ None
 
-**Week 8 Goals:**
+**Week 8 Goals (Updated):**
 
 - ✅ Copy trading engine complete
+- ✅ **Config PDA architecture fully implemented (FeeConfig, RiskConfig, ExecutionConfig)**
+- ✅ **Fee collection working end-to-end**
+- ✅ Fee wallet migration capability proven
 - ✅ All tests passing
 - ✅ Milestone 2 submitted
 - ✅ ₦420k payment requested
 
 ---
 
-## 📋 MONTH 3: ANALYTICS & SOCIAL FEATURES (Mar 13 - Apr 12)
+## 📋 MILESTONE 3: ANALYTICS & SOCIAL FEATURES (Mar 13 - Apr 12)
 
-### Week 9: Mar 11-17 (Performance Analytics)
+### 🆕 **Updated with TierConfig PDA**
 
-**Focus:** Master Trader Metrics
+### Week 9: Mar 11-17 (Performance Analytics + TierConfig PDA)
 
-#### 🎯 Tasks_8
+**Focus:** Master Trader Metrics + Trader Progression System
+
+#### 🎯 Tasks_8 (Updated)
+
+- [ ] **🆕 TierConfig PDA Implementation (NEW)**
+  - [ ] Design `TierConfig` account structure
+
+    ```rust
+    #[account]
+    pub struct TierConfig {
+        // Tier 1: Novice
+        pub tier1_min_followers: u32,           // e.g., 0
+        pub tier1_min_volume_usd: u64,          // e.g., $1,000
+        pub tier1_min_trades: u32,              // e.g., 10
+        
+        // Tier 2: Intermediate  
+        pub tier2_min_followers: u32,           // e.g., 50
+        pub tier2_min_volume_usd: u64,          // e.g., $50,000
+        pub tier2_min_trades: u32,              // e.g., 100
+        
+        // Tier 3: Advanced
+        pub tier3_min_followers: u32,           // e.g., 200
+        pub tier3_min_volume_usd: u64,          // e.g., $500,000
+        pub tier3_min_trades: u32,              // e.g., 500
+        
+        // Tier 4: Elite
+        pub tier4_min_followers: u32,           // e.g., 1000
+        pub tier4_min_volume_usd: u64,          // e.g., $5,000,000
+        pub tier4_min_trades: u32,              // e.g., 2000
+        
+        pub authority: Pubkey,
+        pub bump: u8,
+    }
+    ```
+
+  - [ ] Build `initialize_tier_config()` instruction
+  - [ ] Build `update_tier_config()` instruction (authority-only)
+  - [ ] Derive TierConfig PDA: `["tier_config"]`
+  - [ ] Write tests
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
+
+- [ ] **Tier Calculation Logic**
+  - [ ] Build `calculate_trader_tier()` helper function
+  - [ ] Read TierConfig PDA for threshold values
+  - [ ] Compare master's stats (followers, volume, trades) against tiers
+  - [ ] Return tier level (1-4)
+  - [ ] Cache tier calculation results
+  - **Est. Time:** 6 hours
+  - **Blocker?** ⚠️ Requires TierConfig PDA
 
 - [ ] **Performance Calculation System**
   - [ ] Calculate PnL (Profit and Loss)
@@ -596,6 +807,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Calculate win rate (% of profitable trades)
   - [ ] Calculate average trade size
   - [ ] Calculate Sharpe ratio (risk-adjusted returns)
+  - [ ] Calculate trader tier (using TierConfig)
   - **Est. Time:** 12 hours
   - **Blocker?** ⚠️ Financial math
 
@@ -603,15 +815,18 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Store daily snapshots of vault balances
   - [ ] Store trade history
   - [ ] Store performance metrics over time
+  - [ ] Store tier progression history
   - [ ] Build efficient queries for time-series data
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
 - [ ] **Analytics API Endpoints**
-  - [ ] `GET /api/masters/:address/performance` (overall stats)
+  - [ ] `GET /api/masters/:address/performance` (overall stats + tier)
   - [ ] `GET /api/masters/:address/trades` (trade history)
   - [ ] `GET /api/masters/:address/chart` (performance chart data)
   - [ ] `GET /api/masters/:address/followers` (copier list)
+  - [ ] `GET /api/masters/:address/tier` (current tier + progress to next)
+  - [ ] `GET /api/config/tiers` (get tier thresholds from TierConfig)
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
@@ -619,14 +834,17 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Build data aggregation service
   - [ ] Cache frequently accessed metrics
   - [ ] Optimize database queries
+  - [ ] Add tier badge logic
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-**Week 9 Goals:**
+**Week 9 Goals (Updated):**
 
-- ✅ Performance metrics calculated
+- ✅ TierConfig PDA deployed
+- ✅ Performance metrics calculated (including tier)
 - ✅ Analytics API working
 - ✅ Historical data tracked
+- ✅ Trader progression system operational
 
 ---
 
@@ -634,13 +852,14 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Ranking & Discovery
 
-#### 🎯 Tasks_9
+#### 🎯 Tasks_9 (Updated)
 
 - [ ] **Ranking Algorithm**
   - [ ] Rank by total PnL
   - [ ] Rank by ROI
   - [ ] Rank by consistency (low volatility)
   - [ ] Rank by number of followers
+  - [ ] Rank by tier level (read from TierConfig calculations)
   - [ ] Composite score calculation
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ Algorithm design
@@ -649,6 +868,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] `GET /api/leaderboard?sort=pnl` (top traders by PnL)
   - [ ] `GET /api/leaderboard?sort=roi` (top traders by ROI)
   - [ ] `GET /api/leaderboard?sort=followers` (most followed)
+  - [ ] `GET /api/leaderboard?tier=3` (filter by tier)
   - [ ] `GET /api/leaderboard?category=memecoin` (category-specific)
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
@@ -656,6 +876,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Filtering & Search**
   - [ ] Filter by token category (DeFi, memecoin, etc.)
   - [ ] Filter by minimum followers
+  - [ ] Filter by tier level
   - [ ] Filter by time period (7d, 30d, all-time)
   - [ ] Search by wallet address or username
   - **Est. Time:** 8 hours
@@ -668,10 +889,10 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Est. Time:** 6 hours
   - **Blocker?** ❌ None
 
-**Week 10 Goals:**
+**Week 10 Goals (Updated):**
 
 - ✅ Leaderboard functional
-- ✅ Can discover top traders
+- ✅ Can discover top traders (by tier, PnL, followers, etc.)
 - ✅ Fast and responsive
 
 ---
@@ -680,7 +901,9 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** User Interaction
 
-#### 🎯 Tasks_10
+(No Config PDA changes needed - these are standard features)
+
+#### 🎯 Tasks_10 (Same as Original)
 
 - [ ] **Follow/Unfollow System**
   - [ ] `POST /api/masters/:address/follow` (start copying)
@@ -702,6 +925,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Build profile page data structure
   - [ ] Add bio, avatar, social links
   - [ ] Display trade strategy description
+  - [ ] Display tier badge
   - [ ] Show verified badge logic
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
@@ -718,6 +942,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - ✅ Social features working
 - ✅ Users can follow/unfollow
 - ✅ Notifications sent
+- ✅ Tier badges displayed
 
 ---
 
@@ -725,12 +950,20 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Polish + Demo
 
-#### 🎯 Tasks_11
+#### 🎯 Tasks_11 (Updated)
+
+- [ ] **TierConfig Testing**
+  - [ ] Test tier threshold updates
+  - [ ] Test tier calculation logic with edge cases
+  - [ ] Test tier badge display across frontend
+  - [ ] Verify tier progression tracking
+  - **Est. Time:** 6 hours
+  - **Blocker?** ❌ None
 
 - [ ] **Analytics Testing**
   - [ ] Verify performance calculations
   - [ ] Test with real historical data
-  - [ ] Test leaderboard ranking accuracy
+  - [ ] Test leaderboard ranking accuracy (including tier-based ranking)
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
@@ -757,48 +990,132 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Milestone 3 Demo Video**
   - [ ] Record demo showing:
     - Performance analytics dashboard
-    - Leaderboard filtering
+    - **Tier system in action (badges, progression)**
+    - Leaderboard filtering (by tier, PnL, etc.)
     - Follow/unfollow flow
     - Notifications
+    - TierConfig threshold adjustments
   - **Est. Time:** 3 hours
   - **Blocker?** ❌ None
 
 - [ ] **Documentation Update**
   - [ ] Document analytics API
   - [ ] Document social features API
+  - [ ] Document TierConfig architecture
+  - [ ] Document tier calculation logic
   - [ ] Update README
   - **Est. Time:** 5 hours
   - **Blocker?** ❌ None
 
 - [ ] **Milestone 3 Submission**
   - [ ] Email client with deliverables
+  - [ ] Highlight TierConfig implementation
   - [ ] Request approval
   - [ ] Request payment (₦420,000)
   - **Est. Time:** 2 hours
   - **Blocker?** ❌ None
 
-**Week 12 Goals:**
+**Week 12 Goals (Updated):**
 
 - ✅ Analytics & social features complete
+- ✅ **TierConfig PDA implemented and working**
+- ✅ Trader progression system operational
 - ✅ All tests passing
 - ✅ Milestone 3 submitted
 - ✅ ₦420k payment requested
 
 ---
 
-## 📋 MONTH 4: MAINNET DEPLOYMENT (Apr 13 - May 12)
+## 📋 MILESTONE 4: MAINNET DEPLOYMENT (Apr 13 - May 12)
 
-### Week 13: Apr 8-14 (Security Audit Prep)
+### 🆕 **Updated with GovernanceConfig PDA & Immutability Strategy**
 
-**Focus:** Audit-Ready Code
+### Week 13: Apr 8-14 (Security Audit Prep + GovernanceConfig PDA)
 
-#### 🎯 Tasks_12
+**Focus:** Audit-Ready Code + Governance Architecture
+
+#### 🎯 Tasks_12 (Updated)
+
+- [ ] **🆕 GovernanceConfig PDA Implementation (NEW - CRITICAL)**
+  - [ ] Design `GovernanceConfig` account structure
+
+    ```rust
+    #[account]
+    pub struct GovernanceConfig {
+        // Primary authority (founder → DAO later)
+        pub primary_authority: Pubkey,
+        
+        // Emergency powers
+        pub emergency_admin: Pubkey,        // Can pause protocol
+        pub emergency_pause_enabled: bool,  // Global kill switch
+        
+        // Governance parameters
+        pub timelock_seconds: i64,          // Delay before config changes take effect
+        pub min_proposal_threshold: u64,    // Min votes to propose changes (future DAO)
+        
+        // Upgrade authority (should be multisig or DAO)
+        pub upgrade_authority: Pubkey,
+        
+        pub bump: u8,
+    }
+    ```
+
+  - [ ] Build `initialize_governance_config()` instruction
+  - [ ] Build `update_governance_config()` instruction (authority-only)
+  - [ ] Build `transfer_authority()` instruction (for founder → DAO transition)
+  - [ ] Build `emergency_pause()` instruction (emergency admin only)
+  - [ ] Build `emergency_resume()` instruction (emergency admin only)
+  - [ ] Derive GovernanceConfig PDA: `["governance_config"]`
+  - [ ] Write tests
+  - [ ] **Document authority transition plan (founder → multisig → DAO)**
+  - **Est. Time:** 12 hours
+  - **Blocker?** ❌ None
+  - **WHY CRITICAL:** Enables governed protocol upgrades and emergency responses
+
+- [ ] **Update All Config PDAs to Read GovernanceConfig**
+  - [ ] Modify FeeConfig updates to check GovernanceConfig.primary_authority
+  - [ ] Modify RiskConfig updates to check GovernanceConfig.primary_authority
+  - [ ] Modify ExecutionConfig updates to check GovernanceConfig.primary_authority
+  - [ ] Modify TierConfig updates to check GovernanceConfig.primary_authority
+  - [ ] Add timelock enforcement (config changes take effect after delay)
+  - [ ] Write integration tests
+  - **Est. Time:** 10 hours
+  - **Blocker?** ⚠️ Requires GovernanceConfig PDA
+
+- [ ] **🆕 Immutability Documentation (NEW - CRITICAL)**
+  - [ ] Document immutable components:
+
+    ```text
+    IMMUTABLE (Cannot Change):
+    - Custody model (non-custodial vaults)
+    - Permission boundaries (vault-only execution)
+    - Fee enforcement logic (high-water mark)
+    - Risk guardrails (on-chain validation)
+    - Trade finality (no reversal)
+    - Event truth (only on real execution)
+    
+    MUTABLE (Config PDA controlled):
+    - Fee percentages (FeeConfig)
+    - Fee wallet address (FeeConfig)
+    - Risk caps (RiskConfig)
+    - Tier thresholds (TierConfig)
+    - Jupiter routing (ExecutionConfig)
+    - Governance authority (GovernanceConfig)
+    ```
+
+  - [ ] Create architecture diagram showing immutable core vs configurable edges
+  - [ ] Document upgrade strategy for modular contracts
+  - [ ] Write security assumptions document
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
+  - **WHY CRITICAL:** Auditors and investors need clarity on protocol invariants
 
 - [ ] **Smart Contract Audit Preparation**
   - [ ] Code cleanup and comments
   - [ ] Remove unused code
   - [ ] Optimize gas usage
   - [ ] Document security considerations
+  - [ ] Document all Config PDA interactions
   - **Est. Time:** 12 hours
   - **Blocker?** ❌ None
 
@@ -807,6 +1124,8 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Verify all PDAs are properly derived
   - [ ] Verify all signer checks
   - [ ] Verify all balance checks
+  - [ ] Verify Config PDA authority checks
+  - [ ] Verify timelock enforcement
   - [ ] Test overflow/underflow scenarios
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
@@ -814,24 +1133,29 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Submit for Audit**
   - [ ] Contact audit firm (client provides)
   - [ ] Submit code repository
+  - [ ] Provide immutability documentation
   - [ ] Answer auditor questions
   - [ ] Wait for audit report
   - **Est. Time:** 4 hours + waiting time
   - **Blocker?** ⚠️ Waiting on auditor
 
 - [ ] **Documentation for Auditors**
-  - [ ] Architecture overview
+  - [ ] Architecture overview (include Config PDA diagram)
   - [ ] Data flow diagrams
-  - [ ] Security model explanation
+  - [ ] Security model explanation (immutable vs mutable)
+  - [ ] Config PDA update flows
+  - [ ] Authority transition plan
   - [ ] Known limitations
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-**Week 13 Goals:**
+**Week 13 Goals (Updated):**
 
+- ✅ GovernanceConfig PDA implemented
+- ✅ Immutability strategy documented
 - ✅ Code audit-ready
 - ✅ Submitted to auditors
-- ✅ Documentation complete
+- ✅ All 5 Config PDAs integrated and tested
 
 ---
 
@@ -839,7 +1163,20 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Mainnet Infrastructure
 
-#### 🎯 Tasks_13
+#### 🎯 Tasks_13 (Updated)
+
+- [ ] **Config PDA Mainnet Initialization Strategy**
+  - [ ] Plan initial values for all 5 Config PDAs:
+    - FeeConfig: Set initial fee wallet (founder), fee percentages
+    - RiskConfig: Set conservative initial caps
+    - ExecutionConfig: Set Jupiter parameters
+    - TierConfig: Set tier thresholds
+    - GovernanceConfig: Set founder as authority, set emergency admin
+  - [ ] Document Config PDA initialization order
+  - [ ] Create initialization scripts for mainnet
+  - [ ] Test initialization on devnet
+  - **Est. Time:** 6 hours
+  - **Blocker?** ⚠️ Need client approval on initial values
 
 - [ ] **Mainnet Deployment Setup**
   - [ ] Configure mainnet RPC endpoint
@@ -860,14 +1197,16 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Deploy Smart Contracts to Mainnet**
   - [ ] Deploy Vault program
   - [ ] Deploy Master Execution Vault program
+  - [ ] **Initialize all 5 Config PDAs with approved values**
   - [ ] Verify programs on Solana Explorer
   - [ ] Update program IDs in backend
-  - **Est. Time:** 6 hours
+  - [ ] Verify Config PDA addresses
+  - **Est. Time:** 8 hours
   - **Blocker?** ⚠️ Audit must be complete first
 
 - [ ] **Backend Deployment**
   - [ ] Deploy to AWS/Heroku/VPS
-  - [ ] Configure environment variables
+  - [ ] Configure environment variables (include all Config PDA addresses)
   - [ ] Set up SSL certificates
   - [ ] Configure domain
   - **Est. Time:** 10 hours
@@ -881,11 +1220,13 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-**Week 14 Goals:**
+**Week 14 Goals (Updated):**
 
 - ✅ Mainnet infrastructure ready
 - ✅ Smart contracts deployed
+- ✅ **All 5 Config PDAs initialized on mainnet**
 - ✅ Backend deployed
+- ✅ Config PDA addresses documented
 
 ---
 
@@ -893,20 +1234,30 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Production Readiness
 
-#### 🎯 Tasks_14
+#### 🎯 Tasks_14 (Updated)
+
+- [ ] **Config PDA Monitoring**
+  - [ ] Set up alerts for Config PDA updates
+  - [ ] Build Config PDA audit log (track all changes)
+  - [ ] Create admin dashboard for Config PDA management
+  - [ ] Test fee wallet migration flow
+  - [ ] Test authority transfer flow (founder → multisig simulation)
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
 
 - [ ] **Monitoring Setup**
   - [ ] Set up error tracking (Sentry/LogRocket)
   - [ ] Set up uptime monitoring (Pingdom/UptimeRobot)
   - [ ] Set up performance monitoring (New Relic/Datadog)
   - [ ] Configure alerts for critical errors
+  - [ ] Configure alerts for Config PDA changes
   - **Est. Time:** 8 hours
   - **Blocker?** ⚠️ Client provides monitoring accounts
 
 - [ ] **Performance Optimization**
   - [ ] Database query optimization
   - [ ] API response time optimization
-  - [ ] Caching strategy implementation
+  - [ ] Caching strategy implementation (cache Config PDA values)
   - [ ] Load testing and bottleneck identification
   - **Est. Time:** 12 hours
   - **Blocker?** ❌ None
@@ -919,24 +1270,28 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Blocker?** ⚠️ Depends on infrastructure
 
 - [ ] **Revenue Tracking Dashboard**
-  - [ ] Track total fees collected
+  - [ ] Track total fees collected (read from FeeConfig.fee_wallet)
   - [ ] Track fees per master trader
   - [ ] Track platform revenue over time
   - [ ] Build simple admin dashboard
+  - [ ] Add Config PDA value history
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
 - [ ] **Transaction Logging**
   - [ ] Log all transactions
+  - [ ] Log all Config PDA updates
   - [ ] Store in separate logs table
   - [ ] Set up log rotation
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
-**Week 15 Goals:**
+**Week 15 Goals (Updated):**
 
 - ✅ Monitoring in place
+- ✅ Config PDA admin dashboard working
 - ✅ System optimized
+- ✅ Revenue tracking accurate
 - ✅ Ready for launch
 
 ---
@@ -945,13 +1300,25 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Final Polish
 
-#### 🎯 Tasks_15
+#### 🎯 Tasks_15 (Updated)
+
+- [ ] **Config PDA Mainnet Testing**
+  - [ ] Test fee percentage updates on mainnet
+  - [ ] Test fee wallet migration (simple → new address)
+  - [ ] Test risk cap adjustments
+  - [ ] Test tier threshold updates
+  - [ ] Test emergency pause functionality
+  - [ ] Verify timelock enforcement
+  - **Est. Time:** 8 hours
+  - **Blocker?** ⚠️ Need test SOL on mainnet
 
 - [ ] **End-to-End Mainnet Testing**
   - [ ] Create real vaults with real SOL
   - [ ] Execute real trades
   - [ ] Verify all features work
   - [ ] Test with 5+ real users
+  - [ ] Verify fees collected to correct wallet
+  - [ ] Test all Config PDA integrations
   - **Est. Time:** 12 hours
   - **Blocker?** ⚠️ Need test users
 
@@ -960,6 +1327,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Test network failures
   - [ ] Test concurrent trades
   - [ ] Test extreme market conditions
+  - [ ] Test Config PDA concurrent updates
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
@@ -977,9 +1345,10 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Est. Time:** 8 hours
   - **Blocker?** ⚠️ Depends on client availability
 
-**Week 16 Goals:**
+**Week 16 Goals (Updated):**
 
 - ✅ No critical bugs
+- ✅ Config PDAs tested on mainnet
 - ✅ Platform stable
 - ✅ Ready for launch
 
@@ -989,21 +1358,36 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 **Focus:** Final Delivery
 
-#### 🎯 Tasks_16
+#### 🎯 Tasks_16 (Updated)
+
+- [ ] **Config PDA Documentation**
+  - [ ] Write "Config PDA Admin Guide" for client
+  - [ ] Document how to update fee percentages
+  - [ ] Document fee wallet migration process
+  - [ ] Document risk cap adjustment process
+  - [ ] Document tier threshold updates
+  - [ ] Document authority transfer process (founder → multisig → DAO)
+  - [ ] Document emergency procedures (pause protocol)
+  - [ ] Add troubleshooting section
+  - **Est. Time:** 8 hours
+  - **Blocker?** ❌ None
 
 - [ ] **Complete API Documentation**
   - [ ] Document all endpoints
   - [ ] Add authentication examples
   - [ ] Add error codes
   - [ ] Add rate limiting info
+  - [ ] Document Config PDA read endpoints
   - **Est. Time:** 6 hours
   - **Blocker?** ❌ None
 
 - [ ] **Smart Contract Documentation**
   - [ ] Document all instructions
   - [ ] Explain account structures
+  - [ ] Document all 5 Config PDAs
   - [ ] Add usage examples
   - [ ] Security considerations
+  - [ ] Immutability vs mutability guide
   - **Est. Time:** 6 hours
   - **Blocker?** ❌ None
 
@@ -1011,22 +1395,33 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Step-by-step deployment instructions
   - [ ] Environment setup
   - [ ] Database migrations
+  - [ ] Config PDA initialization guide
   - [ ] Troubleshooting section
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
 - [ ] **System Architecture Documentation**
-  - [ ] Architecture diagrams
+  - [ ] Architecture diagrams (include Config PDA layer)
   - [ ] Data flow diagrams
   - [ ] Component descriptions
   - [ ] Technology stack overview
+  - [ ] Immutable core vs configurable edges diagram
   - **Est. Time:** 6 hours
+  - **Blocker?** ❌ None
+
+- [ ] **Governance Transition Plan**
+  - [ ] Document steps to transfer authority from founder to multisig
+  - [ ] Document steps to eventually transfer to DAO
+  - [ ] Document timelock best practices
+  - [ ] Document emergency response procedures
+  - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
 - [ ] **Troubleshooting Guide**
   - [ ] Common issues and solutions
   - [ ] Error messages explained
   - [ ] Performance tuning tips
+  - [ ] Config PDA debugging guide
   - **Est. Time:** 4 hours
   - **Blocker?** ❌ None
 
@@ -1034,6 +1429,8 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Schedule training session
   - [ ] Walk through admin dashboard
   - [ ] Explain monitoring tools
+  - [ ] **Demonstrate Config PDA management**
+  - [ ] Show fee wallet migration process
   - [ ] Answer questions
   - **Est. Time:** 4 hours
   - **Blocker?** ⚠️ Client schedule
@@ -1042,6 +1439,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - [ ] Record comprehensive demo
   - [ ] Show all major features
   - [ ] Demonstrate admin functions
+  - [ ] **Show Config PDA updates in action**
   - [ ] Show live on mainnet
   - **Est. Time:** 3 hours
   - **Blocker?** ❌ None
@@ -1049,6 +1447,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 - [ ] **Code Repository Finalization**
   - [ ] Clean up branches
   - [ ] Write final README
+  - [ ] Add Config PDA architecture section
   - [ ] Add license
   - [ ] Archive/organize
   - **Est. Time:** 3 hours
@@ -1056,137 +1455,102 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 
 - [ ] **Milestone 4 Submission**
   - [ ] Submit all deliverables
+  - [ ] Highlight Config PDA architecture
+  - [ ] Highlight immutability strategy
+  - [ ] Provide governance transition plan
   - [ ] Request final approval
   - [ ] Request final payment (₦420k)
   - **Est. Time:** 2 hours
   - **Blocker?** ❌ None
 
-**Week 17 Goals:**
+**Week 17 Goals (Updated):**
 
 - ✅ All documentation complete
+- ✅ **Config PDA admin guide delivered**
+- ✅ **Governance transition plan documented**
 - ✅ Platform launched
 - ✅ Final payment requested
 
 ---
 
-## 🚨 RISK TRACKER
+## 📊 SUMMARY: Config PDA Distribution Across Milestones
 
-### High Risk Items (Monitor Closely)
+| Milestone | Config PDAs Implemented | Why These? |
+
+|-----------|-------------------------|-----------|
+| **M2: Copy Trading** | FeeConfig, RiskConfig, ExecutionConfig | Fee collection, risk enforcement, Jupiter routing |
+| **M3: Analytics** | TierConfig | Trader progression system |
+| **M4: Mainnet** | GovernanceConfig | Authority management, emergency controls |
+
+---
+
+## 🎯 KEY ARCHITECTURAL PRINCIPLES
+
+### **Immutable Core** (Cannot Change)
+
+- ✅ Non-custodial vaults
+- ✅ Vault-only execution
+- ✅ High-water mark fee enforcement
+- ✅ Risk guardrails (on-chain validation)
+- ✅ Trade finality
+- ✅ Event truth
+
+### **Configurable Edges** (Config PDA Controlled)
+
+- ⚙️ Fee percentages (FeeConfig)
+- ⚙️ Fee wallet address (FeeConfig)
+- ⚙️ Risk caps (RiskConfig)
+- ⚙️ Tier thresholds (TierConfig)
+- ⚙️ Jupiter parameters (ExecutionConfig)
+- ⚙️ Governance authority (GovernanceConfig)
+
+### **The Golden Rule**
+
+> **"Rules live in code. Numbers live in Config PDAs."**
+
+---
+
+## 💰 PAYMENT TRACKER (Unchanged)
+
+| Milestone | Amount | Status | Due Date |
+
+|-----------|--------|--------|----------|
+| Upfront (40%) | ₦840,000 | ✅ PAID | Jan 14, 2025 |
+| Milestone 2 (20%) | ₦420,000 | ⏳ PENDING | Mar 12, 2025 |
+| Milestone 3 (20%) | ₦420,000 | ⏳ PENDING | Apr 12, 2025 |
+| Milestone 4 (20%) | ₦420,000 | ⏳ PENDING | May 12, 2025 |
+| **TOTAL PAID** | **₦840,000** | - | - |
+| **REMAINING** | **₦1,260,000** | - | - |
+
+---
+
+## 🚨 UPDATED RISK TRACKER
 
 | Risk | Impact | Mitigation | Status |
 
-|-----------|--------------------|-----------------|-----------------|
-| Master Execution Vault complexity | CRITICAL | Added Week 3.5 buffer, start early | 🔴 HIGH PRIORITY |
-| Milestone 2 complexity (Real-time execution) | High | Start Jupiter learning early, allocate extra time | ⚠️ MONITOR |
-| Milestone 3 feature overload | Medium | Simplify features if needed, push non-critical to M4 | ⚠️ MONITOR |
-| Client slow on infrastructure (AWS, RPC) | Medium | Use Solana official RPC, request AWS early | ⚠️ MONITOR |
-| Smart contract audit delays | High | Start audit prep early, budget 2 weeks buffer | ⚠️ MONITOR |
-| Equity not formalized | Medium | Track 90-day deadline (Aug 14), request clarity in M3 | ⚠️ MONITOR |
+|------|--------|------------|--------|
+| Config PDA complexity | Medium | Clear documentation, phased implementation | ⚠️ MONITOR |
+| Fee wallet migration testing | Medium | Test on devnet extensively | ⚠️ MONITOR |
+| Governance authority transition | High | Document process clearly, test thoroughly | 🔴 HIGH PRIORITY |
+| All original M2-M4 risks | Various | (Same as original tracker) | ⚠️ MONITOR |
 
 ---
 
-## 📞 CLIENT COMMUNICATION SCHEDULE
+## 📞 CLIENT COMMUNICATION (Updated)
 
-### Weekly Check-ins (Every Friday)
+### Weekly Check-ins (Updated for Config PDAs)
 
-- [ ] Week 1 (Jan 17): Progress update via email/WhatsApp
-- [ ] Week 2 (Jan 24): Progress + demo of vault creation
-- [ ] Week 3 (Jan 31): Progress + demo of indexer
-- [ ] Week 3.5 (Feb 6): **Master Execution Vault demo** 🆕
-- [ ] Week 4 (Feb 10): Milestone 1 submission
-- [ ] Week 5 (Feb 14): M2 kickoff + Jupiter progress
-- [ ] Week 6 (Feb 21): Jupiter integration demo
-- [ ] Week 7 (Feb 28): Risk management demo
-- [ ] Week 8 (Mar 7): Milestone 2 submission
-- [ ] Week 9 (Mar 14): M3 kickoff + analytics demo
-- [ ] Week 10 (Mar 21): Leaderboard demo
-- [ ] Week 11 (Mar 28): Social features demo
-- [ ] Week 12 (Apr 4): Milestone 3 submission
-- [ ] Week 13 (Apr 11): M4 kickoff + audit status
-- [ ] Week 14 (Apr 18): Mainnet deployment progress
-- [ ] Week 15 (Apr 25): Optimization results
-- [ ] Week 16 (May 2): Final testing status
-- [ ] Week 17 (May 9): Final delivery
-
-### Bi-weekly Video Calls
-
-- [ ] Jan 24: Milestone 1 review
-- [ ] Feb 6: **Master Execution Vault architecture review** 🆕
-- [ ] Feb 10: Milestone 1 approval call
-- [ ] Feb 21: Milestone 2 mid-check
-- [ ] Mar 7: Milestone 2 approval call
-- [ ] Mar 21: Milestone 3 mid-check
-- [ ] Apr 4: Milestone 3 approval call
-- [ ] Apr 18: Milestone 4 mid-check
-- [ ] May 9: Final delivery call
+- [ ] Feb 11: M2 kickoff + **FeeConfig demo**
+- [ ] Feb 18: Jupiter integration + **ExecutionConfig demo**
+- [ ] Feb 25: Risk management + **RiskConfig demo**
+- [ ] Mar 7: Milestone 2 submission + **Config PDA overview**
+- [ ] Mar 14: M3 kickoff + **TierConfig demo**
+- [ ] Apr 11: M4 kickoff + **GovernanceConfig demo**
+- [ ] May 9: Final delivery + **Config PDA admin training**
 
 ---
 
-## 🎯 QUICK WINS (Do These First)
-
-### This Week (Jan 28 - Feb 3) - WEEK 3
-
-✅ **Completed:**
-1. Transaction Listener Service
-2. Vault program deployed
-
-🔧 **In Progress:**
-1. Set up Solana official RPC connection
-2. Build vault tracking system
-3. Implement event listener foundation
-4. Create basic monitoring dashboard
-
-### Next Week (Feb 4-6) - WEEK 3.5 🆕🔥
-
-**CRITICAL PRIORITY - Master Execution Vault:**
-1. 🔥 Build Master Execution Vault smart contract
-2. 🔥 Implement trade execution intent system
-3. 🔥 Integrate Jupiter CPI for vault-based swaps
-4. 🔥 Update copier vault logic to link to Master Execution Vault
-5. 🔥 Implement fee enforcement on-chain
-
-**Why this is urgent:**
-- Without this, the entire copy trading model will fail
-- Masters can bypass fees
-- Copiers won't know what to mirror
-- Client will reject architecture during Milestone 2
-
----
-
-## 📚 LEARNING RESOURCES
-
-### Must Read/Watch Before Starting Week 3.5 🆕
-
-- **Anchor Book - PDAs Deep Dive**: [Anchor PDA](https://book.anchor-lang.com/anchor_in_depth/PDAs.html)
-- **Jupiter CPI Documentation**: [Jupiter](https://docs.jup.ag/)
-- **Solana CPI Guide**: [Solana Cookbook](https://solanacookbook.com/references/programs.html#how-to-do-cross-program-invocation)
-- **Master Execution Vault Model PDF**: Review thoroughly
-
-### Keep Handy
-
-- Solana Stack Exchange
-- Anchor Discord
-- Jupiter Discord
-- Solana Devs Telegram
-
----
-
-## ⏰ IMPORTANT DATES
-
-| Date | Event | Action |
-
-|----------------|----------------|---------------|
-| Jan 14, 2025 | Project start | Begin M1 work |
-| Feb 3, 2025 | Week 3 ends | Complete indexer |
-| **Feb 6, 2025** | **Week 3.5 ends** | **Master Execution Vault complete** 🆕 |
-| Feb 7, 2025 | M1 soft deadline | Buffer before deadline |
-| Feb 12, 2025 | M1 hard deadline | Submit deliverables |
-| Mar 12, 2025 | M2 deadline | Submit + request ₦420k |
-| Apr 12, 2025 | M3 deadline | Submit + request ₦420k |
-| May 12, 2025 | M4 deadline | Final delivery + request ₦420k |
-| Aug 14, 2025 | Equity deadline | 90 days after May 12 |
-
----
+**Last updated:** February 2, 2026 (v2.0 - Config PDA Integration)
 
 ## 💡 PRO TIPS
 

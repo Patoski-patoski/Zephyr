@@ -5,6 +5,7 @@ use anchor_lang::system_program;
 use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
+use crate::state::Config;
 
 /// Deposit SOL into a copier vault
 #[derive(Accounts)]
@@ -12,6 +13,9 @@ pub struct Deposit<'info> {
     /// The copier who owns the vault (must sign)
     #[account(mut)]
     pub copier: Signer<'info>,
+
+    #[account(seeds = [Config::SEED], bump = config.bump)]
+    pub config: Account<'info, Config>,
     
     /// The vault account to deposit into
     #[account(

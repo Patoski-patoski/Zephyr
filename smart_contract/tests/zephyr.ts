@@ -4,6 +4,7 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
 import { expect } from "chai";
+import { PublicKey } from "@solana/web3.js"; // Import PublicKey
 
 describe("zephyr", () => {
   const provider = anchor.AnchorProvider.env();
@@ -15,16 +16,44 @@ describe("zephyr", () => {
   const master = anchor.web3.Keypair.generate();
   const copier = provider.wallet;
 
-  let masterVaultPda: anchor.web3.PublicKey;
-  let copierVaultPda: anchor.web3.PublicKey;
+  let masterVaultPda: PublicKey;
+  let copierVaultPda: PublicKey;
+  let configPda: PublicKey; // Declare configPda
 
   before(async () => {
     // Airdrop to master
     await provider.connection.requestAirdrop(master.publicKey, 10_000_000_000); // 10 SOL for master
     await new Promise((resolve) => setTimeout(resolve, 1000)); // Wait for airdrop confirmation
 
+    // Derive config PDA
+    [configPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("config")],
+      program.programId
+    );
+
+    // Initialize Config PDA if it doesn't already exist
+    try {
+      await program.account.config.fetch(configPda);
+      console.log("Config account already initialized.");
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("Account does not exist")) {
+        console.log("Initializing config account...");
+        await program.methods
+          .initializeConfig(2000, 8000, 5000, 1000, 100) // Default values for fees and max_risk_pct
+          .accountsPartial({
+            admin: provider.wallet.publicKey,
+            config: configPda,
+            systemProgram: anchor.web3.SystemProgram.programId,
+          })
+          .rpc();
+        console.log("Config account initialized.");
+      } else {
+        throw error; // Re-throw other errors
+      }
+    }
+
     // Derive master vault PDA
-    [masterVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
+    [masterVaultPda] = PublicKey.findProgramAddressSync(
       [
         Buffer.from("master_vault"),
         master.publicKey.toBuffer(),
@@ -33,7 +62,7 @@ describe("zephyr", () => {
     );
 
     // Derive copier vault PDA
-    [copierVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
+    [copierVaultPda] = PublicKey.findProgramAddressSync(
       [
         Buffer.from("vault"),
         copier.publicKey.toBuffer(),
@@ -56,7 +85,7 @@ it("Initializes a Master Execution Vault", async () => {
   .accountsPartial({
     master: master.publicKey,
     masterVault: masterVaultPda,
-    // masterVault PDA is auto-derived by Anchor
+    config: configPda, // Pass config PDA
     systemProgram: anchor.web3.SystemProgram.programId,
   })
   .signers([master])
@@ -77,7 +106,7 @@ it("Initializes a Master Execution Vault", async () => {
     maxDrawdownPct: 15,
   };
 
-  const [copierVaultPda] = anchor.web3.PublicKey.findProgramAddressSync(
+  const [copierVaultPda] = PublicKey.findProgramAddressSync(
     [
       Buffer.from("vault"),
       copier.publicKey.toBuffer(),
@@ -91,7 +120,9 @@ it("Initializes a Master Execution Vault", async () => {
   .accountsPartial({
     copier: copier.publicKey,
     masterWallet: master.publicKey,
-    // masterVault and copierVault are auto-derived
+    masterVault: masterVaultPda, // MasterVault is now required in accountsPartial
+    copierVault: copierVaultPda, // CopierVault is now required in accountsPartial
+    config: configPda, // Pass config PDA
     systemProgram: anchor.web3.SystemProgram.programId,
   })
   .signers([copier.payer])
@@ -130,8 +161,8 @@ it("Initializes a Master Execution Vault", async () => {
 
   it("Master calls trade through Master Execution Vault", async () => {
     const tradeParams = {
-      tokenIn: new anchor.web3.PublicKey("So11111111111111111111111111111111111111112"), // SOL
-      tokenOut: new anchor.web3.PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), // USDC
+      tokenIn: new PublicKey("So11111111111111111111111111111111111111112"), // SOL
+      tokenOut: new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), // USDC
       amountIn: new anchor.BN(1_000_000_000), // 1 SOL
       minAmountOut: new anchor.BN(100_000_000), // 100 USDC (example)
     };
@@ -190,7 +221,8 @@ it("Initializes a Master Execution Vault", async () => {
         .rpc();
 
       expect.fail("Should have thrown error");
-    } catch (err) {
+    } catch (error) {
+      let err = error as Error;
       expect(err.message).to.include("InsufficientBalance");
     }
   });
