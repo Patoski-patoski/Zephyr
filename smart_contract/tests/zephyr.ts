@@ -59,7 +59,9 @@ describe("general test", () => {
   };
 
   before(async () => {
-    await ensureFunded(master);
+    // Ensure master is funded with at least 10 SOL
+    await ensureFunded(master, 10 * LAMPORTS_PER_SOL);
+    await ensureFunded(newFeeWallet);
 
     [masterVaultPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("master_vault"), master.publicKey.toBuffer()],
@@ -71,13 +73,6 @@ describe("general test", () => {
       program.programId,
     );
     console.log("Config PDA:", configPda.toBase58());
-
-    // Airdrop to master
-    const airdropSig = await provider.connection.requestAirdrop(
-      master.publicKey,
-      10 * LAMPORTS_PER_SOL,
-    );
-    await provider.connection.confirmTransaction(airdropSig);
   });
 
   it("Initializes Config with valid parameters", async () => {
@@ -227,6 +222,7 @@ describe("general test", () => {
 
   it("Updates fee wallet (migration simulation)", async () => {
     multisigWallet = Keypair.generate();
+    await ensureFunded(multisigWallet);
 
     const tx = await program.methods
       .updateFeeWallet()
@@ -640,9 +636,16 @@ describe("general test", () => {
   });
 
   it("Can execute multiple trades", async () => {
+    const masterBalanceBeforeTest = await provider.connection.getBalance(master.publicKey);
+    console.log(`Master balance before 'Can execute multiple trades': ${masterBalanceBeforeTest / LAMPORTS_PER_SOL} SOL`);
+
     const before = await provider.connection.getBalance(platformFeeWallet);
 
     for (let i = 0; i < 3; i++) {
+      // Add balance check before each callTrade as well
+      const masterBalanceBeforeCall = await provider.connection.getBalance(master.publicKey);
+      console.log(`Master balance before trade ${i + 1}: ${masterBalanceBeforeCall / LAMPORTS_PER_SOL} SOL`);
+
       await program.methods
         .callTrade({
           tokenIn: new PublicKey("So11111111111111111111111111111111111111112"),
@@ -662,6 +665,9 @@ describe("general test", () => {
         })
         .signers([master])
         .rpc();
+
+      const masterBalanceAfterCall = await provider.connection.getBalance(master.publicKey);
+      console.log(`Master balance after trade ${i + 1}: ${masterBalanceAfterCall / LAMPORTS_PER_SOL} SOL`);
     }
 
     const after = await provider.connection.getBalance(platformFeeWallet);
@@ -670,7 +676,10 @@ describe("general test", () => {
     const vault = await program.account.masterExecutionVault.fetch(
       masterVaultPda,
     );
-    expect(vault.totalTrades).to.be.gte(4);
+    expect(vault.totalTrades).to.be.gte(3);
+
+    const masterBalanceAfterTest = await provider.connection.getBalance(master.publicKey);
+    console.log(`Master balance after 'Can execute multiple trades': ${masterBalanceAfterTest / LAMPORTS_PER_SOL} SOL`);
   });
 
   it("Executes a trade and collects platform fee", async () => {

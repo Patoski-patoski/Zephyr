@@ -101,6 +101,10 @@ pub fn handler(
     ctx: Context<CallTrade>,
     trade_params: TradeParams,
 ) -> Result<()> {
+    // Extract master_key and master_vault_bump before the mutable borrow of master_vault
+    let master_key = ctx.accounts.master.key();
+    let master_vault_bump = ctx.accounts.master_vault.bump; // Get bump before mutable borrow
+
     let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let clock: Clock = Clock::get()?;
@@ -172,13 +176,23 @@ pub fn handler(
     
     // Transfer platform fee to FeeConfig.fee_wallet
     if platform_fee > 0 {
+        let master_vault_seeds = &[
+            b"master_vault",
+            master_key.as_ref(),
+            &[master_vault_bump], // Use the pre-extracted bump
+        ];
+        let signer_seeds = &[&master_vault_seeds[..]];
+
+        msg!("Master vault lamports before transfer: {}", master_vault.to_account_info().lamports());
+
         anchor_lang::system_program::transfer(
-            CpiContext::new(
+            CpiContext::new_with_signer(
                 ctx.accounts.system_program.to_account_info(),
                 anchor_lang::system_program::Transfer {
-                    from: master_vault.to_account_info(),
+                    from: ctx.accounts.master.to_account_info(),
                     to: ctx.accounts.platform_fee_wallet.to_account_info(),
                 },
+                signer_seeds,
             ),
             platform_fee,
         )?;
