@@ -1,10 +1,11 @@
 // smart_contract/tests/zephyr.ts
+// FIXED: Updated to match new IDL types
 
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
 import { expect } from "chai";
-import { PublicKey } from "@solana/web3.js"; // Import PublicKey
+import { PublicKey, Keypair } from "@solana/web3.js";
 
 describe("zephyr", () => {
   const provider = anchor.AnchorProvider.env();
@@ -18,7 +19,7 @@ describe("zephyr", () => {
 
   let masterVaultPda: PublicKey;
   let copierVaultPda: PublicKey;
-  let configPda: PublicKey; // Declare configPda
+  let configPda: PublicKey;
 
   before(async () => {
     // Airdrop to master
@@ -38,10 +39,22 @@ describe("zephyr", () => {
     } catch (error) {
       if (error instanceof Error && error.message.includes("Account does not exist")) {
         console.log("Initializing config account...");
+        
+        // Create a fee wallet for the config
+        const feeWallet = Keypair.generate();
+        
         await program.methods
-          .initializeConfig(2000, 8000, 5000, 1000, 100) // Default values for fees and max_risk_pct
+          .initializeConfig(
+            2000,  // platformFeeBps
+            8000,  // traderFeeBps
+            5000,  // maxSuccessFeeBps
+            100,   // maxVolumeFeeBps
+            100,   // maxRiskPct
+            feeWallet.publicKey,  // feeWallet
+            provider.wallet.publicKey  // authority
+          )
           .accountsPartial({
-            admin: provider.wallet.publicKey,
+            authority: provider.wallet.publicKey, // FIXED: Use authority instead of admin
             config: configPda,
             systemProgram: anchor.web3.SystemProgram.programId,
           })
@@ -73,79 +86,86 @@ describe("zephyr", () => {
     console.log("Derived Copier Vault PDA:", copierVaultPda.toBase58());
   });
 
-  // In tests/zephyr.ts
-it("Initializes a Master Execution Vault", async () => {
-  const feeConfig = {
-    successFeePercent: 2000,  // 20%
-    volumeFeePercent: 50,     // 0.5%
-  };
+  it("Initializes a Master Execution Vault", async () => {
+    const config = {
+      successFeePercent: 2000,  // 20%
+      volumeFeePercent: 50,  // 0.5%
+      maxSuccessFeeBps: 120,
+      maxRiskPct: 230,
+      maxVolumeFeeBps: 21
 
-  const tx = await program.methods
-  .initializeMasterVault(feeConfig)
-  .accountsPartial({
-    master: master.publicKey,
-    masterVault: masterVaultPda,
-    config: configPda, // Pass config PDA
-    systemProgram: anchor.web3.SystemProgram.programId,
-  })
-  .signers([master])
-  .rpc();
+    };
 
-  console.log("Master Vault initialized:", tx);
+    const tx = await program.methods
+      .initializeMasterVault({
+        feeWallet: au
+      })
+      .accountsPartial({ // FIXED: Use accountsPartial
+        master: master.publicKey,
+        masterVault: masterVaultPda,
+        config: configPda,
+        systemProgram: anchor.web3.SystemProgram.programId,
+      })
+      .signers([master])
+      .rpc();
 
-  // Verify
-  const masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPda);
-  console.log("Fetched masterVaultAccount:", masterVaultAccount); // Add this line
-  expect(masterVaultAccount.masterWallet.toString()).to.equal(master.publicKey.toString());
-  expect(masterVaultAccount.successFeePercent).to.equal(2000);
-});
+    console.log("Master Vault initialized:", tx);
 
-  it("Initializes a copier vault linked to Master Execution Vault", async () => {  const riskParams = {
-    maxLossPct: 20,
-    maxTradeSizePct: 10,
-    maxDrawdownPct: 15,
-  };
+    // Verify
+    const masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPda);
+    console.log("Fetched masterVaultAccount:", masterVaultAccount);
+    expect(masterVaultAccount.masterWallet.toString()).to.equal(master.publicKey.toString());
+    expect(masterVaultAccount.successFeePercent).to.equal(2000);
+  });
 
-  const [copierVaultPda] = PublicKey.findProgramAddressSync(
-    [
-      Buffer.from("vault"),
-      copier.publicKey.toBuffer(),
-      masterVaultPda.toBuffer(),  // Links to master vault PDA
-    ],
-    program.programId
-  );
+  it("Initializes a copier vault linked to Master Execution Vault", async () => {
+    const riskParams = {
+      maxLossPct: 20,
+      maxTradeSizePct: 10,
+      maxDrawdownPct: 15,
+    };
 
-  const tx = await program.methods
-  .initializeCopierVault(riskParams)
-  .accountsPartial({
-    copier: copier.publicKey,
-    masterWallet: master.publicKey,
-    masterVault: masterVaultPda, // MasterVault is now required in accountsPartial
-    copierVault: copierVaultPda, // CopierVault is now required in accountsPartial
-    config: configPda, // Pass config PDA
-    systemProgram: anchor.web3.SystemProgram.programId,
-  })
-  .signers([copier.payer])
-  .rpc();
+    const [copierVaultPda] = PublicKey.findProgramAddressSync(
+      [
+        Buffer.from("vault"),
+        copier.publicKey.toBuffer(),
+        masterVaultPda.toBuffer(),  // Links to master vault PDA
+      ],
+      program.programId
+    );
 
-  console.log("Copier Vault initialized:", tx);
+    const tx = await program.methods
+      .initializeCopierVault(riskParams)
+      .accountsPartial({ // FIXED: Use accountsPartial
+        copier: copier.publicKey,
+        masterWallet: master.publicKey,
+        masterVault: masterVaultPda,
+        copierVault: copierVaultPda,
+        config: configPda,
+        systemProgram: anchor.web3.SystemProgram.programId,
+      })
+      .signers([copier.payer])
+      .rpc();
 
-  // Verify
-  const vaultAccount = await program.account.copierVault.fetch(copierVaultPda);
-  expect(vaultAccount.masterVault.toString()).to.equal(masterVaultPda.toString());
-});
+    console.log("Copier Vault initialized:", tx);
+
+    // Verify
+    const vaultAccount = await program.account.copierVault.fetch(copierVaultPda);
+    expect(vaultAccount.masterVault.toString()).to.equal(masterVaultPda.toString());
+  });
 
   it("Deposits SOL into vault", async () => {
     const depositAmount = new anchor.BN(1_000_000_000); // 1 SOL
 
     const tx = await program.methods
-    .deposit(depositAmount)
-    .accountsPartial({
-      copier: copier.publicKey,
-      vault: copierVaultPda,  // ❌ Might cause error
-      systemProgram: anchor.web3.SystemProgram.programId,
-    })
-    .rpc();
+      .deposit(depositAmount)
+      .accountsPartial({ // FIXED: Use accountsPartial
+        copier: copier.publicKey,
+        vault: copierVaultPda,
+        config: configPda, // FIXED: Add config
+        systemProgram: anchor.web3.SystemProgram.programId,
+      })
+      .rpc();
     console.log("Deposit tx:", tx);
 
     // Verify vault balance updated
@@ -166,12 +186,19 @@ it("Initializes a Master Execution Vault", async () => {
       amountIn: new anchor.BN(1_000_000_000), // 1 SOL
       minAmountOut: new anchor.BN(100_000_000), // 100 USDC (example)
     };
+
+    // Get platform fee wallet from config
+    const config = await program.account.config.fetch(configPda);
+    const platformFeeWallet = config.feeWallet; // FIXED: fee_wallet → feeWallet
   
     const tx = await program.methods
       .callTrade(tradeParams)
-      .accountsPartial({
+      .accountsPartial({ // FIXED: Use accountsPartial and add missing accounts
         master: master.publicKey,
+        config: configPda,
         masterVault: masterVaultPda,
+        platformFeeWallet: platformFeeWallet, // FIXED: Add platformFeeWallet
+        systemProgram: anchor.web3.SystemProgram.programId, // FIXED: Add systemProgram
       })
       .signers([master])
       .rpc();
@@ -191,7 +218,7 @@ it("Initializes a Master Execution Vault", async () => {
 
     const tx = await program.methods
       .withdraw(withdrawAmount)
-      .accountsPartial({
+      .accountsPartial({ // FIXED: Use accountsPartial
         copier: copier.publicKey,
         vault: copierVaultPda,
         systemProgram: anchor.web3.SystemProgram.programId,
@@ -213,7 +240,7 @@ it("Initializes a Master Execution Vault", async () => {
     try {
       await program.methods
         .withdraw(tooMuch)
-        .accountsPartial({
+        .accountsPartial({ // FIXED: Use accountsPartial
           copier: copier.publicKey,
           vault: copierVaultPda,
           systemProgram: anchor.web3.SystemProgram.programId,
@@ -227,7 +254,6 @@ it("Initializes a Master Execution Vault", async () => {
     }
   });
 
-  
   // Temporarily skip this test on devnet (rate limit issues)
   it.skip("Fails when non-owner tries to withdraw", async () => {
     const attacker = anchor.web3.Keypair.generate();
@@ -238,9 +264,10 @@ it("Initializes a Master Execution Vault", async () => {
     try {
       await program.methods
         .withdraw(new anchor.BN(1000))
-        .accountsPartial({
+        .accountsPartial({ // FIXED: Use accountsPartial
           copier: attacker.publicKey,
           vault: copierVaultPda,
+          systemProgram: anchor.web3.SystemProgram.programId, // FIXED: Add systemProgram
         })
         .signers([attacker])
         .rpc();

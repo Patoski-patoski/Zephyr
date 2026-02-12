@@ -6,10 +6,10 @@
 node_modules/
 
 # Rust target build files
-target/
+# target/
 
 # Anchor build artifacts
-programs/**/target/
+# programs/**/target/
 
 # Anchor deployment artifacts
 deploy/
@@ -23,7 +23,7 @@ test-ledger/
 .DS_Store
 
 # VSCode settings
-.vscode/
+# .vscode/
 
 
 # Editor backups

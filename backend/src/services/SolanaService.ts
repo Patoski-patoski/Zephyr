@@ -70,7 +70,7 @@ class SolanaService {
   public async getCopierVaultAccount(vaultAddress: string) {
     try {
       const vaultPubkey = new PublicKey(vaultAddress);
-      return await this.program.account.CopierVault.fetch(vaultPubkey);
+      return await this.program.account.copierVault.fetch(vaultPubkey);
     } catch (error) {
       logger.error("Error fetching copier vault account:", error);
       return null;
@@ -87,13 +87,13 @@ class SolanaService {
       const vaultPubkey = new PublicKey(vaultAddress);
       try {
         const masterAccount =
-          await this.program.account.MasterExecutionVault.fetch(vaultPubkey);
+          await this.program.account.masterExecutionVault.fetch(vaultPubkey);
         return { type: "MASTER", ...masterAccount };
       } catch (error) {
         // if not master, try copier
         try {
           const copierAccount =
-            await this.program.account.CopierVault.fetch(vaultPubkey);
+            await this.program.account.copierVault.fetch(vaultPubkey);
           return { type: "COPIER", ...copierAccount };
         } catch (error) {
           return null; // not a known vault

@@ -1,4 +1,5 @@
 // test-event-detection.ts
+// FIXED: Updated to match new IDL types
 // Place this in your smart_contract/tests/ directory
 
 import * as anchor from "@coral-xyz/anchor";
@@ -22,17 +23,32 @@ describe("Event Detection Test", () => {
     );
     await provider.connection.confirmTransaction(airdropSig);
 
+    // Derive config PDA
+    const [configPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("config")],
+      program.programId
+    );
+
+    // Ensure config exists
+    try {
+      await program.account.config.fetch(configPda);
+    } catch (error) {
+      console.log("Config doesn't exist. Please run test-fee-config.ts first.");
+      throw new Error("Config PDA not initialized. Run: anchor test --skip-local-validator -- --grep 'FeeConfig'");
+    }
+
     const feeConfig = {
-      performanceFee: 200, // 2%
-      managementFee: 100,  // 1%
+      successFeePercent: 200, // 2%
+      volumeFeePercent: 100,  // 1%
     };
 
     console.log("🚀 Creating master vault...");
 
     const tx = await program.methods
       .initializeMasterVault(feeConfig)
-      .accountsPartial({
+      .accountsPartial({ // FIXED: Use accountsPartial
         master: master.publicKey,
+        config: configPda, // FIXED: Add config
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .signers([master])
@@ -53,7 +69,7 @@ describe("Event Detection Test", () => {
       throw new Error("Transaction not found!");
     }
 
-    console.log("\n📝 Transaction Logs:");
+    console.log("\n📋 Transaction Logs:");
     console.log("==================");
     
     let foundEvent = false;

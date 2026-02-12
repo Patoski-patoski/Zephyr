@@ -5,7 +5,7 @@ use anchor_lang::system_program;
 use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
-use crate::state::Config;
+use crate::state::config::Config;
 
 /// Deposit SOL into a copier vault
 #[derive(Accounts)]

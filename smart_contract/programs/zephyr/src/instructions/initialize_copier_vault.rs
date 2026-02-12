@@ -3,17 +3,15 @@
 // Now links copier vault to Master execution Vault PDA
 
 use anchor_lang::prelude::*;
-use crate::state::{
-    copier_vault::{
+use crate::state::config::Config;
+use crate::state::{copier_vault::{
         CopierVault,
         RiskParams,
         VaultStats,
-    },
-    master_vault::{
+    }, master_vault::{
         MasterExecutionVault,
         VaultCreatedEvent
-    },
-    config::Config
+    }
 };
 use crate::errors::VaultError;
 

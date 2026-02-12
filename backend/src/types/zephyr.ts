@@ -2,11 +2,7 @@
  * Program IDL in camelCase format in order to be used in JS/TS.
  *
  * Note that this is only a type helper and is not the actual IDL. The original
-<<<<<<< HEAD
- * IDL can be found at `smart_contract/target/idl/zephyr.json`.
-=======
  * IDL can be found at `target/idl/zephyr.json`.
->>>>>>> cd445ef29766da3084a0e8c4a686bbf3e4c0ee4c
  */
 export type Zephyr = {
   "address": "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3",
@@ -18,9 +14,102 @@ export type Zephyr = {
   },
   "instructions": [
     {
+      "name": "callTrade",
+      "docs": [
+        "Master trader calls a trade through their Master Execution Vault",
+        "This is the ONLY way to execute trades that copiers will mirror"
+      ],
+      "discriminator": [
+        165,
+        255,
+        131,
+        157,
+        11,
+        192,
+        156,
+        200
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader (must sign to authorize trade)"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "1. THE GLOBAL RULES (Singleton)",
+            "We use b\"config\" to find the ONE global settings file."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "2. THE USER'S DESK (Unique)",
+            "We use the master's key to find THEIR specific vault.",
+            "The Master Execution Vault that will execute the trade"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "tradeParams",
+          "type": {
+            "defined": {
+              "name": "tradeParams"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "deposit",
       "docs": [
-        "Deposit funds into vault"
+        "Deposit funds into copier vault"
       ],
       "discriminator": [
         242,
@@ -40,6 +129,24 @@ export type Zephyr = {
           ],
           "writable": true,
           "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "vault",
@@ -65,8 +172,8 @@ export type Zephyr = {
               },
               {
                 "kind": "account",
-                "path": "vault.master",
-                "account": "vault"
+                "path": "vault.master_vault",
+                "account": "copierVault"
               }
             ]
           }
@@ -87,19 +194,95 @@ export type Zephyr = {
       ]
     },
     {
-      "name": "initializeVault",
+      "name": "initializeConfig",
       "docs": [
-        "Initialize a new copy trading vault"
+        "Initialize program config"
       ],
       "discriminator": [
-        48,
-        191,
-        163,
-        44,
-        71,
-        129,
-        63,
-        164
+        208,
+        127,
+        21,
+        1,
+        194,
+        190,
+        196,
+        70
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "platformFeeBps",
+          "type": "u16"
+        },
+        {
+          "name": "traderFeeBps",
+          "type": "u16"
+        },
+        {
+          "name": "maxSuccessFeeBps",
+          "type": "u16"
+        },
+        {
+          "name": "maxVolumeFeeBps",
+          "type": "u16"
+        },
+        {
+          "name": "maxRiskPct",
+          "type": "u8"
+        },
+        {
+          "name": "feeWallet",
+          "type": "pubkey"
+        },
+        {
+          "name": "authority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "initializeCopierVault",
+      "docs": [
+        "Initialize copier vault linked to a Master Execution Vault"
+      ],
+      "discriminator": [
+        253,
+        2,
+        205,
+        24,
+        242,
+        143,
+        154,
+        232
       ],
       "accounts": [
         {
@@ -111,15 +294,45 @@ export type Zephyr = {
           "signer": true
         },
         {
-          "name": "master",
-          "docs": [
-            "The master trader to copy (doesn't need to sign)"
-          ]
+          "name": "masterWallet"
         },
         {
-          "name": "vault",
+          "name": "masterVault",
           "docs": [
-            "The vault PDA account to create"
+            "The Master Execution Vault to copy from",
+            "CRITICAL: We link to the vault PDA, NOT the master wallet"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterWallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault PDA account to create",
+            "Derived from: [\"copier_vault\", master_vault]"
           ],
           "writable": true,
           "pda": {
@@ -140,7 +353,25 @@ export type Zephyr = {
               },
               {
                 "kind": "account",
-                "path": "master"
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -152,10 +383,6 @@ export type Zephyr = {
       ],
       "args": [
         {
-          "name": "bump",
-          "type": "u8"
-        },
-        {
           "name": "riskParams",
           "type": {
             "defined": {
@@ -166,9 +393,370 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "initializeMasterVault",
+      "docs": [
+        "Initialize a Master Execution Vault for a master trader",
+        "This is the ONLY way masters can execute copy-triggering trades"
+      ],
+      "discriminator": [
+        196,
+        143,
+        125,
+        69,
+        39,
+        128,
+        211,
+        78
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader creating their execution vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "The Master Execution Vault PDA to create",
+            "Derived from: [\"master_vault\", master.key()]"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pauseCopierVault",
+      "discriminator": [
+        62,
+        220,
+        134,
+        153,
+        130,
+        62,
+        16,
+        82
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pauseMasterVault",
+      "discriminator": [
+        184,
+        195,
+        194,
+        200,
+        163,
+        191,
+        147,
+        222
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "resumeCopierVault",
+      "discriminator": [
+        2,
+        120,
+        4,
+        228,
+        81,
+        95,
+        80,
+        16
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "resumeMasterVault",
+      "discriminator": [
+        139,
+        130,
+        203,
+        150,
+        10,
+        208,
+        106,
+        124
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "updateConfig",
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "platformFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "traderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "maxSuccessFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "maxVolumeFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "maxRiskPct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "feeWallet",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "authority",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
       "name": "withdraw",
       "docs": [
-        "Withdraw SOL from vault"
+        "Withdraw SOL from copier vault"
       ],
       "discriminator": [
         183,
@@ -213,8 +801,8 @@ export type Zephyr = {
               },
               {
                 "kind": "account",
-                "path": "vault.master",
-                "account": "vault"
+                "path": "vault.master_vault",
+                "account": "copierVault"
               }
             ]
           }
@@ -237,104 +825,301 @@ export type Zephyr = {
   ],
   "accounts": [
     {
-      "name": "vault",
+      "name": "config",
       "discriminator": [
-        211,
-        8,
-        232,
-        43,
-        2,
-        152,
-        117,
-        119
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "copierVault",
+      "discriminator": [
+        65,
+        222,
+        118,
+        10,
+        91,
+        225,
+        46,
+        127
+      ]
+    },
+    {
+      "name": "masterExecutionVault",
+      "discriminator": [
+        155,
+        50,
+        126,
+        91,
+        210,
+        175,
+        31,
+        2
+      ]
+    }
+  ],
+  "events": [
+    {
+      "name": "copierVaultStatusEvent",
+      "discriminator": [
+        240,
+        205,
+        143,
+        162,
+        246,
+        165,
+        192,
+        202
+      ]
+    },
+    {
+      "name": "depositEvent",
+      "discriminator": [
+        120,
+        248,
+        61,
+        83,
+        31,
+        142,
+        107,
+        144
+      ]
+    },
+    {
+      "name": "masterVaultStatusEvent",
+      "discriminator": [
+        248,
+        24,
+        50,
+        203,
+        27,
+        165,
+        59,
+        34
+      ]
+    },
+    {
+      "name": "tradeExecutedEvent",
+      "discriminator": [
+        177,
+        28,
+        68,
+        220,
+        129,
+        3,
+        100,
+        52
+      ]
+    },
+    {
+      "name": "vaultCreatedEvent",
+      "discriminator": [
+        81,
+        80,
+        244,
+        58,
+        136,
+        54,
+        236,
+        111
       ]
     }
   ],
   "errors": [
     {
       "code": 6000,
-      "name": "invalidRiskParams",
-      "msg": "Invalid risk parameters provided"
+      "name": "masterVaultPaused",
+      "msg": "Master vault is currently paused"
     },
     {
       "code": 6001,
-      "name": "vaultPaused",
-      "msg": "vault is currently paused"
+      "name": "masterVaultNotPaused",
+      "msg": "Master Vault is not paused"
     },
     {
       "code": 6002,
-      "name": "tradeSizeExceeded",
-      "msg": "Trade size exceeds maximum allowed"
+      "name": "masterVaultNotFound",
+      "msg": "Master Execution Vault not found"
     },
     {
       "code": 6003,
-      "name": "maxLossExceeded",
-      "msg": "Maximum loss limit exceeded"
+      "name": "unauthorizedMaster",
+      "msg": "Unauthorized - you are not the master of this vault"
     },
     {
       "code": 6004,
-      "name": "maxDrawdownExceeded",
-      "msg": "Maximum drawdown exceeded"
+      "name": "invalidFeeConfig",
+      "msg": "Invalid fee configuration - exceeds maximum allowed"
     },
     {
       "code": 6005,
-      "name": "insufficientBalance",
-      "msg": "Insufficient balance for withdrawal"
+      "name": "copierVaultPaused",
+      "msg": "Copier Vault is currently paused"
     },
     {
       "code": 6006,
-      "name": "mathOverflow",
-      "msg": "Arithemetic overflow"
+      "name": "copierVaultNotPaused",
+      "msg": "Copier Vault is not paused"
     },
     {
       "code": 6007,
       "name": "unauthorizedAccess",
-      "msg": "unauthorized access - you do not own this vault"
+      "msg": "Unauthorized access - you do not own this vault"
     },
     {
       "code": 6008,
+      "name": "vaultAlreadyPaused",
+      "msg": "Vault is already in the requested state (Paused)"
+    },
+    {
+      "code": 6009,
+      "name": "vaultNotPaused",
+      "msg": "Vault is already in the requested state (Active)"
+    },
+    {
+      "code": 6010,
+      "name": "tradeSizeExceeded",
+      "msg": "Trade size exceeds maximum allowed percentage"
+    },
+    {
+      "code": 6011,
+      "name": "invalidRiskParams",
+      "msg": "Invalid risk parameters provided"
+    },
+    {
+      "code": 6012,
+      "name": "maxLossExceeded",
+      "msg": "Maximum loss limit exceeded relative to total deposits"
+    },
+    {
+      "code": 6013,
+      "name": "maxDrawdownExceeded",
+      "msg": "Maximum drawdown exceeded relative to peak balance"
+    },
+    {
+      "code": 6014,
+      "name": "invalidAllocationPercentage",
+      "msg": "Invalid allocation percentage. Must be between 1 and 100"
+    },
+    {
+      "code": 6015,
+      "name": "insufficientBalance",
+      "msg": "Insufficient balance for this operation"
+    },
+    {
+      "code": 6016,
+      "name": "mathOverflow",
+      "msg": "Arithmetic overflow or underflow occurred"
+    },
+    {
+      "code": 6017,
       "name": "invalidAmount",
-      "msg": "invalid amount p must be greate than 0"
+      "msg": "Invalid amount - must be greater than 0"
+    },
+    {
+      "code": 6018,
+      "name": "invalidTradeAmount",
+      "msg": "Invalid trade amount"
+    },
+    {
+      "code": 6019,
+      "name": "invalidTokenPair",
+      "msg": "Invalid token pair - source and destination tokens cannot be the same"
+    },
+    {
+      "code": 6020,
+      "name": "tradeFromWalletNotAllowed",
+      "msg": "Direct wallet trades not allowed - must use Master Execution Vault"
     }
   ],
   "types": [
     {
-      "name": "riskParams",
-      "docs": [
-        "Risk management parameters (set by copier)"
-      ],
+      "name": "config",
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "maxLossPct",
+            "name": "platformFeeBps",
             "docs": [
-              "Maximum loss as percentage (e.g., 20 = 20%)"
+              "Platform's share of fees in basis points (e.g., 2000 = 20%)"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "traderFeeBps",
+            "docs": [
+              "Master trader's share of fees in basis points (e.g., 8000 = 80%)",
+              "Note: platform_fees_bps + trader_fee_bps should = 10000 (100%)"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxSuccessFeeBps",
+            "docs": [
+              "Maximum success fee a master can charge (basis points)",
+              "E.g., 5000 = 50% max success fee"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxVolumeFeeBps",
+            "docs": [
+              "Maximum volume fee a master can charge (basis points)",
+              "E.g., 100 = 1% max volume fee"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxRiskPct",
+            "docs": [
+              "Maximum percentage for risk parameters (loss, trade size, drawdown)"
             ],
             "type": "u8"
           },
           {
-            "name": "maxTradeSizePct",
+            "name": "feeWallet",
             "docs": [
-              "Maximum trade size as percentage (e.g., 10 = 10%)"
+              "Wallet address where platform fees are collected",
+              "Can be updated to migrate from simple wallet -> multisig -> DAO treasury"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Authrity: who can update this config",
+              "Should be founder initially, then multisg, then DAO"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed"
             ],
             "type": "u8"
           },
           {
-            "name": "maxDrawdownPct",
+            "name": "admin",
             "docs": [
-              "Maximum drawdown percentage"
+              "Admin public key, who can update the config"
             ],
-            "type": "u8"
+            "type": "pubkey"
           }
         ]
       }
     },
     {
-      "name": "vault",
+      "name": "copierVault",
       "docs": [
-        "Represents a copy trading vault.",
-        "Each vault is a 1:1 relationship between a copier and master trader"
+        "Represents a copier's vault.",
+        "CRITICAL: Links to Master Execution vault PDA. not master wallet"
       ],
       "type": {
         "kind": "struct",
@@ -347,9 +1132,10 @@ export type Zephyr = {
             "type": "pubkey"
           },
           {
-            "name": "master",
+            "name": "masterVault",
             "docs": [
-              "The master trader being copied"
+              "CRITICAL: Master execution Vault PDA (Not master wallet)",
+              "This ensures copiers only mirror vault-executed trades"
             ],
             "type": "pubkey"
           },
@@ -397,11 +1183,306 @@ export type Zephyr = {
             "type": "bool"
           },
           {
+            "name": "createdAt",
+            "docs": [
+              "Time Created"
+            ],
+            "type": "i64"
+          },
+          {
             "name": "bump",
             "docs": [
               "Bump seed for PDA derivation"
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "copierVaultStatusEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "actionBy",
+            "type": "pubkey"
+          },
+          {
+            "name": "isPaused",
+            "type": "bool"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "depositEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "depositor",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "newBalance",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "masterExecutionVault",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterWallet",
+            "docs": [
+              "The master trader who owns this vault"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "totalDeposits",
+            "docs": [
+              "Total deposits"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "successFeePercent",
+            "type": "u16"
+          },
+          {
+            "name": "volumeFeePercent",
+            "type": "u16"
+          },
+          {
+            "name": "totalVolume",
+            "type": "u64"
+          },
+          {
+            "name": "totalFeesEarned",
+            "type": "u64"
+          },
+          {
+            "name": "totalTrades",
+            "type": "u32"
+          },
+          {
+            "name": "isPaused",
+            "docs": [
+              "Vault status"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "createdAt",
+            "docs": [
+              "Time created"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed"
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "masterVaultStatusEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "actionBy",
+            "type": "pubkey"
+          },
+          {
+            "name": "isPaused",
+            "type": "bool"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "riskParams",
+      "docs": [
+        "Risk management parameters (set by copier)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "maxLossPct",
+            "docs": [
+              "Maximum loss as percentage (e.g., 20 = 20%)"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "maxTradeSizePct",
+            "docs": [
+              "Maximum trade size as percentage (e.g., 10 = 10%)"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "maxDrawdownPct",
+            "docs": [
+              "Maximum drawdown percentage"
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tradeExecutedEvent",
+      "docs": [
+        "Emitted when a trade is executed on a master vault"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "tokenIn",
+            "type": "pubkey"
+          },
+          {
+            "name": "tokenOut",
+            "type": "pubkey"
+          },
+          {
+            "name": "amountIn",
+            "type": "u64"
+          },
+          {
+            "name": "minAmountOut",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tradeParams",
+      "docs": [
+        "Trade parameters"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tokenIn",
+            "type": "pubkey"
+          },
+          {
+            "name": "tokenOut",
+            "type": "pubkey"
+          },
+          {
+            "name": "amountIn",
+            "type": "u64"
+          },
+          {
+            "name": "minAmountOut",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "vaultCreatedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "docs": [
+              "Master vault address (Some if master, None if copier)"
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "copierVault",
+            "docs": [
+              "Copier vault address (Some if copier, None if master)"
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "masterWallet",
+            "docs": [
+              "Master wallet address (for master vaults)"
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "copierWallet",
+            "docs": [
+              "Copier wallet address (for copier vaults)"
+            ],
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "timestamp",
+            "docs": [
+              "Timestamp pf creation"
+            ],
+            "type": "i64"
           }
         ]
       }
@@ -417,7 +1498,7 @@ export type Zephyr = {
           {
             "name": "peakBalance",
             "docs": [
-              "highest balance reached (for high-water mark)"
+              "Highest balance reached (for high-water mark)"
             ],
             "type": "u64"
           },
@@ -441,6 +1522,20 @@ export type Zephyr = {
               "accumulated fees owed to master"
             ],
             "type": "u64"
+          },
+          {
+            "name": "copyCount",
+            "docs": [
+              "copy count"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "allocationPercentage",
+            "docs": [
+              "Allocation percentage"
+            ],
+            "type": "u32"
           }
         ]
       }

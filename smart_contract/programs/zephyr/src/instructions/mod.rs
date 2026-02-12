@@ -11,7 +11,9 @@ pub mod call_trade;
 pub mod withdraw;
 pub mod master_status;
 pub mod copier_status;
-pub mod initialize_fee_config;
+pub mod update_fee_wallet;
+
+
 
 pub use initialize_master_vault::*;
 pub use initialize_copier_vault::*;
@@ -22,5 +24,4 @@ pub use deposit::*;
 pub use withdraw::*;
 pub use master_status::*;
 pub use copier_status::*;
-pub use initialize_fee_config::*;
-
+pub use update_fee_wallet::*;

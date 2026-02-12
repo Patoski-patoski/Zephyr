@@ -38,7 +38,7 @@ class CopierVaultService {
         return copierVaultRepository.updateCopierVault(vaultPda, { isActive: false });
       }
 
-      const masterWallet = onChainData.master_vault.toString();
+      const masterWallet = onChainData.masterVault.toString();
       const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
       if (!masterVault) {
         throw new Error(`Master vault not found for master wallet ${masterWallet}`);
@@ -54,13 +54,13 @@ class CopierVaultService {
         vaultPda: vaultPda,
         copier: { connect: { walletAddress: onChainData.copier.toString() } },
         masterExecutionVault: { connect: { id: masterVault.id } },
-        masterExecutionVaultPda: onChainData.master_vault.toString(),
+        masterExecutionVaultPda: onChainData.masterVault.toString(),
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
         balance: BigInt(onChainData.balance),
-        maxLossPct: onChainData.risk_params.maxLossPct,
-        maxTradeSizePct: onChainData.risk_params.maxTradeSizePct,
-        maxDrawdownPct: onChainData.risk_params.maxDrawdownPct,
+        maxLossPct: onChainData.riskParams.maxLossPct,
+        maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
+        maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
       };
 
       const updatedVault = await prisma.copierVault.upsert({

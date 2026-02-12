@@ -20,6 +20,9 @@ pub enum VaultError {
     #[msg("Invalid fee configuration - exceeds maximum allowed")]
     InvalidFeeConfig,
 
+    #[msg("Master vault fees exceed maximum allowed in global config")]
+    MasterFeeExceedsConfig,
+
     // --- Copier Vault Specific (Individual) ---
     #[msg("Copier Vault is currently paused")]
     CopierVaultPaused,

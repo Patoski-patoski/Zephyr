@@ -10,21 +10,21 @@ pub mod utils;
 pub mod errors;
 pub mod state;
 
-
 use instructions::*;
-use state::RiskParams;
+use state::{ RiskParams };
+use state::Config;
 
 #[program]
 pub mod zephyr {
     use super::*;
 
     /// Initialize a Master Execution Vault for a master trader
-    /// This is the ONLY way masters can exceute copy-triggering trades
+    /// This is the ONLY way masters can execute copy-triggering trades
     pub fn initialize_master_vault(
         ctx: Context<InitializeMasterVault>,
-        fee_config: FeeConfig,
+        config: Config
     ) -> Result<()> {
-       instructions::initialize_master_vault::handler(ctx, fee_config)
+       instructions::initialize_master_vault::handler(ctx, config.max_success_fee_bps, config.max_volume_fee_bps)
     }
 
     /// Initialize program config
@@ -32,18 +32,52 @@ pub mod zephyr {
         ctx: Context<InitializeConfig>,
         platform_fee_bps: u16,
         trader_fee_bps: u16,
-        max_success_fee: u16,
-        max_volume_fee: u16,
+        max_success_fee_bps: u16,
+        max_volume_fee_bps: u16,
         max_risk_pct: u8,
+        fee_wallet: Pubkey,
+        authority: Pubkey,
     ) -> Result<()> {
         instructions::initialize_config::handler(
             ctx,
             platform_fee_bps,
             trader_fee_bps,
-            max_success_fee,
-            max_volume_fee,
+            max_success_fee_bps,
+            max_volume_fee_bps,
             max_risk_pct,
+            fee_wallet,
+            authority,
         )
+    }
+    pub fn update_config(
+        ctx: Context<UpdateConfig>,
+        platform_fee_bps: Option<u16>,
+        trader_fee_bps: Option<u16>,
+        max_success_fee_bps: Option<u16>,
+        max_volume_fee_bps: Option<u16>,
+        max_risk_pct: Option<u8>,
+        fee_wallet: Option<Pubkey>,
+        authority: Option<Pubkey>,
+    ) -> Result<()> {
+        instructions::update_config::handler(
+            ctx,
+            platform_fee_bps,
+            trader_fee_bps,
+            max_success_fee_bps,
+            max_volume_fee_bps,
+            max_risk_pct,
+            fee_wallet,
+            authority,
+            None, // Added missing admin argument
+        )
+    }
+
+    /// Update the fee wallet address
+    /// Enables migration: simple wallet -> multisig -> DAO
+    pub fn update_fee_wallet(
+        ctx: Context<UpdateFeeWallet>,
+    ) -> Result<()> {
+        instructions::update_fee_wallet::handler(ctx)
     }
 
     /// Initialize copier vault linked to a Master Execution Vault
@@ -93,25 +127,5 @@ pub mod zephyr {
         amount: u64,
     ) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
-    }
-
-    pub fn update_config(
-        ctx: Context<UpdateConfig>,
-        platform_fee_bps: Option<u16>,
-        trader_fee_bps: Option<u16>,
-        max_success_fee: Option<u16>,
-        max_volume_fee: Option<u16>,
-        max_risk_pct: Option<u8>,
-        new_admin: Option<Pubkey>,
-    ) -> Result<()> {
-        instructions::update_config::handler(
-            ctx,
-            platform_fee_bps,
-            trader_fee_bps,
-            max_success_fee,
-            max_volume_fee,
-            max_risk_pct,
-            new_admin,
-        )
     }
 }

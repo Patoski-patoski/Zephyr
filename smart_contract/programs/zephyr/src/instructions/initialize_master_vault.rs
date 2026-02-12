@@ -5,8 +5,9 @@ use crate::state::master_vault::{
     MasterExecutionVault,
     VaultCreatedEvent
 };
-use crate::errors::VaultError;
-use crate::state::Config;
+use crate::state::config::Config;
+use crate::errors::VaultError; // Import VaultError
+
 
 /// Initialize a Master Execution Vault for a master trader
 /// THis vault enforces all copy trading rules and fee collection
@@ -32,7 +33,7 @@ pub struct InitializeMasterVault<'info> {
     pub master_vault: Account<'info, MasterExecutionVault>,
 
     #[account(
-        seeds = [Config::SEED],
+        seeds = [Config::SEED], // Use Config::SEED for Config account
         bump = config.bump
     )]
     pub config: Account<'info, Config>,
@@ -40,36 +41,29 @@ pub struct InitializeMasterVault<'info> {
     pub system_program: Program<'info, System>
 }
 
-/// Fee configuration for the master vault
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy)]
-pub struct FeeConfig {
-    pub success_fee_percent: u16,  // Basis points (e.g., 2000 = 20%)
-    pub volume_fee_percent: u16,   // Basis points (e.g., 50 = 0.5%)
-}
-
 
 /// Handler for initialize_master_vault instruction
 pub fn handler(
     ctx: Context<InitializeMasterVault>,
-    fee_config: FeeConfig,
+    success_fee_percent: u16,
+    volume_fee_percent: u16,
 ) -> Result<()> {
-    // Hardcoded Invariant Checks to validate fee configuration
-    require!(
-        fee_config.success_fee_percent <= ctx.accounts.config.max_success_fee,
-        VaultError::InvalidFeeConfig
-    );
-    require!(
-        fee_config.volume_fee_percent <= ctx.accounts.config.max_volume_fee,
-        VaultError::InvalidFeeConfig
-    );
-
     let master_vault: &mut Account<'_, MasterExecutionVault>= &mut ctx.accounts.master_vault;
+    let config: &Account<'_, Config> = &ctx.accounts.config; // Get config account
     let clock: Clock = Clock::get()?;
+
+    // Validate fees against global config limits
+    require!(
+        success_fee_percent <= config.max_success_fee_bps,
+        VaultError::MasterFeeExceedsConfig
+    );
+    require!(
+        volume_fee_percent <= config.max_volume_fee_bps,
+        VaultError::MasterFeeExceedsConfig
+    );
 
     // Initialize Master Execution Vault State
     master_vault.master_wallet = ctx.accounts.master.key();
-    master_vault.success_fee_percent = fee_config.success_fee_percent;
-    master_vault.volume_fee_percent = fee_config.volume_fee_percent;
     master_vault.total_volume = 0;
     master_vault.total_fees_earned = 0;
     master_vault.total_trades = 0;
@@ -77,6 +71,8 @@ pub fn handler(
     master_vault.is_paused = false;
     master_vault.created_at = clock.unix_timestamp;
     master_vault.bump = ctx.bumps.master_vault;
+    master_vault.success_fee_percent = success_fee_percent;
+    master_vault.volume_fee_percent = volume_fee_percent;
 
     // Event Emission - This is what makes events detectable(Critical for indexer)
     emit!(VaultCreatedEvent {
@@ -90,5 +86,4 @@ pub fn handler(
     msg!("Master Execution Vault Active: {}", ctx.accounts.master_vault.key());
 
     Ok(())
-
 }
