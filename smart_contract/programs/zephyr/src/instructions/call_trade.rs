@@ -121,6 +121,7 @@ pub fn handler(
         VaultError::InvalidFeeConfig
     );
 
+    
     require!(
         master_vault.volume_fee_percent <= config.max_volume_fee_bps,
         VaultError::InvalidFeeConfig
@@ -169,7 +170,7 @@ pub fn handler(
     // 5. Collect Fees
     // ==========================================
     
-    // Transfer platform fee to Config.fee_wallet
+    // Transfer platform fee to FeeConfig.fee_wallet
     if platform_fee > 0 {
         anchor_lang::system_program::transfer(
             CpiContext::new(

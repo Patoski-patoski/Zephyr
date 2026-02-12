@@ -12,7 +12,6 @@ pub mod state;
 
 use instructions::*;
 use state::{ RiskParams };
-use state::Config;
 
 #[program]
 pub mod zephyr {
@@ -22,9 +21,10 @@ pub mod zephyr {
     /// This is the ONLY way masters can execute copy-triggering trades
     pub fn initialize_master_vault(
         ctx: Context<InitializeMasterVault>,
-        config: Config
+        success_fee_percent: u16,
+        volume_fee_percent: u16,
     ) -> Result<()> {
-       instructions::initialize_master_vault::handler(ctx, config.max_success_fee_bps, config.max_volume_fee_bps)
+       instructions::initialize_master_vault::handler(ctx, success_fee_percent, volume_fee_percent)
     }
 
     /// Initialize program config
