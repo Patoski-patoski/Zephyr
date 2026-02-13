@@ -12,7 +12,7 @@ import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Added Idl import
-import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
+import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
 import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
 import { handleTradeExecutedEvent } from "./events/handleTradeExecutedEvent";
