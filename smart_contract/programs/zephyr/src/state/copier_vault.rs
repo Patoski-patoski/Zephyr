@@ -2,6 +2,7 @@
 
 // Copier vault now link to Master execution vault, not master wallet
 use anchor_lang::prelude::*;
+use super::position_types::{ PositionData };
 use serde::{ Deserialize, Serialize };
 
 /// Represents a copier's vault.
@@ -36,7 +37,26 @@ pub struct CopierVault {
     pub created_at: i64, 
 
     /// Bump seed for PDA derivation
-    pub bump: u8
+    pub bump: u8,
+
+    // New field for position tracking
+    /// Last synced master position ID
+    pub last_synced_position_id: u64,
+
+    /// Current active position
+    pub current_position: PositionData,
+
+    /// Profit-taking parameters (can override master's to be stricter)
+    pub take_profit_trigger_bps: u16,
+    pub take_profit_sell_bps: u16,
+
+    /// Re-entry configuration
+    pub copy_active: bool,
+    pub allow_reentry_after_full_exit: bool,
+
+    /// Performance tracking
+    pub total_realized_profit: i64,
+    pub high_water_mark: u64
 }
 
 /// Risk management parameters (set by copier)

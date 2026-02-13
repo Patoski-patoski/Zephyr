@@ -1,6 +1,7 @@
 // smart_contract/programs/zephyr/src/state/master_vault.rs
 
 use anchor_lang::prelude::*;
+use super::position_types::{ PositionData };
 
 // Master Exexution Vault - The Only way masters can execute copy-triggering trades
 // this vault has no provate key and can only execute via program instructions
@@ -30,6 +31,21 @@ pub struct MasterExecutionVault {
 
     /// PDA bump seed
     pub bump: u8,
+
+    // Fields for position tracking 
+    /// position counter. (increments on each. new postion)
+    pub position_counter: u64,
+
+    /// Current active position (simplied for MVP - single asset)
+    /// for multi-asset in the future, this becomes seperate PositionAccount PDAs
+    pub current_position: PositionData,
+
+    /// progit taking parameters
+    pub take_profit_trigger_bps: u16,  // e.g 10000 = 100%
+    pub take_profit_sell_bps: u16,    // e.g 5000 = 50%
+
+    /// High-water mark for fee calculation
+    pub high_water_mark: u64,
 }
 
 #[event]
