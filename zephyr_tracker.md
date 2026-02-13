@@ -397,7 +397,7 @@ Based on new requirements from client, Zephyr will use **5 Config PDAs**:
 
 #### 🎯 Tasks_4 (Updated)
 
-- [ ] **🆕 FeeConfig PDA Implementation (NEW - CRITICAL)**
+- [x] **🆕 FeeConfig PDA Implementation (NEW - CRITICAL)**
   - [ ] Design `FeeConfig` account structure
 
     ```rust
@@ -411,22 +411,22 @@ Based on new requirements from client, Zephyr will use **5 Config PDAs**:
     }
     ```
 
-  - [ ] Build `initialize_fee_config()` instruction
-  - [ ] Build `update_fee_config()` instruction (authority-only)
-  - [ ] Build `update_fee_wallet()` instruction (for multisig migration)
-  - [ ] Derive FeeConfig PDA: `["fee_config"]`
-  - [ ] Write tests for config updates
-  - [ ] Document fee wallet migration strategy
+  - [x] Build `initialize_fee_config()` instruction
+  - [x] Build `update_fee_config()` instruction (authority-only)
+  - [x] Build `update_fee_wallet()` instruction (for multisig migration)
+  - [x] Derive FeeConfig PDA: `["fee_config"]`
+  - [x] Write tests for config updates
+  - [x] Document fee wallet migration strategy
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
   - **WHY CRITICAL:** Enables fee flexibility without redeployment
 
-- [ ] **Update Master Execution Vault to Read FeeConfig**
-  - [ ] Modify `initialize_master_vault()` to accept FeeConfig account
-  - [ ] Remove hard-coded fee percentages from MasterExecutionVault
-  - [ ] Read fee percentages from FeeConfig PDA at runtime
-  - [ ] Add FeeConfig validation in call_trade
-  - [ ] Write integration tests
+- [x] **Update Master Execution Vault to Read FeeConfig**
+  - [x] Modify `initialize_master_vault()` to accept FeeConfig account
+  - [x] Remove hard-coded fee percentages from MasterExecutionVault
+  - [x] Read fee percentages from FeeConfig PDA at runtime
+  - [x] Add FeeConfig validation in call_trade
+  - [x] Write integration tests
   - **Est. Time:** 6 hours
   - **Blocker?** ⚠️ Requires FeeConfig PDA complete
 
