@@ -7,6 +7,7 @@ use crate::state::master_vault::{
 };
 use crate::state::config::Config;
 use crate::errors::VaultError; // Import VaultError
+use crate::state::position_types::PositionData;
 
 
 /// Initialize a Master Execution Vault for a master trader
@@ -47,6 +48,8 @@ pub fn handler(
     ctx: Context<InitializeMasterVault>,
     success_fee_percent: u16,
     volume_fee_percent: u16,
+    take_profit_trigger_bps: u16,
+    take_profit_sell_bps: u16,
 ) -> Result<()> {
     let master_vault: &mut Account<'_, MasterExecutionVault>= &mut ctx.accounts.master_vault;
     let config: &Account<'_, Config> = &ctx.accounts.config; // Get config account
@@ -61,6 +64,16 @@ pub fn handler(
         volume_fee_percent <= config.max_volume_fee_bps,
         VaultError::MasterFeeExceedsConfig
     );
+    // Validate take profit bps
+    require!(
+        take_profit_trigger_bps > 0 && take_profit_trigger_bps <= 10000, // Max 100%
+        VaultError::InvalidTakeProfitParameters
+    );
+    require!(
+        take_profit_sell_bps > 0 && take_profit_sell_bps <= 10000, // Max 100%
+        VaultError::InvalidTakeProfitParameters
+    );
+
 
     // Initialize Master Execution Vault State
     master_vault.master_wallet = ctx.accounts.master.key();
@@ -73,6 +86,11 @@ pub fn handler(
     master_vault.bump = ctx.bumps.master_vault;
     master_vault.success_fee_percent = success_fee_percent;
     master_vault.volume_fee_percent = volume_fee_percent;
+    master_vault.position_counter = 0;
+    master_vault.current_position = PositionData::default();
+    master_vault.take_profit_trigger_bps = take_profit_trigger_bps;
+    master_vault.take_profit_sell_bps = take_profit_sell_bps;
+    master_vault.high_water_mark = 0;
 
     // Event Emission - This is what makes events detectable(Critical for indexer)
     emit!(VaultCreatedEvent {
