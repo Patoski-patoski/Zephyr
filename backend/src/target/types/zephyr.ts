@@ -41,7 +41,7 @@ export type Zephyr = {
         {
           "name": "config",
           "docs": [
-            "1. THE GLOBAL RULES (Singleton)",
+            "1. THE GLOBAL CONFIG (Singleton)",
             "We use b\"config\" to find the ONE global settings file."
           ],
           "pda": {
@@ -63,7 +63,6 @@ export type Zephyr = {
         {
           "name": "masterVault",
           "docs": [
-            "2. THE USER'S DESK (Unique)",
             "We use the master's key to find THEIR specific vault.",
             "The Master Execution Vault that will execute the trade"
           ],
@@ -93,6 +92,20 @@ export type Zephyr = {
               }
             ]
           }
+        },
+        {
+          "name": "platformFeeWallet",
+          "docs": [
+            "Platform fee wallet (where platform fees go)"
+          ],
+          "writable": true
+        },
+        {
+          "name": "systemProgram",
+          "docs": [
+            "System program for fee transfers"
+          ],
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -210,7 +223,7 @@ export type Zephyr = {
       ],
       "accounts": [
         {
-          "name": "admin",
+          "name": "authority",
           "writable": true,
           "signer": true
         },
@@ -248,16 +261,24 @@ export type Zephyr = {
           "type": "u16"
         },
         {
-          "name": "maxSuccessFee",
+          "name": "maxSuccessFeeBps",
           "type": "u16"
         },
         {
-          "name": "maxVolumeFee",
+          "name": "maxVolumeFeeBps",
           "type": "u16"
         },
         {
           "name": "maxRiskPct",
           "type": "u8"
+        },
+        {
+          "name": "feeWallet",
+          "type": "pubkey"
+        },
+        {
+          "name": "authority",
+          "type": "pubkey"
         }
       ]
     },
@@ -388,7 +409,7 @@ export type Zephyr = {
       "name": "initializeMasterVault",
       "docs": [
         "Initialize a Master Execution Vault for a master trader",
-        "This is the ONLY way masters can exceute copy-triggering trades"
+        "This is the ONLY way masters can execute copy-triggering trades"
       ],
       "discriminator": [
         196,
@@ -467,12 +488,12 @@ export type Zephyr = {
       ],
       "args": [
         {
-          "name": "feeConfig",
-          "type": {
-            "defined": {
-              "name": "feeConfig"
-            }
-          }
+          "name": "successFeePercent",
+          "type": "u16"
+        },
+        {
+          "name": "volumeFeePercent",
+          "type": "u16"
         }
       ]
     },
@@ -682,7 +703,7 @@ export type Zephyr = {
       ],
       "accounts": [
         {
-          "name": "admin",
+          "name": "authority",
           "writable": true,
           "signer": true,
           "relations": [
@@ -723,13 +744,13 @@ export type Zephyr = {
           }
         },
         {
-          "name": "maxSuccessFee",
+          "name": "maxSuccessFeeBps",
           "type": {
             "option": "u16"
           }
         },
         {
-          "name": "maxVolumeFee",
+          "name": "maxVolumeFeeBps",
           "type": {
             "option": "u16"
           }
@@ -741,12 +762,77 @@ export type Zephyr = {
           }
         },
         {
-          "name": "newAdmin",
+          "name": "feeWallet",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "authority",
           "type": {
             "option": "pubkey"
           }
         }
       ]
+    },
+    {
+      "name": "updateFeeWallet",
+      "docs": [
+        "Update the fee wallet address",
+        "Enables migration: simple wallet -> multisig -> DAO"
+      ],
+      "discriminator": [
+        236,
+        164,
+        201,
+        6,
+        176,
+        37,
+        80,
+        17
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "The current authority"
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The Config to update"
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "newFeeWallet",
+          "docs": [
+            "We don't validate this account because it could be a multisig or program"
+          ]
+        }
+      ],
+      "args": []
     },
     {
       "name": "withdraw",
@@ -887,6 +973,19 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "feeCollectedEvent",
+      "discriminator": [
+        142,
+        253,
+        94,
+        133,
+        187,
+        191,
+        46,
+        40
+      ]
+    },
+    {
       "name": "feeWalletUpdated",
       "discriminator": [
         239,
@@ -967,81 +1066,86 @@ export type Zephyr = {
     },
     {
       "code": 6005,
+      "name": "masterFeeExceedsConfig",
+      "msg": "Master vault fees exceed maximum allowed in global config"
+    },
+    {
+      "code": 6006,
       "name": "copierVaultPaused",
       "msg": "Copier Vault is currently paused"
     },
     {
-      "code": 6006,
+      "code": 6007,
       "name": "copierVaultNotPaused",
       "msg": "Copier Vault is not paused"
     },
     {
-      "code": 6007,
+      "code": 6008,
       "name": "unauthorizedAccess",
       "msg": "Unauthorized access - you do not own this vault"
     },
     {
-      "code": 6008,
+      "code": 6009,
       "name": "vaultAlreadyPaused",
       "msg": "Vault is already in the requested state (Paused)"
     },
     {
-      "code": 6009,
+      "code": 6010,
       "name": "vaultNotPaused",
       "msg": "Vault is already in the requested state (Active)"
     },
     {
-      "code": 6010,
+      "code": 6011,
       "name": "tradeSizeExceeded",
       "msg": "Trade size exceeds maximum allowed percentage"
     },
     {
-      "code": 6011,
+      "code": 6012,
       "name": "invalidRiskParams",
       "msg": "Invalid risk parameters provided"
     },
     {
-      "code": 6012,
+      "code": 6013,
       "name": "maxLossExceeded",
       "msg": "Maximum loss limit exceeded relative to total deposits"
     },
     {
-      "code": 6013,
+      "code": 6014,
       "name": "maxDrawdownExceeded",
       "msg": "Maximum drawdown exceeded relative to peak balance"
     },
     {
-      "code": 6014,
+      "code": 6015,
       "name": "invalidAllocationPercentage",
       "msg": "Invalid allocation percentage. Must be between 1 and 100"
     },
     {
-      "code": 6015,
+      "code": 6016,
       "name": "insufficientBalance",
       "msg": "Insufficient balance for this operation"
     },
     {
-      "code": 6016,
+      "code": 6017,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow or underflow occurred"
     },
     {
-      "code": 6017,
+      "code": 6018,
       "name": "invalidAmount",
       "msg": "Invalid amount - must be greater than 0"
     },
     {
-      "code": 6018,
+      "code": 6019,
       "name": "invalidTradeAmount",
       "msg": "Invalid trade amount"
     },
     {
-      "code": 6019,
+      "code": 6020,
       "name": "invalidTokenPair",
       "msg": "Invalid token pair - source and destination tokens cannot be the same"
     },
     {
-      "code": 6020,
+      "code": 6021,
       "name": "tradeFromWalletNotAllowed",
       "msg": "Direct wallet trades not allowed - must use Master Execution Vault"
     }
@@ -1054,31 +1158,71 @@ export type Zephyr = {
         "fields": [
           {
             "name": "platformFeeBps",
+            "docs": [
+              "Platform's share of fees in basis points (e.g., 2000 = 20%)"
+            ],
             "type": "u16"
           },
           {
             "name": "traderFeeBps",
+            "docs": [
+              "Master trader's share of fees in basis points (e.g., 8000 = 80%)",
+              "Note: platform_fees_bps + trader_fee_bps should = 10000 (100%)"
+            ],
             "type": "u16"
           },
           {
-            "name": "maxSuccessFee",
+            "name": "maxSuccessFeeBps",
+            "docs": [
+              "Maximum success fee a master can charge (basis points)",
+              "E.g., 5000 = 50% max success fee"
+            ],
             "type": "u16"
           },
           {
-            "name": "maxVolumeFee",
+            "name": "maxVolumeFeeBps",
+            "docs": [
+              "Maximum volume fee a master can charge (basis points)",
+              "E.g., 100 = 1% max volume fee"
+            ],
             "type": "u16"
           },
           {
             "name": "maxRiskPct",
+            "docs": [
+              "Maximum percentage for risk parameters (loss, trade size, drawdown)"
+            ],
             "type": "u8"
           },
           {
-            "name": "admin",
+            "name": "feeWallet",
+            "docs": [
+              "Wallet address where platform fees are collected",
+              "Can be updated to migrate from simple wallet -> multisig -> DAO treasury"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Authrity: who can update this config",
+              "Should be founder initially, then multisg, then DAO"
+            ],
             "type": "pubkey"
           },
           {
             "name": "bump",
+            "docs": [
+              "PDA bump seed"
+            ],
             "type": "u8"
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Admin public key, who can update the config"
+            ],
+            "type": "pubkey"
           }
         ]
       }
@@ -1220,20 +1364,43 @@ export type Zephyr = {
       }
     },
     {
-      "name": "feeConfig",
+      "name": "feeCollectedEvent",
       "docs": [
-        "Fee configuration for the master vault"
+        "Event emitted when fees are collected"
       ],
       "type": {
         "kind": "struct",
         "fields": [
           {
-            "name": "successFeePercent",
-            "type": "u16"
+            "name": "masterVault",
+            "type": "pubkey"
           },
           {
-            "name": "volumeFeePercent",
-            "type": "u16"
+            "name": "tradeSignature",
+            "type": "string"
+          },
+          {
+            "name": "totalFee",
+            "docs": [
+              "Will be populated in M2 week 6 with real trade"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "platformFee",
+            "type": "u64"
+          },
+          {
+            "name": "traderFee",
+            "type": "u64"
+          },
+          {
+            "name": "platformWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }

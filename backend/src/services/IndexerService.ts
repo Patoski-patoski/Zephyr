@@ -15,11 +15,11 @@ import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Add
 import IDL_JSON from "../idl/solana_program.json"; // Import the JSON directly
 import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
-import { handleTradeExecutedEvent } from "./eventHandlers/handleTradeExecutedEvent";
-import { handleVaultCreatedEvent } from "./eventHandlers/handleVaultCreatedEvent";
-import { handleDepositEvent } from "./eventHandlers/handleDepositEvent";
-import { handleWithdrawalEvent } from "./eventHandlers/handleWithdrawalEvent";
-import { handleStatusChangedEvent } from "./eventHandlers/handleStatusChangedEvents";
+import { handleTradeExecutedEvent } from "./events/handleTradeExecutedEvent";
+import { handleVaultCreatedEvent } from "./events/handleVaultCreatedEvent";
+import { handleDepositEvent } from "./events/handleDepositEvent";
+import { handleWithdrawalEvent } from "./events/handleWithdrawalEvent";
+import { handleStatusChangedEvent } from "./events/handleStatusChangedEvents";
 
 const log = logger.child({ module: "IndexerService" });
 

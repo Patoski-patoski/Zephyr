@@ -7,6 +7,11 @@
 
 ---
 
+## Executive Summary
+Zephyr is an institutional-grade on-chain copy trading protocol on Solana. This tracker covers the implementation of core smart contracts, copy trading engine, analytics infrastructure, and mainnet deployment.
+
+---
+
 ## 💰 PAYMENT TRACKER
 
 | Milestone | Amount | Status | Due Date | Paid Date |
@@ -25,14 +30,14 @@
 
 ### 🟢 MILESTONE 1: Foundation & Core Architecture
 
-**Status:** 🔄 IN PROGRESS  
+**Status:** ✅ COMPLETED  
 **Payment:** ✅ PAID (₦840,000)  
 **Deadline:** Feb 12, 2025 (4 weeks)  
 **Days Remaining:** 15 days
 
 ### 🔵 MILESTONE 2: Copy Trading Engine
 
-**Status:** ⏳ NOT STARTED  
+**Status:** 🔄 IN PROGRESS  
 **Payment:** ⏳ PENDING (₦420,000)  
 **Deadline:** Mar 12, 2025  
 **Start Date:** Feb 13, 2025
@@ -431,53 +436,50 @@ Based on new requirements from client, Zephyr will use **5 Config PDAs**:
   - **Blocker?** ⚠️ Requires FeeConfig PDA complete
 
 - [ ] **Observer Pattern Design**
-  - [ ] Create `TradeObserver` interface
-  - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault)
-  - [ ] Create `CopierVaultExecutor` class
+  - [ ] Event listener architecture for master vault trades
+  - [ ] Event emission on master trade execution
+  - [ ] Copier vault subscription model (PDA derivation)
+  - [ ] Event propagation mechanism (CPI or indexer-based)
+  <!-- - [ ] Create `TradeObserver` interface -->
+  <!-- - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault) -->
+  <!-- - [ ] Create `CopierVaultExecutor` class -->
   - [ ] Build subscription system: copier vaults → master vault
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
-- [ ] **Real-time Trade Detection**
-  - [ ] Monitor Master Execution Vault for trade execution events
-  - [ ] Parse Jupiter swap logs from vault transactions
-  - [ ] Extract trade details (token_in, token_out, amount, slippage)
-  - [ ] Store trade in database
-  - **Est. Time:** 12 hours
-  - **Blocker?** ⚠️ Jupiter transaction parsing
+**NEW: Multi-Asset Position Tracking Foundation:**
 
-- [ ] **Trade Mirroring Logic**
-  - [ ] Calculate proportional trade size for each copier
-  - [ ] Apply risk management rules (max position size, stop loss)
-  - [ ] Queue trade for execution
-  - [ ] Handle execution errors gracefully
-  - **Est. Time:** 14 hours
-  - **Blocker?** ⚠️ Risk calculation complexity
+- [ ] **Position State Machine Implementation**
+  - [ ] Define PositionState enum (Open, PartiallyClosed, FullyClosed, Cooldown)
+  - [ ] Implement state transition logic
+  - [ ] State validation functions
+  - [ ] Unit tests for all state transitions
 
-- [ ] **Trade Execution via Copier Vaults**
-  - [ ] Build `execute_copy_trade()` instruction
-  - [ ] Execute trade via copier vault PDA (not copier wallet)
-  - [ ] Call Jupiter via CPI from copier vault
-  - [ ] Update copier vault balance
-  - [ ] Emit trade event
-  - **Est. Time:** 12 hours
-  - **Blocker?** ⚠️ CPI complexity
+- [ ] **Multi-Asset Architecture Design**
+  - [ ] Design HashMap<Pubkey, PositionData> or equivalent structure
+  - [ ] Define PositionData struct (entry_price, size, state, realized_profit)
+  - [ ] Storage efficiency analysis (Solana account size limits)
+  - [ ] Compute budget estimation for multi-asset operations
 
-- [ ] **Testing**
-  - [ ] Test with 1 master, 1 copier
-  - [ ] Test with 1 master, 5 copiers
-  - [ ] Test edge cases (insufficient balance, slippage)
-  - [ ] Test fee config updates
-  - **Est. Time:** 10 hours
-  - **Blocker?** ❌ None
+- [ ] **Position ID & Entry Price Management**
+  - [ ] Position ID counter implementation
+  - [ ] Entry price tracking per position
+  - [ ] Weighted average entry price calculation (for partial fills)
+  - [ ] Unit tests for price calculations
 
-**Week 5 Goals (Updated):**
+**Deliverables:**
 
-- ✅ FeeConfig PDA deployed and tested
-- ✅ Observer pattern implemented
-- ✅ Trades mirror in real-time
-- ✅ All trades execute via vaults (not wallets)
-- ✅ Fees read from Config PDA (not hard-coded)
+- [ ] Observer pattern implementation (event-driven or indexer-based)
+- [ ] Position state machine with all transitions
+- [ ] Multi-asset tracking architecture (design document + POC)
+- [ ] Unit tests for position state management
+- [ ] Client Demo: Show position state transitions working
+
+**Checkpoint: February 17, 2026:**
+
+- [ ] Demo basic observer pattern
+- [ ] Show position state machine working
+- [ ] Present multi-asset tracking design approach
 
 ---
 
