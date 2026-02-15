@@ -1,9 +1,10 @@
 // import React, { useRef } from 'react'
-import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useConnection, useWallet } from '@solana/wallet-adapter-react'
+import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { useEffect, useState } from 'react'
 
 import { MdKeyboardArrowLeft, MdKeyboardArrowRight } from 'react-icons/md'
-import { useWallet } from '@solana/wallet-adapter-react'
 
 import 'swiper/css'
 import 'swiper/css/navigation'
@@ -11,13 +12,138 @@ import 'swiper/css/pagination'
 import { Navigation, Autoplay } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { CustomWalletModal } from './CustomWalletModal'
+import { WalletMenu } from './WalletMenu'
+import {  useAuthStore } from '../auth/auth.store'
+import { useWalletMismatch } from '../../core/hooks/useWalletMismatch'
+import type { UserProfile } from '../users/user.types'
+import StateScreen from '../../shared/components/StateScreen'
+import { useAuthReady } from '../auth/useAuthReady'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 type SortDir = 'asc' | 'desc'
 
 const Dashboard: React.FC = () => {
-  const { wallets, select } = useWallet()
+  const { connection } = useConnection()
+  const { publicKey, connected } = useWallet()
+
+  const authReady = useAuthReady()
+  const { accessToken } = useAuthStore()
+  const mismatch = useWalletMismatch()
+  const [profile, setProfile] = useState<UserProfile | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const API_BASE = 'https://zephyr-np09.onrender.com'
+
+  useEffect(() => {
+    if (!authReady) return
+    if (!accessToken) return
+    if (profile) return
+
+    let cancelled = false
+
+    const fetchMe = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const res = await fetch(`${API_BASE}/api/auth/me`, {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+            'ngrok-skip-browser-warning': 'true'
+          }
+        })
+
+        const contentType = res.headers.get('content-type')
+
+        if (!res.ok) {
+          const text = await res.text()
+          throw new Error(text || 'Unauthorized')
+        }
+
+        if (!contentType?.includes('application/json')) {
+          const text = await res.text()
+          throw new Error(`Expected JSON, got: ${text.slice(0, 200)}`)
+        }
+
+        const data = await res.json()
+
+        if (!cancelled) {
+          setProfile(data.user)
+        }
+      } catch (err) {
+        console.error('❌ /auth/me failed:', err)
+        if (!cancelled) {
+          setError('Failed to load profile')
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchMe()
+
+    return () => {
+      cancelled = true
+    }
+  }, [authReady, accessToken, profile])
+
+  const [balance, setBalance] = useState<number | null>(null)
+
   const [walletModal, setWalletModal] = useState(false)
+  const [walletMenuOpen, setWalletMenuOpen] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation()
+    if (!publicKey) return
+
+    await navigator.clipboard.writeText(publicKey.toBase58())
+
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1200)
+  }
+
+  // useEffect(() => {
+  //   if (!publicKey) {
+  //     setBalance(null)
+  //     return
+  //   }
+
+  //   (async () => {
+  //     const lamports = await connection.getBalance(publicKey)
+  //     setBalance(lamports / LAMPORTS_PER_SOL)
+  //   })()
+  // }, [publicKey, connection])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchBalance = async () => {
+      if (!publicKey) {
+        if (!cancelled) setBalance(null)
+        return
+      }
+
+      try {
+        const lamports = await connection.getBalance(publicKey)
+        if (!cancelled) {
+          setBalance(lamports / LAMPORTS_PER_SOL)
+        }
+      } catch {
+        if (!cancelled) setBalance(null)
+      }
+    }
+
+    fetchBalance()
+
+    return () => {
+      cancelled = true
+    }
+  }, [publicKey, connection])
 
   const navLinks = [
     { tittle: 'Dashboard', icon: '/images/dashh.svg' },
@@ -239,6 +365,43 @@ const Dashboard: React.FC = () => {
   // const prevRef = useRef<HTMLButtonElement | null>(null)
   // const nextRef = useRef<HTMLButtonElement | null>(null)
 
+  if (!authReady) {
+    return (
+      <StateScreen
+        title='Restoring session…'
+        description='Please wait a moment'
+      />
+    )
+  }
+
+  // if (!accessToken) {
+  //   return (
+  //     <StateScreen
+  //       title='Not authenticated'
+  //       description='Please sign in again.'
+  //       tone='error'
+  //     />
+  //   )
+  // }
+
+  if (mismatch) {
+    return (
+      <StateScreen
+        title='Wallet mismatch detected'
+        description='Please reconnect the wallet you signed in with.'
+        tone='error'
+      />
+    )
+  }
+
+  if (loading) {
+    return <StateScreen title='Loading profile…' />
+  }
+
+  if (error) {
+    return <StateScreen title='Error' description={error} tone='error' />
+  }
+
   return (
     <div className='min-h-screen bg-[#050A0A] text-gray-200 block md:flex '>
       <div className='border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed bottom-8 z-50 left-4  flex justify-center items-center py-2 px-3 gap-2'>
@@ -314,15 +477,17 @@ const Dashboard: React.FC = () => {
             className='w-1/2 lg:w-auto bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
           />
           <div className='flex items-center gap-3'>
-            <p className='text-sm bg-[#0f1a18] px-3 py-1 rounded-lg border-[1px] border-[#0A3F46] inline-block'>
-              15.42 SOL
-            </p>
-            <button
-              className='bg-teal-500 leading-[15.75px] px-[12px] py-1 rounded-lg text-[10px] font-[700] text-white'
-              onClick={() => setWalletModal(true)}
-            >
-              Wallet
-            </button>
+            {connected && balance !== null && (
+              <p className='text-sm bg-[#0f1a18] px-3 py-1 rounded-lg border-[1px] border-[#0A3F46]  flex items-center gap-2'>
+                <span
+                  style={{
+                    backgroundImage: `url("/images/solana.png")`
+                  }}
+                  className='inline-block bg-enter  bg-cover h-[16px] w-[16px]'
+                ></span>
+                {balance.toFixed(2)} SOL
+              </p>
+            )}
 
             <div className='rounded-md border border-modeboreder shadow-[#00A991] shadow-2xl p-2 flex justify-between items-center gap-2'>
               <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
@@ -330,7 +495,75 @@ const Dashboard: React.FC = () => {
                 COPIER Mode
               </p>
             </div>
+            {!connected ? (
+              // NOT CONNECTED
+              <button
+                onClick={() => setWalletModal(true)}
+                className='bg-teal-500 px-3 py-1 rounded-lg text-[10px] font-[700] text-white hover:bg-teal-600 transition'
+              >
+                Connect Wallet
+              </button>
+            ) : (
+              // CONNECTED
+              <div className='relative'>
+                <div className='relative'>
+                  <button className='flex items-center cursor-pointer  bg-[#0f1a18] border border-[#23483B] px-3 py-1 rounded-lg text-[10px] font-[700] text-[#00A991] gap-2'>
+                    {/* ADDRESS */}
+                    <div className='flex items-center gap-1'>
+                      <span>
+                        {publicKey?.toBase58().slice(0, 4)}…
+                        {publicKey?.toBase58().slice(-4)}
+                      </span>
+                      {/* COPY ICON */}
+                      {copied ? (
+                        <>
+                          <span className=' text-[9px] text-[#00A991] flex items-center gap-1 '>
+                            <span className='absolute top-[1px]'>Copied</span>{' '}
+                            <span>✓</span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            onClick={handleCopy}
+                            style={{
+                              backgroundImage: 'url("/images/copy.svg")'
+                            }}
+                            className='inline-block  h-[12px] w-[12px] bg-center bg-cover cursor-pointer opacity-80 hover:opacity-100'
+                            title={copied ? 'Copied!' : 'Copy address'}
+                          ></span>
+                        </>
+                      )}
+                    </div>
 
+                    {/* DROPDOWN ARROW */}
+                    <span
+                      onClick={e => {
+                        e.stopPropagation()
+                        setWalletMenuOpen(prev => !prev)
+                      }}
+                      className='cursor-pointer text-xl'
+                    >
+                      ▾
+                    </span>
+                  </button>
+
+                  <WalletMenu
+                    open={walletMenuOpen}
+                    onClose={() => setWalletMenuOpen(false)}
+                  />
+                </div>
+              </div>
+            )}
+
+            <span
+              style={{
+                backgroundImage: `url("/images/bell.svg")`
+              }}
+              className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
+            >
+              <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
+            </span>
             <div className='h-[36px] w-[36px] rounded-full p-[1px]  border-[1.5px] border-[#f5e2d9] flex justify-center items-center'>
               <span
                 style={{
@@ -528,7 +761,7 @@ const Dashboard: React.FC = () => {
                 <h4 className='p-4 text-sm font-semibold mb-3'>Top X Trades</h4>
 
                 {firstCall.slice(0, 3).map((item, i) => (
-                  <div className='cursor-pointer' onClick={() => toggleRow(i)} key={i}>
+                  <div className='' key={i}>
                     {/* MAIN ROW */}
                     <div className='flex justify-between border-[#23483B] border-t p-4'>
                       <div className='flex items-center gap-3'>
@@ -582,8 +815,8 @@ const Dashboard: React.FC = () => {
                         </div>
                         {/* DROPDOWN */}
                         <div
-                         
-                          className={`h-5 w-5 bg-center bg-cover transition-transform duration-300 ${
+                          onClick={() => toggleRow(i)}
+                          className={`cursor-pointer h-5 w-5 bg-center bg-cover transition-transform duration-300 ${
                             openIndex === i ? 'rotate-180' : ''
                           }`}
                           style={{
@@ -905,7 +1138,7 @@ const Dashboard: React.FC = () => {
           </div>
         </main>
       </div>
-      
+
       <CustomWalletModal
         open={walletModal}
         onClose={() => setWalletModal(false)}
@@ -1022,7 +1255,7 @@ const Dashboard: React.FC = () => {
                     </div>
                   </div>
                   {filteredCalls.map((item, i) => (
-                    <div  onClick={() => toggleRow(i)} key={i} className='cursor-pointer overflow-x-auto'>
+                    <div key={i} className=' overflow-x-auto'>
                       {/* MAIN ROW */}
                       <div className='flex justify-between border-t border-[#23483B] p-4 min-w-[500px]    lg:min-w-[700px]  flex-nowrap'>
                         <div className='flex items-center gap-3 '>
@@ -1088,7 +1321,7 @@ const Dashboard: React.FC = () => {
                           </div>
                           {/* DROPDOWN */}
                           <button
-                           
+                            onClick={() => toggleRow(i)}
                             className={`h-5 w-5 bg-cover bg-center transition-transform ml-0 md:ml-8 ${
                               openIndex === i ? 'rotate-180' : ''
                             }`}
