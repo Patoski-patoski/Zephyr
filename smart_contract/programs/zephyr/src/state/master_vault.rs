@@ -40,6 +40,8 @@ pub struct MasterExecutionVault {
     /// for multi-asset in the future, this becomes seperate PositionAccount PDAs
     pub current_position: PositionData,
 
+    pub total_realized_profit: i64,
+
     /// progit taking parameters
     pub take_profit_trigger_bps: u16,  // e.g 10000 = 100%
     pub take_profit_sell_bps: u16,    // e.g 5000 = 50%

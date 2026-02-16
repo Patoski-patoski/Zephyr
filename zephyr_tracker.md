@@ -310,9 +310,9 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
   - **Blocker?** ❌ None
 
 - [ ] **Testing & Bug Fixes**
-  - [ ] End-to-end test: Create Master Execution Vault → link copier → execute trade → verify mirror
+  - [x] End-to-end test: Create Master Execution Vault → link copier → execute trade → verify mirror
   - [ ] Test fee enforcement
-  - [ ] Test trade rejection from wallet
+  - [x] Test trade rejection from wallet
   - [ ] Test with multiple copiers
   - [x] Fix any bugs found
   - [x] Edge case testing
@@ -397,12 +397,12 @@ Based on new requirements from client, Zephyr will use **5 Config PDAs**:
 
 #### 🎯 Tasks_4 (Updated)
 
-- [ ] **🆕 FeeConfig PDA Implementation (NEW - CRITICAL)**
-  - [ ] Design `FeeConfig` account structure
+- [x] **🆕 Config PDA Implementation (NEW - CRITICAL)**
+  - [ ] Design `Config` account structure
 
     ```rust
     #[account]
-    pub struct FeeConfig {
+    pub struct Config {
         pub platform_fee_bps: u16,      // Platform cut (e.g., 2000 = 20%)
         pub success_fee_bps: u16,        // Master trader fee (e.g., 8000 = 80%)
         pub fee_wallet: Pubkey,          // Where fees go (simple wallet → multisig later)
@@ -411,165 +411,167 @@ Based on new requirements from client, Zephyr will use **5 Config PDAs**:
     }
     ```
 
-  - [ ] Build `initialize_fee_config()` instruction
-  - [ ] Build `update_fee_config()` instruction (authority-only)
-  - [ ] Build `update_fee_wallet()` instruction (for multisig migration)
-  - [ ] Derive FeeConfig PDA: `["fee_config"]`
-  - [ ] Write tests for config updates
-  - [ ] Document fee wallet migration strategy
+  - [x] Build `initialize_fee_config()` instruction
+  - [x] Build `update_fee_config()` instruction (authority-only)
+  - [x] Build `update_fee_wallet()` instruction (for multisig migration)
+  - [x] Derive Config PDA: `["config"]`
+  - [x] Write tests for config updates
+  - [x] Document fee wallet migration strategy
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
   - **WHY CRITICAL:** Enables fee flexibility without redeployment
 
-- [ ] **Update Master Execution Vault to Read FeeConfig**
-  - [ ] Modify `initialize_master_vault()` to accept FeeConfig account
-  - [ ] Remove hard-coded fee percentages from MasterExecutionVault
-  - [ ] Read fee percentages from FeeConfig PDA at runtime
-  - [ ] Add FeeConfig validation in call_trade
-  - [ ] Write integration tests
+- [x] **Update Master Execution Vault to Read FeeConfig**
+  - [x] Modify `initialize_master_vault()` to accept FeeConfig account
+  - [x] Remove hard-coded fee percentages from MasterExecutionVault
+  - [x] Read fee percentages from FeeConfig PDA at runtime
+  - [x] Add FeeConfig validation in call_trade
+  - [x] Write integration tests
   - **Est. Time:** 6 hours
   - **Blocker?** ⚠️ Requires FeeConfig PDA complete
 
-- [ ] **Observer Pattern Design**
-  - [ ] Create `TradeObserver` interface
-  - [ ] Create `MasterVaultMonitor` class (monitors Master Execution Vault)
-  - [ ] Create `CopierVaultExecutor` class
-  - [ ] Build subscription system: copier vaults → master vault
-  - **Est. Time:** 10 hours
-  - **Blocker?** ❌ None
+### Week 5: Observer Pattern & Position State Machine (Current Week)
 
-- [ ] **Real-time Trade Detection**
-  - [ ] Monitor Master Execution Vault for trade execution events
-  - [ ] Parse Jupiter swap logs from vault transactions
-  - [ ] Extract trade details (token_in, token_out, amount, slippage)
-  - [ ] Store trade in database
-  - **Est. Time:** 12 hours
-  - **Blocker?** ⚠️ Jupiter transaction parsing
+**Dates:** Feb 11-17, 2026  
+**Focus:** Foundation for multi-asset tracking and position lifecycle
 
-- [ ] **Trade Mirroring Logic**
-  - [ ] Calculate proportional trade size for each copier
-  - [ ] Apply risk management rules (max position size, stop loss)
-  - [ ] Queue trade for execution
-  - [ ] Handle execution errors gracefully
-  - **Est. Time:** 14 hours
-  - **Blocker?** ⚠️ Risk calculation complexity
+#### Core Tasks
 
-- [ ] **Trade Execution via Copier Vaults**
-  - [ ] Build `execute_copy_trade()` instruction
-  - [ ] Execute trade via copier vault PDA (not copier wallet)
-  - [ ] Call Jupiter via CPI from copier vault
-  - [ ] Update copier vault balance
-  - [ ] Emit trade event
-  - **Est. Time:** 12 hours
-  - **Blocker?** ⚠️ CPI complexity
+- [x] **Observer Pattern Design**
+  - [ ] Event listener architecture for master vault trades
+  - [ ] Event emission on master trade execution
+  - [ ] Copier vault subscription model (PDA derivation)
+  - [ ] Event propagation mechanism (CPI or indexer-based)
 
-- [ ] **Testing**
-  - [ ] Test with 1 master, 1 copier
-  - [ ] Test with 1 master, 5 copiers
-  - [ ] Test edge cases (insufficient balance, slippage)
-  - [ ] Test fee config updates
-  - **Est. Time:** 10 hours
-  - **Blocker?** ❌ None
+#### NEW: Multi-Asset Position Tracking Foundation
 
-**Week 5 Goals (Updated):**
+- [x] **Position State Machine Implementation**
+  - [x] Define `PositionState` enum (Open, PartiallyClosed, FullyClosed, Cooldown)
+  - [x] Implement state transition logic
+  - [x] State validation functions
+  - [ ] Unit tests for all state transitions
 
-- ✅ FeeConfig PDA deployed and tested
-- ✅ Observer pattern implemented
-- ✅ Trades mirror in real-time
-- ✅ All trades execute via vaults (not wallets)
-- ✅ Fees read from Config PDA (not hard-coded)
+- [x] **Multi-Asset Architecture Design**
+  - [x] Design HashMap<Pubkey, PositionData> or equivalent structure
+  - [x] Define `PositionData` struct (entry_price, size, state, realized_profit)
+  - [x] Storage efficiency analysis (Solana account size limits)
+  - [x] Compute budget estimation for multi-asset operations
+
+- [x] **Position ID & Entry Price Management**
+  - [x] Position ID counter implementation
+  - [x] Entry price tracking per position
+  - [x] Weighted average entry price calculation (for partial fills)
+  - [x] Unit tests for price calculations
+
+#### Vault Struct Additions
+
+```rust
+// CopierVault new fields
+pub position_id: u64
+pub position_state: PositionState
+pub entry_price: u64
+pub size: u64
+pub realized_profit: u64
+pub copy_active: bool
+pub allow_reentry_after_full_exit: bool
+
+// Multi-asset tracking (design decision needed)
+pub positions: HashMap<Pubkey, PositionData>  // OR separate account
+```
+
+#### Deliverables
+
+- [ ] Observer pattern implementation (event-driven or indexer-based)
+- [ ] Position state machine with all transitions
+- [ ] Multi-asset tracking architecture (design document + POC)
+- [ ] Unit tests for position state management
+- [ ] **Client Demo:** Show position state transitions working
+
+**Checkpoint:** February 17, 2026
+
+- Demo basic observer pattern
+- Show position state machine working
+- Present multi-asset tracking design approach
 
 ---
 
-### Week 6: Feb 18-24 (Jupiter Integration + ExecutionConfig PDA)
+### Week 6: Jupiter Integration + Oracle + Profit-Taking (HEAVY WEEK)
 
-**Focus:** Advanced Swap Logic + Execution Configuration
+**Dates:** Feb 18-24, 2026  
+**Focus:** Oracle integration, profit-taking automation, and swap execution
 
-#### 🎯 Tasks_5 (Updated)
+#### Week 6 Core Tasks
 
-- [ ] **🆕 ExecutionConfig PDA Implementation (NEW)**
-  - [ ] Design `ExecutionConfig` account structure
+- [ ] **Jupiter Swap Integration**
+  - [ ] Jupiter V6 API integration
+  - [ ] CPI to Jupiter program
+  - [ ] Quote fetching and route optimization
+  - [ ] Transaction construction
 
-    ```rust
-    #[account]
-    pub struct ExecutionConfig {
-        pub jupiter_program_id: Pubkey,     // Jupiter aggregator address
-        pub default_slippage_bps: u16,      // Default slippage (e.g., 50 = 0.5%)
-        pub max_slippage_bps: u16,          // Maximum allowed (e.g., 500 = 5%)
-        pub priority_fee_lamports: u64,     // Transaction priority
-        pub is_jupiter_enabled: bool,       // Feature flag
-        pub authority: Pubkey,
-        pub bump: u8,
-    }
-    ```
+#### NEW: Oracle Integration (Pyth/Switchboard)
 
-  - [ ] Build `initialize_execution_config()` instruction
-  - [ ] Build `update_execution_config()` instruction
-  - [ ] Add feature flags for different DEX integrations
-  - [ ] Write tests
-  - **Est. Time:** 8 hours
-  - **Blocker?** ❌ None
+- [ ] **Oracle Price Feed Integration**
+  - [ ] Pyth Network CPI implementation
+  - [ ] Switchboard CPI implementation (backup oracle)
+  - [ ] Price validation logic (confidence intervals)
+  - [ ] Stale price detection (timestamp checks)
+  - [ ] Unit tests for oracle integration
 
-- [ ] **Jupiter CPI Integration (Foundation)**
-  - [ ] Research Jupiter CPI (Cross-Program Invocation)
-  - [ ] Set up Jupiter program interaction
-  - [ ] Read ExecutionConfig for Jupiter parameters
-  - [ ] Build basic swap instruction via CPI
-  - [ ] Test swap execution from Master Execution Vault
-  - [ ] Verify trade signature comes from vault PDA
-  - **Est. Time:** 16 hours
-  - **Blocker?** ⚠️ Jupiter SDK learning curve + ExecutionConfig dependency
+- [ ] **Price Risk Management**
+  - [ ] Slippage tolerance enforcement
+  - [ ] Max slippage per copier configuration
+  - [ ] Price drift detection
+  - [ ] Confidence interval validation
 
-- [ ] **Jupiter SDK Advanced Features**
-  - [ ] Implement best route calculation
-  - [ ] Add slippage protection (read from ExecutionConfig)
-  - [ ] Handle multiple token swaps (A → B → C)
-  - [ ] Optimize for gas fees
-  - **Est. Time:** 16 hours
-  - **Blocker?** ⚠️ Jupiter docs complexity
+#### NEW: Profit-Taking Smart Contract
 
-- [ ] **Trade Validation System**
-  - [ ] Pre-trade balance check
-  - [ ] Slippage tolerance validation (against ExecutionConfig caps)
-  - [ ] Price impact calculation
-  - [ ] Liquidity check
-  - **Est. Time:** 10 hours
-  - **Blocker?** ❌ None
+- [ ] **Automated Profit-Taking Logic**
+  - [ ] `take_profit_trigger_bps` field (u16)
+  - [ ] `take_profit_sell_bps` field (u16)
+  - [ ] `profit_taken` flag (bool)
+  - [ ] Profit calculation (entry_price vs oracle_price)
+  - [ ] `trigger_profit_take()` instruction implementation
 
-- [ ] **Fee Collection Implementation (CRITICAL)**
-  - [ ] Read FeeConfig PDA to get fee percentages
-  - [ ] Calculate profit after Jupiter swap completes
-  - [ ] Calculate success fee (only on profit, high-water mark)
-  - [ ] Calculate volume fee (on trade amount)
-  - [ ] Transfer fees to FeeConfig.fee_wallet atomically
-  - [ ] Update Master Execution Vault stats (total_fees_earned)
-  - [ ] Emit fee collection event
-  - **Est. Time:** 12 hours
-  - **Blocker?** ⚠️ Requires Jupiter integration + FeeConfig PDA
-  - **WHY CRITICAL:** This is the revenue model enforcement
+- [ ] **Execution Flow**
+  - [ ] Oracle price fetch
+  - [ ] Profit % calculation (basis points)
+  - [ ] Threshold check logic
+  - [ ] Partial sell execution via Jupiter CPI
+  - [ ] Success fee application
+  - [ ] State update (profit_taken = true)
 
-- [ ] **Error Handling & Retry Logic**
-  - [ ] Handle failed swaps
-  - [ ] Implement retry with exponential backoff
-  - [ ] Log errors to database
-  - [ ] Alert system for critical failures
-  - **Est. Time:** 8 hours
-  - **Blocker?** ❌ None
+#### NEW: Partial Fill Handling
 
-- [ ] **Performance Optimization**
-  - [ ] Batch process multiple copier trades
-  - [ ] Optimize transaction priority fees (read from ExecutionConfig)
-  - [ ] Reduce RPC calls
-  - **Est. Time:** 8 hours
-  - **Blocker?** ❌ None
+- [ ] **Jupiter Partial Fill Logic**
+  - [ ] Read actual filled amount from Jupiter response
+  - [ ] Update vault state based on filled size (not requested size)
+  - [ ] Partial fill retry logic (safe and deterministic)
+  - [ ] Edge case handling (99% fill, 0% fill)
+  - [ ] Unit tests for partial fill scenarios
 
-**Week 6 Goals (Updated):**
+#### Copier Vault Struct Additions
 
-- ✅ ExecutionConfig PDA deployed
-- ✅ Jupiter integration complete
-- ✅ **Fee collection working end-to-end**
-- ✅ Can execute complex swaps
-- ✅ Error handling robust
+```rust
+// Profit-taking fields
+pub take_profit_trigger_bps: u16   // e.g., 10000 = 100%
+pub take_profit_sell_bps: u16      // e.g., 5000 = 50%
+pub profit_taken: bool             // prevents re-trigger per position
+```
+
+#### week 6 Deliverables
+
+- [ ] Full Jupiter integration with swap execution
+- [ ] Pyth + Switchboard oracle integration
+- [ ] Profit-taking automation (single threshold)
+- [ ] Partial fill handling with state reconciliation
+- [ ] Unit tests for all oracle and profit-taking scenarios
+- [ ] **Client Demo:** Show profit-taking triggered at +100%, executing 50% sell
+
+**Checkpoint:** February 24, 2026
+
+- Demo oracle price feed working
+- Show profit-taking trigger executing
+- Explain partial fill handling approach
 
 ---
 

@@ -12,7 +12,7 @@ pub mod withdraw;
 pub mod master_status;
 pub mod copier_status;
 pub mod update_fee_wallet;
-
+pub mod mirror_trade;
 
 
 pub use initialize_master_vault::*;
@@ -25,3 +25,4 @@ pub use withdraw::*;
 pub use master_status::*;
 pub use copier_status::*;
 pub use update_fee_wallet::*;
+pub use mirror_trade::*;

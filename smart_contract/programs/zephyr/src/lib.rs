@@ -3,15 +3,16 @@
 #![allow(unexpected_cfgs)]
 
 use anchor_lang::prelude::*;
-declare_id!("6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3");
+// declare_id!("6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3");
+declare_id!("6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h");
 
-pub mod instructions;
-pub mod utils;
 pub mod errors;
+pub mod instructions;
 pub mod state;
+pub mod utils;
 
 use instructions::*;
-use state::{ RiskParams };
+use state::RiskParams;
 
 #[program]
 pub mod zephyr {
@@ -23,8 +24,16 @@ pub mod zephyr {
         ctx: Context<InitializeMasterVault>,
         success_fee_percent: u16,
         volume_fee_percent: u16,
+        take_profit_trigger_bps: u16,
+        take_profit_sell_bps: u16,
     ) -> Result<()> {
-       instructions::initialize_master_vault::handler(ctx, success_fee_percent, volume_fee_percent)
+        instructions::initialize_master_vault::handler(
+            ctx,
+            success_fee_percent,
+            volume_fee_percent,
+            take_profit_trigger_bps,
+            take_profit_sell_bps,
+        )
     }
 
     /// Initialize program config
@@ -74,9 +83,7 @@ pub mod zephyr {
 
     /// Update the fee wallet address
     /// Enables migration: simple wallet -> multisig -> DAO
-    pub fn update_fee_wallet(
-        ctx: Context<UpdateFeeWallet>,
-    ) -> Result<()> {
+    pub fn update_fee_wallet(ctx: Context<UpdateFeeWallet>) -> Result<()> {
         instructions::update_fee_wallet::handler(ctx)
     }
 
@@ -106,26 +113,17 @@ pub mod zephyr {
 
     /// Master trader calls a trade through their Master Execution Vault
     /// This is the ONLY way to execute trades that copiers will mirror
-    pub fn call_trade(
-        ctx: Context<CallTrade>,
-        trade_params: TradeParams,
-    ) -> Result<()> {
+    pub fn call_trade(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
         instructions::call_trade::handler(ctx, trade_params)
     }
 
     /// Deposit funds into copier vault
-    pub fn deposit(
-        ctx: Context<Deposit>,
-        amount: u64,
-    ) -> Result<()> {
+    pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         instructions::deposit::handler(ctx, amount)
     }
 
     /// Withdraw SOL from copier vault
-    pub fn withdraw(
-        ctx: Context<Withdraw>,
-        amount: u64,
-    ) -> Result<()> {
+    pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
     }
 }

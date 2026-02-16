@@ -56,10 +56,12 @@ pub fn handler(
     let clock: Clock = Clock::get()?;
 
     // Validate fees against global config limits
+    
     require!(
         success_fee_percent <= config.max_success_fee_bps,
         VaultError::MasterFeeExceedsConfig
     );
+
     require!(
         volume_fee_percent <= config.max_volume_fee_bps,
         VaultError::MasterFeeExceedsConfig

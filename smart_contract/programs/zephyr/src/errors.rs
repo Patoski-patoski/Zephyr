@@ -47,6 +47,9 @@ pub enum VaultError {
     #[msg("Invalid risk parameters provided")]
     InvalidRiskParams,
 
+    #[msg("Invalid take profit parameters")]
+    InvalidTakeProfitParameters,
+
     #[msg("Maximum loss limit exceeded relative to total deposits")]
     MaxLossExceeded,
 
