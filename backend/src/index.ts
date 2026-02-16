@@ -15,6 +15,7 @@ import AuthRoutes from "./routes/auth";
 import UserRoutes from "./routes/users";
 import VaultRoutes from "./routes/vaults";
 import { indexer } from "./services/IndexerService";
+import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
@@ -24,11 +25,18 @@ import {
   NotFoundError,
 } from "./utils/errors/ApiError";
 
+import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
+import { Connection, Keypair } from "@solana/web3.js";
+import { Zephyr } from "./target/types/zephyr";
+import  IDL from "./target/idl/zephyr.json";
+import { publicKey } from "@coral-xyz/anchor/dist/cjs/utils";
+
 dotenv.config();
 
 class Server {
   private app: express.Application;
   private port: number;
+  private observerIndexer: any;
 
   constructor() {
     this.app = express();
@@ -131,7 +139,7 @@ class Server {
 
     // Serve Solana IDL
     this.app.get("/idl/zephyr.json", (req, res) => {
-      const idlPath = path.resolve(__dirname, "./idl/solana_program.json");
+      const idlPath = path.resolve(__dirname, "./target/idl/zephyr.json");
       res.sendFile(idlPath, (err) => {
         if (err) {
           logger.error("Error serving IDL file:", err);
@@ -213,6 +221,31 @@ class Server {
     );
   }
 
+  // initialize AnchorProgram for Observer Pattern Indexer
+  private initializeAnchorProgram(): Program<Zephyr> {
+    const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
+    const programID = process.env.PROGRAM_ID || "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h";
+
+    const connection = new Connection(rpcUrl, "confirmed");
+
+    // Create dummy wallet for read-only operations
+    const dummyKeyPair = Keypair.generate();
+    const wallet = {
+      publicKey: dummyKeyPair.publicKey,
+      signAllTransactions: async (txs: any) => txs,
+      signTransaction: async (tx: any) => tx,
+    }
+
+    const provider = new AnchorProvider(
+      connection,
+      wallet as Wallet,
+      AnchorProvider.defaultOptions()
+    );
+
+    return new Program<Zephyr>(IDL as any, provider);
+  }
+
+
   public async start() {
     this.app.listen(this.port, async () => {
       logger.info(`🚀 Zephyr backend running on port ${this.port}`);
@@ -222,24 +255,40 @@ class Server {
       logger.info(`🏦 Vaults: http://localhost:${this.port}/api/vaults`);
       logger.info(`🎨 UI: http://localhost:${this.port}/vault-test.html`);
 
-      // Start blockchain indexer
+      // Start existing blockchain indexer (vault syncing)
       logger.info("\n Starting blockchain indexer...");
       await indexer.start();
+
       logger.info("\n🔄 Syncing existing vaults...");
+
       try {
         await indexer.syncAllVaults();
       } catch (err) {
         logger.error("Indexer failed, continuing startup", err);
       }
 
-      // await indexer.syncAllVaults();
+      logger.info("\n🎯 Starting Observer Pattern Indexer for copy trading...");
+      try {
+        const program = this.initializeAnchorProgram();
+        this.observerIndexer = initializeObserverPatternIndexer(program);
+        await this.observerIndexer.start();
+        
+        const stats = await this.observerIndexer.getStats();
+        logger.info("📊 Observer Pattern Indexer stats:", stats);
+
+      } catch (error) {
+        
+      }
       logger.info("\n✅ Server fully initialized\n");
     });
 
     // Graceful shutdown
-    process.on("SIGINT", () => {
+    process.on("SIGINT", async() => {
       logger.info("\n🛑 Shutting down gracefully...");
       indexer.stop();
+      if(this.observerIndexer) {
+        await this.observerIndexer.stop();
+      }
       process.exit(0);
     });
   }

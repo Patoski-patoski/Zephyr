@@ -88,14 +88,19 @@ model MasterExecutionVault {
   totalTrades       Int      @default(0) @map("total_trades")
   
   // Status
-  isActive          Boolean  @default(true) @map("is_active")
   isPaused          Boolean  @default(false) @map("is_paused")
-  
+
+  // New fields from smart contract
+  positionCounter   BigInt   @default(0) @map("position_counter")
+  totalRealizedProfit BigInt @default(0) @map("total_realized_profit")
+  takeProfitTriggerBps Int @map("take_profit_trigger_bps")
+  takeProfitSellBps Int @map("take_profit_sell_bps")
+  highWaterMark     BigInt   @default(0) @map("high_water_mark")
+
   // Timestamps
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
-  lastTradeAt       DateTime? @map("last_trade_at")
-  
+
   // Relations
   user              User           @relation(fields: [masterWallet], references: [walletAddress], onDelete: Cascade)
   copierVaults      CopierVault[]  // All copiers following this master
@@ -103,7 +108,7 @@ model MasterExecutionVault {
   
   @@index([vaultPda])
   @@index([masterWallet])
-  @@index([isActive])
+  @@index([isPaused])
   @@index([createdAt])
   @@map("master_execution_vaults")
 }
@@ -129,10 +134,10 @@ model CopierVault {
   
   // Balance & Risk Tracking
   balance                 BigInt   @default(0)
-  peakBalance             BigInt   @default(0) @map("peak_balance")  // For Drawdown calculation
+  peakBalance             BigInt   @default(0) @map("peak_balance")  // From VaultStats
   totalDeposited          BigInt   @default(0) @map("total_deposited")
   
-  // Risk Parameters
+  // Risk Parameters (From RiskParams)
   maxLossPct              Int      @map("max_loss_pct")
   maxTradeSizePct         Int      @map("max_trade_size_pct")
   maxDrawdownPct          Int      @map("max_drawdown_pct")
@@ -141,25 +146,27 @@ model CopierVault {
   winningTrades           Int      @default(0) @map("winning_trades")
   feesOwed                BigInt   @default(0) @map("fees_owed")
   allocationPercentage    Int      @default(100) @map("allocation_percentage")
-  
-  // Copy Trading Settings (Off-chain Bot logic)
-  copyRatio               Decimal  @default(1.0) @map("copy_ratio") @db.Decimal(5, 2) // 100 = copy 100% of master's trade size
-  autoCopy                Boolean  @default(true) @map("auto_copy")
-  
-  // Status
-  status                  VaultStatus @default(PENDING)
-  isActive                Boolean  @default(true) @map("is_active")
+  totalTrades             Int      @default(0) @map("total_trades")
+  copyCount               Int      @default(0) @map("copy_count") // New from VaultStats
+
+  // Copy Trading Settings (Off-chain Bot logic) - Existing copyRatio and new copyActive, allowReentryAfterFullExit
+  copyRatio               Decimal  @default(1.0) @map("copy_ratio") @db.Decimal(5, 2)
+  copyActive              Boolean  @default(true) @map("copy_active") // New from SC
+  allowReentryAfterFullExit Boolean @default(false) @map("allow_reentry_after_full_exit") // New from SC
+
+  // Status - Only isPaused remains as explicit status, VaultStatus enum is still used in VaultEvent
   isPaused                Boolean  @default(false) @map("is_paused")
   
-  // Performance Tracking
-  totalPnL                Decimal  @default(0) @map("total_pnl") @db.Decimal(20, 8)
-  totalTrades             Int      @default(0) @map("total_trades")
-  winRate                 Decimal  @default(0) @map("win_rate") @db.Decimal(5, 2)
-  
+  // Performance Tracking (New/Updated from SC)
+  lastSyncedPositionId    BigInt   @default(0) @map("last_synced_position_id") // New from SC
+  takeProfitTriggerBps    Int      @map("take_profit_trigger_bps") // New from SC
+  takeProfitSellBps       Int      @map("take_profit_sell_bps") // New from SC
+  totalRealizedProfit     BigInt   @default(0) @map("total_realized_profit") // New from SC
+  highWaterMark           BigInt   @default(0) @map("high_water_mark") // New from SC
+
   // Timestamps
   createdAt               DateTime @default(now()) @map("created_at")
   updatedAt               DateTime @updatedAt @map("updated_at")
-  lastTradeAt             DateTime? @map("last_trade_at")
   
   // Relations
   copier                  User                  @relation(fields: [copierWallet], references: [walletAddress], onDelete: Cascade)
@@ -171,7 +178,7 @@ model CopierVault {
   @@index([copierWallet])
   @@index([masterExecutionVaultId])
   @@index([masterExecutionVaultPda])
-  @@index([isActive])
+  @@index([isPaused])
   @@index([createdAt])
   @@map("copier_vaults")
 }
