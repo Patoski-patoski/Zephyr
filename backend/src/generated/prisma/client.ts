@@ -62,3 +62,8 @@ export type Trade = Prisma.TradeModel
  * 
  */
 export type VaultEvent = Prisma.VaultEventModel
+/**
+ * Model Nonce
+ * 
+ */
+export type Nonce = Prisma.NonceModel

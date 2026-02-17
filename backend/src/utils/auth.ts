@@ -77,6 +77,16 @@ function generateNonce(): string {
 }
 
 /**
+ * Extract the nonce from an authentication message string.
+ * @param message - The authentication message string.
+ * @returns The extracted nonce string or null if not found.
+ */
+export function extractNonceFromMessage(message: string): string | null {
+    const match = message.match(/Nonce: ([a-zA-Z0-9]+)/);
+    return match ? match[1] : null;
+}
+
+/**
  * Validate Solana public key format.
  * @param publicKey - The public key string to validate.
  * @returns True if valid, false otherwise.

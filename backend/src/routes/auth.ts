@@ -9,7 +9,7 @@ import {
   generateRefreshToken,
   verifyRefreshToken,
 } from "../utils/jwt";
-import { verifySignature, generateAuthMessage } from "../utils/auth";
+import { verifySignature, generateAuthMessage, extractNonceFromMessage } from "../utils/auth";
 import { authenticate } from "../middleware/auth";
 import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
@@ -25,13 +25,21 @@ const router = express.Router();
  */
 router.post("/nonce", authLimiter, async (req, res, next) => {
   try {
-
-    nonceRequestSchema.parse(req.body).walletAddress;
+    const { walletAddress } = nonceRequestSchema.parse(req.body);
     // Generate auth message
     const { message, nonce } = generateAuthMessage();
 
-    // store nonce temporarily(we could use Redis for production)
-    // for now, we'll just return it and verify in the next step
+    // Store nonce temporarily in the database with a 5-minute expiration
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1000); // 5 minutes from now
+
+    await prisma.nonce.create({
+      data: {
+        walletAddress,
+        nonce,
+        expiresAt,
+      },
+    });
+
     return res.json({
       message,
       nonce,
@@ -56,8 +64,32 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       req.body,
     );
 
+    // Extract the nonce from the message
+    const clientNonce = extractNonceFromMessage(message);
+    if (!clientNonce) {
+      throw new BadRequestError("Nonce not found in message");
+    }
+
+    // Retrieve the stored nonce from the database
+    const storedNonce = await prisma.nonce.findUnique({
+      where: { nonce: clientNonce, walletAddress: walletAddress },
+    });
+
+    if (!storedNonce) {
+      throw new UnauthorizedError("Invalid or expired nonce");
+    }
+
+    // Check if the nonce has expired
+    if (storedNonce.expiresAt < new Date()) {
+      await prisma.nonce.delete({ where: { id: storedNonce.id } }); // Clean up expired nonce
+      throw new UnauthorizedError("Nonce has expired");
+    }
+
     // Validate inputs
     const isValid = verifySignature(walletAddress, signature, message);
+
+    // Delete the nonce from the database to prevent replay attacks
+    await prisma.nonce.delete({ where: { id: storedNonce.id } });
 
     if (!isValid) {
       throw new UnauthorizedError("Invalid signature");
@@ -138,7 +170,7 @@ router.get("/me", authenticate, authLimiter, async (req, res) => {
  */
 router.post("/refresh", authLimiter, async (req, res, next) => {
     try {
-        const refreshToken = req.cookies.refreshToken;
+        const {refreshToken} = req.cookies;
         if (!refreshToken) {
             throw new UnauthorizedError("No refresh token provided");
         }

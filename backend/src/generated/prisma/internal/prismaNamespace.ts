@@ -388,7 +388,8 @@ export const ModelName = {
   MasterExecutionVault: 'MasterExecutionVault',
   CopierVault: 'CopierVault',
   Trade: 'Trade',
-  VaultEvent: 'VaultEvent'
+  VaultEvent: 'VaultEvent',
+  Nonce: 'Nonce'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -404,7 +405,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade" | "vaultEvent"
+    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade" | "vaultEvent" | "nonce"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -778,6 +779,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Nonce: {
+      payload: Prisma.$NoncePayload<ExtArgs>
+      fields: Prisma.NonceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.NonceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.NonceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        findFirst: {
+          args: Prisma.NonceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.NonceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        findMany: {
+          args: Prisma.NonceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>[]
+        }
+        create: {
+          args: Prisma.NonceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        createMany: {
+          args: Prisma.NonceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.NonceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>[]
+        }
+        delete: {
+          args: Prisma.NonceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        update: {
+          args: Prisma.NonceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        deleteMany: {
+          args: Prisma.NonceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.NonceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.NonceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>[]
+        }
+        upsert: {
+          args: Prisma.NonceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$NoncePayload>
+        }
+        aggregate: {
+          args: Prisma.NonceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateNonce>
+        }
+        groupBy: {
+          args: Prisma.NonceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NonceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.NonceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.NonceCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -933,6 +1008,17 @@ export const VaultEventScalarFieldEnum = {
 } as const
 
 export type VaultEventScalarFieldEnum = (typeof VaultEventScalarFieldEnum)[keyof typeof VaultEventScalarFieldEnum]
+
+
+export const NonceScalarFieldEnum = {
+  id: 'id',
+  walletAddress: 'walletAddress',
+  nonce: 'nonce',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type NonceScalarFieldEnum = (typeof NonceScalarFieldEnum)[keyof typeof NonceScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1228,6 +1314,7 @@ export type GlobalOmitConfig = {
   copierVault?: Prisma.CopierVaultOmit
   trade?: Prisma.TradeOmit
   vaultEvent?: Prisma.VaultEventOmit
+  nonce?: Prisma.NonceOmit
 }
 
 /* Types for Logging */

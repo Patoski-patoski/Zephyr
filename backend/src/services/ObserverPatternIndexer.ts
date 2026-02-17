@@ -1,27 +1,24 @@
 // backend/src/services/ObserverPatternIndexer.ts
 // Observer Pattern Indexer - Handles copy trading logic
 
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection } from "@solana/web3.js";
 import { Program, BN } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
 import { prisma } from "../database/client";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
-import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
-import { sl, th, tr } from "zod/v4/locales";
-import { any } from "zod";
 
-const log = logger.child({ module: "ObservePatternIndexer" });
+const log = logger.child({ module: "ObserverPatternIndexer" });
 
 /**
  * ObserverPatternIndexer handles the copy trading observer pattern.
- * Listens for Tradeexecuted and triggers mirror_trade for copiers.
- *
+ * Listens for TradeExecutedEvent and triggers mirror_trade for copiers.
+ * 
  * Works ALONGSIDE existing IndexerService:
  * - IndexerService: Syncs vault state (balances, stats)
- * - ObserverPatternIndexer: Handles copy trading (master -> copier mirror)
+ * - ObserverPatternIndexer: Handles copy trading (master → copier mirror)
  */
-class ObservePatternIndexer {
+class ObserverPatternIndexer {
   private connection: Connection;
   private program: Program<Zephyr>;
   private isRunning: boolean = false;
@@ -37,7 +34,7 @@ class ObservePatternIndexer {
    */
   public async start() {
     if (this.isRunning) {
-      log.info("Observer Pattern indexer already running");
+      log.info("Observer Pattern Indexer already running");
       return;
     }
 
@@ -50,24 +47,24 @@ class ObservePatternIndexer {
         try {
           await this.handleTradeExecuted(event, slot, signature);
         } catch (error: any) {
-          log.error("Every handling TradeexecutedEvent:", {
+          log.error("Error handling TradeExecutedEvent:", {
             error: error.message,
             signature,
           });
         }
-      },
+      }
     );
 
     log.info("✅ Observer Pattern Indexer active");
   }
 
   /**
-   * Handle TradeExecutedEvent and trigger mirror trade
+   * Handle TradeExecutedEvent and trigger mirror trades
    */
   private async handleTradeExecuted(
     event: any,
     slot: number,
-    signature: string,
+    signature: string
   ) {
     log.info("🔔 TradeExecutedEvent detected", {
       masterVault: event.masterVault.toString(),
@@ -77,7 +74,7 @@ class ObservePatternIndexer {
 
     const masterVaultPda = event.masterVault.toString();
     const copiers = await this.findActiveCopiers(masterVaultPda);
-
+    
     if (copiers.length === 0) {
       log.debug("No active copiers for this master", { masterVaultPda });
       return;
@@ -99,9 +96,7 @@ class ObservePatternIndexer {
         },
         include: {
           copier: { select: { walletAddress: true, displayName: true } },
-          masterExecutionVault: {
-            select: { masterWallet: true, vaultPda: true },
-          },
+          masterExecutionVault: { select: { masterWallet: true, vaultPda: true } },
         },
       });
     } catch (error: any) {
@@ -113,25 +108,17 @@ class ObservePatternIndexer {
   /**
    * Trigger mirror trades for all copiers
    */
-  private async triggerMirrorTrades(
-    event: any,
-    copiers: any[],
-    originalSignature: string,
-  ) {
+  private async triggerMirrorTrades(event: any, copiers: any[], originalSignature: string) {
     const results = await Promise.allSettled(
       copiers.map((copier, idx) =>
-        this.executeMirrorTrade(event, copier, idx, originalSignature),
-      ),
+        this.executeMirrorTrade(event, copier, idx, originalSignature)
+      )
     );
 
     const successful = results.filter((r) => r.status === "fulfilled").length;
     const failed = results.filter((r) => r.status === "rejected").length;
 
-    log.info("Mirror trades complete", {
-      total: copiers.length,
-      successful,
-      failed,
-    });
+    log.info("Mirror trades complete", { total: copiers.length, successful, failed });
   }
 
   /**
@@ -141,23 +128,17 @@ class ObservePatternIndexer {
     event: any,
     copier: any,
     index: number,
-    originalSignature: string,
+    originalSignature: string
   ) {
     await this.sleep(index * 100); // Rate limiting
 
     const shouldMirror = this.shouldMirrorTrade(copier, event);
     if (!shouldMirror.allowed) {
-      log.debug("Skipping copier", {
-        copier: copier.vaultPda,
-        reason: shouldMirror.reason,
-      });
+      log.debug("Skipping copier", { copier: copier.vaultPda, reason: shouldMirror.reason });
       return;
     }
 
-    const proportionalAmount = this.calculateProportionalAmount(
-      event.amountIn,
-      copier.balance,
-    );
+    const proportionalAmount = this.calculateProportionalAmount(event.amountIn, copier.balance);
 
     log.info("🎯 Mirror trade triggered", {
       copier: copier.vaultPda,
@@ -165,35 +146,20 @@ class ObservePatternIndexer {
     });
 
     // TODO: Execute on-chain mirror_trade after smart contract integration
-    await this.recordMirrorTrade(
-      copier,
-      event,
-      originalSignature,
-      proportionalAmount,
-    );
+
+    await this.recordMirrorTrade(copier, event, originalSignature, proportionalAmount);
   }
 
   /**
    * Check if copier should mirror trade
    */
-  private shouldMirrorTrade(
-    copier: any,
-    event: any,
-  ): {
-    allowed: boolean;
-    reason?: string;
-  } {
+  private shouldMirrorTrade(copier: any, event: any): { allowed: boolean; reason?: string } {
     if (copier.isPaused) return { allowed: false, reason: "Paused" };
-    if (copier.balance <= BigInt(0))
-      return { allowed: false, reason: "No balance" };
+    if (copier.balance <= BigInt(0)) return { allowed: false, reason: "No balance" };
 
-    const proportionalAmount = this.calculateProportionalAmount(
-      event.amountIn,
-      copier.balance,
-    );
-    const maxTradeSize =
-      (Number(copier.balance) * copier.maxTradeSizePct) / 100;
-
+    const proportionalAmount = this.calculateProportionalAmount(event.amountIn, copier.balance);
+    const maxTradeSize = (Number(copier.balance) * copier.maxTradeSizePct) / 100;
+    
     if (proportionalAmount > maxTradeSize) {
       return { allowed: false, reason: "Exceeds risk limit" };
     }
@@ -204,22 +170,17 @@ class ObservePatternIndexer {
   /**
    * Calculate proportional amount
    */
-  private calculateProportionalAmount(masterAmount: BN, copierBalance: bigint) {
-    // simplified 1:1 for now - TODO: Use actual master balance ratio
+  private calculateProportionalAmount(masterAmount: BN, copierBalance: bigint): number {
+    // Simplified 1:1 for now - TODO: Use actual master balance ratio
     return masterAmount.toNumber();
   }
 
   /**
    * Record mirror trade in database
    */
-  private async recordMirrorTrade(
-    copier: any,
-    event: any,
-    originalSig: string,
-    amount: number,
-  ) {
+  private async recordMirrorTrade(copier: any, event: any, originalSig: string, amount: number) {
     try {
-      const mirrorSig = `MIRROR_${originalSig.slice(0, 20)}_${copier.vaultPda.slice(0, 8)}`;
+      const mirrorSig = `MIRROR_${originalSig.slice(0, 32)}_${copier.vaultPda.slice(0, 8)}`;
 
       await prisma.trade.create({
         data: {
@@ -231,9 +192,9 @@ class ObservePatternIndexer {
           tokenOut: event.tokenOut.toString(),
           amountInRaw: BigInt(amount),
           amountOutRaw: BigInt(event.minAmountOut.toString()),
-          amountInDecimal: new Decimal(amount).div(new Decimal(1_000_000_000)), // Assuming 9 decimals for SOL
-          amountOutDecimal: new Decimal(Number(event.minAmountOut.toString())).div(new Decimal(1_000_000_000)), // Assuming 9 decimals for SOL
-          slippage: new Decimal(0),
+          amountInDecimal: amount / 1e9,
+          amountOutDecimal: Number(event.minAmountOut.toString()) / 1e9,
+          slippage: 0,
           status: "PENDING",
         },
       });
@@ -244,53 +205,39 @@ class ObservePatternIndexer {
     }
   }
 
-  private sleep(ms: number) {
-    return new Promise((r) => setTimeout(r, ms));
-  }
+  private sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
 
   public async stop() {
     this.isRunning = false;
-    if (this.eventListenerId != null) {
-        await this.program.removeEventListener(this.eventListenerId);
+    if (this.eventListenerId !== null) {
+      await this.program.removeEventListener(this.eventListenerId);
     }
     log.info("🛑 Observer Pattern Indexer stopped");
   }
 
   public async getStats() {
     try {
-        const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] = await Promise.all([
-            prisma.copierVault.count(), // Count all copiers
-            prisma.copierVault.count({ where: { isPaused: false } }), // Active copiers are not paused
-            prisma.masterExecutionVault.count({ where: { isPaused: false }}), // Active masters are not paused
-            prisma.trade.count({ where: { vaultType: "COPIER" } }),
-        ])
+      const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] = await Promise.all([
+        prisma.copierVault.count({ where: { isPaused: false } }),
+        prisma.copierVault.count({ where: { isPaused: false } }),
+        prisma.masterExecutionVault.count({ where: { isPaused: false } }),
+        prisma.trade.count({ where: { vaultType: "COPIER" } }),
+      ]);
 
-        return {
-            isRunning: this.isRunning,
-            totalCopiers,
-            activeCopiers,
-            totalMasters,
-            mirrorTrades
-        };
+      return { isRunning: this.isRunning, totalCopiers, activeCopiers, totalMasters, mirrorTrades };
     } catch (error: any) {
-        return {
-            isRunning: this.isRunning,
-            totalCopiers: 0,
-            activeCopiers: 0,
-            totalMasters: 0,
-            mirrorTrades: 0,
-        };
+      return { isRunning: this.isRunning, totalCopiers: 0, activeCopiers: 0, totalMasters: 0, mirrorTrades: 0 };
     }
   }
 }
 
-let observerPatternIndexer: ObservePatternIndexer | null = null;
+let observerPatternIndexer: ObserverPatternIndexer | null = null;
 
 export function initializeObserverPatternIndexer(program: Program<Zephyr>) {
-    if(!observerPatternIndexer) {
-        observerPatternIndexer = new ObservePatternIndexer(program);
-    }
-    return observerPatternIndexer;
+  if (!observerPatternIndexer) {
+    observerPatternIndexer = new ObserverPatternIndexer(program);
+  }
+  return observerPatternIndexer;
 }
 
 export { observerPatternIndexer };

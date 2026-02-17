@@ -1,10 +1,14 @@
 import jwt from 'jsonwebtoken';
 
 // Use separate secrets for access and refresh tokens
-const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET || "access_secret_key";
-const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET;
+const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET;
 
-const ACCESS_TOKEN_EXPIRATION = '7d';
+if (!ACCESS_TOKEN_SECRET || !REFRESH_TOKEN_SECRET) {
+    throw new Error('JWT secret keys are not defined in environment variables.');
+}
+
+const ACCESS_TOKEN_EXPIRATION = '1h';
 const REFRESH_TOKEN_EXPIRATION = '14d';
 
 /**
@@ -55,8 +59,7 @@ export function generateRefreshToken(payload: Omit<RefreshTokenPayload, 'iat' | 
  */
 export function verifyAccessToken(token: string): AccessTokenPayload | null {
     try{
-        const decoded = jwt.verify(token, ACCESS_TOKEN_SECRET) as AccessTokenPayload;
-        return decoded;
+        return jwt.verify(token, ACCESS_TOKEN_SECRET) as AccessTokenPayload;
     } catch (error) {
         return null;
     }
@@ -69,8 +72,7 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
  */
 export function verifyRefreshToken(token: string): RefreshTokenPayload | null {
     try{
-        const decoded = jwt.verify(token, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
-        return decoded;
+        return jwt.verify(token, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
     } catch (error) {
         return null;
     }
