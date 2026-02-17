@@ -64,15 +64,14 @@ class EventListenerService {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          isActive: true,
+          isPaused: true,
         },
       });
     } else {
       await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          status: VaultStatus.ACTIVE,
-          isActive: true,
+          isPaused: false, // Mark as active
           // We can also sync initial deposit here if included in the event
         },
       });

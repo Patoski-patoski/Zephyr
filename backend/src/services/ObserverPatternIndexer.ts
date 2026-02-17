@@ -7,6 +7,7 @@ import { Zephyr } from "../target/types/zephyr";
 import { prisma } from "../database/client";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
+import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
 import { sl, th, tr } from "zod/v4/locales";
 import { any } from "zod";
 
@@ -94,7 +95,6 @@ class ObservePatternIndexer {
       return await prisma.copierVault.findMany({
         where: {
           masterExecutionVaultPda: masterVaultPda,
-          isActive: true,
           isPaused: false,
         },
         include: {
@@ -231,9 +231,9 @@ class ObservePatternIndexer {
           tokenOut: event.tokenOut.toString(),
           amountInRaw: BigInt(amount),
           amountOutRaw: BigInt(event.minAmountOut.toString()),
-          amountInDecimal: amount / 1e9,
-          amountOutDecimal: Number(event.minAmountOut.toString()) / 1e9,
-          slippage: 0,
+          amountInDecimal: new Decimal(amount).div(new Decimal(1_000_000_000)), // Assuming 9 decimals for SOL
+          amountOutDecimal: new Decimal(Number(event.minAmountOut.toString())).div(new Decimal(1_000_000_000)), // Assuming 9 decimals for SOL
+          slippage: new Decimal(0),
           status: "PENDING",
         },
       });
@@ -259,9 +259,9 @@ class ObservePatternIndexer {
   public async getStats() {
     try {
         const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] = await Promise.all([
-            prisma.copierVault.count({ where: { isActive: true } }),
-            prisma.copierVault.count({ where: { isActive: true, isPaused: false } }),
-            prisma.masterExecutionVault.count({ where: { isActive: true, isPaused: false }}),
+            prisma.copierVault.count(), // Count all copiers
+            prisma.copierVault.count({ where: { isPaused: false } }), // Active copiers are not paused
+            prisma.masterExecutionVault.count({ where: { isPaused: false }}), // Active masters are not paused
             prisma.trade.count({ where: { vaultType: "COPIER" } }),
         ])
 

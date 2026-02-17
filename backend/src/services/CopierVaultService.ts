@@ -1,10 +1,12 @@
 // backend/src/services/CoperVaultServices
 
 import { PublicKey } from "@solana/web3.js";
+import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
+import { BN } from "@coral-xyz/anchor"; // Import BN
 
 import {
   CopierVaultUpdateInput,
-  CopierVaultCreateInput
+  CopierVaultCreateInput,
 } from "../generated/prisma/models";
 import { prisma } from "../database/client";
 import { VaultStatus } from "../generated/prisma/enums"; // Add this import
@@ -15,6 +17,38 @@ import { masterVaultService } from "./MasterVaultService";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import { NotFoundError, BadRequestError } from "../utils/errors/ApiError";
+
+// Define expected structure from on-chain data (after IDL regeneration)
+interface CopierVaultAccount {
+  copier: PublicKey;
+  masterVault: PublicKey; // This is actually the masterVault PDA
+  balance: BN; // Anchor's BigNumber for u64
+  totalDeposited: BN;
+  riskParams: {
+    maxLossPct: number;
+    maxTradeSizePct: number;
+    maxDrawdownPct: number;
+  };
+  stats: {
+    peakBalance: BN;
+    totalTrades: number;
+    winningTrades: number;
+    feesOwed: BN;
+    copyCount: number;
+    allocationPercentage: number;
+  };
+  isPaused: boolean;
+  createdAt: BN;
+  bump: number;
+  lastSyncedPositionId: BN; // New
+  takeProfitTriggerBps: number; // New
+  takeProfitSellBps: number; // New
+  copyActive: boolean; // New
+  allowReentryAfterFullExit: boolean; // New
+  totalRealizedProfit: BN; // New
+  highWaterMark: BN; // New
+}
+
 
 const log = logger.child({ module: "CopierVaultService" });
 
@@ -32,10 +66,10 @@ class CopierVaultService {
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
     try {
-      const onChainData = await solanaService.getCopierVaultAccount(vaultPda);
+      const onChainData = await solanaService.getCopierVaultAccount(vaultPda) as CopierVaultAccount;
       if (!onChainData) {
         log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
-        return copierVaultRepository.updateCopierVault(vaultPda, { isActive: false });
+        return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
       }
 
       const masterWallet = onChainData.masterVault.toString();
@@ -48,6 +82,24 @@ class CopierVaultService {
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
         balance: BigInt(onChainData.balance),
+        peakBalance: BigInt(onChainData.stats.peakBalance),
+        totalDeposited: BigInt(onChainData.totalDeposited),
+        maxLossPct: onChainData.riskParams.maxLossPct,
+        maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
+        maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
+        winningTrades: onChainData.stats.winningTrades,
+        feesOwed: BigInt(onChainData.stats.feesOwed),
+        allocationPercentage: onChainData.stats.allocationPercentage,
+        totalTrades: onChainData.stats.totalTrades,
+        copyCount: onChainData.stats.copyCount,
+        isPaused: onChainData.isPaused,
+        lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
+        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+        takeProfitSellBps: onChainData.takeProfitSellBps,
+        copyActive: onChainData.copyActive,
+        allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
+        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+        highWaterMark: BigInt(onChainData.highWaterMark),
       };
 
       const createPayload: CopierVaultCreateInput = {
@@ -58,9 +110,25 @@ class CopierVaultService {
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
         balance: BigInt(onChainData.balance),
+        peakBalance: BigInt(onChainData.stats.peakBalance),
+        totalDeposited: BigInt(onChainData.totalDeposited),
         maxLossPct: onChainData.riskParams.maxLossPct,
         maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
         maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
+        winningTrades: onChainData.stats.winningTrades,
+        feesOwed: BigInt(onChainData.stats.feesOwed),
+        allocationPercentage: onChainData.stats.allocationPercentage,
+        totalTrades: onChainData.stats.totalTrades,
+        copyCount: onChainData.stats.copyCount,
+        isPaused: onChainData.isPaused,
+        lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
+        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+        takeProfitSellBps: onChainData.takeProfitSellBps,
+        copyActive: onChainData.copyActive,
+        allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
+        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+        highWaterMark: BigInt(onChainData.highWaterMark),
+        copyRatio: new Decimal(1.0), // Default value for copyRatio
       };
 
       const updatedVault = await prisma.copierVault.upsert({
@@ -118,9 +186,27 @@ class CopierVaultService {
         masterExecutionVaultPda: masterVault.vaultPda,
         programId: masterVault.programId,
         bump,
-        customName: customName || `Vault ${vaultPda.toString().slice(0, 8)}`,
-        ...riskParams,
-        status: VaultStatus.PENDING,
+        maxLossPct: riskParams.maxLossPct,
+        maxTradeSizePct: riskParams.maxTradeSizePct,
+        maxDrawdownPct: riskParams.maxDrawdownPct,
+        // New fields with default values
+        lastSyncedPositionId: BigInt(0),
+        takeProfitTriggerBps: 0,
+        takeProfitSellBps: 0,
+        copyActive: true,
+        allowReentryAfterFullExit: false,
+        totalRealizedProfit: BigInt(0),
+        highWaterMark: BigInt(0),
+        winningTrades: 0,
+        feesOwed: BigInt(0),
+        allocationPercentage: 100,
+        totalTrades: 0,
+        copyCount: 0,
+        copyRatio: new Decimal(1.0),
+        isPaused: false,
+        balance: BigInt(0),
+        totalDeposited: BigInt(0),
+        peakBalance: BigInt(0),
       },
     });
   }
@@ -158,31 +244,16 @@ class CopierVaultService {
    * It adjusts PnL, trade counts, win rate, and last trade time based 
    * on the latest trade outcome.
    */
-  async updateCopierVaultStats(copierVaultPda: string, pnl: number, isWinningTrade: boolean) {
-    const winRate = await this.calculateWinRate(copierVaultPda, isWinningTrade);
+  async updateCopierVaultStats(copierVaultPda: string, realizedProfit: number, isWinningTrade: boolean) {
     return copierVaultRepository.updateCopierVault(copierVaultPda, {
-      totalPnL: { increment: pnl },
+      totalRealizedProfit: { increment: BigInt(realizedProfit) },
       totalTrades: { increment: 1 },
-      winRate: winRate,
-      lastTradeAt: new Date(),
+      winningTrades: { increment: isWinningTrade ? 1 : 0 },
+      updatedAt: new Date(), // Use updatedAt instead of lastTradeAt
     });
   }
 
-  /**
-   * Calculate the updated win rate for a copier vault after a new trade.
-   * It derives a new percentage based on historical trades and whether
-   * the latest trade was a win.
-   */
-  private async calculateWinRate(copierVaultPda: string, newTradeIsWin: boolean): Promise<number> {
-    const vault = await this.getCopierVaultByPDA(copierVaultPda);
-    if (!vault) return 0;
 
-    const currentWins = (vault.totalTrades * Number(vault.winRate)) / 100;
-    const newWins = currentWins + (newTradeIsWin ? 1 : 0);
-    const newTotalTrades = vault.totalTrades + 1;
-
-    return (newWins / newTotalTrades) * 100;
-  }
 
   /**
    * Ensure there is a user record for the copier wallet.

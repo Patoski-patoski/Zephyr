@@ -1,5 +1,7 @@
 // backend/src/services/MasterVaultServices
 import { PublicKey } from "@solana/web3.js";
+import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
+import { BN } from "@coral-xyz/anchor"; // Import BN
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "../database/client";
 import solanaService from "./SolanaService";
@@ -8,6 +10,26 @@ import {
   MasterExecutionVaultUpdateInput,
   MasterExecutionVaultCreateInput
 } from "../generated/prisma/models";
+
+// Define expected structure from on-chain data (after IDL regeneration)
+interface MasterExecutionVaultAccount {
+  masterWallet: PublicKey;
+  totalDeposits: BN;
+  successFeePercent: number; // u16
+  volumeFeePercent: number;  // u16
+  totalVolume: BN;
+  totalFeesEarned: BN;
+  totalTrades: number;
+  isPaused: boolean;
+  createdAt: BN;
+  bump: number;
+  positionCounter: BN; // New
+  totalRealizedProfit: BN; // New
+  takeProfitTriggerBps: number; // New
+  takeProfitSellBps: number; // New
+  highWaterMark: BN; // New
+}
+
 
 const log = logger.child({ module: "MasterVaultService" });
 
@@ -29,30 +51,47 @@ class MasterVaultService {
   public async syncMasterVaultFromChain(vaultPda: string) {
     log.info("Syncing master vault from chain...", { vaultPda });
     try {
-      const onChainData = await solanaService.getVaultAccount(vaultPda);
-      if (!onChainData || onChainData.type !== "MASTER") {
-        log.warn("Vault not found on-chain or is not a Master Vault. Marking as inactive for now.", { vaultPda });
-        return masterVaultRepository.updateMasterVault(vaultPda, { isActive: false });
+      const onChainVaultResponse = await solanaService.getVaultAccount(vaultPda);
+      if (!onChainVaultResponse) {
+        log.warn("Vault not found on-chain. Marking as inactive for now.", { vaultPda });
+        return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
       }
+
+      if (onChainVaultResponse.type !== "MASTER") {
+        log.warn("Vault is not a Master Vault. Marking as inactive for now.", { vaultPda });
+        return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
+      }
+      
+      // Now we know it's a Master type with the 'type' property
+      // We need to extract the actual account data from the response before casting to MasterExecutionVaultAccount
+      const { type, ...masterAccountData } = onChainVaultResponse;
+      const onChainData = masterAccountData as MasterExecutionVaultAccount;
 
       const createData: MasterExecutionVaultCreateInput = {
         vaultPda: vaultPda,
-        // masterWallet is part of the user relation, don't specify directly in create
-        
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
-        successFeeBps: 2000, // Default value for creation
-        volumeFeeBps: 50,   // Default value for creation
+        successFeeBps: onChainData.successFeePercent,
+        volumeFeeBps: onChainData.volumeFeePercent,
+        positionCounter: BigInt(onChainData.positionCounter),
+        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+        takeProfitSellBps: onChainData.takeProfitSellBps,
+        highWaterMark: BigInt(onChainData.highWaterMark),
         user: {
-          connect: { walletAddress: (onChainData as any).master_wallet.toString() } },
+          connect: { walletAddress: (onChainData as any).masterWallet.toString() } },
       };
 
       const updateData: MasterExecutionVaultUpdateInput = {
         programId: solanaService.getProgramId().toString(),
         bump: onChainData.bump,
-        // masterWallet is unique, typically not updated directly 
-        // in upsert's update clause if part of 'where' or relationship
-        // If other on-chain data needs to update, add them here.
+        successFeeBps: onChainData.successFeePercent,
+        volumeFeeBps: onChainData.volumeFeePercent,
+        positionCounter: BigInt(onChainData.positionCounter),
+        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+        takeProfitSellBps: onChainData.takeProfitSellBps,
+        highWaterMark: BigInt(onChainData.highWaterMark),
       };
 
       const updatedVault = await prisma.masterExecutionVault.upsert({
@@ -91,6 +130,11 @@ class MasterVaultService {
       bump,
       successFeeBps: 2000,
       volumeFeeBps: 50,
+      positionCounter: BigInt(0),
+      totalRealizedProfit: BigInt(0),
+      takeProfitTriggerBps: 0,
+      takeProfitSellBps: 0,
+      highWaterMark: BigInt(0),
       user: { connect: { walletAddress: masterWallet } },
     };
 
@@ -139,7 +183,7 @@ class MasterVaultService {
    */
   async getAllActiveMasterVaults() {
     return prisma.masterExecutionVault.findMany({
-      where: { isActive: true },
+      where: { isPaused: false }, // Use isPaused to indicate active
       include: {
         user: {
           select: { walletAddress: true, displayName: true, avatar: true, isVerified: true },
@@ -161,10 +205,10 @@ class MasterVaultService {
     feeAmount: number
   ) {
     return masterVaultRepository.updateMasterVault(masterVaultPda, {
-      totalVolume: { increment: tradeVolume },
-      totalFeesEarned: { increment: feeAmount },
+      totalVolume: { increment: BigInt(tradeVolume) },
+      totalFeesEarned: { increment: BigInt(feeAmount) },
       totalTrades: { increment: 1 },
-      lastTradeAt: new Date(),
+      updatedAt: new Date(), // Use updatedAt instead of lastTradeAt
     });
   }
 

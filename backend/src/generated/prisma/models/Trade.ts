@@ -859,6 +859,10 @@ export type EnumTradeStatusFieldUpdateOperationsInput = {
   set?: $Enums.TradeStatus
 }
 
+export type NullableDateTimeFieldUpdateOperationsInput = {
+  set?: Date | string | null
+}
+
 export type TradeUpdateOneWithoutCopiedTradesNestedInput = {
   create?: Prisma.XOR<Prisma.TradeCreateWithoutCopiedTradesInput, Prisma.TradeUncheckedCreateWithoutCopiedTradesInput>
   connectOrCreate?: Prisma.TradeCreateOrConnectWithoutCopiedTradesInput

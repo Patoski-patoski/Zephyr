@@ -845,11 +845,14 @@ export const MasterExecutionVaultScalarFieldEnum = {
   totalVolume: 'totalVolume',
   totalFeesEarned: 'totalFeesEarned',
   totalTrades: 'totalTrades',
-  isActive: 'isActive',
   isPaused: 'isPaused',
+  positionCounter: 'positionCounter',
+  totalRealizedProfit: 'totalRealizedProfit',
+  takeProfitTriggerBps: 'takeProfitTriggerBps',
+  takeProfitSellBps: 'takeProfitSellBps',
+  highWaterMark: 'highWaterMark',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt',
-  lastTradeAt: 'lastTradeAt'
+  updatedAt: 'updatedAt'
 } as const
 
 export type MasterExecutionVaultScalarFieldEnum = (typeof MasterExecutionVaultScalarFieldEnum)[keyof typeof MasterExecutionVaultScalarFieldEnum]
@@ -873,17 +876,19 @@ export const CopierVaultScalarFieldEnum = {
   winningTrades: 'winningTrades',
   feesOwed: 'feesOwed',
   allocationPercentage: 'allocationPercentage',
-  copyRatio: 'copyRatio',
-  autoCopy: 'autoCopy',
-  status: 'status',
-  isActive: 'isActive',
-  isPaused: 'isPaused',
-  totalPnL: 'totalPnL',
   totalTrades: 'totalTrades',
-  winRate: 'winRate',
+  copyCount: 'copyCount',
+  copyRatio: 'copyRatio',
+  copyActive: 'copyActive',
+  allowReentryAfterFullExit: 'allowReentryAfterFullExit',
+  isPaused: 'isPaused',
+  lastSyncedPositionId: 'lastSyncedPositionId',
+  takeProfitTriggerBps: 'takeProfitTriggerBps',
+  takeProfitSellBps: 'takeProfitSellBps',
+  totalRealizedProfit: 'totalRealizedProfit',
+  highWaterMark: 'highWaterMark',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt',
-  lastTradeAt: 'lastTradeAt'
+  updatedAt: 'updatedAt'
 } as const
 
 export type CopierVaultScalarFieldEnum = (typeof CopierVaultScalarFieldEnum)[keyof typeof CopierVaultScalarFieldEnum]
@@ -1051,20 +1056,6 @@ export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
  * Reference to a field of type 'Decimal[]'
  */
 export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
-    
-
-
-/**
- * Reference to a field of type 'VaultStatus'
- */
-export type EnumVaultStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultStatus'>
-    
-
-
-/**
- * Reference to a field of type 'VaultStatus[]'
- */
-export type ListEnumVaultStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'VaultStatus[]'>
     
 
 
