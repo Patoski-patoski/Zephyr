@@ -131,7 +131,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
     res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax', // Changed from 'strict' to 'Lax'
+        sameSite: 'lax', // Consistent with other refresh token settings for broader compatibility
         maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
     });
 
@@ -148,7 +148,6 @@ router.post("/verify", authLimiter, async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
-    next(error);
   }
 });
 
@@ -218,7 +217,7 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
+            sameSite: 'lax',
             maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
 

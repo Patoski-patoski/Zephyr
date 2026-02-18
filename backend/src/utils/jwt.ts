@@ -59,7 +59,7 @@ export function generateRefreshToken(payload: Omit<RefreshTokenPayload, 'iat' | 
  */
 export function verifyAccessToken(token: string): AccessTokenPayload | null {
     try{
-        return jwt.verify(token, ACCESS_TOKEN_SECRET) as AccessTokenPayload;
+        return jwt.verify(token, ACCESS_TOKEN_SECRET, { algorithms: ['HS256'] }) as AccessTokenPayload;
     } catch (error) {
         return null;
     }
@@ -72,7 +72,7 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
  */
 export function verifyRefreshToken(token: string): RefreshTokenPayload | null {
     try{
-        return jwt.verify(token, REFRESH_TOKEN_SECRET) as RefreshTokenPayload;
+        return jwt.verify(token, REFRESH_TOKEN_SECRET, { algorithms: ['HS256'] }) as RefreshTokenPayload;
     } catch (error) {
         return null;
     }
