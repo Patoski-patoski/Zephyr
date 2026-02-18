@@ -216,7 +216,7 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
         // Send new refresh token in cookie
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
+            secure: true, // Must be true when sameSite is 'none' for cross-site cookies
             sameSite: 'none',
             maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
