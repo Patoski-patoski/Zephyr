@@ -217,7 +217,7 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: 'none',
             maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
         });
 
@@ -235,7 +235,7 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
 
 router.post("/logout", async (req, res, next) => {
     try {
-        const refreshToken = req.cookies.refreshToken;
+        const { refreshToken } = req.cookies;
         if (refreshToken) {
             // We don't strictly need to verify the token to logout,
             // but finding the user to nullify their token is good practice.
