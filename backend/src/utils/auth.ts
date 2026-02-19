@@ -38,12 +38,11 @@ export function verifySignature(
         const messageBytes = new TextEncoder().encode(message);
 
         // verify signature
-        const isValid = nacl.sign.detached.verify(
+        return nacl.sign.detached.verify(
             messageBytes,
             signatureBytes,
             publicKeyBytes
         );
-        return isValid;
 
     } catch (error) {
         console.error("Error verifying signature:", (error as Error).message);

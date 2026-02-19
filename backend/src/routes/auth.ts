@@ -16,6 +16,10 @@ import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
 import { authLimiter } from "../middleware/rateLimiter";
 import { prisma } from "../database/client";
+import logger from "../config/logger";
+
+const log = logger.child({ module: "auth Router" });
+
 
 const router = express.Router();
 
@@ -60,7 +64,7 @@ router.post("/nonce", authLimiter, async (req, res, next) => {
  */
 router.post("/verify", authLimiter, async (req, res, next) => {
   try {
-    const {walletAddress, signature, message } = verifyRequestSchema.parse(
+    const { walletAddress, signature, message } = verifyRequestSchema.parse(
       req.body,
     );
 
@@ -127,13 +131,23 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       data: { refreshToken: hashedRefreshToken },
     });
     
-    // Send refresh token as an HttpOnly cookie
     res.cookie('refreshToken', refreshToken, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'none', // Consistent with other refresh token settings for broader compatibility
-        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      httpOnly: true,
+      path: '/',
+      sameSite: 'lax',       // ✅ Explicit SameSite
+      maxAge: 14 * 24 * 60 * 60 * 1000, // 14 days in ms
+      // secure: true,        // Uncomment when on HTTPS/production
     });
+
+    res.cookie('refreshToken', refreshToken, {
+      httpOnly: true,
+      path: '/',
+      sameSite: 'none',  // ✅ Changed from 'lax' — required for cross-site
+      secure: true,      // ✅ Required whenever sameSite=none; ngrok is HTTPS so this works
+      maxAge: 14 * 24 * 60 * 60 * 1000,
+  });
+
+    log.info("Verify: Cookie set");
 
     res.json({
       success: true,
@@ -169,7 +183,11 @@ router.get("/me", authenticate, authLimiter, async (req, res) => {
  */
 router.post("/refresh", authLimiter, async (req, res, next) => {
     try {
-        const {refreshToken} = req.cookies;
+
+        console.log("Cookies received:", req.headers.cookie);
+        console.log("Parsed cookies:", req.cookies);
+      
+        const { refreshToken } = req.cookies;
         if (!refreshToken) {
             throw new UnauthorizedError("No refresh token provided");
         }
@@ -216,9 +234,10 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
         // Send new refresh token in cookie
         res.cookie('refreshToken', newRefreshToken, {
             httpOnly: true,
-            secure: true, // Must be true when sameSite is 'none' for cross-site cookies
-            sameSite: 'none',
-            maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+            secure: process.env.NODE_ENV === "production",
+            path: "/",
+            sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+            maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
         });
 
         res.json({

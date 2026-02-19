@@ -62,7 +62,8 @@
     
     <script>
         // const API_URL = 'http://localhost:3000/api/auth';
-        const API_URL = 'https://zephyr-np09.onrender.com/api/auth';
+        // const API_URL = 'https://zephyr-np09.onrender.com/api/auth';
+        const API_URL = 'https://e621-102-90-98-17.ngrok-free.app/api/auth';
         let walletAddress = null;
         
         async function connect() {
@@ -122,6 +123,7 @@
                 const verifyResp = await fetch(`${API_URL}/verify`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
                     body: JSON.stringify({
                         walletAddress,
                         signature: Array.from(signedMessage.signature),
@@ -151,6 +153,45 @@
                 statusDiv.className = 'status error';
                 statusDiv.innerHTML = `<p>❌ Error: ${err.message}</p>`;
             }
+        }
+    </script>
+    <h2>Refresh Token Test</h2>
+    <div id="refreshTokenTest">
+        <button onclick="refreshAccessToken()">Refresh Access Token</button>
+        <button onclick="clearRefreshResults()">Clear Results</button><br><br>
+        <textarea id="refreshResponse" rows="10" cols="80" readonly></textarea>
+    </div>
+
+    <script>
+        const BACKEND_BASE_URL = 'https://e621-102-90-98-17.ngrok-free.app/api/auth'; // IMPORTANT: Update this to your backend's actual URL
+
+        async function refreshAccessToken() {
+            try {
+                const response = await fetch(`${BACKEND_BASE_URL}/refresh`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    credentials: 'include', // IMPORTANT: Ensures cookies are sent with cross-origin requests
+                });
+                
+                const data = await response.json();
+                document.getElementById('refreshResponse').value = JSON.stringify(data, null, 2);
+
+                if (response.ok) {
+                    console.log('Access token refreshed successfully:', data);
+                    // You might want to display the new access token separately if needed
+                } else {
+                    console.error('Failed to refresh token:', data);
+                }
+            } catch (error) {
+                console.error('Error during token refresh:', error);
+                document.getElementById('refreshResponse').value = 'Error: ' + error.message;
+            }
+        }
+
+        function clearRefreshResults() {
+            document.getElementById('refreshResponse').value = '';
         }
     </script>
 </body>

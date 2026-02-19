@@ -35,8 +35,8 @@ concepts.md
 reports.md
 commit.txt
 presentation.md
-app
-app/scripts
+# app
+# app/scripts
 *.pdf
 *.png
 index.js

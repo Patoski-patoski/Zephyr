@@ -29,7 +29,6 @@ import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { Connection, Keypair } from "@solana/web3.js";
 import { Zephyr } from "./target/types/zephyr";
 import  IDL from "./target/idl/zephyr.json";
-import { publicKey } from "@coral-xyz/anchor/dist/cjs/utils";
 
 dotenv.config();
 
@@ -60,10 +59,11 @@ class Server {
       cors({
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
-          "http://localhost:5173",
-          "http://127.0.0.1:5173",
-          "http://localhost:5500",
+          // "https://e621-102-90-98-17.ngrok-free.app", // ✅ Add ngrok backend? No — add your FRONTEND origin
           "http://127.0.0.1:5500",
+          // "http://localhost:5500",
+          "http://127.0.0.1:3000",
+          // "http://localhost:3000"
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: [
@@ -82,7 +82,7 @@ class Server {
       write: (message: string) => logger.http(message.trim()),
     };
     this.app.use(morgan("dev", { stream }));
-    this.app.use(express.static(path.join(__dirname, ".../../app")));
+    this.app.use(express.static(path.join(__dirname, "./public")));
   }
 
   private initializeHealthCheck() {
@@ -149,6 +149,25 @@ class Server {
       });
     });
 
+    this.app.get("/test-auth.html", (req, res) => {
+      const pubPath = path.resolve(__dirname, "./public/test-auth.html");
+      res.sendFile(pubPath,(err) => {
+        if(err){
+          logger.error("Error serving IDL file:", err);
+          res.status(404).json({ error: "IDL file not found" });
+        }
+      });
+    });
+    this.app.get("/vault-test.html", (req, res) => {
+      const pubPath = path.resolve(__dirname, "./public/vault-test.html");
+      res.sendFile(pubPath,(err) => {
+        if(err){
+          logger.error("Error serving IDL file:", err);
+          res.status(404).json({ error: "IDL file not found" });
+        }
+      });
+    });
+
     // API routes
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
@@ -173,6 +192,7 @@ class Server {
         ),
       );
     });
+
 
     // Error handling middleware
     this.app.use(
