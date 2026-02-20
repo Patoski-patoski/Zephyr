@@ -151,7 +151,7 @@ class CopierVaultService {
     copierWallet: string,
     masterWallet: string,
     riskParams: { maxLossPct: number; maxTradeSizePct: number; maxDrawdownPct: number },
-    // customName?: string,
+    customName?: string,
   ) {
     log.info(copierWallet, masterWallet, "Creating Copier Vault");
     const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
@@ -179,6 +179,7 @@ class CopierVaultService {
       data: {
         vaultPda: vaultPda.toString(),
         copierWallet,
+        customName,
         masterExecutionVaultId: masterVault.id,
         masterExecutionVaultPda: masterVault.vaultPda,
         programId: masterVault.programId,
