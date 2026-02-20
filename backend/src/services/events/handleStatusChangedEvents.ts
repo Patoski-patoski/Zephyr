@@ -1,5 +1,4 @@
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
-import { VaultEvent } from "../EventListenerService";
 import { VaultEventType } from "../../generated/prisma/enums";
 import EventListenerService from "../EventListenerService";
 import { Logger } from "winston"; // Assuming winston for logger
@@ -21,12 +20,13 @@ export async function handleStatusChangedEvent(
   const data = event.data as StatusChangedEventData;
 
   const isMaster = event.name === "VaultResumedEvent"; // VaultResumedEvent implies master vault status change
-  const vaultAddress = isMaster
-    ? data.masterVault?.toBase58()
-    : data.copierVault?.toBase58();
+  const vaultAddress = isMaster ? data.masterVault?.toBase58() : data.copierVault?.toBase58();
 
   if (!vaultAddress) {
-    log.warn("StatusChanged event received with no vault address", { data: event.data, eventName: event.name });
+    log.warn("StatusChanged event received with no vault address", {
+      data: event.data,
+      eventName: event.name,
+    });
     return;
   }
 

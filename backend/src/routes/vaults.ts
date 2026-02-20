@@ -4,11 +4,7 @@ import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
 import { ForbiddenError, NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
-import {
-  masterVaultCreateSchema,
-  copierVaultCreateSchema,
-  vaultAddressSchema
-} from "./schema";
+import { masterVaultCreateSchema, copierVaultCreateSchema, vaultAddressSchema } from "./schema";
 import { serializeBigInt } from "../utils/serialization";
 
 const router = express.Router();
@@ -47,15 +43,15 @@ router.post("/master_vault", authenticate, async (req, res, next) => {
  * Get all active Master Execution Vaults for the leaderboard.
  */
 router.get("/master_vault", async (req, res, next) => {
-    try {
-        const masterVaults = await masterVaultService.getAllActiveMasterVaults();
-        res.json({
-            success: true,
-            data: serializeBigInt(masterVaults),
-        });
-    } catch (error) {
-        next(error);
-    }
+  try {
+    const masterVaults = await masterVaultService.getAllActiveMasterVaults();
+    res.json({
+      success: true,
+      data: serializeBigInt(masterVaults),
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 /**
@@ -95,7 +91,7 @@ router.post("/copier_vault", authenticate, async (req, res, next) => {
       copierWallet,
       masterWallet,
       riskParams,
-      customName
+      customName,
     );
 
     res.status(201).json({
@@ -126,7 +122,6 @@ router.get("/copier/:copierWallet", async (req, res, next) => {
   }
 });
 
-
 // ============================================
 // GENERIC VAULT ROUTES
 // ============================================
@@ -136,31 +131,30 @@ router.get("/copier/:copierWallet", async (req, res, next) => {
  * Get vault details by its PDA. Determines if it's a master or copier vault.
  */
 router.get("/:address", async (req, res, next) => {
-    try {
-      const { address } = vaultAddressSchema.parse(req.params);
-  
-      let vault: any = await masterVaultService.getMasterVaultByPDA(address);
-      let vaultType = "master";
-  
-      if (!vault) {
-        vault = await copierVaultService.getCopierVaultByPDA(address);
-        vaultType = "copier";
-      }
-  
-      if (!vault) {
-        throw new NotFoundError("Vault not found with the specified address.");
-      }
-  
-      res.json({
-        success: true,
-        vaultType,
-        data: serializeBigInt(vault),
-      });
-    } catch (error) {
-        handleZodError(error, next);
-        next(error);
+  try {
+    const { address } = vaultAddressSchema.parse(req.params);
+
+    let vault: any = await masterVaultService.getMasterVaultByPDA(address);
+    let vaultType = "master";
+
+    if (!vault) {
+      vault = await copierVaultService.getCopierVaultByPDA(address);
+      vaultType = "copier";
     }
-  });
+
+    if (!vault) {
+      throw new NotFoundError("Vault not found with the specified address.");
+    }
+
+    res.json({
+      success: true,
+      vaultType,
+      data: serializeBigInt(vault),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
 
 export default router;
-

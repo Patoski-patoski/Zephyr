@@ -36,8 +36,8 @@ const sanitizeFormat = winston.format((info) => {
   // Remove sensitive fields
   if (info.password) delete info.password;
   if (info.privateKey) delete info.privateKey;
-  if (info.apiKey) info.apiKey = '***REDACTED***';
-  
+  if (info.apiKey) info.apiKey = "***REDACTED***";
+
   return info;
 });
 /**
@@ -46,26 +46,23 @@ const sanitizeFormat = winston.format((info) => {
 const devFormat = winston.format.printf((info) => {
   const { timestamp, level, message, ...meta } = info;
 
-  const metaString =
-    Object.keys(meta).length > 0 ? ` ${JSON.stringify(meta)}` : "";
+  const metaString = Object.keys(meta).length > 0 ? ` ${JSON.stringify(meta)}` : "";
 
   return `${timestamp} [${level}]: ${message}${metaString}`;
 });
 
-const transports: winston.transport[] = [
-  new winston.transports.Console(),
-];
+const transports: winston.transport[] = [new winston.transports.Console()];
 
 // Add file logging in production for local debugging
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === "production") {
   transports.push(
-    new winston.transports.File({ 
-      filename: 'logs/error.log', 
-      level: 'error' 
+    new winston.transports.File({
+      filename: "logs/error.log",
+      level: "error",
     }),
-    new winston.transports.File({ 
-      filename: 'logs/combined.log' 
-    })
+    new winston.transports.File({
+      filename: "logs/combined.log",
+    }),
   );
 }
 
@@ -75,7 +72,7 @@ if (process.env.NODE_ENV === 'production') {
 const format =
   process.env.NODE_ENV === "development"
     ? winston.format.combine(
-      sanitizeFormat(),
+        sanitizeFormat(),
         winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss.SSS" }),
         winston.format.colorize({ all: true }),
         devFormat,

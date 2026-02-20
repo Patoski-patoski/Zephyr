@@ -4,12 +4,8 @@ import { PublicKey } from "@solana/web3.js";
 import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
 import { BN } from "@coral-xyz/anchor"; // Import BN
 
-import {
-  CopierVaultUpdateInput,
-  CopierVaultCreateInput,
-} from "../generated/prisma/models";
+import { CopierVaultUpdateInput, CopierVaultCreateInput } from "../generated/prisma/models";
 import { prisma } from "../database/client";
-import { VaultStatus } from "../generated/prisma/enums"; // Add this import
 
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
@@ -49,7 +45,6 @@ interface CopierVaultAccount {
   highWaterMark: BN; // New
 }
 
-
 const log = logger.child({ module: "CopierVaultService" });
 
 /**
@@ -60,13 +55,15 @@ const log = logger.child({ module: "CopierVaultService" });
 class CopierVaultService {
   /**
    * Fetches the on-chain state of a copier vault and updates the local database.
-   * It keeps a copier vault record aligned with its on-chain account or 
+   * It keeps a copier vault record aligned with its on-chain account or
    * deactivates it when missing.
    */
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
     try {
-      const onChainData = await solanaService.getCopierVaultAccount(vaultPda) as CopierVaultAccount;
+      const onChainData = (await solanaService.getCopierVaultAccount(
+        vaultPda,
+      )) as CopierVaultAccount;
       if (!onChainData) {
         log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
         return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
@@ -147,30 +144,30 @@ class CopierVaultService {
 
   /**
    * Create Copier Vault linked to a Master Execution Vault.
-   * It validates the master/copier relationship, derives the PDA, 
+   * It validates the master/copier relationship, derives the PDA,
    * and persists a new pending copier vault.
    */
   async createCopierVault(
     copierWallet: string,
     masterWallet: string,
     riskParams: { maxLossPct: number; maxTradeSizePct: number; maxDrawdownPct: number },
-    customName?: string
+    // customName?: string,
   ) {
     log.info(copierWallet, masterWallet, "Creating Copier Vault");
-    let masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
+    const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
     if (!masterVault) {
-        throw new NotFoundError("Master trader vault not found.");
+      throw new NotFoundError("Master trader vault not found.");
     }
 
     // Prevent a master from copying their own vault
     if (copierWallet === masterWallet) {
-        throw new BadRequestError("Cannot create a copier vault to follow your own master vault.");
+      throw new BadRequestError("Cannot create a copier vault to follow your own master vault.");
     }
 
     const copierPubkey = new PublicKey(copierWallet);
     const masterPubkey = new PublicKey(masterWallet);
     const [vaultPda, bump] = solanaService.getVaultPDA(copierPubkey, masterPubkey);
-    
+
     await this.ensureUserExists(copierWallet);
 
     const existing = await copierVaultRepository.findCopierVaultByPda(vaultPda.toString());
@@ -241,10 +238,14 @@ class CopierVaultService {
 
   /**
    * Update aggregated statistics for a copier vault after a trade.
-   * It adjusts PnL, trade counts, win rate, and last trade time based 
+   * It adjusts PnL, trade counts, win rate, and last trade time based
    * on the latest trade outcome.
    */
-  async updateCopierVaultStats(copierVaultPda: string, realizedProfit: number, isWinningTrade: boolean) {
+  async updateCopierVaultStats(
+    copierVaultPda: string,
+    realizedProfit: number,
+    isWinningTrade: boolean,
+  ) {
     return copierVaultRepository.updateCopierVault(copierVaultPda, {
       totalRealizedProfit: { increment: BigInt(realizedProfit) },
       totalTrades: { increment: 1 },
@@ -252,8 +253,6 @@ class CopierVaultService {
       updatedAt: new Date(), // Use updatedAt instead of lastTradeAt
     });
   }
-
-
 
   /**
    * Ensure there is a user record for the copier wallet.

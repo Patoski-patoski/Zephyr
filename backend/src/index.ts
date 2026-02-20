@@ -19,16 +19,12 @@ import { initializeObserverPatternIndexer } from "./services/ObserverPatternInde
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
-import {
-  ApiError,
-  InternalServerError,
-  NotFoundError,
-} from "./utils/errors/ApiError";
+import { ApiError, InternalServerError, NotFoundError } from "./utils/errors/ApiError";
 
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { Connection, Keypair } from "@solana/web3.js";
 import { Zephyr } from "./target/types/zephyr";
-import  IDL from "./target/idl/zephyr.json";
+import IDL from "./target/idl/zephyr.json";
 
 dotenv.config();
 
@@ -40,14 +36,14 @@ class Server {
   constructor() {
     this.app = express();
     this.port = Number(process.env.PORT) || 3000;
-  
+
     this.initializeMiddleware();
     this.initializeHealthCheck();
     this.initializeRoutes();
     this.initializeSwagger();
     this.initializeErrorHandling();
   }
-  
+
   private initializeMiddleware() {
     this.app.set("trust proxy", 1);
     this.app.disable("x-powered-by");
@@ -66,11 +62,7 @@ class Server {
           // "http://localhost:3000"
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: [
-          "Content-Type",
-          "Authorization",
-          "ngrok-skip-browser-warning",
-        ],
+        allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
         credentials: true,
       }),
     );
@@ -96,6 +88,7 @@ class Server {
           timeStamp: new Date().toISOString(),
         });
       } catch (error) {
+        logger.error("Health check failed:", error);
         next(new InternalServerError("Database connection failed")); // Propagate to error middleware
       }
     });
@@ -105,11 +98,7 @@ class Server {
     try {
       const openApiPath = path.resolve(process.cwd(), "openapi.yaml");
       const openApiSpec = yaml.load(fs.readFileSync(openApiPath, "utf8"));
-      this.app.use(
-        "/api-docs",
-        swaggerUi.serve,
-        swaggerUi.setup(openApiSpec as any),
-      );
+      this.app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
     } catch (e) {
       logger.error("Failed to load or parse openapi.yaml for API docs:", e);
     }
@@ -151,8 +140,8 @@ class Server {
 
     this.app.get("/test-auth.html", (req, res) => {
       const pubPath = path.resolve(__dirname, "./public/test-auth.html");
-      res.sendFile(pubPath,(err) => {
-        if(err){
+      res.sendFile(pubPath, (err) => {
+        if (err) {
           logger.error("Error serving IDL file:", err);
           res.status(404).json({ error: "IDL file not found" });
         }
@@ -160,8 +149,8 @@ class Server {
     });
     this.app.get("/vault-test.html", (req, res) => {
       const pubPath = path.resolve(__dirname, "./public/vault-test.html");
-      res.sendFile(pubPath,(err) => {
-        if(err){
+      res.sendFile(pubPath, (err) => {
+        if (err) {
           logger.error("Error serving IDL file:", err);
           res.status(404).json({ error: "IDL file not found" });
         }
@@ -186,22 +175,12 @@ class Server {
 
     // 404 handler
     this.app.use((req, res, next) => {
-      next(
-        new NotFoundError(
-          `Route ${req.method} ${req.originalUrl} does not exist`,
-        ),
-      );
+      next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
     });
-
 
     // Error handling middleware
     this.app.use(
-      (
-        err: Error,
-        req: express.Request,
-        res: express.Response,
-        _next: express.NextFunction,
-      ) => {
+      (err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
         if (err instanceof NotFoundError) {
           logger.warn({
             message: err.message,
@@ -245,7 +224,7 @@ class Server {
   // initialize AnchorProgram for Observer Pattern Indexer
   private initializeAnchorProgram(): Program<Zephyr> {
     const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
-    const programID = process.env.PROGRAM_ID || "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h";
+    const _programID = process.env.PROGRAM_ID || "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h";
 
     const connection = new Connection(rpcUrl, "confirmed");
 
@@ -255,17 +234,16 @@ class Server {
       publicKey: dummyKeyPair.publicKey,
       signAllTransactions: async (txs: any) => txs,
       signTransaction: async (tx: any) => tx,
-    }
+    };
 
     const provider = new AnchorProvider(
       connection,
       wallet as Wallet,
-      AnchorProvider.defaultOptions()
+      AnchorProvider.defaultOptions(),
     );
 
     return new Program<Zephyr>(IDL as any, provider);
   }
-
 
   public async start() {
     this.app.listen(this.port, async () => {
@@ -293,21 +271,20 @@ class Server {
         const program = this.initializeAnchorProgram();
         this.observerIndexer = initializeObserverPatternIndexer(program);
         await this.observerIndexer.start();
-        
+
         const stats = await this.observerIndexer.getStats();
         logger.info("📊 Observer Pattern Indexer stats:", stats);
-
       } catch (error) {
-        
+        logger.error("Failed to initialize Observer Pattern Indexer:", error);
       }
       logger.info("\n✅ Server fully initialized\n");
     });
 
     // Graceful shutdown
-    process.on("SIGINT", async() => {
+    process.on("SIGINT", async () => {
       logger.info("\n🛑 Shutting down gracefully...");
       indexer.stop();
-      if(this.observerIndexer) {
+      if (this.observerIndexer) {
         await this.observerIndexer.stop();
       }
       process.exit(0);

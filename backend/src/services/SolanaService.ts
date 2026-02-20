@@ -4,15 +4,14 @@ import { Zephyr } from "../target/types/zephyr";
 import idl from "../target/idl/zephyr.json";
 import logger from "../config/logger";
 
-const SOLANA_RPC_URL =
-  process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 
 const PROGRAM_ID = new PublicKey(
   process.env.PROGRAM_ID || "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3",
 );
 
 /**
- * SolanaService provides a shared gateway for interacting with the 
+ * SolanaService provides a shared gateway for interacting with the
  * Zephyr Solana program. It exposes convenience helpers for PDAs,
  * account lookups, balances, and access to the underlying connection.
  */
@@ -21,7 +20,7 @@ class SolanaService {
   private program: Program<Zephyr>;
 
   /**
-   * Initialize the SolanaService with a confirmed connection and 
+   * Initialize the SolanaService with a confirmed connection and
    * Anchor program instance.It prepares a read-only context that
    * other services can use to query on-chain state.
    */
@@ -33,30 +32,23 @@ class SolanaService {
 
   /**
    * Initialize the Anchor Program client for the Zephyr program.
-   * It constructs a lightweight provider using a dummy wallet for 
+   * It constructs a lightweight provider using a dummy wallet for
    * read-only operations.
    */
   private initializeProgram(): Program<Zephyr> {
     const dummyKeypair = Keypair.generate();
     const wallet = new Wallet(dummyKeypair);
-    const provider = new AnchorProvider(
-      this.connection,
-      wallet,
-      AnchorProvider.defaultOptions(),
-    );
+    const provider = new AnchorProvider(this.connection, wallet, AnchorProvider.defaultOptions());
 
     return new Program<Zephyr>(idl as Zephyr, provider);
   }
 
   /**
-   * Derive the PDA for a copier vault given copier and master wallet 
+   * Derive the PDA for a copier vault given copier and master wallet
    * public keys. This returns the deterministic vault address and its
    * associated bump seed.
    */
-  public getVaultPDA(
-    copierPubkey: PublicKey,
-    masterPubkey: PublicKey,
-  ): [PublicKey, number] {
+  public getVaultPDA(copierPubkey: PublicKey, masterPubkey: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("vault"), copierPubkey.toBuffer(), masterPubkey.toBuffer()],
       PROGRAM_ID,
@@ -78,7 +70,7 @@ class SolanaService {
   }
 
   /**
-   * Fetch a vault account by address and infer whether it is a master or 
+   * Fetch a vault account by address and infer whether it is a master or
    * copier vault. It attempts to decode as a master vault first, then as a
    * copier vault, returning null if neither match.
    */
@@ -86,16 +78,14 @@ class SolanaService {
     try {
       const vaultPubkey = new PublicKey(vaultAddress);
       try {
-        const masterAccount =
-          await this.program.account.masterExecutionVault.fetch(vaultPubkey);
+        const masterAccount = await this.program.account.masterExecutionVault.fetch(vaultPubkey);
         return { type: "MASTER", ...masterAccount };
-      } catch (error) {
+      } catch {
         // if not master, try copier
         try {
-          const copierAccount =
-            await this.program.account.copierVault.fetch(vaultPubkey);
+          const copierAccount = await this.program.account.copierVault.fetch(vaultPubkey);
           return { type: "COPIER", ...copierAccount };
-        } catch (error) {
+        } catch {
           return null; // not a known vault
         }
       }
@@ -106,8 +96,8 @@ class SolanaService {
   }
 
   /**
-   * Derive the PDA for a master execution vault from the master's 
-   * public key. This uses a fixed seed so each master wallet maps to 
+   * Derive the PDA for a master execution vault from the master's
+   * public key. This uses a fixed seed so each master wallet maps to
    * a single predictable vault address.
    */
   // Add this method to your SolanaService class
@@ -143,7 +133,7 @@ class SolanaService {
 
   /**
    * Get the public key of the Zephyr program.
-   * This exposes the program id so it can be used consistently 
+   * This exposes the program id so it can be used consistently
    * across the codebase.
    */
   public getProgramId(): PublicKey {

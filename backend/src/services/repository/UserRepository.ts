@@ -11,10 +11,7 @@ export class UserRepository {
    * if none exists. This ensures there is always a user record for a
    * given wallet identity.
    */
-  public async findOrCreate(
-    walletAddress: string,
-    displayName?: string): Promise<UserModel> {
-      
+  public async findOrCreate(walletAddress: string, displayName?: string): Promise<UserModel> {
     return await prisma.user.upsert({
       where: { walletAddress },
       update: {},
@@ -46,10 +43,7 @@ export class UserRepository {
    * This is typically used during authentication flows to
    * rotate or clear tokens.
    */
-  public async updateRefreshToken(
-    userId: string,
-    refreshToken: string | null): Promise<UserModel> {
-      
+  public async updateRefreshToken(userId: string, refreshToken: string | null): Promise<UserModel> {
     return prisma.user.update({
       where: { id: userId },
       data: { refreshToken },

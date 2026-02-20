@@ -1,6 +1,6 @@
 import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
-import { profileUpdateLimiter } from '../middleware/rateLimiter';
+import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "../database/client";
 import { NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
@@ -17,7 +17,7 @@ const router = express.Router();
 router.get("/:address", async (req, res, next) => {
   try {
     const address = userAddressSchema.parse(req.params).address;
-    
+
     const user = await prisma.user.findUnique({
       where: { walletAddress: address },
       select: {
@@ -79,8 +79,8 @@ router.put(
         user: updatedUser,
       });
     } catch (error) {
-        handleZodError(error, next);
-        next(error);
+      handleZodError(error, next);
+      next(error);
     }
   },
 );
@@ -97,13 +97,16 @@ router.get("/:address/vaults", async (req, res, next) => {
     const user = await prisma.user.findUnique({
       where: { walletAddress: address },
       include: {
-        copierVaults: { // Relation for when this user is a copier
+        copierVaults: {
+          // Relation for when this user is a copier
           include: {
-            masterExecutionVault: { // Include the master vault details
+            masterExecutionVault: {
+              // Include the master vault details
               select: {
                 masterWallet: true,
                 vaultPda: true,
-                user: { // Include master user details
+                user: {
+                  // Include master user details
                   select: {
                     walletAddress: true,
                     displayName: true,
@@ -114,9 +117,11 @@ router.get("/:address/vaults", async (req, res, next) => {
             },
           },
         },
-        masterExecutionVault: { // Relation for when this user is a master
+        masterExecutionVault: {
+          // Relation for when this user is a master
           include: {
-            copierVaults: { // Include copier vaults under this master
+            copierVaults: {
+              // Include copier vaults under this master
               select: {
                 vaultPda: true,
                 copierWallet: true,

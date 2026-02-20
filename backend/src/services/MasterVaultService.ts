@@ -1,6 +1,5 @@
 // backend/src/services/MasterVaultServices
 import { PublicKey } from "@solana/web3.js";
-import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
 import { BN } from "@coral-xyz/anchor"; // Import BN
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "../database/client";
@@ -8,7 +7,7 @@ import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import {
   MasterExecutionVaultUpdateInput,
-  MasterExecutionVaultCreateInput
+  MasterExecutionVaultCreateInput,
 } from "../generated/prisma/models";
 
 // Define expected structure from on-chain data (after IDL regeneration)
@@ -16,7 +15,7 @@ interface MasterExecutionVaultAccount {
   masterWallet: PublicKey;
   totalDeposits: BN;
   successFeePercent: number; // u16
-  volumeFeePercent: number;  // u16
+  volumeFeePercent: number; // u16
   totalVolume: BN;
   totalFeesEarned: BN;
   totalTrades: number;
@@ -30,7 +29,6 @@ interface MasterExecutionVaultAccount {
   highWaterMark: BN; // New
 }
 
-
 const log = logger.child({ module: "MasterVaultService" });
 
 /**
@@ -42,7 +40,7 @@ const log = logger.child({ module: "MasterVaultService" });
 class MasterVaultService {
   /**
    * Fetches the on-chain state of a master vault and updates the local database.
-   * It keeps a single master vault record aligned with its current 
+   * It keeps a single master vault record aligned with its current
    * on-chain representation or marks it inactive if missing.
    *
    * @param vaultPda The Program Derived Address of the master vault.
@@ -61,10 +59,10 @@ class MasterVaultService {
         log.warn("Vault is not a Master Vault. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
       }
-      
+
       // Now we know it's a Master type with the 'type' property
       // We need to extract the actual account data from the response before casting to MasterExecutionVaultAccount
-      const { type, ...masterAccountData } = onChainVaultResponse;
+      const { type: _, ...masterAccountData } = onChainVaultResponse;
       const onChainData = masterAccountData as MasterExecutionVaultAccount;
 
       const createData: MasterExecutionVaultCreateInput = {
@@ -79,7 +77,8 @@ class MasterVaultService {
         takeProfitSellBps: onChainData.takeProfitSellBps,
         highWaterMark: BigInt(onChainData.highWaterMark),
         user: {
-          connect: { walletAddress: (onChainData as any).masterWallet.toString() } },
+          connect: { walletAddress: (onChainData as any).masterWallet.toString() },
+        },
       };
 
       const updateData: MasterExecutionVaultUpdateInput = {
@@ -115,7 +114,7 @@ class MasterVaultService {
    */
   async createOrUpdateMasterVault(
     masterWallet: string,
-    programId: string = process.env.PROGRAM_ID || ""
+    programId: string = process.env.PROGRAM_ID || "",
   ) {
     log.info("Creating/updating Master Execution Vault", { masterWallet });
 
@@ -160,7 +159,7 @@ class MasterVaultService {
 
   /**
    * Get a master vault associated with a specific master wallet.
-   * This is a convenience helper around the master vault 
+   * This is a convenience helper around the master vault
    * repository for wallet-based lookup.
    */
   async getMasterVaultByWallet(masterWallet: string) {
@@ -169,7 +168,7 @@ class MasterVaultService {
 
   /**
    * Get a master vault by its vault PDA.
-   * This wraps the repository lookup for callers that work directly 
+   * This wraps the repository lookup for callers that work directly
    * with PDAs.
    */
   async getMasterVaultByPDA(vaultPda: string) {
@@ -177,8 +176,8 @@ class MasterVaultService {
   }
 
   /**
-   * Get all active master vaults enriched with user and copier count 
-   * information. This is typically used to power leaderboards or 
+   * Get all active master vaults enriched with user and copier count
+   * information. This is typically used to power leaderboards or
    * discovery views ordered by total trading volume.
    */
   async getAllActiveMasterVaults() {
@@ -190,20 +189,16 @@ class MasterVaultService {
         },
         _count: { select: { copierVaults: true } },
       },
-      orderBy: { totalVolume: 'desc' },
+      orderBy: { totalVolume: "desc" },
     });
   }
 
   /**
    * Incrementally update trading statistics for a master vault.
-   * It tracks cumulative volume, fees, trade count, and the timestamp 
+   * It tracks cumulative volume, fees, trade count, and the timestamp
    * of the most recent trade.
    */
-  async updateMasterVaultStats(
-    masterVaultPda: string,
-    tradeVolume: number,
-    feeAmount: number
-  ) {
+  async updateMasterVaultStats(masterVaultPda: string, tradeVolume: number, feeAmount: number) {
     return masterVaultRepository.updateMasterVault(masterVaultPda, {
       totalVolume: { increment: BigInt(tradeVolume) },
       totalFeesEarned: { increment: BigInt(feeAmount) },
@@ -213,18 +208,15 @@ class MasterVaultService {
   }
 
   /**
-   * Derive the PDA for a master execution vault given a master wallet 
+   * Derive the PDA for a master execution vault given a master wallet
    * and program id. It uses a deterministic seed so the same inputs
    * always produce the same vault address.
    */
-  private deriveMasterVaultPDA(
-    masterPubkey: PublicKey,
-    programId: string
-  ): [PublicKey, number] {
+  private deriveMasterVaultPDA(masterPubkey: PublicKey, programId: string): [PublicKey, number] {
     const programPubkey = new PublicKey(programId);
     return PublicKey.findProgramAddressSync(
       [Buffer.from("master_vault"), masterPubkey.toBuffer()],
-      programPubkey
+      programPubkey,
     );
   }
 
@@ -243,4 +235,3 @@ class MasterVaultService {
 }
 
 export const masterVaultService = new MasterVaultService();
-

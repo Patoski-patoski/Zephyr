@@ -2,7 +2,6 @@
 
 import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 
-
 // Global rate limiter (already have in index.ts)
 export const globalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -10,8 +9,8 @@ export const globalLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: {
-    error: 'RATE_LIMIT_EXCEEDED',
-    message: 'Too many requests. Please try again later.',
+    error: "RATE_LIMIT_EXCEEDED",
+    message: "Too many requests. Please try again later.",
   },
 });
 
@@ -21,8 +20,8 @@ export const authLimiter = rateLimit({
   limit: 10, // 10 auth attempts per 15 min
   skipSuccessfulRequests: true, // Don't count successful auths
   message: {
-    error: 'AUTH_RATE_LIMIT_EXCEEDED',
-    message: 'Too many authentication attempts. Please try again later.',
+    error: "AUTH_RATE_LIMIT_EXCEEDED",
+    message: "Too many authentication attempts. Please try again later.",
   },
 });
 
@@ -31,8 +30,8 @@ export const syncLimiter = rateLimit({
   windowMs: 5 * 60 * 1000, // 5 min window
   limit: 30, // 30 syncs per 5 min
   message: {
-    error: 'SYNC_RATE_LIMIT_EXCEEDED',
-    message: 'Too many sync requests. Please wait a moment.',
+    error: "SYNC_RATE_LIMIT_EXCEEDED",
+    message: "Too many sync requests. Please wait a moment.",
   },
 });
 
@@ -47,11 +46,10 @@ export const profileUpdateLimiter = rateLimit({
     return req.user.walletAddress;
   },
   message: {
-    error: 'PROFILE_UPDATE_LIMIT_EXCEEDED',
-    message: 'Too many profile updates. Please try again later.',
+    error: "PROFILE_UPDATE_LIMIT_EXCEEDED",
+    message: "Too many profile updates. Please try again later.",
   },
 });
-
 
 // Wallet-based limiter (already have in auth.ts - can move here)
 export const walletAddressLimiter = rateLimit({
@@ -59,15 +57,14 @@ export const walletAddressLimiter = rateLimit({
   limit: 10,
   keyGenerator: (req) => {
     if (!req.user?.walletAddress) {
-      throw new Error('walletAddressLimiter must be used after authenticate');
+      throw new Error("walletAddressLimiter must be used after authenticate");
     }
 
     const ipKey = ipKeyGenerator(req.ip ?? "0.0.0.0");
     return `${req.user.walletAddress}:${ipKey}`;
   },
   message: {
-    error: 'WALLET_RATE_LIMIT_EXCEEDED',
-    message: 'Too many attempts. Please try again later.',
+    error: "WALLET_RATE_LIMIT_EXCEEDED",
+    message: "Too many attempts. Please try again later.",
   },
 });
-

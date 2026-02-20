@@ -1,8 +1,4 @@
-import {
-  Connection,
-  PublicKey,
-  ParsedTransactionWithMeta,
-} from "@solana/web3.js";
+import { Connection, PublicKey, ParsedTransactionWithMeta } from "@solana/web3.js";
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
@@ -26,7 +22,7 @@ const log = logger.child({ module: "IndexerService" });
 /**
  * SolanaIndexer streams on-chain program activity and keeps vault data
  * in sync with the blockchain. It decodes program events,
- * routes them to domain handlers, and 
+ * routes them to domain handlers, and
  * reconciles vault state between on-chain accounts and the database.
  */
 class SolanaIndexer {
@@ -37,17 +33,14 @@ class SolanaIndexer {
   private anchorProgram: Program<Zephyr>;
 
   /**
-   * Create a new SolanaIndexer wired to the current Solana connection 
+   * Create a new SolanaIndexer wired to the current Solana connection
    * and program. It prepares the event listener and Anchor program
    * context needed for log decoding and event handling.
    */
   constructor() {
     this.connection = solanaService.getConnection();
     this.programId = solanaService.getProgramId();
-    this.eventListener = new EventListenerService(
-      this.connection,
-      this.programId,
-    );
+    this.eventListener = new EventListenerService(this.connection, this.programId);
 
     // Create a dummy wallet for read-only operations
     const dummyWallet = {
@@ -91,7 +84,7 @@ class SolanaIndexer {
 
   /**
    * Stop the Solana indexer from processing further logs.
-   * This prevents new events from being handled while leaving 
+   * This prevents new events from being handled while leaving
    * existing subscriptions intact.
    */
   public stop() {
@@ -101,12 +94,12 @@ class SolanaIndexer {
 
   /**
    * Process a batch of program logs for a single transaction signature.
-   * It loads the associated transaction and forwards it for detailed 
+   * It loads the associated transaction and forwards it for detailed
    * processing if found.
    */
-  private async processLogs(logs: any, context: any) {
+  private async processLogs(logs: any, _context: any) {
     try {
-      const {signature} = logs;
+      const { signature } = logs;
       log.info("Processing transaction", { signature });
 
       const tx = await this.connection.getParsedTransaction(signature, {
@@ -155,8 +148,7 @@ class SolanaIndexer {
               // Decode the base64 encoded event data
               const eventDataBuffer = Buffer.from(eventDataB64, "base64");
 
-              const event =
-                this.anchorProgram.coder.events.decode(eventDataBuffer as any);
+              const event = this.anchorProgram.coder.events.decode(eventDataBuffer as any);
 
               if (!event) continue;
 

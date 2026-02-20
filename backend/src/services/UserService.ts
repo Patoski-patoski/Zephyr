@@ -4,11 +4,11 @@ import { UserModel } from "../generated/prisma/models";
 import { UserRepository, userRepository } from "./repository/UserRepository";
 import logger from "../config/logger";
 
-const log = logger.child({ module: 'UserService' });
+const log = logger.child({ module: "UserService" });
 
 /**
- * UserService coordinates user persistence and lookup operations around 
- * wallet-based identities. It hides repository details behind higher-level 
+ * UserService coordinates user persistence and lookup operations around
+ * wallet-based identities. It hides repository details behind higher-level
  * methods for creating, retrieving, and updating users.
  */
 class UserService {
@@ -51,7 +51,10 @@ class UserService {
    * Update the stored refresh token for a user.
    * This is typically used to manage session or authentication lifecycles tied to a user account.
    */
-  public async updateUserRefreshToken(userId: string, refreshToken: string | null): Promise<UserModel> {
+  public async updateUserRefreshToken(
+    userId: string,
+    refreshToken: string | null,
+  ): Promise<UserModel> {
     log.debug(`Updating refresh token for user: ${userId}`);
     const updatedUser = await this.userRepository.updateRefreshToken(userId, refreshToken);
     log.info(`Refresh token updated for user ${userId}.`);

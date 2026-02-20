@@ -4,11 +4,11 @@ import { prisma } from "../../database/client";
 import {
   MasterExecutionVaultModel,
   MasterExecutionVaultCreateInput,
-  MasterExecutionVaultUpdateInput
+  MasterExecutionVaultUpdateInput,
 } from "../../generated/prisma/models";
 
 /**
- * MasterVaultRepository encapsulates database operations for master 
+ * MasterVaultRepository encapsulates database operations for master
  * execution vaults. It offers a focused interface for creating, querying,
  * and updating master vault records.
  */
@@ -18,7 +18,7 @@ class MasterVaultRepository {
    * This persists a master vault with the given configuration and relationships.
    */
   public async createMasterVault(
-    data: MasterExecutionVaultCreateInput
+    data: MasterExecutionVaultCreateInput,
   ): Promise<MasterExecutionVaultModel> {
     return prisma.masterExecutionVault.create({ data });
   }
@@ -28,9 +28,7 @@ class MasterVaultRepository {
    * Returns null when there is no master vault associated with
    * the provided address.
    */
-  public async findMasterVaultByPda(
-    vaultPda: string
-  ): Promise<MasterExecutionVaultModel | null> {
+  public async findMasterVaultByPda(vaultPda: string): Promise<MasterExecutionVaultModel | null> {
     return prisma.masterExecutionVault.findUnique({
       where: { vaultPda },
     });
@@ -42,7 +40,7 @@ class MasterVaultRepository {
    * lookup key for its vault.
    */
   public async findMasterVaultByWallet(
-    masterWallet: string
+    masterWallet: string,
   ): Promise<MasterExecutionVaultModel | null> {
     return prisma.masterExecutionVault.findUnique({
       where: { masterWallet },
@@ -55,7 +53,7 @@ class MasterVaultRepository {
    */
   public async updateMasterVault(
     vaultPda: string,
-    data: MasterExecutionVaultUpdateInput
+    data: MasterExecutionVaultUpdateInput,
   ): Promise<MasterExecutionVaultModel> {
     return prisma.masterExecutionVault.update({
       where: { vaultPda },

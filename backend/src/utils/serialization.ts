@@ -7,10 +7,12 @@
  * @returns A new object with BigInts converted to strings.
  */
 export function serializeBigInt(obj: any): any {
-  return JSON.parse(JSON.stringify(obj, (key, value) => {
-    if (typeof value === 'bigint') {
-      return value.toString();
-    }
-    return value;
-  }));
+  return JSON.parse(
+    JSON.stringify(obj, (key, value) => {
+      if (typeof value === "bigint") {
+        return value.toString();
+      }
+      return value;
+    }),
+  );
 }

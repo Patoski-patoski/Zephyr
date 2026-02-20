@@ -13,7 +13,7 @@ const log = logger.child({ module: "ObserverPatternIndexer" });
 /**
  * ObserverPatternIndexer handles the copy trading observer pattern.
  * Listens for TradeExecutedEvent and triggers mirror_trade for copiers.
- * 
+ *
  * Works ALONGSIDE existing IndexerService:
  * - IndexerService: Syncs vault state (balances, stats)
  * - ObserverPatternIndexer: Handles copy trading (master → copier mirror)
@@ -52,7 +52,7 @@ class ObserverPatternIndexer {
             signature,
           });
         }
-      }
+      },
     );
 
     log.info("✅ Observer Pattern Indexer active");
@@ -61,11 +61,7 @@ class ObserverPatternIndexer {
   /**
    * Handle TradeExecutedEvent and trigger mirror trades
    */
-  private async handleTradeExecuted(
-    event: any,
-    slot: number,
-    signature: string
-  ) {
+  private async handleTradeExecuted(event: any, slot: number, signature: string) {
     log.info("🔔 TradeExecutedEvent detected", {
       masterVault: event.masterVault.toString(),
       signature,
@@ -74,7 +70,7 @@ class ObserverPatternIndexer {
 
     const masterVaultPda = event.masterVault.toString();
     const copiers = await this.findActiveCopiers(masterVaultPda);
-    
+
     if (copiers.length === 0) {
       log.debug("No active copiers for this master", { masterVaultPda });
       return;
@@ -110,9 +106,7 @@ class ObserverPatternIndexer {
    */
   private async triggerMirrorTrades(event: any, copiers: any[], originalSignature: string) {
     const results = await Promise.allSettled(
-      copiers.map((copier, idx) =>
-        this.executeMirrorTrade(event, copier, idx, originalSignature)
-      )
+      copiers.map((copier, idx) => this.executeMirrorTrade(event, copier, idx, originalSignature)),
     );
 
     const successful = results.filter((r) => r.status === "fulfilled").length;
@@ -128,7 +122,7 @@ class ObserverPatternIndexer {
     event: any,
     copier: any,
     index: number,
-    originalSignature: string
+    originalSignature: string,
   ) {
     await this.sleep(index * 100); // Rate limiting
 
@@ -159,7 +153,7 @@ class ObserverPatternIndexer {
 
     const proportionalAmount = this.calculateProportionalAmount(event.amountIn, copier.balance);
     const maxTradeSize = (Number(copier.balance) * copier.maxTradeSizePct) / 100;
-    
+
     if (proportionalAmount > maxTradeSize) {
       return { allowed: false, reason: "Exceeds risk limit" };
     }
@@ -170,7 +164,7 @@ class ObserverPatternIndexer {
   /**
    * Calculate proportional amount
    */
-  private calculateProportionalAmount(masterAmount: BN, copierBalance: bigint): number {
+  private calculateProportionalAmount(masterAmount: BN, _copierBalance: bigint): number {
     // Simplified 1:1 for now - TODO: Use actual master balance ratio
     return masterAmount.toNumber();
   }
@@ -205,7 +199,9 @@ class ObserverPatternIndexer {
     }
   }
 
-  private sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }
+  private sleep(ms: number) {
+    return new Promise((r) => setTimeout(r, ms));
+  }
 
   public async stop() {
     this.isRunning = false;
@@ -226,7 +222,14 @@ class ObserverPatternIndexer {
 
       return { isRunning: this.isRunning, totalCopiers, activeCopiers, totalMasters, mirrorTrades };
     } catch (error: any) {
-      return { isRunning: this.isRunning, totalCopiers: 0, activeCopiers: 0, totalMasters: 0, mirrorTrades: 0 };
+      log.error("Error getting stats", { error: error.message });
+      return {
+        isRunning: this.isRunning,
+        totalCopiers: 0,
+        activeCopiers: 0,
+        totalMasters: 0,
+        mirrorTrades: 0,
+      };
     }
   }
 }

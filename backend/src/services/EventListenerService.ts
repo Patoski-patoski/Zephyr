@@ -2,12 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "../database/client";
-import {
-  TradeStatus,
-  VaultEventType,
-  VaultStatus,
-  VaultType,
-} from "../generated/prisma/enums";
+import { VaultEventType, VaultType } from "../generated/prisma/enums";
 import logger from "../config/logger";
 import { Decimal } from "@prisma/client/runtime/client";
 
@@ -89,13 +84,7 @@ class EventListenerService {
    * or master vault balances in the database.
    */
   public async handleDeposit(event: VaultEvent) {
-    const {
-      amount,
-      vaultAddress,
-      newBalance,
-      signature,
-      depositor
-    } = event.data;
+    const { amount, vaultAddress, newBalance, signature, depositor } = event.data;
 
     log.info("💰 Deposit Event Detected", {
       vaultAddress: vaultAddress,
@@ -135,8 +124,7 @@ class EventListenerService {
         totalDeposited: { increment: BigInt(amount) },
         updatedAt: new Date(),
         // Peak balance is handled by the contract, but we can sync it here if exposed
-        peakBalance:
-          BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
+        peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
       },
     });
   }
@@ -147,13 +135,7 @@ class EventListenerService {
    * copier vault balance in the database.
    */
   public async handleWithdrawal(event: VaultEvent) {
-    const {
-      amount, 
-      newBalance,
-      signature,
-      withdrawer,
-      vaultAddress 
-    } = event.data;
+    const { amount, newBalance, signature, withdrawer, vaultAddress } = event.data;
 
     log.info("💸 Withdrawal Event Detected", {
       vaultAddress: vaultAddress,
@@ -182,14 +164,7 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const {
-      tokenIn,
-      tokenOut,
-      amountIn,
-      minAmountOut,
-      masterVault,
-      signature,
-    } = event.data;
+    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature } = event.data;
 
     log.info("🔄 Trade Executed Event Detected", {
       masterVault: masterVault,

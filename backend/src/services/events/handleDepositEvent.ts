@@ -23,9 +23,7 @@ export async function handleDepositEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.DEPOSIT,
     vaultAddress: depositEventData.vault.toBase58(),
-    timestamp: new Date(
-      depositEventData.timestamp?.toNumber() * 1000 || Date.now(),
-    ),
+    timestamp: new Date(depositEventData.timestamp?.toNumber() * 1000 || Date.now()),
     signature: tx.transaction.signatures[0],
     data: {
       depositor: depositEventData.depositor?.toBase58(),

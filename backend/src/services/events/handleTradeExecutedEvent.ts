@@ -25,9 +25,7 @@ export async function handleTradeExecutedEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.TRADE_EXECUTED,
     vaultAddress: tradeExecutedEventData.masterVault.toBase58(),
-    timestamp: new Date(
-      tradeExecutedEventData.timestamp.toNumber() * 1000,
-    ), // Convert from Solana timestamp (s) to JS Date (ms)
+    timestamp: new Date(tradeExecutedEventData.timestamp.toNumber() * 1000), // Convert from Solana timestamp (s) to JS Date (ms)
     signature: tx.transaction.signatures[0],
     data: {
       masterVault: tradeExecutedEventData.masterVault.toBase58(),

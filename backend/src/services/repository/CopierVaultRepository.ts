@@ -4,35 +4,30 @@ import { prisma } from "../../database/client";
 import {
   CopierVaultModel,
   CopierVaultCreateInput,
-  CopierVaultUpdateInput
+  CopierVaultUpdateInput,
 } from "../../generated/prisma/models";
 
 /**
- * CopierVaultRepository encapsulates all persistence operations for 
+ * CopierVaultRepository encapsulates all persistence operations for
  * copier vaults. It provides a focused interface for creating,
  * querying, and updating copier vault records in the database.
  */
 class CopierVaultRepository {
-
   /**
    * Create a new copier vault record.
    * This persists a copier vault with the provided configuration and
    * relationships.
    */
-  public async createCopierVault(
-    data: CopierVaultCreateInput
-  ): Promise<CopierVaultModel> {
+  public async createCopierVault(data: CopierVaultCreateInput): Promise<CopierVaultModel> {
     return prisma.copierVault.create({ data });
   }
 
   /**
-   * Find a single copier vault by its PDA with related copier and master 
+   * Find a single copier vault by its PDA with related copier and master
    * information. Returns null when no matching vault exists for the
    * given address.
    */
-  public async findCopierVaultByPda(
-    vaultPda: string
-  ): Promise<CopierVaultModel | null> {
+  public async findCopierVaultByPda(vaultPda: string): Promise<CopierVaultModel | null> {
     return prisma.copierVault.findUnique({
       where: { vaultPda },
       include: {
@@ -40,7 +35,7 @@ class CopierVaultRepository {
           select: {
             walletAddress: true,
             displayName: true,
-            avatar: true
+            avatar: true,
           },
         },
         masterExecutionVault: {
@@ -64,9 +59,7 @@ class CopierVaultRepository {
    * Find all copier vaults owned by a specific copier wallet.
    * This returns a list of vaults where the wallet acts as the copier.
    */
-  public async findCopierVaultsByCopierWallet(
-    copierWallet: string
-  ): Promise<CopierVaultModel[]> {
+  public async findCopierVaultsByCopierWallet(copierWallet: string): Promise<CopierVaultModel[]> {
     return prisma.copierVault.findMany({
       where: { copierWallet },
     });
@@ -77,7 +70,7 @@ class CopierVaultRepository {
    * It is typically used to see which copiers follow a given master strategy.
    */
   public async findCopierVaultsByMasterVault(
-    masterExecutionVaultId: string
+    masterExecutionVaultId: string,
   ): Promise<CopierVaultModel[]> {
     return prisma.copierVault.findMany({
       where: { masterExecutionVaultId },
@@ -90,7 +83,7 @@ class CopierVaultRepository {
    */
   public async updateCopierVault(
     vaultPda: string,
-    data: CopierVaultUpdateInput
+    data: CopierVaultUpdateInput,
   ): Promise<CopierVaultModel> {
     return prisma.copierVault.update({
       where: { vaultPda },

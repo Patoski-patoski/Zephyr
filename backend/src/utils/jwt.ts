@@ -1,33 +1,36 @@
-import jwt from 'jsonwebtoken';
+import jwt from "jsonwebtoken";
+import logger from "../config/logger";
+
+const log = logger.child({ module: "JwtService" });
 
 // Use separate secrets for access and refresh tokens
 const ACCESS_TOKEN_SECRET = process.env.JWT_SECRET;
 const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET;
 
 if (!ACCESS_TOKEN_SECRET || !REFRESH_TOKEN_SECRET) {
-    throw new Error('JWT secret keys are not defined in environment variables.');
+  throw new Error("JWT secret keys are not defined in environment variables.");
 }
 
-const ACCESS_TOKEN_EXPIRATION = '1h';
-const REFRESH_TOKEN_EXPIRATION = '14d';
+const ACCESS_TOKEN_EXPIRATION = "1h";
+const REFRESH_TOKEN_EXPIRATION = "14d";
 
 /**
  * Access Token Payload interface
  */
 export interface AccessTokenPayload {
-    walletAddress: string;
-    userId: string;
-    iat?: number;
-    exp?: number;
+  walletAddress: string;
+  userId: string;
+  iat?: number;
+  exp?: number;
 }
 
 /**
  * Refresh Token Payload interface
  */
 export interface RefreshTokenPayload {
-    userId: string;
-    iat?: number;
-    exp?: number;
+  userId: string;
+  iat?: number;
+  exp?: number;
 }
 
 /**
@@ -35,10 +38,10 @@ export interface RefreshTokenPayload {
  * @param payload - The payload to include in the token.
  * @returns Signed JWT string.
  */
-export function generateAccessToken(payload: Omit<AccessTokenPayload, 'iat' | 'exp'>): string {
-    return jwt.sign(payload, ACCESS_TOKEN_SECRET, {
-        expiresIn: ACCESS_TOKEN_EXPIRATION
-    });
+export function generateAccessToken(payload: Omit<AccessTokenPayload, "iat" | "exp">): string {
+  return jwt.sign(payload, ACCESS_TOKEN_SECRET, {
+    expiresIn: ACCESS_TOKEN_EXPIRATION,
+  });
 }
 
 /**
@@ -46,23 +49,24 @@ export function generateAccessToken(payload: Omit<AccessTokenPayload, 'iat' | 'e
  * @param payload - The payload to include in the token.
  * @returns Signed JWT string.
  */
-export function generateRefreshToken(payload: Omit<RefreshTokenPayload, 'iat' | 'exp'>): string {
-    return jwt.sign(payload, REFRESH_TOKEN_SECRET, {
-        expiresIn: REFRESH_TOKEN_EXPIRATION
-    });
+export function generateRefreshToken(payload: Omit<RefreshTokenPayload, "iat" | "exp">): string {
+  return jwt.sign(payload, REFRESH_TOKEN_SECRET, {
+    expiresIn: REFRESH_TOKEN_EXPIRATION,
+  });
 }
- 
+
 /**
  * Verify and decode an Access Token.
  * @param token - The JWT string to verify.
  * @returns Decoded payload or null if invalid.
  */
 export function verifyAccessToken(token: string): AccessTokenPayload | null {
-    try{
-        return jwt.verify(token, ACCESS_TOKEN_SECRET, { algorithms: ['HS256'] }) as AccessTokenPayload;
-    } catch (error) {
-        return null;
-    }
+  try {
+    return jwt.verify(token, ACCESS_TOKEN_SECRET, { algorithms: ["HS256"] }) as AccessTokenPayload;
+  } catch (error) {
+    log.warn("Failed to verify access token", { error });
+    return null;
+  }
 }
 
 /**
@@ -71,11 +75,14 @@ export function verifyAccessToken(token: string): AccessTokenPayload | null {
  * @returns Decoded payload or null if invalid.
  */
 export function verifyRefreshToken(token: string): RefreshTokenPayload | null {
-    try{
-        return jwt.verify(token, REFRESH_TOKEN_SECRET, { algorithms: ['HS256'] }) as RefreshTokenPayload;
-    } catch (error) {
-        return null;
-    }
+  try {
+    return jwt.verify(token, REFRESH_TOKEN_SECRET, {
+      algorithms: ["HS256"],
+    }) as RefreshTokenPayload;
+  } catch (error) {
+    log.warn("Failed to verify refresh token", { error });
+    return null;
+  }
 }
 
 /**
@@ -85,13 +92,13 @@ export function verifyRefreshToken(token: string): RefreshTokenPayload | null {
  * @returns Extracted token string or null.
  */
 export function extractTokenFromHeader(authHeader?: string): string | null {
-    if(!authHeader) return null;
+  if (!authHeader) return null;
 
-    const parts = authHeader.split(' ');
-    
-    if(parts.length != 2 || parts[0] !== 'Bearer') {
-        return null;
-    }
+  const parts = authHeader.split(" ");
 
-    return parts[1];
+  if (parts.length != 2 || parts[0] !== "Bearer") {
+    return null;
+  }
+
+  return parts[1];
 }

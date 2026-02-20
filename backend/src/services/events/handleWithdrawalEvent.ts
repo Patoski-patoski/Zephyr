@@ -23,9 +23,7 @@ export async function handleWithdrawalEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.WITHDRAWAL,
     vaultAddress: withdrawalEventData.vault.toBase58(),
-    timestamp: new Date(
-      withdrawalEventData.timestamp?.toNumber() * 1000 || Date.now(),
-    ),
+    timestamp: new Date(withdrawalEventData.timestamp?.toNumber() * 1000 || Date.now()),
     signature: tx.transaction.signatures[0],
     data: {
       withdrawer: withdrawalEventData.withdrawer?.toBase58(),
