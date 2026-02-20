@@ -5,16 +5,18 @@ on:
     branches: [ main, master ]
     paths:
       - 'backend/**'
-  # Allows triggering CD manually
   workflow_dispatch:
 
 jobs:
   deploy:
-    # Only run this if the CI workflow passed
-    # Note: In a real repo, you might use 'needs' if they were in the same file
-    # or just rely on the fact that they both trigger on push.
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to Render
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          if [ -z "$RENDER_DEPLOY_HOOK" ]; then
+            echo "::error::RENDER_DEPLOY_HOOK_URL secret is not set. Please add it to GitHub Secrets."
+            exit 1
+          fi
+          curl -X POST "$RENDER_DEPLOY_HOOK"
