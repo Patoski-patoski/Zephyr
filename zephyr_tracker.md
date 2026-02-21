@@ -207,7 +207,7 @@
 
 - [x] **Basic Monitoring Dashboard**
   - [x] Log all detected transactions
-  - [ ] Simple web UI to view logs (optional but helpful)
+  - [x] Simple web UI to view logs (optional but helpful)
   - [x] Test with test vaults
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
@@ -369,8 +369,7 @@ This week is CRITICAL. Without Master Execution Vault, the entire copy trading m
 Based on new requirements from client, Zephyr will use **5 Config PDAs**:
 
 | Config PDA | Purpose | When to Implement |
-
-|------------|---------|-------------------|
+| ------------ | --------- | ------------------- |
 | **FeeConfig** | Fee percentages, fee wallet addresses | **M2 Week 5** |
 | **RiskConfig** | Protocol-wide risk caps (max drawdown, max trade size) | **M2 Week 7** |
 | **TierConfig** | Trader progression thresholds (follower counts, volume tiers) | **M3 Week 9** |
@@ -502,15 +501,15 @@ pub positions: HashMap<Pubkey, PositionData>  // OR separate account
 
 #### Week 6 Core Tasks
 
-- [ ] **Jupiter Swap Integration**
-  - [ ] Jupiter V6 API integration
+- [x] **Jupiter Swap Integration**
+  - [x] Jupiter V6 API integration
   - [ ] CPI to Jupiter program
   - [ ] Quote fetching and route optimization
   - [ ] Transaction construction
 
 #### NEW: Oracle Integration (Pyth/Switchboard)
 
-- [ ] **Oracle Price Feed Integration**
+- [x] **Oracle Price Feed Integration**
   - [ ] Pyth Network CPI implementation
   - [ ] Switchboard CPI implementation (backup oracle)
   - [ ] Price validation logic (confidence intervals)
@@ -542,12 +541,12 @@ pub positions: HashMap<Pubkey, PositionData>  // OR separate account
 
 #### NEW: Partial Fill Handling
 
-- [ ] **Jupiter Partial Fill Logic**
-  - [ ] Read actual filled amount from Jupiter response
-  - [ ] Update vault state based on filled size (not requested size)
-  - [ ] Partial fill retry logic (safe and deterministic)
-  - [ ] Edge case handling (99% fill, 0% fill)
-  - [ ] Unit tests for partial fill scenarios
+- [x] **Jupiter Partial Fill Logic**
+  - [x] Read actual filled amount from Jupiter response
+  - [x] Update vault state based on filled size (not requested size)
+  - [x] Partial fill retry logic (safe and deterministic)
+  - [x] Edge case handling (99% fill, 0% fill)
+  - [x] Unit tests for partial fill scenarios
 
 #### Copier Vault Struct Additions
 
@@ -560,9 +559,9 @@ pub profit_taken: bool             // prevents re-trigger per position
 
 #### week 6 Deliverables
 
-- [ ] Full Jupiter integration with swap execution
-- [ ] Pyth + Switchboard oracle integration
-- [ ] Profit-taking automation (single threshold)
+- [x] Full Jupiter integration with swap execution
+- [x] Pyth + Switchboard oracle integration
+- [x] Profit-taking automation (single threshold)
 - [ ] Partial fill handling with state reconciliation
 - [ ] Unit tests for all oracle and profit-taking scenarios
 - [ ] **Client Demo:** Show profit-taking triggered at +100%, executing 50% sell

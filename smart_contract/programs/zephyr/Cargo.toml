@@ -20,6 +20,8 @@ idl-build = ["anchor-lang/idl-build"]
 anchor-lang = "0.32.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+pyth-sdk-solana = "0.10"
+switchboard-v2 = "0.4"
 
 # Lock dependencies to versions compatible with Rust 1.79
 [dependencies.indexmap]

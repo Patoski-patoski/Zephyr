@@ -78,4 +78,23 @@ pub enum VaultError {
 
     #[msg("Direct wallet trades not allowed - must use Master Execution Vault")]
     TradeFromWalletNotAllowed,
+
+    // =========================================================
+    // Week 6: Profit-Taking Errors (NEW)
+    // =========================================================
+
+    /// Emitted by trigger_profit_take when the oracle price has not yet
+    /// crossed the configured take_profit_trigger_bps threshold.
+    #[msg("Profit threshold not yet met - current price is below take-profit trigger")]
+    ProfitThresholdNotMet,
+
+    /// Emitted by trigger_profit_take when the position is already Closed,
+    /// or profit_taken is already true for this position cycle.
+    #[msg("No open position to take profit on")]
+    PositionNotOpen,
+
+    /// Emitted when the calculated sell quantity rounds down to zero
+    /// (position size too small relative to take_profit_sell_bps).
+    #[msg("Sell quantity is zero - position size too small for partial sell")]
+    SellQuantityZero,
 }
