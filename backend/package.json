@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Zephyr Copy trading Platform Backend",
   "main": "dist/index.js",
-  "type": "module",
   "scripts": {
     "dev": "nodemon --exec ts-node src/index.ts",
     "build": "tsc",
