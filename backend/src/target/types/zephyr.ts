@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/zephyr.json`.
  */
 export type Zephyr = {
-  address: "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3";
+  address: "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h";
   metadata: {
     name: "zephyr";
     version: "0.1.0";
@@ -342,6 +342,14 @@ export type Zephyr = {
           name: "volumeFeePercent";
           type: "u16";
         },
+        {
+          name: "takeProfitTriggerBps";
+          type: "u16";
+        },
+        {
+          name: "takeProfitSellBps";
+          type: "u16";
+        },
       ];
     },
     {
@@ -648,8 +656,16 @@ export type Zephyr = {
       discriminator: [248, 24, 50, 203, 27, 165, 59, 34];
     },
     {
+      name: "positionStateChangedEvent";
+      discriminator: [160, 106, 96, 30, 50, 177, 145, 6];
+    },
+    {
       name: "tradeExecutedEvent";
       discriminator: [177, 28, 68, 220, 129, 3, 100, 52];
+    },
+    {
+      name: "tradeMirroredEvent";
+      discriminator: [154, 42, 43, 97, 215, 53, 240, 145];
     },
     {
       name: "vaultCreatedEvent";
@@ -724,46 +740,51 @@ export type Zephyr = {
     },
     {
       code: 6013;
+      name: "invalidTakeProfitParameters";
+      msg: "Invalid take profit parameters";
+    },
+    {
+      code: 6014;
       name: "maxLossExceeded";
       msg: "Maximum loss limit exceeded relative to total deposits";
     },
     {
-      code: 6014;
+      code: 6015;
       name: "maxDrawdownExceeded";
       msg: "Maximum drawdown exceeded relative to peak balance";
     },
     {
-      code: 6015;
+      code: 6016;
       name: "invalidAllocationPercentage";
       msg: "Invalid allocation percentage. Must be between 1 and 100";
     },
     {
-      code: 6016;
+      code: 6017;
       name: "insufficientBalance";
       msg: "Insufficient balance for this operation";
     },
     {
-      code: 6017;
+      code: 6018;
       name: "mathOverflow";
       msg: "Arithmetic overflow or underflow occurred";
     },
     {
-      code: 6018;
+      code: 6019;
       name: "invalidAmount";
       msg: "Invalid amount - must be greater than 0";
     },
     {
-      code: 6019;
+      code: 6020;
       name: "invalidTradeAmount";
       msg: "Invalid trade amount";
     },
     {
-      code: 6020;
+      code: 6021;
       name: "invalidTokenPair";
       msg: "Invalid token pair - source and destination tokens cannot be the same";
     },
     {
-      code: 6021;
+      code: 6022;
       name: "tradeFromWalletNotAllowed";
       msg: "Direct wallet trades not allowed - must use Master Execution Vault";
     },
@@ -901,6 +922,47 @@ export type Zephyr = {
             name: "bump";
             docs: ["Bump seed for PDA derivation"];
             type: "u8";
+          },
+          {
+            name: "lastSyncedPositionId";
+            docs: ["Last synced master position ID"];
+            type: "u64";
+          },
+          {
+            name: "currentPosition";
+            docs: ["Current active position"];
+            type: {
+              defined: {
+                name: "positionData";
+              };
+            };
+          },
+          {
+            name: "takeProfitTriggerBps";
+            docs: ["Profit-taking parameters (can override master's to be stricter)"];
+            type: "u16";
+          },
+          {
+            name: "takeProfitSellBps";
+            type: "u16";
+          },
+          {
+            name: "copyActive";
+            docs: ["Re-entry configuration"];
+            type: "bool";
+          },
+          {
+            name: "allowReentryAfterFullExit";
+            type: "bool";
+          },
+          {
+            name: "totalRealizedProfit";
+            docs: ["Performance tracking"];
+            type: "i64";
+          },
+          {
+            name: "highWaterMark";
+            type: "u64";
           },
         ];
       };
@@ -1073,6 +1135,41 @@ export type Zephyr = {
             docs: ["PDA bump seed"];
             type: "u8";
           },
+          {
+            name: "positionCounter";
+            docs: ["position counter. (increments on each. new postion)"];
+            type: "u64";
+          },
+          {
+            name: "currentPosition";
+            docs: [
+              "Current active position (simplied for MVP - single asset)",
+              "for multi-asset in the future, this becomes seperate PositionAccount PDAs",
+            ];
+            type: {
+              defined: {
+                name: "positionData";
+              };
+            };
+          },
+          {
+            name: "totalRealizedProfit";
+            type: "i64";
+          },
+          {
+            name: "takeProfitTriggerBps";
+            docs: ["progit taking parameters"];
+            type: "u16";
+          },
+          {
+            name: "takeProfitSellBps";
+            type: "u16";
+          },
+          {
+            name: "highWaterMark";
+            docs: ["High-water mark for fee calculation"];
+            type: "u64";
+          },
         ];
       };
     },
@@ -1092,6 +1189,124 @@ export type Zephyr = {
           {
             name: "isPaused";
             type: "bool";
+          },
+          {
+            name: "timestamp";
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "positionData";
+      docs: [
+        "Position data for tracking individual asset positions",
+        "This will be embedded in MasterExecution Vault and CopierVault",
+      ];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "positionId";
+            docs: ["Unique position ID (increments on full exit -> re-entry)"];
+            type: "u64";
+          },
+          {
+            name: "state";
+            docs: ["Current state"];
+            type: {
+              defined: {
+                name: "positionState";
+              };
+            };
+          },
+          {
+            name: "entryPrice";
+            docs: [
+              "Entry price (weighted average for partial re-enteries)",
+              "Stored in basis point (e.g., $100.00 = 10000)",
+            ];
+            type: "u64";
+          },
+          {
+            name: "size";
+            docs: ["Current position size (in basis units)"];
+            type: "u64";
+          },
+          {
+            name: "realizedProfit";
+            docs: ["Realized profit from this position (accumulated)"];
+            type: "i64";
+          },
+          {
+            name: "profitTaken";
+            docs: ["Has profut-taken been triggered for this position?"];
+            type: "bool";
+          },
+          {
+            name: "openedAt";
+            docs: ["Timestamp when position was opened"];
+            type: "i64";
+          },
+          {
+            name: "lastUpdated";
+            docs: ["Timestamp of last update"];
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "positionState";
+      docs: ["Position state machine for tracking position lifecycle"];
+      type: {
+        kind: "enum";
+        variants: [
+          {
+            name: "closed";
+          },
+          {
+            name: "open";
+          },
+          {
+            name: "partialClosed";
+          },
+        ];
+      };
+    },
+    {
+      name: "positionStateChangedEvent";
+      docs: ["Event emitted when position state changes"];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "vault";
+            type: "pubkey";
+          },
+          {
+            name: "positionId";
+            type: "u64";
+          },
+          {
+            name: "assetMint";
+            type: "pubkey";
+          },
+          {
+            name: "oldState";
+            type: {
+              defined: {
+                name: "positionState";
+              };
+            };
+          },
+          {
+            name: "newState";
+            type: {
+              defined: {
+                name: "positionState";
+              };
+            };
           },
           {
             name: "timestamp";
@@ -1158,6 +1373,109 @@ export type Zephyr = {
             name: "timestamp";
             type: "i64";
           },
+          {
+            name: "positionId";
+            docs: ["Position ID (for copiers to track which position to mirror)"];
+            type: "u64";
+          },
+          {
+            name: "tradeType";
+            docs: ["Trade type classification"];
+            type: {
+              defined: {
+                name: "tradeType";
+              };
+            };
+          },
+          {
+            name: "price";
+            docs: ["Execution price (oracle price at trade time)"];
+            type: "u64";
+          },
+          {
+            name: "positionState";
+            docs: ["New position state after trade"];
+            type: {
+              defined: {
+                name: "positionState";
+              };
+            };
+          },
+          {
+            name: "entryPrice";
+            type: "u64";
+          },
+          {
+            name: "positionSize";
+            docs: ["Current position size after trade"];
+            type: "u64";
+          },
+          {
+            name: "realizedProfit";
+            docs: ["Realized profit from this trade (0 for buys)"];
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "tradeMirroredEvent";
+      docs: ["Event emittef when a copier mirrors a master trade"];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "copierVault";
+            type: "pubkey";
+          },
+          {
+            name: "masterVault";
+            type: "pubkey";
+          },
+          {
+            name: "masterPositionId";
+            type: "u64";
+          },
+          {
+            name: "assetMint";
+            type: "pubkey";
+          },
+          {
+            name: "tradeType";
+            type: {
+              defined: {
+                name: "tradeType";
+              };
+            };
+          },
+          {
+            name: "masterAmount";
+            type: "u64";
+          },
+          {
+            name: "copierAmount";
+            type: "u64";
+          },
+          {
+            name: "price";
+            type: "u64";
+          },
+          {
+            name: "slippageBps";
+            type: "u16";
+          },
+          {
+            name: "timestamp";
+            type: "i64";
+          },
+          {
+            name: "fullyExecuted";
+            type: "bool";
+          },
+          {
+            name: "filledAmount";
+            type: "u64";
+          },
         ];
       };
     },
@@ -1182,6 +1500,36 @@ export type Zephyr = {
           {
             name: "minAmountOut";
             type: "u64";
+          },
+          {
+            name: "oraclePrice";
+            type: "u64";
+          },
+          {
+            name: "tradeType";
+            type: {
+              defined: {
+                name: "tradeType";
+              };
+            };
+          },
+        ];
+      };
+    },
+    {
+      name: "tradeType";
+      docs: ["Trade type classification for events"];
+      type: {
+        kind: "enum";
+        variants: [
+          {
+            name: "buy";
+          },
+          {
+            name: "sell";
+          },
+          {
+            name: "partialSell";
           },
         ];
       };

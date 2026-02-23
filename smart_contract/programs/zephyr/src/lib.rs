@@ -13,6 +13,7 @@ pub mod utils;
 
 use instructions::*;
 use state::RiskParams;
+use instructions::mirror_trade::MirrorTradeParams;
 
 #[program]
 pub mod zephyr {
@@ -126,4 +127,27 @@ pub mod zephyr {
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
     }
+
+    /// Mirror a master vault trade - called by the indexer service
+    /// when it detects a TradeExecutedEvent
+    pub fn mirror_trade(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {
+        instructions::mirror_trade::handler(ctx, params)
+    }
+
+    /// Week 6: Trigger automated profit-taking for a master vault position.
+    ///
+    /// Can be called by anyone (permissionless) — the program enforces all rules:
+    /// - Position must be open
+    /// - profit_taken must be false
+    /// - oracle_price must cross the take_profit_trigger_bps threshold
+    ///
+    /// After this fires, the backend ProfitTakeMonitorService executes the
+    /// Jupiter swap and calls record_profit_take to settle the position.
+    pub fn trigger_profit_take(
+        ctx: Context<TriggerProfitTake>,
+        oracle_price: u64,
+    ) -> Result<()> {
+        instructions::trigger_profit_take::handler(ctx, oracle_price)
+    }
+
 }
