@@ -57,9 +57,8 @@ class Server {
           "https://zephyr-frontend-phi.vercel.app",
           // "https://e621-102-90-98-17.ngrok-free.app", // ✅ Add ngrok backend? No — add your FRONTEND origin
           "http://127.0.0.1:5500",
-          // "http://localhost:5500",
+          "http://127.0.0.1:5173",
           "http://127.0.0.1:3000",
-          // "http://localhost:3000"
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
