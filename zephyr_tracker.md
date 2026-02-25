@@ -531,13 +531,13 @@ pub positions: HashMap<Pubkey, PositionData>  // OR separate account
   - [ ] Profit calculation (entry_price vs oracle_price)
   - [ ] `trigger_profit_take()` instruction implementation
 
-- [ ] **Execution Flow**
-  - [ ] Oracle price fetch
-  - [ ] Profit % calculation (basis points)
-  - [ ] Threshold check logic
-  - [ ] Partial sell execution via Jupiter CPI
-  - [ ] Success fee application
-  - [ ] State update (profit_taken = true)
+- [x] **Execution Flow**
+  - [x] Oracle price fetch
+  - [x] Profit % calculation (basis points)
+  - [x] Threshold check logic
+  - [x] Partial sell execution via Jupiter CPI
+  - [x] Success fee application
+  - [x] State update (profit_taken = true)
 
 #### NEW: Partial Fill Handling
 
@@ -562,8 +562,8 @@ pub profit_taken: bool             // prevents re-trigger per position
 - [x] Full Jupiter integration with swap execution
 - [x] Pyth + Switchboard oracle integration
 - [x] Profit-taking automation (single threshold)
-- [ ] Partial fill handling with state reconciliation
-- [ ] Unit tests for all oracle and profit-taking scenarios
+- [x] Partial fill handling with state reconciliation
+- [x] Unit tests for all oracle and profit-taking scenarios
 - [ ] **Client Demo:** Show profit-taking triggered at +100%, executing 50% sell
 
 **Checkpoint:** February 24, 2026

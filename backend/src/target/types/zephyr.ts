@@ -353,6 +353,74 @@ export type Zephyr = {
       ];
     },
     {
+      name: "mirrorTrade";
+      docs: [
+        "Mirror a master vault trade - called by the indexer service",
+        "when it detects a TradeExecutedEvent",
+      ];
+      discriminator: [222, 222, 212, 30, 182, 122, 62, 44];
+      accounts: [
+        {
+          name: "copierVault";
+          docs: ["The copier vault that will mirror the trade"];
+        },
+        {
+          name: "masterVault";
+          docs: ["The master vault being copied (read-only for validation)"];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [118, 97, 117, 108, 116];
+              },
+              {
+                kind: "account";
+                path: "copier_vault.copier";
+                account: "copierVault";
+              },
+              {
+                kind: "account";
+                path: "copier_vault.master_vault";
+                account: "copierVault";
+              },
+            ];
+          };
+        },
+        {
+          name: "authority";
+          docs: [
+            "Authority that can trigger mirror trades (indexer service)",
+            "todo: In production, we'll use a PDA or multisig for better security",
+          ];
+          signer: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 118, 97, 117, 108, 116];
+              },
+              {
+                kind: "account";
+                path: "master_vault.master_wallet";
+                account: "masterExecutionVault";
+              },
+            ];
+          };
+        },
+      ];
+      args: [
+        {
+          name: "params";
+          type: {
+            defined: {
+              name: "mirrorTradeParams";
+            };
+          };
+        },
+      ];
+    },
+    {
       name: "pauseCopierVault";
       discriminator: [62, 220, 134, 153, 130, 62, 16, 82];
       accounts: [
@@ -469,6 +537,63 @@ export type Zephyr = {
         },
       ];
       args: [];
+    },
+    {
+      name: "triggerProfitTake";
+      docs: [
+        "Week 6: Trigger automated profit-taking for a master vault position.",
+        "",
+        "Can be called by anyone (permissionless) — the program enforces all rules:",
+        "- Position must be open",
+        "- profit_taken must be false",
+        "- oracle_price must cross the take_profit_trigger_bps threshold",
+        "",
+        "After this fires, the backend ProfitTakeMonitorService executes the",
+        "Jupiter swap and calls record_profit_take to settle the position.",
+      ];
+      discriminator: [150, 255, 48, 48, 3, 89, 177, 160];
+      accounts: [
+        {
+          name: "executor";
+          docs: [
+            "The account paying for the transaction (backend executor keypair).",
+            "No ownership check - this is permissionless; the program validates the logic.",
+          ];
+          writable: true;
+          signer: true;
+        },
+        {
+          name: "masterVault";
+          docs: [
+            "The master vault whose position we are taking profit on.",
+            "Validated by PDA seeds and mutable because we update position state.",
+          ];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 118, 97, 117, 108, 116];
+              },
+              {
+                kind: "account";
+                path: "master_vault.master_wallet";
+                account: "masterExecutionVault";
+              },
+            ];
+          };
+        },
+        {
+          name: "systemProgram";
+          address: "11111111111111111111111111111111";
+        },
+      ];
+      args: [
+        {
+          name: "oraclePrice";
+          type: "u64";
+        },
+      ];
     },
     {
       name: "updateConfig";
@@ -660,6 +785,14 @@ export type Zephyr = {
       discriminator: [160, 106, 96, 30, 50, 177, 145, 6];
     },
     {
+      name: "profitTakeSettledEvent";
+      discriminator: [18, 33, 142, 207, 70, 13, 247, 210];
+    },
+    {
+      name: "profitTakeTriggeredEvent";
+      discriminator: [113, 165, 68, 241, 211, 179, 241, 46];
+    },
+    {
       name: "tradeExecutedEvent";
       discriminator: [177, 28, 68, 220, 129, 3, 100, 52];
     },
@@ -787,6 +920,21 @@ export type Zephyr = {
       code: 6022;
       name: "tradeFromWalletNotAllowed";
       msg: "Direct wallet trades not allowed - must use Master Execution Vault";
+    },
+    {
+      code: 6023;
+      name: "profitThresholdNotMet";
+      msg: "Profit threshold not yet met - current price is below take-profit trigger";
+    },
+    {
+      code: 6024;
+      name: "positionNotOpen";
+      msg: "No open position to take profit on";
+    },
+    {
+      code: 6025;
+      name: "sellQuantityZero";
+      msg: "Sell quantity is zero - position size too small for partial sell";
     },
   ];
   types: [
@@ -1198,6 +1346,39 @@ export type Zephyr = {
       };
     },
     {
+      name: "mirrorTradeParams";
+      docs: ["Parameters for mirroring a trade"];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "masterPositionId";
+            type: "u64";
+          },
+          {
+            name: "assetMint";
+            type: "pubkey";
+          },
+          {
+            name: "tradeType";
+            type: {
+              defined: {
+                name: "tradeType";
+              };
+            };
+          },
+          {
+            name: "masterAmount";
+            type: "u64";
+          },
+          {
+            name: "masterPrice";
+            type: "u64";
+          },
+        ];
+      };
+    },
+    {
       name: "positionData";
       docs: [
         "Position data for tracking individual asset positions",
@@ -1310,6 +1491,105 @@ export type Zephyr = {
           },
           {
             name: "timestamp";
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "profitTakeSettledEvent";
+      docs: [
+        "Emitted after the backend confirms the jupiter swap settled.",
+        "Call `record_profit_take` (Week 6 Part 2) to emit this and clear the guard.",
+      ];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "masterVault";
+            docs: ["The master vault whose position was taken profit on"];
+            type: "pubkey";
+          },
+          {
+            name: "positionId";
+            docs: ["Unique ID of the position being taken profit on"];
+            type: "u64";
+          },
+          {
+            name: "sellQuantity";
+            docs: ["Sell quantity that was executed on Jupiter (in position size units)"];
+            type: "u64";
+          },
+          {
+            name: "receivedAmount";
+            docs: [
+              "Received amount from Jupiter swap (in quote token units, e.g. USDC with 6 decimals)",
+            ];
+            type: "u64";
+          },
+          {
+            name: "realizedProfit";
+            docs: ["Realized profit in micro-USD (1_000_000 = $1.00)"];
+            type: "i64";
+          },
+          {
+            name: "timestamp";
+            docs: ["Timestamp of when the profit take was settled"];
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "profitTakeTriggeredEvent";
+      docs: [
+        "Emitted when profit-taken is successfully triggered for a master vault position.",
+        "The backend listens for this event to know when to execute the jupiter swap.",
+      ];
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "masterVault";
+            docs: ["The master vault whose position was partially sold"];
+            type: "pubkey";
+          },
+          {
+            name: "positionId";
+            docs: ["Unique ID of the position being taken profit on"];
+            type: "u64";
+          },
+          {
+            name: "oraclePrice";
+            docs: ["Oracle price that crossed the threshold (micro-USD, 1_000_000 = $1.00)"];
+            type: "u64";
+          },
+          {
+            name: "entryPrice";
+            docs: ["Entry price of the position (micro-USD, 1_000_000 = $1.00)"];
+            type: "u64";
+          },
+          {
+            name: "profitBps";
+            docs: [
+              "How much profit was realised in basis points (bps) above entry price (1% = 100 bps)",
+              "e.g. 10500 bps means the position(oracle price) is 5%(10000 = entry, 105000 = +5%) above the entry price, which triggered the profit take.",
+            ];
+            type: "u64";
+          },
+          {
+            name: "sellQuantity";
+            docs: ["Quantity to sell (in position size units)"];
+            type: "u64";
+          },
+          {
+            name: "remainingSize";
+            docs: ["Remaining position size after the sell"];
+            type: "u64";
+          },
+          {
+            name: "timestamp";
+            docs: ["Timestamp of when the profit take was triggered"];
             type: "i64";
           },
         ];

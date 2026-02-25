@@ -51,7 +51,6 @@ export const profileUpdateLimiter = rateLimit({
   },
 });
 
-// Wallet-based limiter (already have in auth.ts - can move here)
 export const walletAddressLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10,

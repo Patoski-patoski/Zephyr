@@ -12,9 +12,9 @@
 // This file provides the validation primitives that will be used by that CPI
 
 use anchor_lang::prelude::*;
-use crate::{errors::VaultError, state::position_types};
+use crate::errors::VaultError;
 
-/// Maximu price age in seconds
+/// Maximum price age in seconds
 /// If the oracle price is older than this, the instruction should reject it.
 /// For the parameter-based approach (Week 6), this is enforced off-chain
 /// by the ProfitTakeMonitorService. For on-chain CPI (Milestone 4), this will be enforced by the program.

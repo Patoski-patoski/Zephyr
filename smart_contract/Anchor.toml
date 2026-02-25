@@ -8,13 +8,13 @@ skip-lint = false
 zephyr = "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
 
 [programs.localnet]
-zephyr = "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h"
+zephyr = "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]

@@ -13,9 +13,11 @@ import path from "path";
 import { prisma } from "./database/client";
 import AuthRoutes from "./routes/auth";
 import UserRoutes from "./routes/users";
+import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
+import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
@@ -160,6 +162,7 @@ class Server {
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
     this.app.use("/api/vaults", VaultRoutes);
+    this.app.use("/api/profit-take", profitTakeRoutes);
   }
 
   private initializeErrorHandling() {
@@ -270,6 +273,7 @@ class Server {
         const program = this.initializeAnchorProgram();
         this.observerIndexer = initializeObserverPatternIndexer(program);
         await this.observerIndexer.start();
+        profitTakeMonitorService.start();
 
         const stats = await this.observerIndexer.getStats();
         logger.info("📊 Observer Pattern Indexer stats:", stats);
@@ -286,6 +290,13 @@ class Server {
       if (this.observerIndexer) {
         await this.observerIndexer.stop();
       }
+      profitTakeMonitorService.stop();
+      process.exit(0);
+    });
+
+    process.on("SIGTERM", () => {
+      logger.info("\n🛑 Shutting down aggressively...");
+      profitTakeMonitorService.stop();
       process.exit(0);
     });
   }

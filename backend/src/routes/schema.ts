@@ -84,7 +84,17 @@ const listVaultsSchema = z.object({
 });
 
 const vaultAddressSchema = z.object({
-  address: z.string().refine(isValidPublicKey),
+  vaultAddress: z.string().refine(
+    (val) => {
+      try {
+        new PublicKey(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Invalid Solana vault address" },
+  ),
 });
 
 // user schema
@@ -101,6 +111,15 @@ const userAddressSchema = z.object({
   }),
 });
 
+const manualTriggerSchema = z.object({
+  vaultAddress: z.string().refine(isValidPublicKey, {
+    message: "Invalid Solana vault address",
+  }),
+  // Optional: caller can supply a price override (for testing / emergency).
+  // If omitted, the latest Pyth price is fetched automatically.
+  oraclePriceOverride: z.number().int().positive().optional(),
+});
+
 // types
 export type ListVaultsQuery = z.infer<typeof listVaultsSchema>;
 
@@ -111,6 +130,7 @@ export {
   userAddressSchema,
   vaultAddressSchema,
   masterVaultCreateSchema,
+  manualTriggerSchema,
   copierVaultCreateSchema,
   listVaultsSchema,
   publicKeySchema,

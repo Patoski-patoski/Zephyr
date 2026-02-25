@@ -132,13 +132,13 @@ router.get("/copier/:copierWallet", async (req, res, next) => {
  */
 router.get("/:address", async (req, res, next) => {
   try {
-    const { address } = vaultAddressSchema.parse(req.params);
+    const { vaultAddress } = vaultAddressSchema.parse(req.params);
 
-    let vault: any = await masterVaultService.getMasterVaultByPDA(address);
+    let vault: any = await masterVaultService.getMasterVaultByPDA(vaultAddress);
     let vaultType = "master";
 
     if (!vault) {
-      vault = await copierVaultService.getCopierVaultByPDA(address);
+      vault = await copierVaultService.getCopierVaultByPDA(vaultAddress);
       vaultType = "copier";
     }
 
