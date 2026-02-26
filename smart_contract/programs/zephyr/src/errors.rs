@@ -97,4 +97,10 @@ pub enum VaultError {
     /// (position size too small relative to take_profit_sell_bps).
     #[msg("Sell quantity is zero - position size too small for partial sell")]
     SellQuantityZero,
+
+    #[msg("Invalid oracle price provided")]
+    InvalidOraclePrice,
+
+    #[msg("Oracle prices diverge beyond maximum allowed threshold")]
+    OracleDisagreement,
 }

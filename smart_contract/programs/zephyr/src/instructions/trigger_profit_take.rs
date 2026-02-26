@@ -210,12 +210,14 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // HWM is used for performance fee calculations: only charge fees
     // on profit ABOVE the previous high-water mark.
-    // 
+    //
+    // See POSITION_LIFECYCLE.md for detailed explanation.
+    //
     // Example:
-    //   total_realized_profit = $1,500
-    //   high_water_mark = $1,000
-    //   → Update HWM to $1,500
-    //   → Next profit-take at $1,600 only charges fee on $100
+    //   Profit 1: $1,000 → HWM = $1,000 → fees on $1,000
+    //   Profit 2: +$500 → HWM = $1,500 → fees on $500 (new profit)
+    //   Loss 3:   -$800 → HWM = $1,500 → NO fees (underwater)
+    //   Profit 4: +$900 → HWM = $1,600 → fees on $100 (above HWM)
     if vault.total_realized_profit > 0 {
         let current_profit_u64 = vault.total_realized_profit as u64;
         if current_profit_u64 > vault.high_water_mark {
@@ -260,7 +262,7 @@ pub fn handler(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    // use super::*;
 
     #[test]
     fn test_profit_bps_calculation() {

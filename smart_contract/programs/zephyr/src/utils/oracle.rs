@@ -55,9 +55,9 @@ pub fn validate_oracle_price(oracle_price: u64, entry_price: u64) -> Result<()> 
     require_gte!(oracle_price, MIN_PRICE_MICROUSD, VaultError::MathOverflow);
     require!(oracle_price <= MAX_PRICE_MICROUSD, VaultError::MathOverflow);
 
-    // Oracle must be above entry for profit take to make sense
+    // Oracle must be at or above entry for profit take to make sense
     // The threshold check in trigger_profit_take handles the exact bps check.
-    require_gt!(oracle_price, entry_price, VaultError::ProfitThresholdNotMet);
+    require_gte!(oracle_price, entry_price, VaultError::ProfitThresholdNotMet);
 
     // Sanity: oracle price should not be more than 10x entry price (1 million bps)
     // this catches obviously manipulated price (e.g stale feed + pump).
@@ -120,9 +120,102 @@ pub fn realized_pnl(oracle_price: u64, entry_price: u64, sell_quantity: u64) -> 
     i64::try_from(pnl).ok()
 }
 
+/// Validates that Pyth and Switchboard prices don't diverge too much.
+/// Returns the average price if they're within acceptable range.
+///
+/// Example:
+///   Pyth: $10.00
+///   Switchboard: $10.49 (4.9% divergence)
+///   max_divergence_bps: 500 (5%)
+///   → Returns average: $10.245 ✅
+///
+///   Pyth: $10.00
+///   Switchboard: $10.60 (6% divergence)
+///   max_divergence_bps: 500 (5%)
+///   → Returns error: OracleDisagreement ❌
+pub fn validate_oracle_prices(
+    pyth_price: u64,
+    switchboard_price: u64,
+    max_divergence_bps: u16, // e.g., 500 = 5% max divergence
+) -> Result<u64> {
+    require_gt!(pyth_price, 0, VaultError::InvalidOraclePrice);
+    require_gt!(switchboard_price, 0, VaultError::InvalidOraclePrice);
+
+    // Calculate the difference
+    let price_diff = if pyth_price > switchboard_price {
+        pyth_price
+            .checked_sub(switchboard_price)
+            .ok_or(VaultError::MathOverflow)?
+    } else {
+        switchboard_price
+            .checked_sub(pyth_price)
+            .ok_or(VaultError::MathOverflow)?
+    };
+
+    // Calculate average for divergence check
+    let average_price = (pyth_price as u128)
+        .checked_add(switchboard_price as u128)
+        .ok_or(VaultError::MathOverflow)?
+        .checked_div(2)
+        .ok_or(VaultError::MathOverflow)? as u64;
+
+    // Divergence = (price_diff / average) * 10_000 bps
+    let divergence_bps = (price_diff as u128)
+        .checked_mul(10_000)
+        .ok_or(VaultError::MathOverflow)?
+        .checked_div(average_price as u128)
+        .ok_or(VaultError::MathOverflow)? as u64;
+
+    // Ensure divergence is within threshold
+    require!(
+        divergence_bps <= max_divergence_bps as u64,
+        VaultError::OracleDisagreement
+    );
+
+    // Return the average price (neutral middle ground)
+    Ok(average_price)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_prices_agree_within_threshold() {
+        let pyth = 10_000_000; // $10.00
+        let switchboard = 10_490_000; // $10.49 (4.9% diff)
+        let max_divergence = 500; // 5%
+
+        let result = validate_oracle_prices(pyth, switchboard, max_divergence);
+        assert!(result.is_ok());
+
+        let average = result.unwrap();
+        assert_eq!(average, 10_245_000); // ($10.00 + $10.49) / 2
+    }
+
+    #[test]
+    fn test_prices_disagree_exceeds_threshold() {
+        let pyth = 10_000_000; // $10.00
+        let switchboard = 10_600_000; // $10.60 (6% diff)
+        let max_divergence = 500; // 5%
+
+        let result = validate_oracle_prices(pyth, switchboard, max_divergence);
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_prices_identical() {
+        let price = 10_000_000;
+        let result = validate_oracle_prices(price, price, 500);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), price);
+    }
+
+    #[test]
+    fn test_zero_price_rejected() {
+        let result = validate_oracle_prices(0, 10_000_000, 500);
+        assert!(result.is_err());
+    }
 
     #[test]
     fn test_profit_bps_five_percent() {

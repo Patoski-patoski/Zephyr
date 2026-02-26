@@ -473,7 +473,7 @@ mod tests {
         assert_eq!(calculate_volume_fee(1_000_000, 0).unwrap(), 0);
 
         // Small trade
-        assert_eq!(calculate_volume_fee(1000, 50).unwrap(), 0); // ROunds down
+        assert_eq!(calculate_volume_fee(1000, 50).unwrap(), 5);
 
         // Large trade (100 SOL)
         let large_trade: u64 = 100_000_000_000;
