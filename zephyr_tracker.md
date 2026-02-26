@@ -503,9 +503,9 @@ pub positions: HashMap<Pubkey, PositionData>  // OR separate account
 
 - [x] **Jupiter Swap Integration**
   - [x] Jupiter V6 API integration
-  - [ ] CPI to Jupiter program
-  - [ ] Quote fetching and route optimization
-  - [ ] Transaction construction
+  - [x] CPI to Jupiter program
+  - [x] Quote fetching and route optimization
+  - [x] Transaction construction
 
 #### NEW: Oracle Integration (Pyth/Switchboard)
 
