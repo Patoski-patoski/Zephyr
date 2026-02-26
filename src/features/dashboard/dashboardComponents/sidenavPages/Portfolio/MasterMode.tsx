@@ -14,7 +14,6 @@ const MasterMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
-  
   return (
     <div>
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
@@ -23,8 +22,8 @@ const MasterMode = ({
             className='bg-center bg-cover w-[20px] h-[20px] inline-block '
             style={{ backgroundImage: `url("/images/badgechek.svg")` }}
           ></span>
-          <span className='text-[14px] tracking-[0.2em] text-white font-[900]'>
-            Pinned Master Vault
+          <span className='text-[14px] text-white font-[900] leading-[20px] tracking-[4.2px]'>
+           Master Vault
           </span>
         </div>
         <span className='text-[9px] font-[900] text-[#009883] uppercase'>
@@ -173,8 +172,12 @@ const MasterMode = ({
               </div>
             </div>
 
-            <button className='bg-[#FE9A00]     shadow-[0_6px_12px_rgba(254,154,0,0.6)] text-black px-8 py-3 rounded-xl font-bold tracking-[0.15em] hover:brightness-110 transition'>
-              CLAIM EARNING FEES ↗
+            <button className='bg-[#FE9A00]     shadow-[0_6px_12px_rgba(254,154,0,0.6)] px-8 py-3 rounded-xl hover:brightness-110 transition flex items-center gap-2'>
+              <span className='text-black font-[900]  tracking-[0.15em] ' >CLAIM EARNING FEES</span>
+              <span
+                style={{ backgroundImage: `url("/images/claim.svg")` }}
+                className='bg-cover bg-center w-[20px] h-[20px] inline-block'
+              ></span>
             </button>
           </div>
         </div>
