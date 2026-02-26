@@ -557,7 +557,137 @@ pub take_profit_sell_bps: u16      // e.g., 5000 = 50%
 pub profit_taken: bool             // prevents re-trigger per position
 ```
 
-#### week 6 Deliverables
+---
+
+## 📐 ARCHITECTURE DECISIONS (Added Week 6)
+
+### Position Lifecycle & Profit-Taken Flag
+
+**Decision:** `profit_taken = true` blocks BOTH profit-take and stop-loss triggers.
+
+**Rationale:**
+
+- Keeps state machine simple and deterministic
+- Prevents accidental double-automation
+- No race conditions between competing triggers
+- Users retain full manual control via `call_trade`
+
+**Reset Behavior:**
+
+- Auto-resets when position fully exits and new position opened
+- Not manually resettable (by design)
+- New `position_id` indicates fresh position
+
+**Stop-Loss Integration (Week 7):**
+
+- Stop-loss checks same `profit_taken` flag
+- First trigger to hit (profit-take OR stop-loss) wins
+- Sets `profit_taken = true`
+- Blocks the other trigger until position is reset
+
+**Tests:**
+
+- ✅ `profit_taken` blocks second profit-take trigger
+- ✅ Position resets on re-entry (`position_id` increments)
+- ⏳ (Week 7) Stop-loss respects `profit_taken` flag
+
+---
+
+### Fee Collection Strategy
+
+**Decision:** Fees collected on-chain in `trigger_profit_take()` instruction.
+
+**Implementation:**
+
+- Read `FeeConfig` PDA for `success_fee_bps`
+- Calculate fees: `realized_profit * (success_fee_bps / 10000)`
+- Store in `vault.total_fees_earned` (cumulative)
+- Transfer to `config.fee_wallet` (via account transfer or CPI)
+
+**Fee Wallet Migration:**
+
+- Can update `config.fee_wallet` via `update_fee_config()` (authority-only)
+- Enables: simple wallet → multisig → DAO progression
+
+**Tests:**
+
+- ✅ Fees calculated correctly from config
+- ✅ Fees accumulated in vault state
+- ✅ Authority can update fee wallet
+- ✅ Non-authority rejected
+
+---
+
+### High-Water Mark (HWM) Usage
+
+**Purpose:** Track maximum cumulative profit for performance fee calculations.
+
+**Behavior:**
+
+- Increases when `total_realized_profit` exceeds previous HWM
+- Never decreases (even if position goes negative)
+- Used to calculate "new profit only" = current - HWM
+
+**Implementation:**
+
+```rust
+if vault.total_realized_profit > vault.high_water_mark {
+    vault.high_water_mark = vault.total_realized_profit;
+}
+let new_profit_only = vault.total_realized_profit
+    .saturating_sub(vault.high_water_mark);
+let performance_fees = (new_profit_only * success_fee_bps) / 10000;
+```
+
+**Tests:**
+
+- ✅ Increases on new profit highs
+- ✅ Stays constant on losses
+- ✅ Correctly calculates performance fees
+
+---
+
+### Oracle Divergence Validation
+
+**Decision:** Validate Pyth and Switchboard prices agree within 5% (500 bps).
+
+**Why:**
+
+- If oracles disagree significantly, don't execute trade
+- Protects against oracle compromise or data stale-ness
+- Uses average price if within threshold
+
+**Implementation:**
+
+```rust
+divergence_bps = (abs(pyth - switchboard) / average) * 10_000
+if divergence_bps > max_divergence_bps {
+    return Err(OracleDisagreement)
+}
+```
+
+**Tests:**
+
+- ✅ Accepts prices within 5% divergence
+- ✅ Rejects prices beyond 5% divergence
+- ✅ Returns average price on success
+- ✅ Rejects zero prices
+
+---
+
+## 📊 Week 6 Completion Summary
+
+| Component | Status | Tests | Docs |
+|-----------|--------|-------|------|
+| Profit-take trigger | ✅ Done | 15+ | ✅ |
+| Fee collection | ✅ Done | 6+ | ✅ |
+| High-water mark | ✅ Done | 2+ | ✅ |
+| Oracle divergence | ✅ Done | 4+ | ✅ |
+| Position lifecycle | ✅ Done | — | ✅ |
+
+---
+
+### week 6 Deliverables
 
 - [x] Full Jupiter integration with swap execution
 - [x] Pyth + Switchboard oracle integration

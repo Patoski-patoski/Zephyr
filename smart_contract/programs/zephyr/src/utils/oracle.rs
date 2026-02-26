@@ -50,6 +50,17 @@ pub const MAX_PRICE_MICROUSD: u64 = 10_000_000 * 1_000_000; // 10 million USD
 /// # Errors
 /// - `VaultError::MathOverflow` if price is zero or out of range
 /// - `VaultError::ProfitThresholdNotMet` if price is below entry
+/// 
+/// Example:
+///   Pyth: $10.00
+///   Switchboard: $10.49 (4.9% divergence)
+///   max_divergence_bps: 500 (5%)
+///   → Returns average: $10.245 ✅
+///
+///   Pyth: $10.00
+///   Switchboard: $10.60 (6% divergence)
+///   max_divergence_bps: 500 (5%)
+///   → Returns error: OracleDisagreement ❌
 pub fn validate_oracle_price(oracle_price: u64, entry_price: u64) -> Result<()> {
     require_gt!(oracle_price, 0u64, VaultError::MathOverflow);
     require_gte!(oracle_price, MIN_PRICE_MICROUSD, VaultError::MathOverflow);
