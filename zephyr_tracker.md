@@ -694,7 +694,9 @@ if divergence_bps > max_divergence_bps {
 - [x] Profit-taking automation (single threshold)
 - [x] Partial fill handling with state reconciliation
 - [x] Unit tests for all oracle and profit-taking scenarios
-- [ ] **Client Demo:** Show profit-taking triggered at +100%, executing 50% sell
+- [ ] **Client Demo:** Show profit-taking triggered at +100%, executing 50% sell (optional; code complete)
+
+**Week 6 status:** ✅ **Code complete.** All program and backend deliverables for Jupiter, oracle, and profit-taking are done. Only remaining item is the optional client demo. Ready to start Week 7.
 
 **Checkpoint:** February 24, 2026
 
@@ -708,9 +710,11 @@ if divergence_bps > max_divergence_bps {
 
 **Focus:** Risk Parameters & Safety + Protocol-Level Risk Caps
 
+**Kickoff:** Week 6 code is complete; start here with RiskConfig PDA, then vault validation and risk parameter system.
+
 #### 🎯 Tasks_6 (Updated)
 
-- [ ] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)**
+- [ ] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)** ← Start here
   - [ ] Design `RiskConfig` account structure
 
     ```rust

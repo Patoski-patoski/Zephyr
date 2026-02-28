@@ -113,4 +113,8 @@ pub enum VaultError {
 
     #[msg("Slot grace window exceeded - copier execution too late")]
     SlotGraceWindowExceeded,
+
+    /// Withdraw all and close position before closing vault
+    #[msg("Vault must have zero balance and closed position before close")]
+    VaultMustBeEmptyToClose,
 }

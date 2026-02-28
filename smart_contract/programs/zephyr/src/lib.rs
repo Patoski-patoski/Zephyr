@@ -141,6 +141,12 @@ pub mod zephyr {
         instructions::withdraw::handler(ctx, amount)
     }
 
+    /// Close copier vault and decrement master's active_copier_count.
+    /// Requires balance 0 and position closed (withdraw first, then close).
+    pub fn close_copier_vault(ctx: Context<CloseCopierVault>) -> Result<()> {
+        instructions::close_copier_vault::handler(ctx)
+    }
+
     /// Mirror a master vault trade - called by the indexer service
     /// when it detects a TradeExecutedEvent
     pub fn mirror_trade(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {

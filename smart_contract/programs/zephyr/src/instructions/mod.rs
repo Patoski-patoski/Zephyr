@@ -14,7 +14,7 @@ pub mod copier_status;
 pub mod update_fee_wallet;
 pub mod mirror_trade;
 pub mod trigger_profit_take;
-
+pub mod close_copier_vault;
 
 pub use initialize_master_vault::*;
 pub use initialize_copier_vault::*;
@@ -28,3 +28,4 @@ pub use copier_status::*;
 pub use update_fee_wallet::*;
 pub use mirror_trade::*;
 pub use trigger_profit_take::*;
+pub use close_copier_vault::*;
