@@ -37,6 +37,13 @@ pub struct Config {
     /// Admin public key, who can update the config
     pub admin: Pubkey,
 
+    // --- Execution Architecture Spec (Atomic Fan-Out + Slot-Level) ---
+    /// Max copiers for atomic execution path (e.g. 20–30); above this use slot path
+    pub atomic_threshold: u16,
+    /// Max slots allowed for copier execution after master (slot path)
+    pub slot_grace_window: u8,
+    /// Protocol version for upgrades
+    pub protocol_version: u8,
 }
 
 impl Config {
@@ -86,7 +93,10 @@ mod tests {
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,
-            admin: Pubkey::default()
+            admin: Pubkey::default(),
+            atomic_threshold: 25,
+            slot_grace_window: 4,
+            protocol_version: 1,
         };
 
         assert!(config.validate_fee_split());
@@ -103,7 +113,10 @@ mod tests {
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,
-            admin: Pubkey::default()
+            admin: Pubkey::default(),
+            atomic_threshold: 25,
+            slot_grace_window: 4,
+            protocol_version: 1,
         };
 
         let total_fee: u64 = 1_000_000; // 1 SOL in lamports

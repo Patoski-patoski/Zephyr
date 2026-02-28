@@ -103,4 +103,14 @@ pub enum VaultError {
 
     #[msg("Oracle prices diverge beyond maximum allowed threshold")]
     OracleDisagreement,
+
+    // --- Execution Architecture (Atomic Fan-Out / Slot) ---
+    #[msg("Atomic path requires exactly active_copier_count copier vault accounts")]
+    AtomicCopierCountMismatch,
+
+    #[msg("Copier vault does not belong to this master vault")]
+    CopierVaultMasterMismatch,
+
+    #[msg("Slot grace window exceeded - copier execution too late")]
+    SlotGraceWindowExceeded,
 }

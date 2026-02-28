@@ -28,6 +28,9 @@ pub fn handler(
     max_risk_pct: u8,
     fee_wallet: Pubkey,
     admin: Pubkey,
+    atomic_threshold: u16,
+    slot_grace_window: u8,
+    protocol_version: u8,
 ) -> Result<()> {
     // Validate fee split
     if platform_fee_bps + trader_fee_bps != 10000 {
@@ -44,6 +47,9 @@ pub fn handler(
     config.authority = ctx.accounts.authority.key();
     config.bump = ctx.bumps.config;
     config.admin = admin;
+    config.atomic_threshold = atomic_threshold;
+    config.slot_grace_window = slot_grace_window;
+    config.protocol_version = protocol_version;
 
     Ok(())
 }

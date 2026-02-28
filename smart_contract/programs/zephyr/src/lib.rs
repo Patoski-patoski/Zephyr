@@ -46,7 +46,10 @@ pub mod zephyr {
         max_volume_fee_bps: u16,
         max_risk_pct: u8,
         fee_wallet: Pubkey,
-        authority: Pubkey,
+        admin: Pubkey,
+        atomic_threshold: u16,
+        slot_grace_window: u8,
+        protocol_version: u8,
     ) -> Result<()> {
         instructions::initialize_config::handler(
             ctx,
@@ -56,7 +59,10 @@ pub mod zephyr {
             max_volume_fee_bps,
             max_risk_pct,
             fee_wallet,
-            authority,
+            admin,
+            atomic_threshold,
+            slot_grace_window,
+            protocol_version,
         )
     }
     pub fn update_config(
@@ -68,6 +74,10 @@ pub mod zephyr {
         max_risk_pct: Option<u8>,
         fee_wallet: Option<Pubkey>,
         authority: Option<Pubkey>,
+        admin: Option<Pubkey>,
+        atomic_threshold: Option<u16>,
+        slot_grace_window: Option<u8>,
+        protocol_version: Option<u8>,
     ) -> Result<()> {
         instructions::update_config::handler(
             ctx,
@@ -78,7 +88,10 @@ pub mod zephyr {
             max_risk_pct,
             fee_wallet,
             authority,
-            None, // Added missing admin argument
+            admin,
+            atomic_threshold,
+            slot_grace_window,
+            protocol_version,
         )
     }
 

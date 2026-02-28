@@ -48,6 +48,10 @@ pub struct MasterExecutionVault {
 
     /// High-water mark for fee calculation
     pub high_water_mark: u64,
+
+    /// Number of active copier vaults (for execution path: atomic vs slot)
+    /// Incremented on initialize_copier_vault; decremented when copier vault is closed
+    pub active_copier_count: u32,
 }
 
 #[event]

@@ -93,6 +93,7 @@ pub fn handler(
     master_vault.take_profit_trigger_bps = take_profit_trigger_bps;
     master_vault.take_profit_sell_bps = take_profit_sell_bps;
     master_vault.high_water_mark = 0;
+    master_vault.active_copier_count = 0;
 
     // Event Emission - This is what makes events detectable(Critical for indexer)
     emit!(VaultCreatedEvent {

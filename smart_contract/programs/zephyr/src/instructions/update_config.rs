@@ -27,6 +27,9 @@ pub fn handler(
     fee_wallet: Option<Pubkey>,
     new_authority: Option<Pubkey>,
     admin: Option<Pubkey>,
+    atomic_threshold: Option<u16>,
+    slot_grace_window: Option<u8>,
+    protocol_version: Option<u8>,
 ) -> Result<()> {
     let config: &mut Account<'_, Config> = &mut ctx.accounts.config;
 
@@ -64,6 +67,15 @@ pub fn handler(
     }
     if let Some(value) = admin {
         config.admin = value;
+    }
+    if let Some(v) = atomic_threshold {
+        config.atomic_threshold = v;
+    }
+    if let Some(v) = slot_grace_window {
+        config.slot_grace_window = v;
+    }
+    if let Some(v) = protocol_version {
+        config.protocol_version = v;
     }
 
     Ok(())

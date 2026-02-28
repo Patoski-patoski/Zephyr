@@ -678,7 +678,7 @@ if divergence_bps > max_divergence_bps {
 ## 📊 Week 6 Completion Summary
 
 | Component | Status | Tests | Docs |
-|-----------|--------|-------|------|
+| ----------- | -------- | ------- | ------ |
 | Profit-take trigger | ✅ Done | 15+ | ✅ |
 | Fee collection | ✅ Done | 6+ | ✅ |
 | High-water mark | ✅ Done | 2+ | ✅ |

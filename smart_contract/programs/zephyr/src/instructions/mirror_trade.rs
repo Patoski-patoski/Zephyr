@@ -71,6 +71,60 @@ pub struct MirrorTradeParams {
     pub master_price: u64,
 }
 
+/// Raw mirror logic on CopierVault (used by call_trade atomic path with manual account (de)serialize).
+pub fn apply_mirror_to_copier_raw(
+    copier_vault: &mut CopierVault,
+    master_total_volume: u64,
+    params: &MirrorTradeParams,
+    timestamp: i64,
+) -> Result<(u64, u64, u16, PositionState, PositionState)> {
+    let old_state = copier_vault.current_position.state;
+    let proportional_amount = calculate_proportional_amount(
+        params.master_amount,
+        master_total_volume,
+        copier_vault.balance,
+    )?;
+    RiskChecker::validate_trade(copier_vault, proportional_amount)?;
+    let (filled_amount, slippage_bps) = match params.trade_type {
+        TradeType::Buy => handle_mirror_buy(
+            copier_vault,
+            proportional_amount,
+            params.master_price,
+            params.master_position_id,
+            timestamp,
+        )?,
+        TradeType::Sell => handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?,
+        TradeType::PartialSell => {
+            handle_mirror_partial_sell(copier_vault, proportional_amount, params.master_price)?
+        }
+    };
+    copier_vault.last_synced_position_id = params.master_position_id;
+    copier_vault.current_position.last_updated = timestamp;
+    copier_vault.stats.total_trades = copier_vault
+        .stats
+        .total_trades
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
+    copier_vault.stats.copy_count = copier_vault
+        .stats
+        .copy_count
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
+    RiskChecker::update_peak_balance(copier_vault);
+    let new_state = copier_vault.current_position.state;
+    Ok((filled_amount, proportional_amount, slippage_bps, old_state, new_state))
+}
+
+/// Apply mirror logic to a single copier vault (used by mirror_trade and by call_trade atomic path).
+pub fn apply_mirror_to_copier(
+    copier_vault: &mut Account<'_, CopierVault>,
+    master_total_volume: u64,
+    params: &MirrorTradeParams,
+    timestamp: i64,
+) -> Result<(u64, u64, u16, PositionState, PositionState)> {
+    apply_mirror_to_copier_raw(copier_vault, master_total_volume, params, timestamp)
+}
+
 /// Handler for mirror_trade instruction
 pub fn handler(
     ctx: Context<MirrorTrade>,
@@ -85,66 +139,9 @@ pub fn handler(
     msg!("  Trade Type: {:?}", params.trade_type);
     msg!("  Master Amount: {}", params.master_amount);
 
-    // 1. Calculate proportional amount based on capital ratio
-    let proportional_amount = calculate_proportional_amount(
-        params.master_amount,
-        master_vault.total_volume, // using total volume as proxy for capital
-        copier_vault.balance
-    )?;
+    let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
+        apply_mirror_to_copier(copier_vault, master_vault.total_volume, &params, clock.unix_timestamp)?;
 
-    msg!(" Copier Proportional Amount: {}", proportional_amount);
-
-    // 2. Validate against copier's risk parameters
-    RiskChecker::validate_trade(copier_vault, proportional_amount)?;
-
-    // 3. store old state for event
-    let old_state = copier_vault.current_position.state;
-
-    // 4. Execute the mirror trade based on type
-    let (filled_amount, slippage_bps) = match params.trade_type {
-        TradeType::Buy => {
-            handle_mirror_buy(
-                copier_vault,
-                proportional_amount,
-                params.master_price,
-                params.master_position_id,
-                clock.unix_timestamp,
-            )?
-        }
-        TradeType::Sell => {
-            handle_mirror_sell(
-                copier_vault,
-                proportional_amount,
-                params.master_price
-            )?
-        }
-        TradeType::PartialSell => {
-            handle_mirror_partial_sell(
-                copier_vault,
-                proportional_amount,
-                params.master_price
-            )?
-        }
-    };
-
-    // 5. update last synced position ID
-    copier_vault.last_synced_position_id = params.master_position_id;
-    copier_vault.current_position.last_updated = clock.unix_timestamp;
-
-    // 6. Update copier stats (use existing VaultStats field)
-    copier_vault.stats.total_trades = copier_vault.stats.total_trades
-        .checked_add(1)
-        .ok_or(VaultError::MathOverflow)?;
-
-    copier_vault.stats.copy_count = copier_vault.stats.copy_count
-        .checked_add(1)
-        .ok_or(VaultError::MathOverflow)?;
-
-    // Update peak balance if needed (using existiting RiskChecker)
-    RiskChecker::update_peak_balance(copier_vault);
-
-    // 7. emit state change event if state changed
-    let new_state = copier_vault.current_position.state;
     if old_state != new_state {
         emit!(call_trade::PositionStateChangedEvent {
             vault: copier_vault.key(),
@@ -156,7 +153,6 @@ pub fn handler(
         });
     }
 
-    // 8. Emit TradeMirrored event for analytics
     emit!(TradeMirroredEvent {
         copier_vault: copier_vault.key(),
         master_vault: master_vault.key(),
@@ -169,13 +165,13 @@ pub fn handler(
         slippage_bps,
         timestamp: clock.unix_timestamp,
         fully_executed: filled_amount == proportional_amount,
-        filled_amount
+        filled_amount,
     });
 
     msg!("✅ Trade mirrored successfully!");
     msg!("  Filled: {} / {}", filled_amount, proportional_amount);
     msg!("  New Position State: {:?}", copier_vault.current_position.state);
-    
+
     Ok(())
 }
 

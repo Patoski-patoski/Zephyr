@@ -26,16 +26,15 @@ pub struct InitializeCopierVault<'info> {
     /// CHECK: The master_wallet is used to derive the master_vault PDA, which is then validated.
     pub master_wallet: UncheckedAccount<'info>,
     
-    /// The Master Execution Vault to copy from
+    /// The Master Execution Vault to copy from (mut: increment active_copier_count)
     /// CRITICAL: We link to the vault PDA, NOT the master wallet
     #[account(
-        // Verifies that this the correct PDA for the provided master_wallet
+        mut,
         seeds = [
             b"master_vault",
             master_wallet.key().as_ref(),
         ],
         bump = master_vault.bump,
-        // Ensure the vault isn't paused before allowing new copiers
         constraint = !master_vault.is_paused @ VaultError::MasterVaultPaused
     )]
     pub master_vault: Account<'info, MasterExecutionVault>,
@@ -101,6 +100,13 @@ pub fn handler(
     copier_vault.is_paused = false;
     copier_vault.created_at = clock.unix_timestamp;
     copier_vault.bump = ctx.bumps.copier_vault;
+
+    // Execution Architecture: increment active copier count for atomic vs slot path decision
+    let master_vault = &mut ctx.accounts.master_vault;
+    master_vault.active_copier_count = master_vault
+        .active_copier_count
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
 
     // 🎯 EMIT EVENT (crucial for the "Vault-first" execution model)
     emit!(VaultCreatedEvent {

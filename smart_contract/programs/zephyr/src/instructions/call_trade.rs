@@ -1,10 +1,14 @@
-// smart_contract/prpgrams/zephyr/src/instructions/call_trade.rs
+// smart_contract/programs/zephyr/src/instructions/call_trade.rs
 
 use anchor_lang::prelude::*;
-use crate::state::master_vault::{ MasterExecutionVault };
+use anchor_lang::AccountDeserialize;
+use anchor_lang::AccountSerialize;
+use crate::state::master_vault::MasterExecutionVault;
 use crate::state::config::Config;
-use crate::state::position_types::{ PositionData, PositionState, TradeType};
+use crate::state::copier_vault::CopierVault;
+use crate::state::position_types::{PositionData, PositionState, TradeType};
 use crate::errors::VaultError;
+use crate::instructions::mirror_trade::{apply_mirror_to_copier_raw, MirrorTradeParams, TradeMirroredEvent};
 
 
 /// Master trader calls a trade through their Master Execution Vault
@@ -140,199 +144,217 @@ pub fn handler(
     ctx: Context<CallTrade>,
     trade_params: TradeParams,
 ) -> Result<()> {
-    // Extract master_key and master_vault_bump before the mutable borrow of master_vault
     let master_key: Pubkey = ctx.accounts.master.key();
-    let master_vault_bump: u8 = ctx.accounts.master_vault.bump; // Get bump before mutable borrow
-    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
+    let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let clock: Clock = Clock::get()?;
 
-    // 1. Validate trade params
+    // 1. Validate trade params (read-only)
     require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
     require_gt!(trade_params.min_amount_out, 0, VaultError::InvalidTradeAmount);
     require_neq!(trade_params.token_in, trade_params.token_out, VaultError::InvalidTokenPair);
+    let active_copier_count = ctx.accounts.master_vault.active_copier_count;
     require_gte!(
-        config.max_success_fee_bps, master_vault.success_fee_percent,
+        config.max_success_fee_bps,
+        ctx.accounts.master_vault.success_fee_percent,
         VaultError::InvalidFeeConfig
     );
     require_gte!(
-        config.max_volume_fee_bps, master_vault.volume_fee_percent,
+        config.max_volume_fee_bps,
+        ctx.accounts.master_vault.volume_fee_percent,
         VaultError::InvalidFeeConfig
     );
+
+    // Execution Architecture: on-chain path decision (atomic vs slot)
+    let atomic_threshold = config.atomic_threshold as u32;
+    let use_atomic =
+        active_copier_count > 0 && active_copier_count <= atomic_threshold;
+    if use_atomic {
+        require!(
+            ctx.remaining_accounts.len() == active_copier_count as usize,
+            VaultError::AtomicCopierCountMismatch
+        );
+    } else if active_copier_count > atomic_threshold {
+        require!(
+            ctx.remaining_accounts.is_empty(),
+            VaultError::AtomicCopierCountMismatch
+        );
+    }
 
     // TODO: Implement actual Jupiter swap in Milestone 2
     // For now, just update stats and emit event
     // this will be implemented in the next phase with full jupiter integration
 
-    // 2. Position Management
-    let old_state: PositionState = master_vault.current_position.state;
+    // 2. Master execution in a block so we release &mut master_vault before using remaining_accounts
+    let (master_vault_key, master_total_volume, mirror_params, ts) = {
+        let master_vault = &mut ctx.accounts.master_vault;
+        let old_state: PositionState = master_vault.current_position.state;
 
-    match trade_params.trade_type {
-        TradeType::Buy => {
-            execute_buy(
+        match trade_params.trade_type {
+            TradeType::Buy => execute_buy(
                 master_vault,
                 trade_params.amount_in,
                 trade_params.oracle_price,
-                clock.unix_timestamp
-            )?;
-        }
-        TradeType::Sell => {
-            execute_sell(
+                clock.unix_timestamp,
+            )?,
+            TradeType::Sell => {
+                execute_sell(master_vault, trade_params.amount_in, trade_params.oracle_price)?
+            }
+            TradeType::PartialSell => execute_partial_sell(
                 master_vault,
                 trade_params.amount_in,
-                trade_params.oracle_price
+                trade_params.oracle_price,
+            )?,
+        }
+        master_vault.current_position.last_updated = clock.unix_timestamp;
+        let new_state: PositionState = master_vault.current_position.state;
+
+        if old_state != new_state {
+            emit!(PositionStateChangedEvent {
+                vault: master_vault.key(),
+                position_id: master_vault.current_position.position_id,
+                asset_mint: trade_params.token_in,
+                old_state,
+                new_state,
+                timestamp: clock.unix_timestamp,
+            });
+        }
+
+        let trade_volume = trade_params.amount_in;
+        let volume_fee =
+            calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
+        let platform_fee = config.calculate_platform_fee(volume_fee)?;
+        let trader_fee = config.calculate_trader_fee(volume_fee)?;
+
+        if platform_fee > 0 {
+            let bump_arr = [master_vault_bump];
+            let master_vault_seeds: &[&[u8]] =
+                &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+            anchor_lang::system_program::transfer(
+                CpiContext::new_with_signer(
+                    ctx.accounts.system_program.to_account_info(),
+                    anchor_lang::system_program::Transfer {
+                        from: ctx.accounts.master.to_account_info(),
+                        to: ctx.accounts.platform_fee_wallet.to_account_info(),
+                    },
+                    signer_seeds,
+                ),
+                platform_fee,
             )?;
         }
-        TradeType::PartialSell => {
-            execute_partial_sell(
-                master_vault,
-                trade_params.amount_in,
-                trade_params.oracle_price
-            )?;
-        }
-    }
-     
-    master_vault.current_position.last_updated = clock.unix_timestamp;
 
-    // Emit position state change event if state changed
-    let new_state: PositionState = master_vault.current_position.state;
+        master_vault.total_trades = master_vault
+            .total_trades
+            .checked_add(1)
+            .ok_or(VaultError::MathOverflow)?;
+        master_vault.total_volume = master_vault
+            .total_volume
+            .checked_add(trade_volume)
+            .ok_or(VaultError::MathOverflow)?;
+        master_vault.total_fees_earned = master_vault
+            .total_fees_earned
+            .checked_add(trader_fee)
+            .ok_or(VaultError::MathOverflow)?;
 
-    if old_state != new_state {
-        emit!(PositionStateChangedEvent {
-            vault: master_vault.key(),
+        emit!(TradeExecutedEvent {
+            master_vault: master_vault.key(),
+            master_wallet: master_vault.master_wallet,
+            token_in: trade_params.token_in,
+            token_out: trade_params.token_out,
+            amount_in: trade_params.amount_in,
+            min_amount_out: trade_params.min_amount_out,
+            timestamp: clock.unix_timestamp,
             position_id: master_vault.current_position.position_id,
-            asset_mint: trade_params.token_in, // or token_out depending on trade type
-            old_state,
-            new_state,
+            trade_type: trade_params.trade_type,
+            price: trade_params.oracle_price,
+            position_state: master_vault.current_position.state,
+            entry_price: master_vault.current_position.entry_price,
+            position_size: master_vault.current_position.size,
+            realized_profit: master_vault.current_position.realized_profit,
+        });
+        emit!(FeeCollectedEvent {
+            master_vault: master_vault.key(),
+            trade_signature: "SIMULATED_TRADE".to_string(),
+            total_fee: volume_fee,
+            platform_fee,
+            trader_fee,
+            platform_wallet: config.fee_wallet,
             timestamp: clock.unix_timestamp,
         });
+
+        let mirror_params = MirrorTradeParams {
+            master_position_id: master_vault.current_position.position_id,
+            asset_mint: match trade_params.trade_type {
+                TradeType::Buy => trade_params.token_out,
+                TradeType::Sell | TradeType::PartialSell => trade_params.token_in,
+            },
+            trade_type: trade_params.trade_type,
+            master_amount: trade_params.amount_in,
+            master_price: trade_params.oracle_price,
+        };
+        (
+            master_vault.key(),
+            master_vault.total_volume,
+            mirror_params,
+            clock.unix_timestamp,
+        )
+    };
+
+    if use_atomic {
+        let program_id = ctx.program_id;
+        for i in 0..ctx.remaining_accounts.len() {
+            let acc_info = &ctx.remaining_accounts[i];
+            let copier_vault_pubkey = acc_info.key();
+            require!(acc_info.owner == program_id, VaultError::CopierVaultMasterMismatch);
+            let mut data = acc_info.try_borrow_mut_data()?;
+            require!(data.len() >= 8, VaultError::CopierVaultMasterMismatch);
+            let mut rest: &[u8] = &data[8..];
+            let mut copier_vault = CopierVault::try_deserialize(&mut rest)?;
+            require!(
+                copier_vault.master_vault == master_vault_key,
+                VaultError::CopierVaultMasterMismatch
+            );
+            require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
+
+            let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
+                apply_mirror_to_copier_raw(&mut copier_vault, master_total_volume, &mirror_params, ts)?;
+
+            let mut out: &mut [u8] = &mut data[8..];
+            copier_vault.try_serialize(&mut out)?;
+
+            if old_state != new_state {
+                emit!(PositionStateChangedEvent {
+                    vault: copier_vault_pubkey,
+                    position_id: copier_vault.current_position.position_id,
+                    asset_mint: mirror_params.asset_mint,
+                    old_state,
+                    new_state,
+                    timestamp: ts,
+                });
+            }
+            emit!(TradeMirroredEvent {
+                copier_vault: copier_vault_pubkey,
+                master_vault: master_vault_key,
+                master_position_id: mirror_params.master_position_id,
+                asset_mint: mirror_params.asset_mint,
+                trade_type: mirror_params.trade_type,
+                master_amount: mirror_params.master_amount,
+                copier_amount: proportional_amount,
+                price: mirror_params.master_price,
+                slippage_bps,
+                timestamp: ts,
+                fully_executed: filled_amount == proportional_amount,
+                filled_amount,
+            });
+        }
+        msg!(
+            "✅ Atomic fan-out: {} copier(s) mirrored in same tx",
+            ctx.remaining_accounts.len()
+        );
     }
-        
-
-    // ==========================================
-    // 3. TODO (Week 6): Execute Jupiter swap via CPI
-    // ==========================================
-    // For now, we simulate a successful trade
-    // In Week 6, this will be replaced with actual Jupiter integration
-    
-    msg!("📊 Trade Parameters:");
-    msg!("  Token In: {}", trade_params.token_in);
-    msg!("  Token Out: {}", trade_params.token_out);
-    msg!("  Amount In: {}", trade_params.amount_in);
-    msg!("  Min Amount Out: {}", trade_params.min_amount_out);
-
-    // 3. Calculate fees (existing logic)
-    let trade_volume = trade_params.amount_in;
-
-    // Calculate volume fee (e.g 0.5% of trade volume)
-    let volume_fee: u64 = calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
-
-    // Split fee between platform and trader based on Config
-    let platform_fee = config.calculate_platform_fee(volume_fee)?;
-    let trader_fee = config.calculate_trader_fee(volume_fee)?;
-
-    msg!("💰 Fee Calculation:");
-    msg!("  Trade Volume: {} lamports", trade_volume);
-    msg!("  Total Volume Fee: {} lamports", volume_fee);
-    msg!("  Platform Share ({}%): {} lamports", 
-        config.platform_fee_bps as f64 / 100.0,
-        platform_fee
-    );
-    msg!("  Trader Share ({}%): {} lamports", 
-        config.trader_fee_bps as f64 / 100.0,
-        trader_fee
-    );
-
-
-    // ==========================================
-    // 4. Collect Fees
-    // ==========================================
-    
-    // Transfer platform fee to FeeConfig.fee_wallet
-    if platform_fee > 0 {
-        let master_vault_seeds = &[
-            b"master_vault",
-            master_key.as_ref(),
-            &[master_vault_bump], // Use the pre-extracted bump
-        ];
-        let signer_seeds: &[&[&[u8]]; 1] = &[&master_vault_seeds[..]];
-
-        msg!("Master vault lamports before transfer: {}", master_vault.to_account_info().lamports());
-
-        anchor_lang::system_program::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.system_program.to_account_info(),
-                anchor_lang::system_program::Transfer {
-                    from: ctx.accounts.master.to_account_info(),
-                    to: ctx.accounts.platform_fee_wallet.to_account_info(),
-                },
-                signer_seeds,
-            ),
-            platform_fee,
-        )?;
-        msg!("✅ Platform fee transferred: {} lamports", platform_fee);
-    }
-
-    // Trader fee stays in master vault (will be claimed later)
-    // In M3, we'll add a claim_fees instruction for masters
-    
-    // ==========================================
-    // 6. Update vault stats
-    // ==========================================
-
-    master_vault.total_trades = master_vault.total_trades
-        .checked_add(1)
-        .ok_or(VaultError::MathOverflow)?;
-
-    master_vault.total_volume = master_vault.total_volume
-        .checked_add(trade_volume)
-        .ok_or(VaultError::MathOverflow)?;
-
-    master_vault.total_fees_earned = master_vault.total_fees_earned
-        .checked_add(trader_fee) // track fee earned by master
-        .ok_or(VaultError::MathOverflow)?;
-
-
-    // 3. 🎯 EMIT EVENT 
-    // This event is the pulse of the protocol.
-    // The IndexerService.ts will pick this up and trigger the mirror trades.
-    emit!(TradeExecutedEvent {
-        master_vault: master_vault.key(),
-        master_wallet: master_vault.master_wallet,
-        token_in: trade_params.token_in,
-        token_out: trade_params.token_out,
-        amount_in: trade_params.amount_in,
-        min_amount_out: trade_params.min_amount_out,
-        timestamp: clock.unix_timestamp,
-
-        position_id: master_vault.current_position.position_id,
-        trade_type: trade_params.trade_type,
-        price: trade_params.oracle_price,
-        position_state: master_vault.current_position.state,
-        entry_price: master_vault.current_position.entry_price,
-        position_size: master_vault.current_position.size,
-        realized_profit: master_vault.current_position.realized_profit,
-    });
-
-    // Emit fee collection event (for transparency)
-    emit!(FeeCollectedEvent {
-        master_vault: master_vault.key(),
-        trade_signature: "SIMULATED_TRADE".to_string(), // will be real signature in week 6
-        total_fee: volume_fee,
-        platform_fee,
-        trader_fee,
-        platform_wallet: config.fee_wallet,
-        timestamp: clock.unix_timestamp,
-    });
-
-    msg!("✅ Trade executed with position tracking!");
-    msg!("  Position ID: {}", master_vault.current_position.position_id);
-    msg!("  Position State: {:?}", master_vault.current_position.state);
-    msg!("  Entry Price: {}", master_vault.current_position.entry_price);
-    msg!("  Position Size: {}", master_vault.current_position.size);
 
     Ok(())
-
 }
 
 // Position management functions
