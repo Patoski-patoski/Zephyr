@@ -3,6 +3,7 @@
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 use crate::state::copier_vault::CopierVault;
+use crate::state::risk_config::RiskConfig;
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
 use crate::state::config::Config;
@@ -16,6 +17,10 @@ pub struct Deposit<'info> {
 
     #[account(seeds = [Config::SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
+
+    /// Week 7: Min deposit enforced for first deposit
+    #[account(seeds = [RiskConfig::SEED], bump = risk_config.bump)]
+    pub risk_config: Account<'info, RiskConfig>,
     
     /// The vault account to deposit into
     #[account(
@@ -47,8 +52,17 @@ pub struct DepositEvent {
 /// Handler for deposit instruction
 pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     require_gt!(amount, 0, VaultError::InvalidTradeAmount);
-    
+
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
+    let risk_config: &Account<'_, RiskConfig> = &ctx.accounts.risk_config;
+
+    // Week 7: First deposit must meet minimum
+    if vault.total_deposited == 0 {
+        require!(
+            amount >= risk_config.min_vault_deposit_lamports,
+            VaultError::DepositBelowMinimum
+        );
+    }
     let clock: Clock = Clock::get()?;
 
     // Transfer SOL from copier to vault PDA

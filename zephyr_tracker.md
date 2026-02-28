@@ -510,11 +510,11 @@ pub positions: HashMap<Pubkey, PositionData>  // OR separate account
 #### NEW: Oracle Integration (Pyth/Switchboard)
 
 - [x] **Oracle Price Feed Integration**
-  - [ ] Pyth Network CPI implementation
-  - [ ] Switchboard CPI implementation (backup oracle)
-  - [ ] Price validation logic (confidence intervals)
-  - [ ] Stale price detection (timestamp checks)
-  - [ ] Unit tests for oracle integration
+  - [x] Pyth Network CPI implementation
+  - [x] Switchboard CPI implementation (backup oracle)
+  - [x] Price validation logic (confidence intervals)
+  - [x] Stale price detection (timestamp checks)
+  - [x] Unit tests for oracle integration
 
 - [ ] **Price Risk Management**
   - [ ] Slippage tolerance enforcement
@@ -714,40 +714,22 @@ if divergence_bps > max_divergence_bps {
 
 #### 🎯 Tasks_6 (Updated)
 
-- [ ] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)** ← Start here
-  - [ ] Design `RiskConfig` account structure
+- [x] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)** ✅
+  - [x] Design `RiskConfig` account structure (`state/risk_config.rs`)
+  - [x] Build `initialize_risk_config()` instruction
+  - [x] Build `update_risk_config()` instruction (authority-only)
+  - [x] Build `emergency_override()` instruction (admin-only)
+  - [x] Derive RiskConfig PDA: `["risk_config"]`
+  - [x] Unit tests for RiskConfig
+  - **Deploy order:** Initialize RiskConfig before first copier vault
 
-    ```rust
-    #[account]
-    pub struct RiskConfig {
-        pub max_drawdown_cap_pct: u8,       // Global cap (e.g., 80 = 80%)
-        pub max_trade_size_cap_pct: u8,     // Global cap (e.g., 30 = 30%)
-        pub min_stop_loss_pct: u8,          // Minimum required (e.g., 5 = 5%)
-        pub min_vault_deposit_lamports: u64, // Minimum deposit (e.g., 0.1 SOL)
-        pub emergency_risk_override: bool,   // Can pause risky trades
-        pub authority: Pubkey,
-        pub bump: u8,
-    }
-    ```
-
-  - [ ] Build `initialize_risk_config()` instruction
-  - [ ] Build `update_risk_config()` instruction (authority-only)
-  - [ ] Build `emergency_override()` instruction (admin-only)
-  - [ ] Derive RiskConfig PDA: `["risk_config"]`
-  - [ ] Write tests
-  - **Est. Time:** 10 hours
-  - **Blocker?** ❌ None
-  - **WHY CRITICAL:** Prevents users from setting dangerously permissive values
-
-- [ ] **Update Vault Initialization to Validate Against RiskConfig**
-  - [ ] Modify `initialize_copier_vault()` to accept RiskConfig account
-  - [ ] Validate user's max_drawdown_pct ≤ RiskConfig.max_drawdown_cap_pct
-  - [ ] Validate user's max_trade_size_pct ≤ RiskConfig.max_trade_size_cap_pct
-  - [ ] Validate deposit amount ≥ RiskConfig.min_vault_deposit_lamports
-  - [ ] Return descriptive error if validation fails
-  - [ ] Write integration tests
-  - **Est. Time:** 8 hours
-  - **Blocker?** ⚠️ Requires RiskConfig PDA complete
+- [x] **Update Vault Initialization to Validate Against RiskConfig** ✅
+  - [x] Modify `initialize_copier_vault()` to accept RiskConfig account
+  - [x] Validate user's max_drawdown_pct ≤ RiskConfig.max_drawdown_cap_pct
+  - [x] Validate user's max_trade_size_pct ≤ RiskConfig.max_trade_size_cap_pct
+  - [x] Validate user's max_loss_pct ≥ RiskConfig.min_stop_loss_pct
+  - [x] Validate first deposit amount ≥ RiskConfig.min_vault_deposit_lamports (in `deposit`)
+  - [x] Return descriptive errors (RiskExceedsCap, DepositBelowMinimum)
 
 - [ ] **Risk Parameter System (Vault-Level)**
   - [ ] Implement max position size per trade (enforced against RiskConfig caps)

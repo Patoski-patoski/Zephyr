@@ -73,7 +73,7 @@ pub mod zephyr {
         max_volume_fee_bps: Option<u16>,
         max_risk_pct: Option<u8>,
         fee_wallet: Option<Pubkey>,
-        authority: Option<Pubkey>,
+        new_authority: Option<Pubkey>,
         admin: Option<Pubkey>,
         atomic_threshold: Option<u16>,
         slot_grace_window: Option<u8>,
@@ -87,7 +87,7 @@ pub mod zephyr {
             max_volume_fee_bps,
             max_risk_pct,
             fee_wallet,
-            authority,
+            new_authority,
             admin,
             atomic_threshold,
             slot_grace_window,
@@ -145,6 +145,53 @@ pub mod zephyr {
     /// Requires balance 0 and position closed (withdraw first, then close).
     pub fn close_copier_vault(ctx: Context<CloseCopierVault>) -> Result<()> {
         instructions::close_copier_vault::handler(ctx)
+    }
+
+    /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps)
+    pub fn initialize_risk_config(
+        ctx: Context<InitializeRiskConfig>,
+        max_drawdown_cap_pct: u8,
+        max_trade_size_cap_pct: u8,
+        min_stop_loss_pct: u8,
+        min_vault_deposit_lamports: u64,
+        admin: Pubkey,
+    ) -> Result<()> {
+        instructions::initialize_risk_config::handler(
+            ctx,
+            max_drawdown_cap_pct,
+            max_trade_size_cap_pct,
+            min_stop_loss_pct,
+            min_vault_deposit_lamports,
+            admin,
+        )
+    }
+
+    /// Week 7: Update RiskConfig (authority-only)
+    pub fn update_risk_config(
+        ctx: Context<UpdateRiskConfig>,
+        max_drawdown_cap_pct: Option<u8>,
+        max_trade_size_cap_pct: Option<u8>,
+        min_stop_loss_pct: Option<u8>,
+        min_vault_deposit_lamports: Option<u64>,
+        emergency_risk_override: Option<bool>,
+        new_authority: Option<Pubkey>,
+        new_admin: Option<Pubkey>,
+    ) -> Result<()> {
+        instructions::update_risk_config::handler(
+            ctx,
+            max_drawdown_cap_pct,
+            max_trade_size_cap_pct,
+            min_stop_loss_pct,
+            min_vault_deposit_lamports,
+            emergency_risk_override,
+            new_authority,
+            new_admin,
+        )
+    }
+
+    /// Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag
+    pub fn emergency_override(ctx: Context<EmergencyOverride>, enable: bool) -> Result<()> {
+        instructions::emergency_override::handler(ctx, enable)
     }
 
     /// Mirror a master vault trade - called by the indexer service

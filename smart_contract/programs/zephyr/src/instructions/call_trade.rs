@@ -309,8 +309,7 @@ pub fn handler(
             require!(acc_info.owner == program_id, VaultError::CopierVaultMasterMismatch);
             let mut data = acc_info.try_borrow_mut_data()?;
             require!(data.len() >= 8, VaultError::CopierVaultMasterMismatch);
-            let mut rest: &[u8] = &data[8..];
-            let mut copier_vault = CopierVault::try_deserialize(&mut rest)?;
+            let mut copier_vault = CopierVault::try_deserialize(&mut &data[..])?;
             require!(
                 copier_vault.master_vault == master_vault_key,
                 VaultError::CopierVaultMasterMismatch
@@ -320,7 +319,7 @@ pub fn handler(
             let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
                 apply_mirror_to_copier_raw(&mut copier_vault, master_total_volume, &mirror_params, ts)?;
 
-            let mut out: &mut [u8] = &mut data[8..];
+            let mut out: &mut [u8] = &mut data[..];
             copier_vault.try_serialize(&mut out)?;
 
             if old_state != new_state {

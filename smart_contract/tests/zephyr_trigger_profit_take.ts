@@ -85,6 +85,14 @@ function globalConfigPda(programId: PublicKey): [PublicKey, number] {
   );
 }
 
+/** Derive the RiskConfig PDA. */
+function riskConfigPda(programId: PublicKey): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("risk_config")],
+    programId,
+  );
+}
+
 /**
  * Full test fixture: initializes config + master vault with an open position.
  * All tests start from this state.
@@ -242,6 +250,7 @@ describe("trigger_profit_take", () => {
     payer = provider.wallet.payer as Keypair;
     configAuthority = payer;
     [configPda] = globalConfigPda(program.programId);
+    const [riskPda] = riskConfigPda(program.programId);
 
     // Initialize global config once for the entire suite
     const feeWallet = Keypair.generate();
@@ -261,6 +270,9 @@ describe("trigger_profit_take", () => {
         20, // max_risk_pct
         feeWallet.publicKey,
         configAuthority.publicKey,
+        25, // atomic_threshold
+        4, // slot_grace_window
+        1, // protocol_version
       )
       .accounts({
         authority: configAuthority.publicKey,
@@ -270,7 +282,24 @@ describe("trigger_profit_take", () => {
       .signers([configAuthority])
       .rpc();
 
-    // Fund the payer with 100 SOL
+    // Initialize RiskConfig for the suite
+    await program.methods
+      .initializeRiskConfig(
+        100, // max_drawdown_cap_pct
+        100, // max_trade_size_cap_pct
+        1, // min_stop_loss_pct
+        new BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
+        configAuthority.publicKey, // admin
+      )
+      .accounts({
+        authority: configAuthority.publicKey,
+        riskConfig: riskPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([configAuthority])
+      .rpc();
+
+    // Fund the payer with 10 SOL
     context.setAccount(masterWallet.publicKey, {
       lamports: 10 * LAMPORTS_PER_SOL,
       data: Buffer.alloc(0),
@@ -921,7 +950,11 @@ describe("trigger_profit_take", () => {
           null, // max_volume_fee_bps
           null, // max_risk_pct
           null, // fee_wallet
-          null  // authority
+          null, // new_authority
+          null, // admin
+          null, // atomic_threshold
+          null, // slot_grace_window
+          null  // protocol_version
         )
         .accounts({
           authority: payer.publicKey,
@@ -952,6 +985,10 @@ describe("trigger_profit_take", () => {
             null,
             null,
             3000,
+            null,
+            null,
+            null,
+            null,
             null,
             null,
             null,
@@ -986,6 +1023,10 @@ describe("trigger_profit_take", () => {
           null,
           null,
           newFeeWallet.publicKey,  // ← Update fee wallet
+          null,
+          null,
+          null,
+          null,
           null
         )
         .accounts({

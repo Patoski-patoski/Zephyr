@@ -117,4 +117,11 @@ pub enum VaultError {
     /// Withdraw all and close position before closing vault
     #[msg("Vault must have zero balance and closed position before close")]
     VaultMustBeEmptyToClose,
+
+    // --- Week 7: RiskConfig ---
+    #[msg("Risk parameter exceeds protocol cap")]
+    RiskExceedsCap,
+
+    #[msg("Deposit below minimum required by RiskConfig")]
+    DepositBelowMinimum,
 }

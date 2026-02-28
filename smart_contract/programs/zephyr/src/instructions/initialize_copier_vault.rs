@@ -4,6 +4,7 @@
 
 use anchor_lang::prelude::*;
 use crate::state::config::Config;
+use crate::state::risk_config::RiskConfig;
 use crate::state::{copier_vault::{
         CopierVault,
         RiskParams,
@@ -59,6 +60,13 @@ pub struct InitializeCopierVault<'info> {
         bump = config.bump
     )]
     pub config: Account<'info, Config>,
+
+    /// Week 7: Protocol-level risk caps (must be initialized before copier vaults)
+    #[account(
+        seeds = [RiskConfig::SEED],
+        bump = risk_config.bump
+    )]
+    pub risk_config: Account<'info, RiskConfig>,
     
     pub system_program: Program<'info, System>,
 }
@@ -69,8 +77,9 @@ pub fn handler(
     risk_params: RiskParams,
 ) -> Result<()> {
     let config: &Account<'_, Config> = &ctx.accounts.config;
+    let risk_config: &Account<'_, RiskConfig> = &ctx.accounts.risk_config;
 
-    // Validate risk parameters against global config (Immutable Invariants)
+    // Validate risk parameters against Config (legacy) and RiskConfig (Week 7 caps)
     require!(
         risk_params.max_loss_pct > 0 && risk_params.max_loss_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
@@ -82,6 +91,25 @@ pub fn handler(
     require!(
         risk_params.max_drawdown_pct > 0 && risk_params.max_drawdown_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
+    );
+    msg!("Validating risk: loss {} vs cap {}, trade {} vs cap {}, drawdown {} vs cap {}", 
+        risk_params.max_loss_pct, risk_config.min_stop_loss_pct,
+        risk_params.max_trade_size_pct, risk_config.max_trade_size_cap_pct,
+        risk_params.max_drawdown_pct, risk_config.max_drawdown_cap_pct
+    );
+
+    // Week 7: Enforce RiskConfig protocol caps
+    require!(
+        risk_params.max_drawdown_pct <= risk_config.max_drawdown_cap_pct,
+        VaultError::RiskExceedsCap
+    );
+    require!(
+        risk_params.max_trade_size_pct <= risk_config.max_trade_size_cap_pct,
+        VaultError::RiskExceedsCap
+    );
+    require!(
+        risk_params.max_loss_pct >= risk_config.min_stop_loss_pct,
+        VaultError::RiskExceedsCap
     );
     
     // Initialize copier vault state

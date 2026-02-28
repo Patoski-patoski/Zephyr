@@ -26,7 +26,8 @@ describe("general test", () => {
   const authority = provider.wallet;
   const newFeeWallet = Keypair.generate();
   let multisigWallet = Keypair.generate(); // Declared at higher scope
-  let configPda: PublicKey; // Changed from feeConfigPda to configPda
+  let configPda: PublicKey;
+  let riskConfigPda: PublicKey;
 
   const DESIRED_SUCCESS_FEE_BPS = 2000; // 20%
   const DESIRED_VOLUME_FEE_BPS = 50; // 0.5%
@@ -72,6 +73,10 @@ describe("general test", () => {
       [Buffer.from("config")],
       program.programId,
     );
+    [riskConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("risk_config")],
+      program.programId,
+    );
     console.log("Config PDA:", configPda.toBase58());
   });
 
@@ -110,8 +115,11 @@ describe("general test", () => {
           maxSuccessFeeBps,
           maxVolumeFeeBps,
           maxRiskPct,
-          newFeeWallet.publicKey, // feeWallet parameter
-          authority.publicKey, // authority parameter
+          newFeeWallet.publicKey,
+          authority.publicKey, // admin
+          25, // atomic_threshold
+          4, // slot_grace_window
+          1, // protocol_version
         )
         .accountsPartial({
           authority: authority.publicKey,
@@ -202,17 +210,20 @@ describe("general test", () => {
   it("Updates fee percentages", async () => {
     const newPlatformFee = 1500; // 15% (down from 20%)
     const newTraderFee = 8500; // 85% (up from 80%)
-    const maxSuccessFeeBps = null;
 
     const tx = await program.methods
       .updateConfig(
         newPlatformFee,
         newTraderFee,
-        maxSuccessFeeBps, // Don't change max success fee
-        null, // Don't change max volume fee
-        null, // Don't change max risk pct
-        null, // Don't change admin
-        authority.publicKey,
+        null, // max_success_fee_bps
+        null, // max_volume_fee_bps
+        null, // max_risk_pct
+        null, // fee_wallet
+        null, // new_authority
+        null, // admin
+        null, // atomic_threshold
+        null, // slot_grace_window
+        null, // protocol_version
       )
       .accountsPartial({
         authority: authority.publicKey,
@@ -268,7 +279,19 @@ describe("general test", () => {
 
     try {
       await program.methods
-        .updateConfig(1000, 9000, null, null, null, null, authority.publicKey)
+        .updateConfig(
+          1000,
+          9000,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+        )
         .accountsPartial({
           authority: attacker.publicKey,
           config: configPda,
@@ -302,7 +325,34 @@ describe("general test", () => {
     expect(Math.abs(platformFee + traderFee - totalFee)).to.be.lessThan(2);
   });
 
-  // tests/zephyr.ts
+  it("Initializes RiskConfig (Week 7)", async () => {
+    let riskConfigExists = false;
+    try {
+      await program.account.riskConfig.fetch(riskConfigPda);
+      riskConfigExists = true;
+      console.log("⏭️  RiskConfig already initialized, skipping");
+    } catch {
+      // RiskConfig doesn't exist
+    }
+    if (!riskConfigExists) {
+      await program.methods
+        .initializeRiskConfig(
+          100, // max_drawdown_cap_pct
+          100, // max_trade_size_cap_pct
+          1, // min_stop_loss_pct
+          new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
+          authority.publicKey, // admin
+        )
+        .accountsPartial({
+          authority: authority.publicKey,
+          riskConfig: riskConfigPda,
+          systemProgram: anchor.web3.SystemProgram.programId,
+        })
+        .rpc();
+      console.log("✅ RiskConfig initialized");
+    }
+  });
+
   it("Initializes a Master Execution Vault with position tracking", async () => {
     await program.methods
       .initializeMasterVault(
@@ -328,7 +378,7 @@ describe("general test", () => {
   it("Initializes a copier vault linked to Master Execution Vault", async () => {
     const riskParams = {
       maxLossPct: 20,
-      maxTradeSizePct: 10,
+      maxTradeSizePct: 40,
       maxDrawdownPct: 30,
     };
 
@@ -348,10 +398,11 @@ describe("general test", () => {
       .initializeCopierVault(riskParams)
       .accountsPartial({
         copier: copier.publicKey,
-        masterWallet: master.publicKey, // needed for master_vault derivation
+        masterWallet: master.publicKey,
         masterVault: masterVaultPda,
         copierVault: copierVaultPda,
         config: configPda,
+        riskConfig: riskConfigPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .signers([copier.payer])
@@ -376,6 +427,7 @@ describe("general test", () => {
         copier: copier.publicKey,
         vault: copierVaultPda,
         config: configPda,
+        riskConfig: riskConfigPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .rpc();
@@ -675,6 +727,9 @@ describe("general test", () => {
           platformFeeWallet: platformFeeWallet,
           systemProgram: SystemProgram.programId,
         })
+        .remainingAccounts([
+          { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+        ])
         .signers([master])
         .rpc();
 
@@ -718,6 +773,9 @@ describe("general test", () => {
         platformFeeWallet: platformFeeWallet,
         systemProgram: SystemProgram.programId,
       })
+      .remainingAccounts([
+        { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+      ])
       .signers([master])
       .rpc();
 
