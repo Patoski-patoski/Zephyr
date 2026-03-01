@@ -285,9 +285,9 @@ describe("trigger_profit_take", () => {
     // Initialize RiskConfig for the suite
     await program.methods
       .initializeRiskConfig(
-        100, // max_drawdown_cap_pct
+        80, // max_drawdown_cap_pct
         100, // max_trade_size_cap_pct
-        1, // min_stop_loss_pct
+        5, // min_stop_loss_pct
         new BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
         configAuthority.publicKey, // admin
       )

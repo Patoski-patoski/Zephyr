@@ -330,16 +330,17 @@ describe("general test", () => {
     try {
       await program.account.riskConfig.fetch(riskConfigPda);
       riskConfigExists = true;
-      console.log("⏭️  RiskConfig already initialized, skipping");
+      console.log("⏭️  RiskConfig already exists, updating to ensure consistent state");
     } catch {
       // RiskConfig doesn't exist
     }
+
     if (!riskConfigExists) {
       await program.methods
         .initializeRiskConfig(
-          100, // max_drawdown_cap_pct
+          80, // max_drawdown_cap_pct
           100, // max_trade_size_cap_pct
-          1, // min_stop_loss_pct
+          5, // min_stop_loss_pct
           new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
           authority.publicKey, // admin
         )
@@ -350,6 +351,24 @@ describe("general test", () => {
         })
         .rpc();
       console.log("✅ RiskConfig initialized");
+    } else {
+      // Force update to known values
+      await program.methods
+        .updateRiskConfig(
+          80, // max_drawdown_cap_pct
+          100, // max_trade_size_cap_pct
+          5, // min_stop_loss_pct
+          new anchor.BN(100_000_000),
+          null, // emergency_risk_override
+          null, // new_authority
+          null, // new_admin
+        )
+        .accountsPartial({
+          authority: authority.publicKey,
+          riskConfig: riskConfigPda,
+        })
+        .rpc();
+      console.log("✅ RiskConfig updated to consistent state");
     }
   });
 
@@ -377,9 +396,9 @@ describe("general test", () => {
 
   it("Initializes a copier vault linked to Master Execution Vault", async () => {
     const riskParams = {
-      maxLossPct: 20,
-      maxTradeSizePct: 40,
-      maxDrawdownPct: 30,
+      maxLossPct: 80,
+      maxTradeSizePct: 100,
+      maxDrawdownPct: 80,
     };
 
     // Derive copier vault PDA

@@ -92,16 +92,24 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
     });
 
     it("D1.1b - Should initialize RiskConfig", async () => {
+      let exists = false;
       try {
+        await program.account.riskConfig.fetch(riskConfigPda);
+        exists = true;
+      } catch {}
+
+      if (!exists) {
         await program.methods
-          .initializeRiskConfig(100, 100, 1, new BN(100_000_000), provider.wallet.publicKey)
+          .initializeRiskConfig(80, 100, 5, new BN(100_000_000), provider.wallet.publicKey)
           .accounts({ authority: provider.wallet.publicKey, riskConfig: riskConfigPda, systemProgram: SystemProgram.programId })
           .rpc();
         console.log("   ✅ RiskConfig initialized");
-      } catch (err: any) {
-        if (err.message.includes("already in use")) {
-          console.log("   ⏭️  RiskConfig exists, skipping");
-        } else throw err;
+      } else {
+        await program.methods
+          .updateRiskConfig(80, 100, 5, new BN(100_000_000), null, null, null)
+          .accounts({ authority: provider.wallet.publicKey, riskConfig: riskConfigPda })
+          .rpc();
+        console.log("   ✅ RiskConfig forced update");
       }
     });
 
@@ -118,7 +126,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
     });
 
     it("D1.3 - Should initialize copier vaults linked to master", async () => {
-      const riskParams = { maxLossPct: 20, maxTradeSizePct: 40, maxDrawdownPct: 30 };
+      const riskParams = { maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 };
 
       await program.methods
         .initializeCopierVault(riskParams)
@@ -233,7 +241,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
       try {
         await program.methods
-          .initializeCopierVault({ maxLossPct: 20, maxTradeSizePct: 40, maxDrawdownPct: 30 })
+          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
           .accounts({
             copier: newCopier.publicKey,
             masterWallet: master.publicKey,
@@ -257,19 +265,42 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
   describe("✅ DELIVERABLE 3: Risk Validation", () => {
     it("D3.1 - Should enforce pause/resume on copier vaults", async () => {
-      await program.methods.pauseCopierVault()
-        .accounts({ copier: copier1.publicKey, copierVault: copier1VaultPda })
-        .signers([copier1]).rpc();
+      const freshCopier = Keypair.generate();
+      await provider.connection.requestAirdrop(freshCopier.publicKey, 2 * LAMPORTS_PER_SOL);
+      await new Promise((r) => setTimeout(r, 1000));
 
-      let v = await program.account.copierVault.fetch(copier1VaultPda);
+      const [vaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("vault"), freshCopier.publicKey.toBuffer(), masterVaultPda.toBuffer()],
+        program.programId
+      );
+
+      await program.methods
+        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
+        .accounts({
+          copier: freshCopier.publicKey,
+          masterWallet: master.publicKey,
+          masterVault: masterVaultPda,
+          copierVault: vaultPda,
+          config: configPda,
+          riskConfig: riskConfigPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([freshCopier])
+        .rpc();
+
+      await program.methods.pauseCopierVault()
+        .accounts({ copier: freshCopier.publicKey, copierVault: vaultPda })
+        .signers([freshCopier]).rpc();
+
+      let v = await program.account.copierVault.fetch(vaultPda);
       expect(v.isPaused).to.be.true;
       console.log("   ✅ Vault paused");
 
       await program.methods.resumeCopierVault()
-        .accounts({ copier: copier1.publicKey, copierVault: copier1VaultPda })
-        .signers([copier1]).rpc();
+        .accounts({ copier: freshCopier.publicKey, copierVault: vaultPda })
+        .signers([freshCopier]).rpc();
 
-      v = await program.account.copierVault.fetch(copier1VaultPda);
+      v = await program.account.copierVault.fetch(vaultPda);
       expect(v.isPaused).to.be.false;
       console.log("   ✅ Vault resumed");
     });
@@ -286,7 +317,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
       try {
         await program.methods
-          .initializeCopierVault({ maxLossPct: 20, maxTradeSizePct: 10, maxDrawdownPct: 90 })
+          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 10, maxDrawdownPct: 90 })
           .accounts({
             copier: bad.publicKey,
             masterWallet: master.publicKey,
@@ -351,7 +382,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       );
 
       await program.methods
-        .initializeCopierVault({ maxLossPct: 20, maxTradeSizePct: 40, maxDrawdownPct: 30 })
+        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
         .accounts({
           copier: copier1.publicKey,
           masterWallet: freshMaster.publicKey,

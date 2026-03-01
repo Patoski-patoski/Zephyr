@@ -92,11 +92,6 @@ pub fn handler(
         risk_params.max_drawdown_pct > 0 && risk_params.max_drawdown_pct <= config.max_risk_pct,
         VaultError::InvalidRiskParams
     );
-    msg!("Validating risk: loss {} vs cap {}, trade {} vs cap {}, drawdown {} vs cap {}", 
-        risk_params.max_loss_pct, risk_config.min_stop_loss_pct,
-        risk_params.max_trade_size_pct, risk_config.max_trade_size_cap_pct,
-        risk_params.max_drawdown_pct, risk_config.max_drawdown_cap_pct
-    );
 
     // Week 7: Enforce RiskConfig protocol caps
     require!(
@@ -126,6 +121,8 @@ pub fn handler(
     copier_vault.stats = VaultStats::default();
 
     copier_vault.is_paused = false;
+    copier_vault.copy_active = true;
+    copier_vault.allow_reentry_after_full_exit = true;
     copier_vault.created_at = clock.unix_timestamp;
     copier_vault.bump = ctx.bumps.copier_vault;
 
