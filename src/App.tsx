@@ -26,6 +26,7 @@ import ScrollToTop from './utils/ScrollToTop'
 // import { useAuthSession } from './features/auth/useAuthSession'
 
 function App () {
+  // FIXME: Fix loader on profile loging loading
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
