@@ -18,8 +18,9 @@ import { useAuthReady } from './features/auth/useAuthReady'
 import { API_BASE } from './core/query/authClient'
 import { useWalletMismatch } from './core/hooks/useWalletMismatch'
 import StateScreen from './shared/components/StateScreen'
-import Loader from './shared/components/Loader'
+
 import ScrollToTop from './utils/ScrollToTop'
+
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -167,7 +168,24 @@ function App () {
   }
 
   if (loading) {
-    return <StateScreen title='Loading profile....' action={<Loader />} />
+    return (
+      <div className='h-screen '>
+        <div
+          className={` absolute top-0 left-0 bg-primary z-50 w-full h-full flex flex-col justify-center items-center gap-8`}
+        >
+          <div
+            className='w-24 h-24 border-r-[4px] bg-primary border-white  flex justify-center items-center rounded-full  animate-spin
+'
+          >
+            <span className="bg-[url('/images/logo.png')] bg-cover bg-center h-16 w-16  animate-spin-slow animate-spin-reverse  "></span>
+          </div>
+          
+          <p className='text-white font-[900] text-xl text-center'>
+            Loading Profile...
+          </p>
+        </div>
+      </div>
+    )
   }
 
   if (error) {
