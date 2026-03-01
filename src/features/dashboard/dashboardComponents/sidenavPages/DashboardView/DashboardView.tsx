@@ -17,134 +17,134 @@ type SortDir = 'asc' | 'desc'
 const DashboardView = () => {
   const { openVaultFlow } = useGeneralContext()
   // FIXME: Make the leaderboard types use the types from leaderboad.types.ts
-const leaders: Trader[] = [
-  {
-    id: 1,
-    rank: 1,
-    name: 'AlphaSeeker',
-    image: '/images/img2.png', // ← was imag
-    tag: 'Verified Alpha',
-    tiers: 'Verified Alpha',
-    type: 'PRO',
-    rio: 112.4,
-    pnl: '+12.4%',
-    winRate: '78%',
-    drawdown: '5%',
-    trades: 120,
-    follows: 840,
-    sol: '2,810',
-    aum: '$2.81M',
-    copiers: 840
-  },
-  {
-    id: 2,
-    rank: 2,
-    name: 'Degenerate',
-    image: '/images/img3.png',
-    tag: 'Community',
-    tiers: 'Community',
-    type: 'PRO',
-    rio: 89.2,
-    pnl: '+8.9%',
-    winRate: '64%',
-    drawdown: '10%',
-    trades: 95,
-    follows: 3100,
-    sol: '3,010',
-    aum: '$3.01M',
-    copiers: 310
-  },
-  {
-    id: 3,
-    rank: 3,
-    name: 'SolWhale',
-    image: '/images/img1.png',
-    tag: 'Elite',
-    tiers: 'Legendary',
-    type: 'PRO',
-    rio: 245.8,
-    pnl: '+24.5%',
-    winRate: '82%',
-    drawdown: '3%',
-    trades: 180,
-    follows: 1200,
-    sol: '1,120',
-    aum: '$1.12M',
-    copiers: 412
-  },
-  {
-    id: 4,
-    rank: 4,
-    name: 'AlphaSeeker',
-    image: '/images/img2.png',
-    tag: 'Verified Alpha',
-    tiers: 'Verified Alpha',
-    type: 'PRO',
-    rio: 112.4,
-    pnl: '+11.0%',
-    winRate: '75%',
-    drawdown: '6%',
-    trades: 110,
-    follows: 840,
-    sol: '1,750',
-    aum: '$1.75M',
-    copiers: 840
-  },
-  {
-    id: 5,
-    rank: 5,
-    name: 'Degenerate',
-    image: '/images/img3.png',
-    tag: 'Community',
-    tiers: 'Community',
-    type: 'PRO',
-    rio: 89.2,
-    pnl: '+7.5%',
-    winRate: '60%',
-    drawdown: '12%',
-    trades: 88,
-    follows: 3100,
-    sol: '2,450',
-    aum: '$2.45M',
-    copiers: 310
-  },
-  {
-    id: 6,
-    rank: 6,
-    name: 'CryptoNinja',
-    image: '/images/img2.png',
-    tag: 'Verified Alpha',
-    tiers: 'Verified Alpha',
-    type: 'PRO',
-    rio: 132.7,
-    pnl: '+13.2%',
-    winRate: '79%',
-    drawdown: '4%',
-    trades: 150,
-    follows: 980,
-    sol: '2,320',
-    aum: '$2.32M',
-    copiers: 980
-  },
-  {
-    id: 7,
-    rank: 7,
-    name: 'MoonRider',
-    image: '/images/img3.png',
-    tag: 'Rising',
-    tiers: 'Rising',
-    type: 'PRO',
-    rio: 54.3,
-    pnl: '+5.4%',
-    winRate: '50%',
-    drawdown: '15%',
-    trades: 40,
-    follows: 560,
-    sol: '1,850',
-    aum: '$1.85M',
-    copiers: 560
-  }
-]
+  const leaders: Trader[] = [
+    {
+      id: 1,
+      rank: 1,
+      name: 'AlphaSeeker',
+      image: '/images/img2.png', // ← was imag
+      tag: 'Verified Alpha',
+      tiers: 'Verified Alpha',
+      type: 'PRO',
+      rio: 112.4,
+      pnl: '+12.4%',
+      winRate: '78%',
+      drawdown: '5%',
+      trades: 120,
+      follows: 840,
+      sol: '2,810',
+      aum: '$2.81M',
+      copiers: 840
+    },
+    {
+      id: 2,
+      rank: 2,
+      name: 'Degenerate',
+      image: '/images/img3.png',
+      tag: 'Community',
+      tiers: 'Community',
+      type: 'PRO',
+      rio: 89.2,
+      pnl: '+8.9%',
+      winRate: '64%',
+      drawdown: '10%',
+      trades: 95,
+      follows: 3100,
+      sol: '3,010',
+      aum: '$3.01M',
+      copiers: 310
+    },
+    {
+      id: 3,
+      rank: 3,
+      name: 'SolWhale',
+      image: '/images/img1.png',
+      tag: 'Elite',
+      tiers: 'Legendary',
+      type: 'PRO',
+      rio: 245.8,
+      pnl: '+24.5%',
+      winRate: '82%',
+      drawdown: '3%',
+      trades: 180,
+      follows: 1200,
+      sol: '1,120',
+      aum: '$1.12M',
+      copiers: 412
+    },
+    {
+      id: 4,
+      rank: 4,
+      name: 'AlphaSeeker',
+      image: '/images/img2.png',
+      tag: 'Verified Alpha',
+      tiers: 'Verified Alpha',
+      type: 'PRO',
+      rio: 112.4,
+      pnl: '+11.0%',
+      winRate: '75%',
+      drawdown: '6%',
+      trades: 110,
+      follows: 840,
+      sol: '1,750',
+      aum: '$1.75M',
+      copiers: 840
+    },
+    {
+      id: 5,
+      rank: 5,
+      name: 'Degenerate',
+      image: '/images/img3.png',
+      tag: 'Community',
+      tiers: 'Community',
+      type: 'PRO',
+      rio: 89.2,
+      pnl: '+7.5%',
+      winRate: '60%',
+      drawdown: '12%',
+      trades: 88,
+      follows: 3100,
+      sol: '2,450',
+      aum: '$2.45M',
+      copiers: 310
+    },
+    {
+      id: 6,
+      rank: 6,
+      name: 'CryptoNinja',
+      image: '/images/img2.png',
+      tag: 'Verified Alpha',
+      tiers: 'Verified Alpha',
+      type: 'PRO',
+      rio: 132.7,
+      pnl: '+13.2%',
+      winRate: '79%',
+      drawdown: '4%',
+      trades: 150,
+      follows: 980,
+      sol: '2,320',
+      aum: '$2.32M',
+      copiers: 980
+    },
+    {
+      id: 7,
+      rank: 7,
+      name: 'MoonRider',
+      image: '/images/img3.png',
+      tag: 'Rising',
+      tiers: 'Rising',
+      type: 'PRO',
+      rio: 54.3,
+      pnl: '+5.4%',
+      winRate: '50%',
+      drawdown: '15%',
+      trades: 40,
+      follows: 560,
+      sol: '1,850',
+      aum: '$1.85M',
+      copiers: 560
+    }
+  ]
 
   const [search, setSearch] = useState('')
   const [range, setRange] = useState<TimeRange>('ALL')
@@ -310,7 +310,6 @@ const leaders: Trader[] = [
   return (
     <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5  '>
       <div className=' w-full  lg:w-[60%] '>
-        
         {/* Market overview */}
         <section className='w-full'>
           <div className='flex justify-between items-center'>
@@ -446,7 +445,10 @@ const leaders: Trader[] = [
                             {item.sol} SOL
                           </p>
                         </div>
-                        <button className='border border-[#0098834D] text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'>
+                        <button
+                          onClick={() => openVaultFlow(1, item)}
+                          className='border border-[#0098834D] text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'
+                        >
                           Copy
                         </button>
                       </div>
