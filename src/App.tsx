@@ -166,9 +166,10 @@ function App () {
     )
   }
 
-  if (loading) {
-    return <StateScreen title='Loading profile…' action={<Loader />} />
-  }
+if (loading) {
+  return <StateScreen title='' action={<Loader />} />
+}
+
 
   if (error) {
     return <StateScreen title='Error' description={error} tone='error' />
