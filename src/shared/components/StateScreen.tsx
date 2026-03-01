@@ -13,7 +13,7 @@ export default function StateScreen ({
 }: StateScreenProps) {
   return (
     <div className='min-h-screen flex items-center justify-center bg-slate-950'>
-      <div className='text-center space-y-4 max-w-md'>
+      <div className='text-center flex justify-center items-center w-full'>
         <h1
           className={`text-2xl font-semibold ${
             tone === 'error' ? 'text-red-400' : 'text-slate-200'
@@ -22,9 +22,9 @@ export default function StateScreen ({
           {title}
         </h1>
 
-        {description && <p className='text-slate-400'>{description}</p>}
+        {description && <p className='text-white'>{description}</p>}
 
-        {action && <div className='pt-4 flex justify-center'>{action}</div>}
+        {action && <div className='w-full h-full flex justify-center'>{action}</div>}
       </div>
     </div>
   )
