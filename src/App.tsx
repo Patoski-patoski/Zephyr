@@ -27,7 +27,7 @@ import ScrollToTop from './utils/ScrollToTop'
 // import { useAuthSession } from './features/auth/useAuthSession'
 
 function App () {
-  // FIXME: Fix loader on profile loging loading
+
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
@@ -261,7 +261,7 @@ function App () {
               </nav>
             </div>
           </aside>
-          <div className='w-[84%]'>
+          <div className=' w-full lg:w-[84%]'>
             <Layout>
               <ScrollToTop />
 
