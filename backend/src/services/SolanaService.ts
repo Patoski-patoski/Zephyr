@@ -139,6 +139,27 @@ class SolanaService {
   public getProgramId(): PublicKey {
     return PROGRAM_ID;
   }
+
+  /**
+   * Get the Anchor Program instance.
+   */
+  public getProgram(): Program<Zephyr> {
+    return this.program;
+  }
+
+  /**
+   * Derive the global Config PDA.
+   */
+  public async getConfigPDA(): Promise<[PublicKey, number]> {
+    return PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
+  }
+
+  /**
+   * Derive the global RiskConfig PDA.
+   */
+  public async getRiskConfigPDA(): Promise<[PublicKey, number]> {
+    return PublicKey.findProgramAddressSync([Buffer.from("risk_config")], PROGRAM_ID);
+  }
 }
 
 // Example usage

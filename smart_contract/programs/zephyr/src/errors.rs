@@ -119,9 +119,39 @@ pub enum VaultError {
     VaultMustBeEmptyToClose,
 
     // --- Week 7: RiskConfig ---
-    #[msg("Risk parameter exceeds protocol cap")]
-    RiskExceedsCap,
+    #[msg("Requested risk parameter exceeds the protocol-level cap.")]
+    RiskParamExceedsCap,
+
 
     #[msg("Deposit below minimum required by RiskConfig")]
     DepositBelowMinimum,
+
+    // =========================================================
+    // Week 7: Stop-Loss & Daily Loss Errors (NEW)
+    // =========================================================
+
+    /// Emitted by trigger_stop_loss when no risk limit has been breached.
+    /// At least one of the max_loss_pct, max_drawdown_pct, stop_loss_trigger_bps,
+    /// or daily_loss_limit_bps must be violated for the instruction to succeed.
+    #[msg("Stop-loss conditions are not yet met - no risk limit has been breached")]
+    StopLossConditionNotMet,
+
+    /// Emitted by trigger_stop_loss or validate_daily_loss when the vault's
+    /// accumulated daily loss exceeds daily_loss_limit_bps.
+    #[msg("Daily loss limit exceeded - vault has lost more than the configured daily maximum")]
+    DailyLossLimitExceeded,
+
+    /// Emitted by emergency_withdraw when the vault has no available balance.
+    #[msg("No balance available for emergency withdrawal")]
+    EmergencyWithdrawZeroBalance,
+
+    /// Emitted by update_risk_params when the stop-loss trigger bbps value
+    /// is outside the allowed range (1-10000 when non-zero)
+    #[msg("Invalid daily loss limit basis points - must be between 1 and 10000")]
+    InvalidDailyLossBps,
+
+    // ── Misc ─────────────────────────────────────────────────────────────
+    #[msg("Protocol is globally paused — no new operations allowed.")]
+    GlobalPause,
+
 }

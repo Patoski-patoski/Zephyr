@@ -25,7 +25,6 @@ pub fn handler(
     trader_fee_bps: u16,
     max_success_fee_bps: u16,
     max_volume_fee_bps: u16,
-    max_risk_pct: u8,
     fee_wallet: Pubkey,
     admin: Pubkey,
     atomic_threshold: u16,
@@ -42,7 +41,6 @@ pub fn handler(
     config.trader_fee_bps = trader_fee_bps;
     config.max_success_fee_bps = max_success_fee_bps;
     config.max_volume_fee_bps = max_volume_fee_bps;
-    config.max_risk_pct = max_risk_pct;
     config.fee_wallet = fee_wallet;
     config.authority = ctx.accounts.authority.key();
     config.bump = ctx.bumps.config;

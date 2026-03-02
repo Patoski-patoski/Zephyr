@@ -11,6 +11,7 @@ import * as bs58 from "bs58";
 import { prisma } from "../database/client";
 import { fetchPythPrice, microUsdToDisplay, OraclePrice } from "../utils/orcale";
 import { jupiterService } from "./JupiterService";
+import solanaService from "./SolanaService";
 import { Zephyr } from "../target/types/zephyr";
 import IDL from "../target/idl/zephyr.json";
 import logger from "../config/logger";
@@ -102,16 +103,11 @@ class ProfitTakeMonitorService {
     log.info("🛑 ProfitTakeMonitorService stopped");
   }
 
-  /**
-   * Fetch all active master vaults from the database, check their position
-   * against the latest oracle price, and trigger profit-taking if warranted.
-   */
   private async poll(): Promise<void> {
     if (!this.isRunning) return;
 
-    // Only monitor vaults that are not paused and have an open position.
-    // we use take_profit_trigger_bps > 0 as a proxy for "has profit-taking configured".
-    const vaults = await prisma.masterExecutionVault.findMany({
+    // 1. Poll Master Vaults for Profit-Take
+    const masterVaults = await prisma.masterExecutionVault.findMany({
       where: {
         isPaused: false,
         takeProfitTriggerBps: { gt: 0 },
@@ -125,249 +121,231 @@ class ProfitTakeMonitorService {
       },
     });
 
-    if (vaults.length == 0) return;
+    if (masterVaults.length > 0) {
+      log.debug(`Polling ${masterVaults.length} master vault(s) for profit-take`);
+      for (const vault of masterVaults) {
+        try {
+          await this.checkMasterVault(vault);
+        } catch (err: any) {
+          log.error("Error checking master vault", { vaultPda: vault.vaultPda, err: err.message });
+        }
+      }
+    }
 
-    log.debug(`Polling ${vaults.length} vault(s) for profit-take opportunities`);
+    // 2. Poll Copier Vaults for Stop-Loss
+    const copierVaults = await prisma.copierVault.findMany({
+      where: {
+        isPaused: false,
+        stopLossTriggerBps: { gt: 0 },
+        stopLossSellBps: { gt: 0 },
+      },
+      select: {
+        vaultPda: true,
+        copierWallet: true,
+        stopLossTriggerBps: true,
+        stopLossSellBps: true,
+      },
+    });
 
-    for (const vault of vaults) {
-      try {
-        await this.checkVault(vault);
-      } catch (err: any) {
-        // Log and continue — don't let one vault failure stop the loop
-        log.error("Error checking vault", { vaultPda: vault.vaultPda, err: err.message });
+    if (copierVaults.length > 0) {
+      log.debug(`Polling ${copierVaults.length} copier vault(s) for stop-loss`);
+      for (const vault of copierVaults) {
+        try {
+          await this.checkCopierVault(vault);
+        } catch (err: any) {
+          log.error("Error checking copier vault", { vaultPda: vault.vaultPda, err: err.message });
+        }
       }
     }
   }
 
   // ── Per-vault logic ──────────────────────────
 
-  private async checkVault(vault: {
+  private async checkMasterVault(vault: {
     vaultPda: string;
     masterWallet: string;
     takeProfitTriggerBps: number;
     takeProfitSellBps: number;
   }): Promise<void> {
-    // 1. Fetch on-chain account to get current position state
-    const onChain = await this.fetchOnChainVault(vault.vaultPda);
+    const onChain = await this.fetchOnChainMasterVault(vault.vaultPda);
     if (!onChain) return;
 
-    const pos = onChain.currentPostion;
-
-    // Skip if no open postion, or profit already taken this cycle
-    const isClosed = pos.state && "closed" in pos.state;
-    if (isClosed || pos.profitTaken) return;
+    const pos = onChain.currentPosition;
+    if (!pos || (pos.state && "closed" in pos.state) || pos.profitTaken) return;
 
     const entryPrice: bigint = BigInt(pos.entryPrice.toString());
-    const positionSize: bigint = BigInt(pos.size.toString());
-
-    if (entryPrice === 0n || positionSize === 0n) return;
-
-    // 2. Determine which token to price (from position data)
-    // For now we use a hardcoded SOL feed. In M4, this will be stores on the position.
-    const feedId =
-      FEED_ID_MAP[onChain.tokenMint?.toString() ?? ""] ??
-      FEED_ID_MAP["So11111111111111111111111111111111111111112"];
-
-    let oraclePrice: OraclePrice;
-    try {
-      oraclePrice = await fetchPythPrice(feedId);
-    } catch (error: any) {
-      log.warn("Oracle fetch failed, skipping vault", {
-        vaultPda: vault.vaultPda,
-        err: error.message,
-      });
-      return;
-    }
-
-    const currentPrice = oraclePrice.microUsd;
-
-    //3. Calculate profit on bps
-    if (currentPrice <= entryPrice) return; // not in profit
+    const currentPrice = await this.getCurrentPrice(onChain.tokenMint?.toString());
+    if (!currentPrice || currentPrice <= entryPrice) return;
 
     const profitBps = ((currentPrice - entryPrice) * 10_000n) / entryPrice;
-    const triggerBps = BigInt(vault.takeProfitTriggerBps);
+    if (profitBps < BigInt(vault.takeProfitTriggerBps)) return;
 
-    log.debug("Position check", {
-      vaultPda: vault.vaultPda,
-      entryPrice: entryPrice.toString(),
-      currentPrice: currentPrice.toString(),
-      profitBps: profitBps.toString(),
-      triggerBps: triggerBps.toString(),
-      priceDisplay: microUsdToDisplay(currentPrice),
-    });
-
-    if (profitBps < triggerBps) return; // threshold not met yet
-
-    log.info("🎯 Profit-take threshold crossed!", {
-      vaultPda: vault.vaultPda,
-      profitBps: profitBps.toString(),
-      triggerBps: triggerBps.toString(),
-      currentPrice: microUsdToDisplay(currentPrice),
-    });
-
-    // 4. Submit trigger_profit_take on-chain
-    await this.submitTrigger(vault.vaultPda, vault.masterWallet, currentPrice);
+    log.info("🎯 Master Profit-take threshold crossed!", { vaultPda: vault.vaultPda });
+    await this.submitMasterTrigger(vault.vaultPda, currentPrice);
   }
 
-  // ── On-chain interactions ────────────────────
+  private async checkCopierVault(vault: {
+    vaultPda: string;
+    copierWallet: string;
+    stopLossTriggerBps: number;
+    stopLossSellBps: number;
+  }): Promise<void> {
+    const onChain = await this.fetchOnChainCopierVault(vault.vaultPda);
+    if (!onChain) return;
 
-  /**
-   * Fetch the on-chain MasterExecutionVault account via Anchor.
-   */
-  private async fetchOnChainVault(vaultPda: string): Promise<any | null> {
+    const pos = onChain.currentPosition;
+    if (!pos || (pos.state && "closed" in pos.state) || onChain.stopLossTriggered || pos.profitTaken) return;
+
+    const entryPrice: bigint = BigInt(pos.entryPrice.toString());
+    const currentPrice = await this.getCurrentPrice(onChain.tokenMint?.toString());
+    if (!currentPrice || currentPrice >= entryPrice) return;
+
+    const lossBps = ((entryPrice - currentPrice) * 10_000n) / entryPrice;
+    if (lossBps < BigInt(vault.stopLossTriggerBps)) return;
+
+    log.info("🛑 Copier Stop-loss threshold crossed!", { vaultPda: vault.vaultPda });
+    await this.submitCopierTrigger(vault.vaultPda, currentPrice);
+  }
+
+  private async getCurrentPrice(tokenMint?: string): Promise<bigint | null> {
+    const feedId = FEED_ID_MAP[tokenMint ?? ""] ?? FEED_ID_MAP["So11111111111111111111111111111111111111112"];
     try {
-      const pubkey = new PublicKey(vaultPda);
-      return await this.program.account.masterExecutionVault.fetch(pubkey);
+      const oraclePrice = await fetchPythPrice(feedId);
+      return oraclePrice.microUsd;
     } catch (error: any) {
-      log.warn("Could not fetch on-chain vault", { vaultPda, err: error.message });
       return null;
     }
   }
 
-  /**
-   * Submit the trigger_profit_take instruction
-   * If it succeeds, immediately execute the Jupiter swap.
-   */
-  private async submitTrigger(
+  // ── On-chain interactions ────────────────────
+
+  private async fetchOnChainMasterVault(vaultPda: string): Promise<any | null> {
+    try {
+      return await this.program.account.masterExecutionVault.fetch(new PublicKey(vaultPda));
+    } catch (error: any) {
+      return null;
+    }
+  }
+
+  private async fetchOnChainCopierVault(vaultPda: string): Promise<any | null> {
+    try {
+      return await this.program.account.copierVault.fetch(new PublicKey(vaultPda));
+    } catch (error: any) {
+      return null;
+    }
+  }
+
+  private async submitMasterTrigger(
     vaultPda: string,
-    masterWallet: string,
     oraclePriceMicroUsd: bigint,
   ): Promise<void> {
     try {
       const masterVaultPubkey = new PublicKey(vaultPda);
-      const masterWalletPubkey = new PublicKey(masterWallet);
-
-      // Derive master vault PDA to verify
-      const [derivePda] = PublicKey.findProgramAddressSync(
-        [Buffer.from("master_vault"), masterWalletPubkey.toBuffer()],
-        this.program.programId,
-      );
-
-      if (derivePda.toBase58() !== vaultPda) {
-        log.error("PDA mismatch — skipping trigger", { vaultPda });
-        return;
-      }
-
-      const oraclePriceArg = new BN(oraclePriceMicroUsd.toString());
+      const [configPda] = await solanaService.getConfigPDA();
 
       const signature = await this.program.methods
-        .triggerProfitTake(oraclePriceArg)
+        .triggerProfitTake(new BN(oraclePriceMicroUsd.toString()))
         .accountsStrict({
           executor: this.executorKeypair.publicKey,
           masterVault: masterVaultPubkey,
+          config: configPda,
           systemProgram: "11111111111111111111111111111111",
         })
         .signers([this.executorKeypair])
         .rpc({ commitment: "confirmed" });
 
-      log.info("✅ trigger_profit_take submitted", { signature, vaultPda });
-      // 5. Execute Jupiter swap for the sell quantity
-      // The on-chain instruction already updated the position state.
-      // We now execute the actual swap off-chain.
-      await this.executePostTriggerSwap(vaultPda, masterWallet, signature);
+      log.info("✅ master trigger_profit_take submitted", { signature, vaultPda });
+      await this.executePostTriggerSwap(vaultPda, "MASTER", signature);
     } catch (error: any) {
-      // If the on-chain call fails (e.g. threshold not met due to race),
-      // log and continue — the next poll will re-evaluate.
-      log.error("trigger_profit_take failed", { vaultPda, err: error.message });
+      log.error("master trigger_profit_take failed", { vaultPda, err: error.message });
     }
   }
 
-  /**
-   * After trigger_profit_take succeeds on-chain, execute the Jupiter swap
-   * for the sell_quantity. the sell_quantity is recalculated here from the
-   * on-chain state to avoid stale data
-   */
+  private async submitCopierTrigger(
+    vaultPda: string,
+    oraclePriceMicroUsd: bigint,
+  ): Promise<void> {
+    try {
+      const copierVaultPubkey = new PublicKey(vaultPda);
+      const [riskConfigPda] = await solanaService.getRiskConfigPDA();
+
+      const signature = await this.program.methods
+        .triggerStopLoss(new BN(oraclePriceMicroUsd.toString()))
+        .accountsStrict({
+          executor: this.executorKeypair.publicKey,
+          copierVault: copierVaultPubkey,
+          riskConfig: riskConfigPda,
+          systemProgram: "11111111111111111111111111111111",
+        })
+        .signers([this.executorKeypair])
+        .rpc({ commitment: "confirmed" });
+
+      log.info("✅ copier trigger_stop_loss submitted", { signature, vaultPda });
+      await this.executePostTriggerSwap(vaultPda, "COPIER", signature);
+    } catch (error: any) {
+      log.error("copier trigger_stop_loss failed", { vaultPda, err: error.message });
+    }
+  }
+
   private async executePostTriggerSwap(
     vaultPda: string,
-    masterWallet: string,
+    vaultType: "MASTER" | "COPIER",
     triggerSignature: string,
   ): Promise<void> {
     try {
-      // Re-fetch on-chain state to get the actual sell quantity
-      const onChain = await this.fetchOnChainVault(vaultPda);
-      if (!onChain) return;
-
-      const pos = onChain.currentPostion;
-
-      // the on-chain position instruction already reduced position size.
-      // original_size - remaining_size = sell_quantity.
-      // We store the sell quantity in the DB trade record after the swap.
-
-      // For SOL → USDC (most common profit-take): sell SOL, receive USDC
+      let sellQuantity: bigint = 0n;
       const SOL_MINT = "So11111111111111111111111111111111111111112";
       const USDC_MINT_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 
-      // Recalculate sell_quantity from original tx logs
-      // (simplified: use stored vault takeProfitSellBps against current size)
-      const vaultDb = await prisma.masterExecutionVault.findUnique({
-        where: { vaultPda },
-        select: { takeProfitSellBps: true },
-      });
-      if (!vaultDb) return;
-
-      // current size after trigger = onChain pos.size (position was already reduced on-chain)
-      // original size = current + what was sold
-      // We can only sell what was already removed from on-chain, so we use
-      // the delta. For simplicity, use the remaining size as a proxy.
-      const remainingSize: bigint = BigInt(pos.size.toString());
-
-      // Approximate: if take_profit_sell_bps = 5000 (50%), then
-      // sell_quantity ≈ remainingSize (the half that was removed on-chain was equal to remainingSize)
-      // A proper implementation would read this from the emitted event.
-      // For now, derive from sell bps.
-      const sellBps = BigInt(vaultDb.takeProfitSellBps);
-      const sellQuantity = (remainingSize * sellBps) / (10_000n - sellBps);
+      if (vaultType === "MASTER") {
+        const onChain = await this.fetchOnChainMasterVault(vaultPda);
+        const vaultDb = await prisma.masterExecutionVault.findUnique({
+          where: { vaultPda },
+          select: { takeProfitSellBps: true },
+        });
+        if (!onChain || !vaultDb) return;
+        const remainingSize: bigint = BigInt(onChain.currentPosition.size.toString());
+        const sellBps = BigInt(vaultDb.takeProfitSellBps);
+        sellQuantity = (remainingSize * sellBps) / (10_000n - sellBps);
+      } else {
+        const onChain = await this.fetchOnChainCopierVault(vaultPda);
+        const vaultDb = await prisma.copierVault.findUnique({
+          where: { vaultPda },
+          select: { stopLossSellBps: true },
+        });
+        if (!onChain || !vaultDb) return;
+        const remainingSize: bigint = BigInt(onChain.currentPosition.size.toString());
+        const sellBps = BigInt(vaultDb.stopLossSellBps);
+        sellQuantity = (remainingSize * sellBps) / (10_000n - sellBps);
+      }
 
       if (sellQuantity === 0n) {
         log.warn("Sell quantity is 0, skipping Jupiter swap", { vaultPda });
         return;
       }
 
-      log.info("Executing Jupiter profit-take swap", {
+      log.info(`Executing Jupiter ${vaultType} swap`, {
         vaultPda,
         sellQuantity: sellQuantity.toString(),
-        inputMint: SOL_MINT,
-        outputMint: USDC_MINT_DEVNET,
       });
 
       const fillSummary = await jupiterService.executeWithRetry(
-        SOL_MINT,
-        USDC_MINT_DEVNET,
-        sellQuantity,
-        this.executorKeypair,
+        SOL_MINT, USDC_MINT_DEVNET, sellQuantity, this.executorKeypair,
       );
 
-      log.info("✅ Profit-take swap complete", {
-        vaultPda,
-        totalInput: fillSummary.totalInputConsumed.toString(),
-        totalOutput: fillSummary.totalOutputReceived.toString(),
-        attempts: fillSummary.attempts,
-      });
-
-      // Record the trade in the database
-      await this.recordProfitTakeTrade(
-        vaultPda,
-        masterWallet,
-        SOL_MINT,
-        USDC_MINT_DEVNET,
-        fillSummary.totalInputConsumed,
-        fillSummary.totalOutputReceived,
-        fillSummary.signatures,
-        triggerSignature,
+      await this.recordTriggerTrade(
+        vaultPda, vaultType, SOL_MINT, USDC_MINT_DEVNET,
+        fillSummary.totalInputConsumed, fillSummary.totalOutputReceived,
+        fillSummary.signatures, triggerSignature,
       );
     } catch (error) {
       log.error("Post-trigger swap failed", { vaultPda, err: error.message });
-      // The on-chain position state is already updated (profit_taken=true).
-      // The next manual override endpoint can be used to retry the swap.
     }
   }
 
-  /**
-   * Record the profit-take trade in the database
-   */
-  private async recordProfitTakeTrade(
+  private async recordTriggerTrade(
     vaultPda: string,
-    masterWallet: string,
+    vaultType: "MASTER" | "COPIER",
     tokenIn: string,
     tokenOut: string,
     amountInRaw: bigint,
@@ -376,13 +354,6 @@ class ProfitTakeMonitorService {
     triggerSignature: string,
   ): Promise<void> {
     try {
-      const masterVault = await prisma.masterExecutionVault.findUnique({
-        where: { vaultPda },
-        select: { id: true },
-      });
-      if (!masterWallet) return;
-
-      // Record using primary signature, append others in errorMessage for audit
       const primarySig = signatures[0] ?? triggerSignature;
       const extraSigs = signatures.slice(1);
 
@@ -390,24 +361,22 @@ class ProfitTakeMonitorService {
         data: {
           signature: primarySig,
           vaultPda,
-          vaultType: "MASTER",
-          masterExecutionVaultId: masterVault.id,
+          vaultType,
           tokenIn,
           tokenOut,
           amountInRaw,
           amountOutRaw,
           amountInDecimal: Number(amountInRaw) / 1e9,
-          amountOutDecimal: Number(amountOutRaw) / 1e6, // USDC has 6 decimals
+          amountOutDecimal: Number(amountOutRaw) / 1e6,
           slippage: 0.5,
           status: "CONFIRMED",
-          errorMessage:
-            extraSigs.length > 0 ? `Partial fill retry sigs: ${extraSigs.join(", ")}` : null,
+          errorMessage: extraSigs.length > 0 ? `Partial fill retry sigs: ${extraSigs.join(", ")}` : null,
         },
       });
 
-      log.info("Profit-take trade recorded in DB", { signature: primarySig });
+      log.info("Trigger trade recorded in DB", { signature: primarySig, vaultType });
     } catch (error) {
-      log.error("Failed to record profit-take trade", { err: error.message });
+      log.error("Failed to record trigger trade", { err: error.message });
     }
   }
 

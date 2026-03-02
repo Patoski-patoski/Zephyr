@@ -93,8 +93,8 @@ model MasterExecutionVault {
   // New fields from smart contract
   positionCounter   BigInt   @default(0) @map("position_counter")
   totalRealizedProfit BigInt @default(0) @map("total_realized_profit")
-  takeProfitTriggerBps Int @map("take_profit_trigger_bps")
-  takeProfitSellBps Int @map("take_profit_sell_bps")
+  takeProfitTriggerBps Int @default(0) @map("take_profit_trigger_bps")
+  takeProfitSellBps Int @default(0) @map("take_profit_sell_bps")
   highWaterMark     BigInt   @default(0) @map("high_water_mark")
 
   // Timestamps
@@ -159,10 +159,18 @@ model CopierVault {
   
   // Performance Tracking (New/Updated from SC)
   lastSyncedPositionId    BigInt   @default(0) @map("last_synced_position_id") // New from SC
-  takeProfitTriggerBps    Int      @map("take_profit_trigger_bps") // New from SC
-  takeProfitSellBps       Int      @map("take_profit_sell_bps") // New from SC
+  takeProfitTriggerBps    Int      @default(0) @map("take_profit_trigger_bps") // New from SC
+  takeProfitSellBps       Int      @default(0) @map("take_profit_sell_bps") // New from SC
   totalRealizedProfit     BigInt   @default(0) @map("total_realized_profit") // New from SC
   highWaterMark           BigInt   @default(0) @map("high_water_mark") // New from SC
+
+  // Week 7: Risk Parameter System
+  dailyLossLimitBps       Int      @default(0) @map("daily_loss_limit_bps")
+  stopLossTriggerBps      Int      @default(0) @map("stop_loss_trigger_bps")
+  stopLossSellBps         Int      @default(0) @map("stop_loss_sell_bps")
+  stopLossTriggered       Boolean  @default(false) @map("stop_loss_triggered")
+  dailyLossStartBalance   BigInt   @default(0) @map("daily_loss_start_balance")
+  lastDayReset            BigInt   @default(0) @map("last_day_reset")
 
   // Timestamps
   createdAt               DateTime @default(now()) @map("created_at")

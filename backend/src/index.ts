@@ -15,9 +15,11 @@ import AuthRoutes from "./routes/auth";
 import UserRoutes from "./routes/users";
 import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
+import RiskRoutes from "./routes/risk";
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
 import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
+import { riskService } from "./services/RiskService";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
@@ -162,6 +164,7 @@ class Server {
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
     this.app.use("/api/vaults", VaultRoutes);
+    this.app.use("/api/risk", RiskRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
   }
 
@@ -274,6 +277,7 @@ class Server {
         this.observerIndexer = initializeObserverPatternIndexer(program);
         await this.observerIndexer.start();
         profitTakeMonitorService.start();
+        await riskService.startRiskEventListeners(program);
 
         const stats = await this.observerIndexer.getStats();
         logger.info("📊 Observer Pattern Indexer stats:", stats);

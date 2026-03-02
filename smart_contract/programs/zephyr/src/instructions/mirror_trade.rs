@@ -79,6 +79,10 @@ pub fn apply_mirror_to_copier_raw(
     timestamp: i64,
 ) -> Result<(u64, u64, u16, PositionState, PositionState)> {
     let old_state = copier_vault.current_position.state;
+    
+    // Reset daily window if needed
+    RiskChecker::sync_daily_loss(copier_vault, timestamp);
+
     let proportional_amount = calculate_proportional_amount(
         params.master_amount,
         master_total_volume,

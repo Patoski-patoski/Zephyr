@@ -267,7 +267,6 @@ describe("trigger_profit_take", () => {
         8000, // trader_fee_bps
         2000, // max_success_fee_bps
         500, // max_volume_fee_bps
-        20, // max_risk_pct
         feeWallet.publicKey,
         configAuthority.publicKey,
         25, // atomic_threshold
@@ -948,7 +947,6 @@ describe("trigger_profit_take", () => {
           null, // trader_fee_bps
           5000, // max_success_fee_bps
           null, // max_volume_fee_bps
-          null, // max_risk_pct
           null, // fee_wallet
           null, // new_authority
           null, // admin
@@ -991,7 +989,6 @@ describe("trigger_profit_take", () => {
             null,
             null,
             null,
-            null,
             null
           )
           .accounts({
@@ -1021,8 +1018,7 @@ describe("trigger_profit_take", () => {
           null,
           null,
           null,
-          null,
-          newFeeWallet.publicKey,  // ← Update fee wallet
+          newFeeWallet.publicKey,  // ← Update fee wallet (5th arg)
           null,
           null,
           null,

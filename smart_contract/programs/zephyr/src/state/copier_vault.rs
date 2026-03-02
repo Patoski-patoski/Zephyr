@@ -39,7 +39,6 @@ pub struct CopierVault {
     /// Bump seed for PDA derivation
     pub bump: u8,
 
-    // New field for position tracking
     /// Last synced master position ID
     pub last_synced_position_id: u64,
 
@@ -56,7 +55,46 @@ pub struct CopierVault {
 
     /// Performance tracking
     pub total_realized_profit: i64,
-    pub high_water_mark: u64
+    pub high_water_mark: u64,
+
+    // ----------------------------------------------------------
+    // Week 7: Risk Parameter System - Daily Loss Tracking
+    // ----------------------------------------------------------
+
+    /// Accumulated loss in the current 24-hour window (in lamports).
+    /// Reset to 0 when the current unis timestamp exceeds
+    /// `daily_loss_reset_timestamp + 86400`.
+    pub daily_loss_lamports: u64,
+
+    /// Unix timestamp marking the start of the current loss window.
+    /// Initialised to `created_at`; advanced by 86400 seconds each day
+    pub daily_loss_reset_timestamp: i64,
+
+    /// Maximum daily loss as basis points of `total_deposited`
+    /// (e.g. 500 = 5 %). 0 = feature disabled.
+    /// Set by the copier; validated against `RiskConfig` caps on creation.
+    pub daily_loss_limit_bps: u16,
+
+    /// Custom stop-loss threshold as basis point of `total_deposited`
+    /// (e.g 1500 = 15 %). 0 = feature disabled
+    /// When the vault's cumulative loss exceeds this the stop-loss
+    /// instruction will pause the vault automatically
+    pub stop_loss_trigger_bps: u16,
+
+    /// Percentage of position to sell when stop-loss trigger fires (basis points).
+    /// e.g. 10000 = 100% (full exit).
+    pub stop_loss_sell_bps: u16,
+
+    /// Guard flag: set to true after stop-loss fires, reset on new position.
+    /// Mirrors profit_taken pattern so both triggers are mutually exclusive.
+    pub stop_loss_triggered: bool,
+
+    /// Vault balance captured at the start of the current trading day.
+    /// Reset each time `last_day_reset` is more than 86 400 seconds old.
+    pub daily_loss_start_balance: u64,
+
+    /// Unix timestamp of the last daily-reset check.
+    pub last_day_reset: i64,
 }
 
 /// Risk management parameters (set by copier)

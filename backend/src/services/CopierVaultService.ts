@@ -43,6 +43,12 @@ interface CopierVaultAccount {
   allowReentryAfterFullExit: boolean; // New
   totalRealizedProfit: BN; // New
   highWaterMark: BN; // New
+  dailyLossLimitBps: number; // Week 7
+  stopLossTriggerBps: number; // Week 7
+  stopLossSellBps: number; // Week 7
+  stopLossTriggered: boolean; // Week 7
+  dailyLossStartBalance: BN; // Week 7
+  lastDayReset: BN; // Week 7
 }
 
 const log = logger.child({ module: "CopierVaultService" });
@@ -97,6 +103,12 @@ class CopierVaultService {
         allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
         totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
         highWaterMark: BigInt(onChainData.highWaterMark),
+        dailyLossLimitBps: onChainData.dailyLossLimitBps,
+        stopLossTriggerBps: onChainData.stopLossTriggerBps,
+        stopLossSellBps: onChainData.stopLossSellBps,
+        stopLossTriggered: onChainData.stopLossTriggered,
+        dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
+        lastDayReset: BigInt(onChainData.lastDayReset),
       };
 
       const createPayload: CopierVaultCreateInput = {
@@ -125,6 +137,12 @@ class CopierVaultService {
         allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
         totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
         highWaterMark: BigInt(onChainData.highWaterMark),
+        dailyLossLimitBps: onChainData.dailyLossLimitBps,
+        stopLossTriggerBps: onChainData.stopLossTriggerBps,
+        stopLossSellBps: onChainData.stopLossSellBps,
+        stopLossTriggered: onChainData.stopLossTriggered,
+        dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
+        lastDayReset: BigInt(onChainData.lastDayReset),
         copyRatio: new Decimal(1.0), // Default value for copyRatio
       };
 
@@ -191,6 +209,12 @@ class CopierVaultService {
         lastSyncedPositionId: BigInt(0),
         takeProfitTriggerBps: 0,
         takeProfitSellBps: 0,
+        dailyLossLimitBps: 0,
+        stopLossTriggerBps: 0,
+        stopLossSellBps: 0,
+        stopLossTriggered: false,
+        dailyLossStartBalance: BigInt(0),
+        lastDayReset: BigInt(0),
         copyActive: true,
         allowReentryAfterFullExit: false,
         totalRealizedProfit: BigInt(0),
@@ -253,6 +277,35 @@ class CopierVaultService {
       winningTrades: { increment: isWinningTrade ? 1 : 0 },
       updatedAt: new Date(), // Use updatedAt instead of lastTradeAt
     });
+  }
+
+  /**
+   * Update risk parameters for a copier vault.
+   * This is typically called after the on-chain instruction has been confirmed.
+   */
+  async updateRiskParams(
+    vaultPda: string,
+    params: {
+      maxLossPct?: number;
+      maxTradeSizePct?: number;
+      maxDrawdownPct?: number;
+      stopLossTriggerBps?: number;
+      stopLossSellBps?: number;
+      dailyLossLimitBps?: number;
+    },
+  ) {
+    const updateData: any = {};
+    if (params.maxLossPct !== undefined) updateData.maxLossPct = params.maxLossPct;
+    if (params.maxTradeSizePct !== undefined) updateData.maxTradeSizePct = params.maxTradeSizePct;
+    if (params.maxDrawdownPct !== undefined) updateData.maxDrawdownPct = params.maxDrawdownPct;
+    if (params.stopLossTriggerBps !== undefined) updateData.stopLossTriggerBps = params.stopLossTriggerBps;
+    if (params.stopLossSellBps !== undefined) updateData.stopLossSellBps = params.stopLossSellBps;
+    if (params.dailyLossLimitBps !== undefined) updateData.dailyLossLimitBps = params.dailyLossLimitBps;
+
+    const updated = await copierVaultRepository.updateCopierVault(vaultPda, updateData);
+    // After updating DB, sync from chain to be sure
+    await this.syncCopierVaultFromChain(vaultPda);
+    return updated;
   }
 
   /**

@@ -23,7 +23,6 @@ pub fn handler(
     trader_fee_bps: Option<u16>,
     max_success_fee_bps: Option<u16>,
     max_volume_fee_bps: Option<u16>,
-    max_risk_pct: Option<u8>,
     fee_wallet: Option<Pubkey>,
     new_authority: Option<Pubkey>,
     admin: Option<Pubkey>,
@@ -55,9 +54,6 @@ pub fn handler(
     }
     if let Some(value) = max_volume_fee_bps {
         config.max_volume_fee_bps = value;
-    }
-    if let Some(value) = max_risk_pct {
-        config.max_risk_pct = value;
     }
     if let Some(value) = fee_wallet {
         config.fee_wallet = value;

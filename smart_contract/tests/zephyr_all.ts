@@ -114,7 +114,6 @@ describe("general test", () => {
           traderFeeBps,
           maxSuccessFeeBps,
           maxVolumeFeeBps,
-          maxRiskPct,
           newFeeWallet.publicKey,
           authority.publicKey, // admin
           25, // atomic_threshold
@@ -138,7 +137,6 @@ describe("general test", () => {
     expect(config.traderFeeBps).to.equal(expectedTraderFeeBps);
     expect(config.maxSuccessFeeBps).to.equal(maxSuccessFeeBps);
     expect(config.maxVolumeFeeBps).to.equal(maxVolumeFeeBps);
-    expect(config.maxRiskPct).to.equal(maxRiskPct);
 
     // Note: feeWallet is camelCase in TypeScript IDL (even though it's fee_wallet in Rust)
     let expectedFeeWallet = newFeeWallet.publicKey;
@@ -187,9 +185,11 @@ describe("general test", () => {
           6000, // 60% - Only 90% total!
           5000,
           100,
-          100,
           newFeeWallet.publicKey,
           badAuthority.publicKey,
+          25,
+          4,
+          1,
         )
         .accountsPartial({
           authority: badAuthority.publicKey,
@@ -217,7 +217,6 @@ describe("general test", () => {
         newTraderFee,
         null, // max_success_fee_bps
         null, // max_volume_fee_bps
-        null, // max_risk_pct
         null, // fee_wallet
         null, // new_authority
         null, // admin
@@ -282,7 +281,6 @@ describe("general test", () => {
         .updateConfig(
           1000,
           9000,
-          null,
           null,
           null,
           null,
@@ -414,7 +412,7 @@ describe("general test", () => {
     console.log("Derived Copier Vault PDA:", copierVaultPda.toBase58());
 
     await program.methods
-      .initializeCopierVault(riskParams)
+      .initializeCopierVault(riskParams, 0, 0, 0)
       .accountsPartial({
         copier: copier.publicKey,
         masterWallet: master.publicKey,

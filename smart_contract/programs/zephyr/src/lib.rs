@@ -44,7 +44,6 @@ pub mod zephyr {
         trader_fee_bps: u16,
         max_success_fee_bps: u16,
         max_volume_fee_bps: u16,
-        max_risk_pct: u8,
         fee_wallet: Pubkey,
         admin: Pubkey,
         atomic_threshold: u16,
@@ -57,7 +56,6 @@ pub mod zephyr {
             trader_fee_bps,
             max_success_fee_bps,
             max_volume_fee_bps,
-            max_risk_pct,
             fee_wallet,
             admin,
             atomic_threshold,
@@ -71,7 +69,6 @@ pub mod zephyr {
         trader_fee_bps: Option<u16>,
         max_success_fee_bps: Option<u16>,
         max_volume_fee_bps: Option<u16>,
-        max_risk_pct: Option<u8>,
         fee_wallet: Option<Pubkey>,
         new_authority: Option<Pubkey>,
         admin: Option<Pubkey>,
@@ -85,7 +82,6 @@ pub mod zephyr {
             trader_fee_bps,
             max_success_fee_bps,
             max_volume_fee_bps,
-            max_risk_pct,
             fee_wallet,
             new_authority,
             admin,
@@ -105,8 +101,17 @@ pub mod zephyr {
     pub fn initialize_copier_vault(
         ctx: Context<InitializeCopierVault>,
         risk_params: RiskParams,
+        stop_loss_trigger_bps: u16,
+        stop_loss_sell_bps: u16,
+        daily_loss_limit_bps: u16,
     ) -> Result<()> {
-        instructions::initialize_copier_vault::handler(ctx, risk_params)
+        instructions::initialize_copier_vault::handler(
+            ctx,
+            risk_params,
+            stop_loss_trigger_bps,
+            stop_loss_sell_bps,
+            daily_loss_limit_bps,
+        )
     }
 
     pub fn pause_master_vault(ctx: Context<MasterStatusUpdate>) -> Result<()> {
@@ -189,6 +194,23 @@ pub mod zephyr {
         )
     }
 
+    /// Week 7: Update vault-level risk parameters (copier-only)
+    pub fn update_risk_params(
+        ctx: Context<UpdateRiskParams>,
+        new_risk_params: Option<RiskParams>,
+        new_stop_loss_trigger_bps: Option<u16>,
+        new_stop_loss_sell_bps: Option<u16>,
+        new_daily_loss_limit_bps: Option<u16>,
+    ) -> Result<()> {
+        instructions::update_risk_params::handler(
+            ctx,
+            new_risk_params,
+            new_stop_loss_trigger_bps,
+            new_stop_loss_sell_bps,
+            new_daily_loss_limit_bps,
+        )
+    }
+
     /// Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag
     pub fn emergency_override(ctx: Context<EmergencyOverride>, enable: bool) -> Result<()> {
         instructions::emergency_override::handler(ctx, enable)
@@ -215,5 +237,36 @@ pub mod zephyr {
     ) -> Result<()> {
         instructions::trigger_profit_take::handler(ctx, oracle_price)
     }
+
+    // ── Emergency Stop System ─────────────────────────────────────────────
+
+    /// Pause copy-execution for a vault (copier-owned).
+    pub fn pause_copying(ctx: Context<PauseCopying>) -> Result<()> {
+        instructions::pause_copying::pause_handler(ctx)
+    }
+
+    /// Resume copy-execution after a manual or auto pause (copier-owned).
+    pub fn resume_copying(ctx: Context<PauseCopying>) -> Result<()> {
+        instructions::pause_copying::resume_handler(ctx)
+    }
+    
+    /// Admin-only emergency withdrawal.
+    /// Requires RiskConfig.emergency_risk_override == true.
+    pub fn emergency_withdraw(ctx: Context<EmergencyWithdraw>) -> Result<()> {
+        instructions::emergency_withdraw::handler(ctx)
+    }
+
+
+    // ── Stop-Loss System ──────────────────────────────────────────────────
+
+    /// Permissionless stop-loss trigger.
+    /// Any caller can submit oracle price; program enforces all rules on-chain.
+    pub fn trigger_stop_loss(
+        ctx: Context<TriggerStopLoss>,
+        oracle_price: u64,
+    ) -> Result<()> {
+        instructions::trigger_stop_loss::handler(ctx, oracle_price)
+    }
+
 
 }

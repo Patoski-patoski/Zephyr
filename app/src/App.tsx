@@ -89,9 +89,15 @@ function Dashboard() {
       const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
       await program.methods
         .initializeConfig(
-          2000, 8000, 5000, 1000, 50, 
+          2000, // platform_fee_bps
+          8000, // trader_fee_bps
+          5000, // max_success_fee_bps
+          1000, // max_volume_fee_bps
           wallet.publicKey, // temp fee wallet
-          wallet.publicKey  // admin
+          wallet.publicKey, // admin
+          25, // atomic_threshold
+          4,  // slot_grace_window
+          1   // protocol_version
         )
         .accountsPartial({
           authority: wallet.publicKey,

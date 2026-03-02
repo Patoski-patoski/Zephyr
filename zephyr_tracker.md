@@ -714,7 +714,7 @@ if divergence_bps > max_divergence_bps {
 
 #### 🎯 Tasks_6 (Updated)
 
-- [x] **🆕 RiskConfig PDA Implementation (NEW - CRITICAL)** ✅
+- [x] **RiskConfig PDA Implementation (NEW - CRITICAL)** ✅
   - [x] Design `RiskConfig` account structure (`state/risk_config.rs`)
   - [x] Build `initialize_risk_config()` instruction
   - [x] Build `update_risk_config()` instruction (authority-only)
@@ -731,34 +731,34 @@ if divergence_bps > max_divergence_bps {
   - [x] Validate first deposit amount ≥ RiskConfig.min_vault_deposit_lamports (in `deposit`)
   - [x] Return descriptive errors (RiskExceedsCap, DepositBelowMinimum)
 
-- [ ] **Risk Parameter System (Vault-Level)**
-  - [ ] Implement max position size per trade (enforced against RiskConfig caps)
-  - [ ] Implement max daily loss limit
-  - [ ] Implement stop-loss triggers
-  - [ ] Implement take-profit triggers
+- [x] **Risk Parameter System (Vault-Level)**
+  - [x] Implement max position size per trade (enforced against RiskConfig caps)
+  - [x] Implement max daily loss limit
+  - [x] Implement stop-loss triggers
+  - [x] Implement take-profit triggers
   - **Est. Time:** 14 hours
-  - **Blocker?** ⚠️ Complex logic
+  - **Blocker?** ❌ None
 
-- [ ] **Position Sizing Algorithm**
-  - [ ] Fixed percentage allocation
-  - [ ] Kelly Criterion implementation (optional)
-  - [ ] Dynamic position sizing based on volatility
-  - [ ] Validate all sizing against RiskConfig caps
+- [x] **Position Sizing Algorithm**
+  - [x] Fixed percentage allocation
+  - [x] Kelly Criterion implementation
+  - [x] Dynamic position sizing based on volatility
+  - [x] Validate all sizing against RiskConfig caps
   - **Est. Time:** 10 hours
-  - **Blocker?** ⚠️ Math complexity
+  - **Blocker?** ❌ None
 
-- [ ] **Emergency Stop System**
-  - [ ] Build `pause_copying()` instruction
-  - [ ] Build `emergency_withdraw()` instruction
-  - [ ] Read RiskConfig.emergency_risk_override flag
-  - [ ] Add admin override capability
+- [x] **Emergency Stop System**
+  - [x] Build `pause_copying()` instruction
+  - [x] Build `emergency_withdraw()` instruction
+  - [x] Read RiskConfig.emergency_risk_override flag
+  - [x] Add admin override capability
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
-- [ ] **Risk API Endpoints**
-  - [ ] `PUT /api/vaults/:id/risk-params` (update risk settings)
-  - [ ] `POST /api/vaults/:id/pause` (pause copying)
-  - [ ] `POST /api/vaults/:id/resume` (resume copying)
+- [x] **Risk API Endpoints**
+  - [x] `PUT /api/vaults/:id/risk-params` (update risk settings)
+  - [x] `POST /api/vaults/:id/pause` (pause copying)
+  - [x] `POST /api/vaults/:id/resume` (resume copying)
   - [ ] `GET /api/vaults/:id/risk-metrics` (current risk exposure)
   - [ ] `GET /api/config/risk` (get protocol-level risk caps from RiskConfig)
   - **Est. Time:** 10 hours

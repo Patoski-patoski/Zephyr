@@ -20,9 +20,6 @@ pub struct Config {
     /// E.g., 100 = 1% max volume fee
     pub max_volume_fee_bps: u16,
 
-    /// Maximum percentage for risk parameters (loss, trade size, drawdown)
-    pub max_risk_pct: u8,
-
     /// Wallet address where platform fees are collected
     /// Can be updated to migrate from simple wallet -> multisig -> DAO treasury
     pub fee_wallet: Pubkey,
@@ -89,7 +86,6 @@ mod tests {
             trader_fee_bps: 8000, // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
-            max_risk_pct: 50,
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,
@@ -109,7 +105,6 @@ mod tests {
             trader_fee_bps: 8000, // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
-            max_risk_pct: 50,
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,

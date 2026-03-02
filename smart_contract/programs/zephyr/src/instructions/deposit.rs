@@ -91,6 +91,9 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
     // We update the peak on depsoit so that the drawdown is measured
     // from the new, higher balance.
     RiskChecker::update_peak_balance(vault);
+    
+    // Sync daily tracking
+    RiskChecker::sync_daily_loss(vault, clock.unix_timestamp);
 
     // 🎯 EMIT EVENT
     emit!(DepositEvent {

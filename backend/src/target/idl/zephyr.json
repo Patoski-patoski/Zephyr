@@ -114,6 +114,68 @@
       ]
     },
     {
+      "name": "close_copier_vault",
+      "docs": [
+        "Close copier vault and decrement master's active_copier_count.",
+        "Requires balance 0 and position closed (withdraw first, then close)."
+      ],
+      "discriminator": [
+        192,
+        57,
+        112,
+        228,
+        165,
+        191,
+        30,
+        198
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "Copier vault to close. Rent is sent to copier. Must have balance 0 and position closed."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "master_vault",
+          "docs": [
+            "Master vault to decrement active_copier_count (must match copier_vault.master_vault)"
+          ],
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "deposit",
       "docs": [
         "Deposit funds into copier vault"
@@ -144,6 +206,32 @@
               {
                 "kind": "const",
                 "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Week 7: Min deposit enforced for first deposit"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
                   99,
                   111,
                   110,
@@ -199,6 +287,161 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "emergency_override",
+      "docs": [
+        "Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag"
+      ],
+      "discriminator": [
+        75,
+        190,
+        183,
+        78,
+        212,
+        137,
+        146,
+        59
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Protocol admin (must match RiskConfig.admin)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Protocol risk config to update."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "enable",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "emergency_withdraw",
+      "docs": [
+        "Admin-only emergency withdrawal.",
+        "Requires RiskConfig.emergency_risk_override == true."
+      ],
+      "discriminator": [
+        239,
+        45,
+        203,
+        64,
+        150,
+        73,
+        218,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Protocol admin (must match RiskConfig.admin)"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns the vault — receives their balance back."
+          ],
+          "writable": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The copier vault to drain."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "CopierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Protocol risk config — must have emergency_risk_override == true"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "initialize_config",
@@ -263,16 +506,24 @@
           "type": "u16"
         },
         {
-          "name": "max_risk_pct",
-          "type": "u8"
-        },
-        {
           "name": "fee_wallet",
           "type": "pubkey"
         },
         {
-          "name": "authority",
+          "name": "admin",
           "type": "pubkey"
+        },
+        {
+          "name": "atomic_threshold",
+          "type": "u16"
+        },
+        {
+          "name": "slot_grace_window",
+          "type": "u8"
+        },
+        {
+          "name": "protocol_version",
+          "type": "u8"
         }
       ]
     },
@@ -295,7 +546,7 @@
         {
           "name": "copier",
           "docs": [
-            "The copier creating the vault"
+            "Copier wallet - pays rent and owns the vault."
           ],
           "writable": true,
           "signer": true
@@ -304,42 +555,10 @@
           "name": "master_wallet"
         },
         {
-          "name": "master_vault",
+          "name": "vault",
           "docs": [
-            "The Master Execution Vault to copy from",
-            "CRITICAL: We link to the vault PDA, NOT the master wallet"
-          ],
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  115,
-                  116,
-                  101,
-                  114,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "master_wallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "copier_vault",
-          "docs": [
-            "The copier vault PDA account to create",
-            "Derived from: [\"copier_vault\", master_vault]"
+            "The copier vault PDA being initialized",
+            "Derived from: [\"vault\", master_vault]"
           ],
           "writable": true,
           "pda": {
@@ -384,6 +603,64 @@
           }
         },
         {
+          "name": "master_vault",
+          "docs": [
+            "The master execution vault this copier is following."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_wallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Week 7: Protocol-level risk caps (must be initialized before copier vaults)"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
@@ -396,6 +673,18 @@
               "name": "RiskParams"
             }
           }
+        },
+        {
+          "name": "stop_loss_trigger_bps",
+          "type": "u16"
+        },
+        {
+          "name": "stop_loss_sell_bps",
+          "type": "u16"
+        },
+        {
+          "name": "daily_loss_limit_bps",
+          "type": "u16"
         }
       ]
     },
@@ -496,6 +785,79 @@
         {
           "name": "take_profit_sell_bps",
           "type": "u16"
+        }
+      ]
+    },
+    {
+      "name": "initialize_risk_config",
+      "docs": [
+        "Week 7: Initialize RiskConfig PDA (protocol-level risk caps)"
+      ],
+      "discriminator": [
+        202,
+        112,
+        23,
+        137,
+        223,
+        10,
+        79,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "risk_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "max_drawdown_cap_pct",
+          "type": "u8"
+        },
+        {
+          "name": "max_trade_size_cap_pct",
+          "type": "u8"
+        },
+        {
+          "name": "min_stop_loss_pct",
+          "type": "u8"
+        },
+        {
+          "name": "min_vault_deposit_lamports",
+          "type": "u64"
+        },
+        {
+          "name": "admin",
+          "type": "pubkey"
         }
       ]
     },
@@ -647,6 +1009,63 @@
       "args": []
     },
     {
+      "name": "pause_copying",
+      "docs": [
+        "Pause copy-execution for a vault (copier-owned)."
+      ],
+      "discriminator": [
+        56,
+        159,
+        165,
+        178,
+        76,
+        221,
+        191,
+        240
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns this vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The copier vault to pause or resume."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "CopierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "pause_master_vault",
       "discriminator": [
         184,
@@ -743,6 +1162,63 @@
       "args": []
     },
     {
+      "name": "resume_copying",
+      "docs": [
+        "Resume copy-execution after a manual or auto pause (copier-owned)."
+      ],
+      "discriminator": [
+        28,
+        60,
+        103,
+        72,
+        0,
+        233,
+        66,
+        79
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns this vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The copier vault to pause or resume."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "CopierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "resume_master_vault",
       "discriminator": [
         139,
@@ -817,19 +1293,11 @@
       "accounts": [
         {
           "name": "executor",
-          "docs": [
-            "The account paying for the transaction (backend executor keypair).",
-            "No ownership check - this is permissionless; the program validates the logic."
-          ],
           "writable": true,
           "signer": true
         },
         {
           "name": "master_vault",
-          "docs": [
-            "The master vault whose position we are taking profit on.",
-            "Validated by PDA seeds and mutable because we update position state."
-          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -854,6 +1322,107 @@
                 "kind": "account",
                 "path": "master_vault.master_wallet",
                 "account": "MasterExecutionVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "← ADD THIS: Read fee configuration"
+          ]
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "oracle_price",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "trigger_stop_loss",
+      "docs": [
+        "Permissionless stop-loss trigger.",
+        "Any caller can submit oracle price; program enforces all rules on-chain."
+      ],
+      "discriminator": [
+        17,
+        202,
+        42,
+        253,
+        27,
+        138,
+        151,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "docs": [
+            "Account paying transaction fees (backend executor / keeper / copier).",
+            "Permissionless — program enforces rules via account constraints."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The copier vault whose position we are stop-lossing out of."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "CopierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Protocol risk config — read to verify emergency override status."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -937,21 +1506,39 @@
           }
         },
         {
-          "name": "max_risk_pct",
-          "type": {
-            "option": "u8"
-          }
-        },
-        {
           "name": "fee_wallet",
           "type": {
             "option": "pubkey"
           }
         },
         {
-          "name": "authority",
+          "name": "new_authority",
           "type": {
             "option": "pubkey"
+          }
+        },
+        {
+          "name": "admin",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "atomic_threshold",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "slot_grace_window",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "protocol_version",
+          "type": {
+            "option": "u8"
           }
         }
       ]
@@ -1014,6 +1601,211 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "update_risk_config",
+      "docs": [
+        "Week 7: Update RiskConfig (authority-only)"
+      ],
+      "discriminator": [
+        163,
+        37,
+        159,
+        76,
+        228,
+        223,
+        170,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "risk_config"
+          ]
+        },
+        {
+          "name": "risk_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "max_drawdown_cap_pct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "max_trade_size_cap_pct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "min_stop_loss_pct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "min_vault_deposit_lamports",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "emergency_risk_override",
+          "type": {
+            "option": "bool"
+          }
+        },
+        {
+          "name": "new_authority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "new_admin",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "update_risk_params",
+      "docs": [
+        "Week 7: Update vault-level risk parameters (copier-only)"
+      ],
+      "discriminator": [
+        106,
+        101,
+        226,
+        66,
+        22,
+        113,
+        174,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns the vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The copier vault to update."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "CopierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "risk_config",
+          "docs": [
+            "Protocol risk config — new params must not exceed these caps."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_risk_params",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "RiskParams"
+              }
+            }
+          }
+        },
+        {
+          "name": "new_stop_loss_trigger_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "new_stop_loss_sell_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "new_daily_loss_limit_bps",
+          "type": {
+            "option": "u16"
+          }
+        }
+      ]
     },
     {
       "name": "withdraw",
@@ -1124,6 +1916,19 @@
         31,
         2
       ]
+    },
+    {
+      "name": "RiskConfig",
+      "discriminator": [
+        201,
+        119,
+        245,
+        244,
+        40,
+        27,
+        0,
+        31
+      ]
     }
   ],
   "events": [
@@ -1151,6 +1956,19 @@
         142,
         107,
         144
+      ]
+    },
+    {
+      "name": "EmergencyWithdrawEvent",
+      "discriminator": [
+        177,
+        61,
+        254,
+        20,
+        145,
+        18,
+        188,
+        237
       ]
     },
     {
@@ -1232,6 +2050,45 @@
       ]
     },
     {
+      "name": "RiskParamsUpdatedEvent",
+      "discriminator": [
+        87,
+        26,
+        74,
+        136,
+        125,
+        168,
+        107,
+        23
+      ]
+    },
+    {
+      "name": "StopLossSettledEvent",
+      "discriminator": [
+        61,
+        2,
+        130,
+        235,
+        112,
+        90,
+        57,
+        47
+      ]
+    },
+    {
+      "name": "StopLossTriggeredEvent",
+      "discriminator": [
+        70,
+        113,
+        65,
+        104,
+        72,
+        7,
+        217,
+        219
+      ]
+    },
+    {
       "name": "TradeExecutedEvent",
       "discriminator": [
         177,
@@ -1268,6 +2125,32 @@
         54,
         236,
         111
+      ]
+    },
+    {
+      "name": "VaultPausedEvent",
+      "discriminator": [
+        75,
+        189,
+        120,
+        167,
+        117,
+        229,
+        155,
+        60
+      ]
+    },
+    {
+      "name": "VaultResumedEvent",
+      "discriminator": [
+        237,
+        150,
+        38,
+        144,
+        227,
+        71,
+        26,
+        192
       ]
     }
   ],
@@ -1401,6 +2284,71 @@
       "code": 6025,
       "name": "SellQuantityZero",
       "msg": "Sell quantity is zero - position size too small for partial sell"
+    },
+    {
+      "code": 6026,
+      "name": "InvalidOraclePrice",
+      "msg": "Invalid oracle price provided"
+    },
+    {
+      "code": 6027,
+      "name": "OracleDisagreement",
+      "msg": "Oracle prices diverge beyond maximum allowed threshold"
+    },
+    {
+      "code": 6028,
+      "name": "AtomicCopierCountMismatch",
+      "msg": "Atomic path requires exactly active_copier_count copier vault accounts"
+    },
+    {
+      "code": 6029,
+      "name": "CopierVaultMasterMismatch",
+      "msg": "Copier vault does not belong to this master vault"
+    },
+    {
+      "code": 6030,
+      "name": "SlotGraceWindowExceeded",
+      "msg": "Slot grace window exceeded - copier execution too late"
+    },
+    {
+      "code": 6031,
+      "name": "VaultMustBeEmptyToClose",
+      "msg": "Vault must have zero balance and closed position before close"
+    },
+    {
+      "code": 6032,
+      "name": "RiskParamExceedsCap",
+      "msg": "Requested risk parameter exceeds the protocol-level cap."
+    },
+    {
+      "code": 6033,
+      "name": "DepositBelowMinimum",
+      "msg": "Deposit below minimum required by RiskConfig"
+    },
+    {
+      "code": 6034,
+      "name": "StopLossConditionNotMet",
+      "msg": "Stop-loss conditions are not yet met - no risk limit has been breached"
+    },
+    {
+      "code": 6035,
+      "name": "DailyLossLimitExceeded",
+      "msg": "Daily loss limit exceeded - vault has lost more than the configured daily maximum"
+    },
+    {
+      "code": 6036,
+      "name": "EmergencyWithdrawZeroBalance",
+      "msg": "No balance available for emergency withdrawal"
+    },
+    {
+      "code": 6037,
+      "name": "InvalidDailyLossBps",
+      "msg": "Invalid daily loss limit basis points - must be between 1 and 10000"
+    },
+    {
+      "code": 6038,
+      "name": "GlobalPause",
+      "msg": "Protocol is globally paused — no new operations allowed."
     }
   ],
   "types": [
@@ -1441,13 +2389,6 @@
             "type": "u16"
           },
           {
-            "name": "max_risk_pct",
-            "docs": [
-              "Maximum percentage for risk parameters (loss, trade size, drawdown)"
-            ],
-            "type": "u8"
-          },
-          {
             "name": "fee_wallet",
             "docs": [
               "Wallet address where platform fees are collected",
@@ -1476,6 +2417,27 @@
               "Admin public key, who can update the config"
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "atomic_threshold",
+            "docs": [
+              "Max copiers for atomic execution path (e.g. 20–30); above this use slot path"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "slot_grace_window",
+            "docs": [
+              "Max slots allowed for copier execution after master (slot path)"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "protocol_version",
+            "docs": [
+              "Protocol version for upgrades"
+            ],
+            "type": "u8"
           }
         ]
       }
@@ -1611,6 +2573,73 @@
           {
             "name": "high_water_mark",
             "type": "u64"
+          },
+          {
+            "name": "daily_loss_lamports",
+            "docs": [
+              "Accumulated loss in the current 24-hour window (in lamports).",
+              "Reset to 0 when the current unis timestamp exceeds",
+              "`daily_loss_reset_timestamp + 86400`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "daily_loss_reset_timestamp",
+            "docs": [
+              "Unix timestamp marking the start of the current loss window.",
+              "Initialised to `created_at`; advanced by 86400 seconds each day"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "daily_loss_limit_bps",
+            "docs": [
+              "Maximum daily loss as basis points of `total_deposited`",
+              "(e.g. 500 = 5 %). 0 = feature disabled.",
+              "Set by the copier; validated against `RiskConfig` caps on creation."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stop_loss_trigger_bps",
+            "docs": [
+              "Custom stop-loss threshold as basis point of `total_deposited`",
+              "(e.g 1500 = 15 %). 0 = feature disabled",
+              "When the vault's cumulative loss exceeds this the stop-loss",
+              "instruction will pause the vault automatically"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stop_loss_sell_bps",
+            "docs": [
+              "Percentage of position to sell when stop-loss trigger fires (basis points).",
+              "e.g. 10000 = 100% (full exit)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stop_loss_triggered",
+            "docs": [
+              "Guard flag: set to true after stop-loss fires, reset on new position.",
+              "Mirrors profit_taken pattern so both triggers are mutually exclusive."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "daily_loss_start_balance",
+            "docs": [
+              "Vault balance captured at the start of the current trading day.",
+              "Reset each time `last_day_reset` is more than 86 400 seconds old."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "last_day_reset",
+            "docs": [
+              "Unix timestamp of the last daily-reset check."
+            ],
+            "type": "i64"
           }
         ]
       }
@@ -1659,6 +2688,44 @@
           {
             "name": "new_balance",
             "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "EmergencyWithdrawEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount_withdrawn",
+            "docs": [
+              "Amount of lamports returned to copier"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "had_open_position",
+            "docs": [
+              "Whether an open position existed at time of withdrawal"
+            ],
+            "type": "bool"
           },
           {
             "name": "timestamp",
@@ -1837,6 +2904,14 @@
               "High-water mark for fee calculation"
             ],
             "type": "u64"
+          },
+          {
+            "name": "active_copier_count",
+            "docs": [
+              "Number of active copier vaults (for execution path: atomic vs slot)",
+              "Incremented on initialize_copier_vault; decremented when copier vault is closed"
+            ],
+            "type": "u32"
           }
         ]
       }
@@ -2038,53 +3113,31 @@
     },
     {
       "name": "ProfitTakeSettledEvent",
-      "docs": [
-        "Emitted after the backend confirms the jupiter swap settled.",
-        "Call `record_profit_take` (Week 6 Part 2) to emit this and clear the guard."
-      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "master_vault",
-            "docs": [
-              "The master vault whose position was taken profit on"
-            ],
             "type": "pubkey"
           },
           {
             "name": "position_id",
-            "docs": [
-              "Unique ID of the position being taken profit on"
-            ],
             "type": "u64"
           },
           {
             "name": "sell_quantity",
-            "docs": [
-              "Sell quantity that was executed on Jupiter (in position size units)"
-            ],
             "type": "u64"
           },
           {
             "name": "received_amount",
-            "docs": [
-              "Received amount from Jupiter swap (in quote token units, e.g. USDC with 6 decimals)"
-            ],
             "type": "u64"
           },
           {
             "name": "realized_profit",
-            "docs": [
-              "Realized profit in micro-USD (1_000_000 = $1.00)"
-            ],
             "type": "i64"
           },
           {
             "name": "timestamp",
-            "docs": [
-              "Timestamp of when the profit take was settled"
-            ],
             "type": "i64"
           }
         ]
@@ -2092,69 +3145,146 @@
     },
     {
       "name": "ProfitTakeTriggeredEvent",
-      "docs": [
-        "Emitted when profit-taken is successfully triggered for a master vault position.",
-        "The backend listens for this event to know when to execute the jupiter swap."
-      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "master_vault",
-            "docs": [
-              "The master vault whose position was partially sold"
-            ],
             "type": "pubkey"
           },
           {
             "name": "position_id",
-            "docs": [
-              "Unique ID of the position being taken profit on"
-            ],
             "type": "u64"
           },
           {
             "name": "oracle_price",
-            "docs": [
-              "Oracle price that crossed the threshold (micro-USD, 1_000_000 = $1.00)"
-            ],
             "type": "u64"
           },
           {
             "name": "entry_price",
-            "docs": [
-              "Entry price of the position (micro-USD, 1_000_000 = $1.00)"
-            ],
             "type": "u64"
           },
           {
             "name": "profit_bps",
-            "docs": [
-              "How much profit was realised in basis points (bps) above entry price (1% = 100 bps)",
-              "e.g. 10500 bps means the position(oracle price) is 5%(10000 = entry, 105000 = +5%) above the entry price, which triggered the profit take."
-            ],
             "type": "u64"
           },
           {
             "name": "sell_quantity",
-            "docs": [
-              "Quantity to sell (in position size units)"
-            ],
             "type": "u64"
           },
           {
             "name": "remaining_size",
-            "docs": [
-              "Remaining position size after the sell"
-            ],
+            "type": "u64"
+          },
+          {
+            "name": "realized_profit_usd",
+            "type": "u64"
+          },
+          {
+            "name": "fees_earned_usd",
             "type": "u64"
           },
           {
             "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskConfig",
+      "docs": [
+        "Protocol-wide risk configuration.",
+        "PDA seed: b\"risk_config\""
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
             "docs": [
-              "Timestamp of when the profit take was triggered"
+              "Protocol admin — only this key may update RiskConfig or trigger emergency ops."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "max_drawdown_cap_pct",
+            "docs": [
+              "Global max drawdown cap (e.g., 80 = 80%). User cannot set higher."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "max_trade_size_cap_pct",
+            "docs": [
+              "Maximum allowed single-trade allocation as % of vault balance.",
+              "e.g. 20 = copiers cannot set max_trade_size_pct above 20%.",
+              "Global max trade size cap (e.g., 30 = 30%). User cannot set higher."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "max_daily_loss_bps_cap",
+            "docs": [
+              "Absolute maximum daily loss % cap across all vaults (basis points).",
+              "e.g. 2000 = no vault may sustain more than 20% loss in one day."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_stop_loss_bps_cap",
+            "docs": [
+              "Maximum stop-loss trigger threshold (basis points).",
+              "e.g. 3000 = stop-loss triggers cannot be set looser than 30%."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "min_stop_loss_pct",
+            "docs": [
+              "Minimum required stop-loss (e.g., 5 = 5%). User cannot set lower."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "min_vault_deposit_lamports",
+            "docs": [
+              "Minimum deposit (e.g., 0.1 SOL = 100_000_000 lamports)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "emergency_risk_override",
+            "docs": [
+              "When true, admin may call emergency_withdraw on any copier vault.",
+              "When true, admin can pause risky trades via emergency_override"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "global_pause",
+            "docs": [
+              "When true, all new copy-trade opens are blocked protocol-wide."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "updated_at",
+            "docs": [
+              "Unix timestamp of last update."
             ],
             "type": "i64"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Who can update risk caps (update_risk_config)"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2187,6 +3317,139 @@
               "Maximum drawdown percentage"
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RiskParamsUpdatedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_params",
+            "type": {
+              "defined": {
+                "name": "RiskParams"
+              }
+            }
+          },
+          {
+            "name": "new_params",
+            "type": {
+              "defined": {
+                "name": "RiskParams"
+              }
+            }
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StopLossSettledEvent",
+      "docs": [
+        "Emitted after the backend confirms the Jupiter swap settled."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "sell_quantity",
+            "type": "u64"
+          },
+          {
+            "name": "received_amount",
+            "type": "u64"
+          },
+          {
+            "name": "realized_loss",
+            "type": "i64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "StopLossTriggeredEvent",
+      "docs": [
+        "Emitted when a copier vault's stop-loss is triggered.",
+        "Backend listens for this to execute the Jupiter swap."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "position_id",
+            "type": "u64"
+          },
+          {
+            "name": "oracle_price",
+            "docs": [
+              "Oracle price that crossed the stop-loss threshold (micro-USD)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entry_price",
+            "docs": [
+              "Entry price of the position (micro-USD)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "loss_bps",
+            "docs": [
+              "How far below entry the price has fallen (bps)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sell_quantity",
+            "docs": [
+              "Quantity to sell (in position size units)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "remaining_size",
+            "docs": [
+              "Remaining position size after the sell"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "unrealized_loss",
+            "docs": [
+              "Unrealized loss for the sold portion (negative, micro-USD)"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
@@ -2452,6 +3715,46 @@
             "docs": [
               "Timestamp pf creation"
             ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VaultPausedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VaultResumedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
             "type": "i64"
           }
         ]

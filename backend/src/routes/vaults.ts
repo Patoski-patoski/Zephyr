@@ -122,6 +122,85 @@ router.get("/copier/:copierWallet", async (req, res, next) => {
   }
 });
 
+/**
+ * PUT /api/vaults/copier/:address/risk-params
+ * Update risk parameters for a copier vault.
+ */
+router.put("/copier/:address/risk-params", authenticate, async (req, res, next) => {
+  try {
+    const { address } = req.params;
+    const copierWallet = req.user!.walletAddress;
+
+    const vault = await copierVaultService.getCopierVaultByPDA(address);
+    if (!vault) {
+      throw new NotFoundError("Copier Vault not found.");
+    }
+
+    if (vault.copierWallet !== copierWallet) {
+      throw new ForbiddenError("Unauthorized: You do not own this vault.");
+    }
+
+    const updatedVault = await copierVaultService.updateRiskParams(address, req.body);
+    res.json({
+      success: true,
+      message: "Risk parameters updated successfully.",
+      data: serializeBigInt(updatedVault),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/vaults/copier/:address/pause
+ * Pause a copier vault.
+ */
+router.post("/copier/:address/pause", authenticate, async (req, res, next) => {
+  try {
+    const { address } = req.params;
+    const copierWallet = req.user!.walletAddress;
+
+    const vault = await copierVaultService.getCopierVaultByPDA(address);
+    if (!vault) throw new NotFoundError("Copier Vault not found.");
+    if (vault.copierWallet !== copierWallet) throw new ForbiddenError("Unauthorized.");
+
+    // Sync from chain to update isPaused status
+    const updatedVault = await copierVaultService.syncCopierVaultFromChain(address);
+    res.json({
+      success: true,
+      message: "Vault status synced from chain.",
+      data: serializeBigInt(updatedVault),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/vaults/copier/:address/resume
+ * Resume a copier vault.
+ */
+router.post("/copier/:address/resume", authenticate, async (req, res, next) => {
+  try {
+    const { address } = req.params;
+    const copierWallet = req.user!.walletAddress;
+
+    const vault = await copierVaultService.getCopierVaultByPDA(address);
+    if (!vault) throw new NotFoundError("Copier Vault not found.");
+    if (vault.copierWallet !== copierWallet) throw new ForbiddenError("Unauthorized.");
+
+    // Sync from chain to update isPaused status
+    const updatedVault = await copierVaultService.syncCopierVaultFromChain(address);
+    res.json({
+      success: true,
+      message: "Vault status synced from chain.",
+      data: serializeBigInt(updatedVault),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ============================================
 // GENERIC VAULT ROUTES
 // ============================================

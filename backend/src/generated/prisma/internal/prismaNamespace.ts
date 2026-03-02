@@ -962,6 +962,12 @@ export const CopierVaultScalarFieldEnum = {
   takeProfitSellBps: 'takeProfitSellBps',
   totalRealizedProfit: 'totalRealizedProfit',
   highWaterMark: 'highWaterMark',
+  dailyLossLimitBps: 'dailyLossLimitBps',
+  stopLossTriggerBps: 'stopLossTriggerBps',
+  stopLossSellBps: 'stopLossSellBps',
+  stopLossTriggered: 'stopLossTriggered',
+  dailyLossStartBalance: 'dailyLossStartBalance',
+  lastDayReset: 'lastDayReset',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

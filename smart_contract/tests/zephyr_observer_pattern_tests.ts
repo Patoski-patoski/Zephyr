@@ -80,7 +80,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
     it("D1.1 - Should initialize config", async () => {
       try {
         await program.methods
-          .initializeConfig(2000, 8000, 5000, 100, 100, platformFeeWallet.publicKey, provider.wallet.publicKey, 25, 4, 1)
+          .initializeConfig(2000, 8000, 5000, 100, platformFeeWallet.publicKey, provider.wallet.publicKey, 25, 4, 1)
           .accounts({ authority: provider.wallet.publicKey, config: configPda, systemProgram: SystemProgram.programId })
           .rpc();
         console.log("   ✅ Config initialized");
@@ -129,7 +129,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       const riskParams = { maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 };
 
       await program.methods
-        .initializeCopierVault(riskParams)
+        .initializeCopierVault(riskParams, 0, 0, 0)
         .accounts({
           copier: copier1.publicKey,
           masterWallet: master.publicKey,
@@ -143,7 +143,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
         .rpc();
 
       await program.methods
-        .initializeCopierVault(riskParams)
+        .initializeCopierVault(riskParams, 0, 0, 0)
         .accounts({
           copier: copier2.publicKey,
           masterWallet: master.publicKey,
@@ -241,7 +241,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
       try {
         await program.methods
-          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
+          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 }, 0, 0, 0)
           .accounts({
             copier: newCopier.publicKey,
             masterWallet: master.publicKey,
@@ -275,7 +275,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       );
 
       await program.methods
-        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
+        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 }, 0, 0, 0)
         .accounts({
           copier: freshCopier.publicKey,
           masterWallet: master.publicKey,
@@ -317,7 +317,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
       try {
         await program.methods
-          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 10, maxDrawdownPct: 90 })
+          .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 10, maxDrawdownPct: 90 }, 0, 0, 0)
           .accounts({
             copier: bad.publicKey,
             masterWallet: master.publicKey,
@@ -331,7 +331,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
           .rpc();
         expect.fail("Should reject");
       } catch (err: any) {
-        expect(err.message).to.include("RiskExceedsCap");
+        expect(err.message).to.include("RiskParamExceedsCap");
         console.log("   ✅ Invalid params rejected");
       }
     });
@@ -382,7 +382,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       );
 
       await program.methods
-        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 })
+        .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 }, 0, 0, 0)
         .accounts({
           copier: copier1.publicKey,
           masterWallet: freshMaster.publicKey,
