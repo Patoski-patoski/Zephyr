@@ -46,7 +46,7 @@ const CopierMode = ({
             Strategy Mirroring Vaults
           </p>
         </div>
-        
+
         <div className='flex flex-col gap-4 mt-5'>
           {strategies.map(strategy => {
             const pnlPos = strategy.unrealizedPnlUsd >= 0
@@ -57,9 +57,9 @@ const CopierMode = ({
                 className='bg-[#102221] border border-[#162030] rounded-xl flex items-center justify-between  overflow-hidden hover:border-[#1e3040] transition-colors p-4'
               >
                 {/* Card body */}
-                <div className='flex items-center justify-between  py-5  w-full'>
+                <div className='flex gap-6 lg:gap-0 items-center justify-between  py-5  w-full flex-col md:flex-row  flex-wrap lg:flex-nowrap'>
                   {/* ── Left: icon + name + meta ── */}
-                  <div className='flex items-center gap-2 min-w-[230px] '>
+                  <div className='flex items-center gap-2 min-w-[230px] md:min-w-[300px]'>
                     {/* Icon box */}
                     <div className='rounded-lg bg-[#0a1414] p-2 flex justify-center items-center'>
                       <span
@@ -69,9 +69,9 @@ const CopierMode = ({
                         }}
                       ></span>
                     </div>
-                    <div className='flex flex-col gap-4'>
+                    <div className='flex flex-col gap-4 '>
                       {/* Vault name — split on \n */}
-                      <p className='text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
+                      <p className='text-[14px] md:text-[18px]  font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
                         {strategy.name}
                       </p>
 
@@ -108,13 +108,13 @@ const CopierMode = ({
                   </div>
 
                   {/* ── Middle: stats ── */}
-                  <div className='flex items-start gap-10  w-[35%]'>
+                  <div className='flex items-start gap-10 '>
                     {/* Balance */}
                     <div className='flex flex-col gap-0.5'>
                       <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
                         BALANCE
                       </span>
-                      <span className='text-[16px] font-[900] text-white tracking-wide'>
+                      <span className='md:text-[16px] text-[10px] font-[900] text-white tracking-wide'>
                         {fmtSol(strategy.balanceSol)} SOL
                       </span>
                       <span className='text-[11px] text-[#546462] font-[700]'>
@@ -127,7 +127,7 @@ const CopierMode = ({
                         UNREALIZED PNL
                       </span>
                       <span
-                        className={`text-[16px] font-[900] tracking-wide ${
+                        className={`md:text-[16px] text-[10px] font-[900] tracking-wide ${
                           pnlPos ? 'text-[#00c0a8]' : 'text-[#FA6938]'
                         }`}
                       >
@@ -158,7 +158,7 @@ const CopierMode = ({
                   </div>
 
                   {/* ── Right: action buttons ── */}
-                  <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-2 '>
                     <button className='border border-[#1f4d47]  rounded-lg px-2 py-[5px]    cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'>
                       <span
                         className='h-[10px] w-[10px] inline-block bg-center bg-cover'

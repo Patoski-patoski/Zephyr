@@ -5,6 +5,7 @@ import { StepThree } from './Steps/StepThree'
 import { StepTwo } from './Steps/StepTwo'
 import { StepOne } from './Steps/StepOne'
 import { FiX } from 'react-icons/fi'
+import { StepFour } from './Steps/StepFour'
 
 const stepVariants = {
   initial: { opacity: 0, x: 40 },
@@ -44,49 +45,48 @@ const VaultFlowModal = () => {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.96, opacity: 0, y: 20 }}
               transition={{ duration: 0.25 }}
-              className='w-full max-w-[390px] rounded-2xl bg-[#0d1f1f] border border-[#1f3c3c] shadow-2xl overflow-hidden'
+              className='w-full max-w-[650px] rounded-2xl bg-[#0d1f1f] border border-[#1f3c3c] shadow-2xl overflow-hidden'
               onClick={e => e.stopPropagation()}
             >
               {/* ================= HEADER ================= */}
-              <div className='flex items-center justify-between px-6 py-5 border-b border-[#1c3535]'>
+              <div className='flex items-center justify-between px-6 py-5 '>
                 <h2 className='text-white text-lg font-semibold'>
                   {vaultStep === 1 && 'Copy Trading Setup'}
                   {vaultStep === 2 && 'Create Copier Vault'}
                   {vaultStep === 3 && 'Set Up Copy Trading'}
+                  {vaultStep === 4 && 'Active Copy Enabled'}
                 </h2>
 
                 <button onClick={closeVaultFlow}>
                   <FiX className='text-gray-400' size={18} />
                 </button>
               </div>
-
               {/* ================= PROGRESS BAR ================= */}
-              <div className='px-6 pt-4'>
-                <div className='flex justify-between text-xs text-gray-400 mb-2'>
+    
+              <div className='px-6  '>
+                {/* LABELS */}
+                <div className='flex justify-between text-[10px] tracking-wider text-gray-400 mb-3'>
                   <span>CONFIG RISK</span>
                   <span>CREATE VAULT</span>
                   <span>DEPOSIT</span>
                   <span>ACTIVE</span>
                 </div>
 
-                <div className='h-1 bg-[#1a3333] rounded-full overflow-hidden'>
-                  <motion.div
-                    animate={{
-                      width:
-                        vaultStep === 1
-                          ? '25%'
-                          : vaultStep === 2
-                          ? '50%'
-                          : '75%'
-                    }}
-                    transition={{ duration: 0.4 }}
-                    className='h-full bg-teal-400'
-                  />
+                {/* SEGMENTED BAR */}
+                <div className='flex justify-between items-center'>
+                  {[1, 2, 3, 4].map(step => (
+                    <div
+                      key={step}
+                      className={`
+          w-[22%] h-[4px] rounded-full transition-all duration-300
+          ${vaultStep >= step ? 'bg-teal-400' : 'bg-[#1f3c3c]'}
+        `}
+                    />
+                  ))}
                 </div>
               </div>
-
               {/* ================= STEP CONTENT ================= */}
-              <div className='p-6 min-h-[400px]'>
+              <div className='p-6 min-h-[300px] border-t border-[#1c3535] border-b mt-4'>
                 <AnimatePresence mode='wait'>
                   {vaultStep === 1 && (
                     <motion.div
@@ -126,7 +126,29 @@ const VaultFlowModal = () => {
                       exit='exit'
                       transition={{ duration: 0.3 }}
                     >
-                      <StepThree onBack={() => setVaultStep(2)} />
+                      <StepThree
+                        onBack={() => setVaultStep(2)}
+                        onNext={() => setVaultStep(4)}
+                      />
+                    </motion.div>
+                  )}
+
+                  {vaultStep === 4 && (
+                    <motion.div
+                      key='step4'
+                      variants={stepVariants}
+                      initial='initial'
+                      animate='animate'
+                      exit='exit'
+                      transition={{ duration: 0.3 }}
+                    >
+                      <StepFour
+                        onClose={closeVaultFlow}
+                        onGoDashboard={() => {
+                          closeVaultFlow()
+                          // optionally navigate here
+                        }}
+                      />
                     </motion.div>
                   )}
                 </AnimatePresence>

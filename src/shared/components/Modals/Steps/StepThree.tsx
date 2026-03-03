@@ -1,11 +1,12 @@
-import FooterButtons from "../Components/FooterButtons"
-import Input from "../Components/Input"
+import FooterButtons from '../Components/FooterButtons'
+import Input from '../Components/Input'
 
 type StepThreeProps = {
   onBack: () => void
+  onNext: () => void // 👈 ADD THIS
 }
 
-export const StepThree = ({ onBack }: StepThreeProps) => {
+export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
   return (
     <>
       <div className='space-y-6 text-gray-300'>
@@ -28,8 +29,12 @@ export const StepThree = ({ onBack }: StepThreeProps) => {
           You are depositing into a vault you control.
         </div>
       </div>
-
-      <FooterButtons onBack={onBack} nextLabel='Deposit Funds' />
+      
+      <FooterButtons
+        onBack={onBack}
+        onNext={onNext} // 👈 THIS WAS MISSING
+        nextLabel='Deposit Funds'
+      />
     </>
   )
 }

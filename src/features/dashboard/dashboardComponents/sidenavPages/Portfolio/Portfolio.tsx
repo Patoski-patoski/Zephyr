@@ -344,13 +344,13 @@ export default function Portfolio () {
       </header>
 
       {/* ── Tab bar ── */}
-      <div className='flex justify-between items-center px-10 border-b border-[#111d27]'>
-        <div className='flex w-1/2 lg:w-1/2 gap-6'>
+      <div className='flex justify-between items-center lg:px-10 md:px-5 px-3 border-b border-[#111d27] '>
+        <div className='flex w-[75%] lg:w-1/2 gap-6'>
           {(['vaults', 'activity'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`px-5 pt-4 pb-3 text-[7px] md:text-[11px] font-[700] md:font-[900] tracking-[0.14em] border-b-2 transition-all cursor-pointer w-full   ${
+              className={`px-2 lg:px-5 pt-4 pb-3 text-[7px] md:text-[11px] font-[700] md:font-[900] tracking-[0.14em] border-b-2 transition-all cursor-pointer w-full    ${
                 activeTab === tab
                   ? 'text-white border-[#00ffa3]'
                   : 'text-[#273634] border-transparent hover:text-[#7a9ab0]'
@@ -360,14 +360,14 @@ export default function Portfolio () {
             </button>
           ))}
         </div>
-        <span className='text-[7px] text-center lg:text-start md:text-[11px] text-[#273634] tracking-[0.15em] uppercase font-[700] md:font-[900]'>
+        <span className='text-[5px] text-center lg:text-start md:text-[11px] text-[#273634] uppercase font-[700] md:font-[900]'>
           SYNC STATUS:
           <span className='text-[#00ffa3] font-[900]  '>LIVE INDEXER</span>
         </span>
       </div>
 
       {/* ── Content ── */}
-      <main className='px-10 py-5 flex flex-col gap-3 '>
+      <main className='lg:px-10 px-2 md:px-4 py-5 flex flex-col gap-3  '>
         {/* PINNED VAULTS */}
         {activeTab === 'vaults' ? (
           <>
@@ -433,109 +433,117 @@ export default function Portfolio () {
         ) : (
           <>
             {connected ? (
-              <div className='min-h-screen text-white    '>
-                {/* Header */}
-                <div className='hidden lg:grid grid-cols-5 text-xs tracking-widest text-[#5f7d84] uppercase mb-6 px-6'>
-                  <span>Event Type</span>
-                  <span>Token</span>
-                  <span>Amount</span>
-                  <span>Status</span>
-                  <span className='text-right'>Timestamp / Explorer</span>
-                </div>
+              <div className='min-h-screen text-white w-full'>
+                <div className='w-full overflow-x-auto'>
+                  <table className='min-w-[1000px] w-full border-separate border-spacing-y-4'>
+                    {/* Header */}
+                    <thead>
+                      <tr className='text-xs tracking-widest text-[#5f7d84] uppercase'>
+                        <th className='text-left px-6'>Event Type</th>
+                        <th className='text-left'>Token</th>
+                        <th className='text-left'>Amount</th>
+                        <th className='text-left'>Status</th>
+                        <th className='text-right px-6'>
+                          Timestamp / Explorer
+                        </th>
+                      </tr>
+                    </thead>
 
-                {/* Activity List */}
-                <div className='space-y-4'>
-                  {activities.map(item => {
-                    const isPositive = item.amount.startsWith('+')
-                    const isNegative = item.amount.startsWith('-')
+                    {/* Body */}
+                    <tbody>
+                      {activities.map(item => {
+                        const isPositive = item.amount.startsWith('+')
+                        const isNegative = item.amount.startsWith('-')
 
-                    return (
-                      <div
-                        key={item.id}
-                        className='
-            grid grid-cols-1 lg:grid-cols-5
-            gap-4 lg:gap-0
-            items-start lg:items-center
-            px-4 sm:px-6 py-4 sm:py-5
-            rounded-2xl 
-            bg-[#102221]
-            border border-[#0f3a40] hover:border-[#19d3c5]/40
-            transition-all duration-300
-          '
-                      >
-                        {/* Event Type */}
-                        <div className='flex items-center gap-4'>
-                          <div className='bg-[#0a1414] p-2 flex justify-center items-center rounded-lg'>
-                            <span
-                              className='bg-center bg-cover h-[20px] w-[20px] inline-block'
-                              style={{
-                                backgroundImage: `url("/images/refresh.svg")`
-                              }}
-                            ></span>
-                          </div>
-                          <div>
-                            <p className='font-[900] text-[11px] sm:text-[12px]'>
-                              {item.type}
-                            </p>
-                            <p className='text-[9px] sm:text-[10px] text-[#46514f] font-[700]'>
-                              {item.time}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Token */}
-                        <span className='font-[900] text-[12px] lg:text-[12px]'>
-                          {item.token}
-                        </span>
-
-                        {/* Amount */}
-                        <span
-                          className={`font-[900] text-[12px] ${
-                            isPositive
-                              ? 'text-[#19d3c5]'
-                              : isNegative
-                              ? 'text-red-400'
-                              : 'text-white'
-                          }`}
-                        >
-                          {item.amount}
-                        </span>
-
-                        {/* Status */}
-                        <div className='flex items-center gap-2'>
-                          <span
-                            className='bg-center bg-cover h-[14px] w-[14px]'
-                            style={{
-                              backgroundImage: `url("/images/success.svg")`
-                            }}
-                          ></span>
-                          <span className='text-[9px] font-[900] text-[#00c0a8] uppercase tracking-wider'>
-                            {item.status}
-                          </span>
-                        </div>
-
-                        {/* Explorer */}
-                        <div className='flex justify-start lg:justify-end'>
-                          <button
-                            className='flex items-center gap-2 px-4 py-2 
-              bg-[#0a1414] border border-[#23483b] 
-              rounded-lg hover:border-[#23483b]/70 transition'
+                        return (
+                          <tr
+                            key={item.id}
+                            className='
+                bg-[#102221]
+                border border-[#0f3a40]
+                hover:border-[#19d3c5]/40
+                transition-all duration-300
+              '
                           >
-                            <span className='text-[10px] font-[400] text-[#546462]'>
-                              {item.tx}
-                            </span>
+                            {/* Event Type */}
+                            <td className='px-6 py-5'>
+                              <div className='flex items-center gap-4'>
+                                <div className='bg-[#0a1414] p-2 flex justify-center items-center rounded-lg'>
+                                  <span
+                                    className='bg-center bg-cover h-[20px] w-[20px] inline-block'
+                                    style={{
+                                      backgroundImage: `url("/images/refresh.svg")`
+                                    }}
+                                  ></span>
+                                </div>
+                                <div>
+                                  <p className='font-[900] text-[12px]'>
+                                    {item.type}
+                                  </p>
+                                  <p className='text-[10px] text-[#46514f] font-[700]'>
+                                    {item.time}
+                                  </p>
+                                </div>
+                              </div>
+                            </td>
 
-                            <span
-                              className='bg-center bg-cover h-[12px] w-[12px]'
-                              style={{
-                                backgroundImage: `url("/images/redirr.svg")`
-                              }}
-                            ></span>
-                          </button>
-                        </div>
-                      </div>
-                    )
-                  })}
+                            {/* Token */}
+                            <td className='py-5 font-[900] text-[12px]'>
+                              {item.token}
+                            </td>
+
+                            {/* Amount */}
+                            <td
+                              className={`py-5 font-[900] text-[12px] ${
+                                isPositive
+                                  ? 'text-[#19d3c5]'
+                                  : isNegative
+                                  ? 'text-red-400'
+                                  : 'text-white'
+                              }`}
+                            >
+                              {item.amount}
+                            </td>
+
+                            {/* Status */}
+                            <td className='py-5'>
+                              <div className='flex items-center gap-2'>
+                                <span
+                                  className='bg-center bg-cover h-[14px] w-[14px]'
+                                  style={{
+                                    backgroundImage: `url("/images/success.svg")`
+                                  }}
+                                ></span>
+                                <span className='text-[9px] font-[900] text-[#00c0a8] uppercase tracking-wider'>
+                                  {item.status}
+                                </span>
+                              </div>
+                            </td>
+
+                            {/* Explorer */}
+                            <td className='py-5 px-6 text-right'>
+                              <button
+                                className='inline-flex items-center gap-2 px-4 py-2 
+                  bg-[#0a1414] border border-[#23483b] 
+                  rounded-lg hover:border-[#23483b]/70 transition'
+                              >
+                                <span className='text-[10px] font-[400] text-[#546462]'>
+                                  {item.tx}
+                                </span>
+
+                                <span
+                                  className='bg-center bg-cover h-[12px] w-[12px]'
+                                  style={{
+                                    backgroundImage: `url("/images/redirr.svg")`
+                                  }}
+                                ></span>
+                              </button>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             ) : (

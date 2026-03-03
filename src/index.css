@@ -114,3 +114,7 @@ body {
 .pdd {
   @apply px-4 py-2;
 }
+
+.leftinfo {
+  @apply w-[40%] md:w-[30%] lg:w-auto  flex flex-col;
+}

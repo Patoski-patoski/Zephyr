@@ -15,7 +15,7 @@ const MasterMode = ({
   setShowModal
 }: MasterModeProps) => {
   return (
-    <div>
+    <div className=''>
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
         <div className='flex items-center gap-3'>
           <span
@@ -23,7 +23,7 @@ const MasterMode = ({
             style={{ backgroundImage: `url("/images/badgechek.svg")` }}
           ></span>
           <span className='text-[14px] text-white font-[900] leading-[20px] tracking-[4.2px] uppercase'>
-           Master Vault
+            Master Vault
           </span>
         </div>
         <span className='text-[9px] font-[900] text-[#009883] uppercase'>
@@ -31,7 +31,10 @@ const MasterMode = ({
         </span>
       </div>
       {pinnedVaults.map(vault => (
-        <div className='flex flex-col gap-8'>
+        <div
+          className='flex flex-col gap-8 overflow-x-auto
+'
+        >
           {/* Connected Copiers */}
           <div
             key={vault.id}
@@ -40,9 +43,9 @@ const MasterMode = ({
             {/* <span className='text-[10px] bg-[#0e1c28] border border-[#162030] px-2 py-0.5 rounded text-[#7a9ab0]'>
   {vault.walletSnippet}
 </span> */}
-            <div className='flex gap-4'>
-              <div>
-                <div className=' p-3 bg-[#0a1414] rounded-2xl flex justify-center items-center'>
+            <div className='flex gap-4 flex-col lg:flex-row'>
+              <div className='flex justify-center items-center'>
+                <div className=' p-3 bg-[#0a1414] rounded-2xl flex justify-center items-center  w-[60px] h-[60px]'>
                   <span
                     className='bg-center bg-cover w-[32px] h-[32px] inline-block '
                     style={{
@@ -52,12 +55,12 @@ const MasterMode = ({
                 </div>
               </div>
 
-              <div>
+              <div className='mt-8 lg:mt-auto'>
                 {/* Top Stats Row */}
-                <div className='flex justify-between items-center gap-8 mb-6'>
+                <div className='flex justify-between items-center gap-12 lg:gap-8 mb-6 flex-col lg:flex-row'>
                   {/* Left info */}
-                  <div className='flex items-center gap-8'>
-                    <div className='flex flex-col gap-4'>
+                  <div className='flex items-start justify-center md:justify-start lg:items-center gap-8  w-full lg:w-auto flex-wrap md:flex-nowrap'>
+                    <div className='flex flex-col gap-4 leftinfo  '>
                       <div className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-[6.5rem] px-2 py-1 '>
                         <span className='text-[#3c5250] text-[9px] font-[700]'>
                           3vK1...9pX4
@@ -95,7 +98,7 @@ const MasterMode = ({
                       </div>
                     </div>
 
-                    <div className='flex flex-col gap-2'>
+                    <div className=' gap-2 leftinfo'>
                       <p className='text-[10px] text-[#546462] uppercase font-bold'>
                         Total Balance
                       </p>
@@ -107,7 +110,7 @@ const MasterMode = ({
                       </p>
                     </div>
 
-                    <div className='flex flex-col gap-2'>
+                    <div className=' gap-2 leftinfo'>
                       <p className='text-[10px] text-[#546462] uppercase font-bold'>
                         Active Positions
                       </p>
@@ -119,7 +122,7 @@ const MasterMode = ({
                       </p>
                     </div>
 
-                    <div className='flex flex-col gap-2'>
+                    <div className='gap-2 leftinfo'>
                       <p className='text-[9px] text-[#546462] uppercase font-[900]'>
                         Risk Protection
                       </p>
@@ -146,34 +149,36 @@ const MasterMode = ({
             </div>
           </div>
           {/* Earnings Section */}
-          <div className='flex justify-between items-center bg-[#102221] border-[1.2px] border-[#18312b] rounded-xl p-5'>
-            <div className='flex items-center gap-5'>
-              <div className='border-[1.5px] bg-earn border-earnparent p-3 rounded-2xl'>
+          <div className='flex flex-col md:flex-row justify-between items-center bg-[#102221] border-[1.2px] border-[#18312b] rounded-xl p-5  gap-5 lg:gap-0'>
+            <div className='flex items-center gap-5  w-full lg:w-auto'>
+              <div className='border-[1.5px] bg-earn border-earnparent p-3 rounded-2xl flex justify-center items-center'>
                 <span
                   style={{ backgroundImage: `url("/images/dollar.svg")` }}
-                  className='bg-cover bg-center w-[40px] h-[40px] inline-block'
+                  className='bg-cover bg-center w-[24px]  lg:w-[40px] h-[24px] lg:h-[40px] inline-block'
                 ></span>
               </div>
               <div>
                 <p className='text-[10px] text-[#FE9A00] tracking-[0.15em] uppercase font-bold'>
                   Earning Performance Fees
                 </p>
-                <p className='text-white text-[24px] font-[900]'>
+                <p className='text-white text-[14px] md:text-[24px] font-[900]'>
                   {vault.availableFeesSol} SOL Available
                 </p>
-                <div className='flex items-center gap-2'>
-                  <p className='text-[10px] text-[#546462] font-[900]'>
+                <div className='flex flex-row   items-center gap-2'>
+                  <p className='text-[8px] md:text-[10px] text-[#546462] font-[900]'>
                     Historical Claimed: {vault.historicalClaimedSol} SOL
                   </p>
-                  <span className='text-[8px] bg-[#2a1140] text-[#c084fc] border border-titer px-2 py-0.5 rounded font-[900] italic'>
+                  <span className='text-[6px] md:text-[8px] bg-[#2a1140] text-[#c084fc] border border-titer px-2 py-0.5 rounded font-[900] italic'>
                     {vault.tier}
                   </span>
                 </div>
               </div>
             </div>
 
-            <button className='bg-[#FE9A00]     shadow-[0_6px_12px_rgba(254,154,0,0.6)] px-8 py-3 rounded-xl hover:brightness-110 transition flex items-center gap-2'>
-              <span className='text-black font-[900]  tracking-[0.15em] ' >CLAIM EARNING FEES</span>
+            <button className='bg-[#FE9A00]     shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
+              <span className='text-black font-[900]  tracking-[0.15em] '>
+                CLAIM EARNING FEES
+              </span>
               <span
                 style={{ backgroundImage: `url("/images/claim.svg")` }}
                 className='bg-cover bg-center w-[20px] h-[20px] inline-block'
@@ -196,7 +201,7 @@ const MasterMode = ({
             className='h-[20px] w-[20px]'
             style={{ backgroundImage: `url("/images/thunder.svg")` }}
           ></span>
-          <p className='text-white text-[14px] font-[900] uppercase leading-5 tracking-[4.2px]'>
+          <p className='text-white text-[10px] md:text-[14px] font-[900] uppercase leading-5 tracking-[4.2px]'>
             Strategy Mirroring Vaults
           </p>
         </div>
@@ -210,9 +215,9 @@ const MasterMode = ({
                 className='bg-[#102221] border border-[#162030] rounded-xl flex items-center justify-between  overflow-hidden hover:border-[#1e3040] transition-colors p-4'
               >
                 {/* Card body */}
-                <div className='flex items-center justify-between  py-5  w-full'>
+                <div className='flex gap-6 lg:gap-0 items-center justify-between  py-5  w-full flex-col md:flex-row  flex-wrap lg:flex-nowrap'>
                   {/* ── Left: icon + name + meta ── */}
-                  <div className='flex items-center gap-2 min-w-[230px] '>
+                  <div className='flex items-center gap-2 min-w-[230px] md:min-w-[300px]'>
                     {/* Icon box */}
                     <div className='rounded-lg bg-[#0a1414] p-2 flex justify-center items-center'>
                       <span
@@ -222,9 +227,9 @@ const MasterMode = ({
                         }}
                       ></span>
                     </div>
-                    <div className='flex flex-col gap-4'>
+                    <div className='flex flex-col gap-4 '>
                       {/* Vault name — split on \n */}
-                      <p className='text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
+                      <p className='text-[14px] md:text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
                         {strategy.name}
                       </p>
 
@@ -261,13 +266,13 @@ const MasterMode = ({
                   </div>
 
                   {/* ── Middle: stats ── */}
-                  <div className='flex items-start gap-10  w-[35%]'>
+                  <div className='flex items-start gap-10 '>
                     {/* Balance */}
                     <div className='flex flex-col gap-0.5'>
                       <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
                         BALANCE
                       </span>
-                      <span className='text-[16px] font-[900] text-white tracking-wide'>
+                      <span className='md:text-[16px] text-[10px] font-[900] text-white tracking-wide'>
                         {fmtSol(strategy.balanceSol)} SOL
                       </span>
                       <span className='text-[11px] text-[#546462] font-[700]'>
@@ -280,7 +285,7 @@ const MasterMode = ({
                         UNREALIZED PNL
                       </span>
                       <span
-                        className={`text-[16px] font-[900] tracking-wide ${
+                        className={`md:text-[16px] text-[10px] font-[900] tracking-wide ${
                           pnlPos ? 'text-[#00c0a8]' : 'text-[#FA6938]'
                         }`}
                       >
@@ -311,7 +316,7 @@ const MasterMode = ({
                   </div>
 
                   {/* ── Right: action buttons ── */}
-                  <div className='flex items-center gap-2'>
+                  <div className='flex items-center gap-2 '>
                     <button className='border border-[#1f4d47]  rounded-lg px-2 py-[5px]    cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'>
                       <span
                         className='h-[10px] w-[10px] inline-block bg-center bg-cover'
@@ -370,8 +375,6 @@ const MasterMode = ({
           </span>
         </button>
       </div>
-
-      
     </div>
   )
 }
