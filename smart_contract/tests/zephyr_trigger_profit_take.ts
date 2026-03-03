@@ -286,6 +286,8 @@ describe("trigger_profit_take", () => {
       .initializeRiskConfig(
         80, // max_drawdown_cap_pct
         100, // max_trade_size_cap_pct
+        2000, // max_daily_loss_bps_cap
+        3000, // max_stop_loss_bps_cap
         5, // min_stop_loss_pct
         new BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
         configAuthority.publicKey, // admin

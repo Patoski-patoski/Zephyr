@@ -4,6 +4,8 @@ use anchor_lang::prelude::*;
 use crate::instructions::call_trade;
 use crate::state::copier_vault::{CopierVault};
 use crate::state::master_vault::MasterExecutionVault;
+use crate::state::master_trade::MasterTrade;
+use crate::state::config::Config;
 use crate::state::position_types::{ PositionData, PositionState, TradeType };
 use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
@@ -13,9 +15,6 @@ use crate::utils::risk_checks::RiskChecker;
 #[derive(Accounts)]
 pub struct MirrorTrade<'info> {
     /// The copier vault that will mirror the trade
-    
-    pub copier_vault: Account<'info, CopierVault>,
-
     #[account(
         mut,
         seeds = [
@@ -27,10 +26,9 @@ pub struct MirrorTrade<'info> {
         constraint = copier_vault.master_vault == master_vault.key() @ VaultError::MasterVaultNotFound,
         constraint = !copier_vault.is_paused @ VaultError::CopierVaultPaused
     )]
+    pub copier_vault: Account<'info, CopierVault>,
 
     /// The master vault being copied (read-only for validation)
-    pub master_vault: Account<'info, MasterExecutionVault>,
-
     #[account(
         seeds = [
             b"master_vault",
@@ -38,6 +36,24 @@ pub struct MirrorTrade<'info> {
         ],
         bump = master_vault.bump,
     )]
+    pub master_vault: Account<'info, MasterExecutionVault>,
+
+    /// Slot-Level Deterministic Execution: The recorded master trade execution.
+    #[account(
+        seeds = [
+            MasterTrade::SEED,
+            master_vault.key().as_ref(),
+        ],
+        bump = master_trade.bump,
+        constraint = master_trade.master_vault == master_vault.key() @ VaultError::MasterVaultNotFound,
+    )]
+    pub master_trade: Account<'info, MasterTrade>,
+
+    #[account(
+        seeds = [Config::SEED],
+        bump = config.bump
+    )]
+    pub config: Account<'info, Config>,
 
     /// Authority that can trigger mirror trades (indexer service)
     /// todo: In production, we'll use a PDA or multisig for better security
@@ -136,12 +152,31 @@ pub fn handler(
 ) -> Result<()> {
     let copier_vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
     let master_vault: &Account<'_, MasterExecutionVault> = &ctx.accounts.master_vault;
+    let master_trade: &Account<'_, MasterTrade> = &ctx.accounts.master_trade;
+    let config: &Account<'_, Config> = &ctx.accounts.config;
     let clock: Clock = Clock::get()?;
+
+    // 1. Slot-Level Deterministic Execution: Validate against MasterTrade
+    // A. Ensure we are mirroring the correct position/trade
+    require_eq!(params.master_position_id, master_trade.position_id, VaultError::PositionNotOpen);
+    require_eq!(params.master_price, master_trade.execution_price, VaultError::InvalidOraclePrice);
+    require_eq!(params.master_amount, master_trade.master_amount, VaultError::InvalidTradeAmount);
+
+    // B. Enforce Slot Grace Window
+    let current_slot = clock.slot;
+    let execution_slot = master_trade.execution_slot;
+    let grace_window = config.slot_grace_window as u64;
+
+    require!(
+        current_slot <= execution_slot.saturating_add(grace_window),
+        VaultError::SlotGraceWindowExceeded
+    );
 
     msg!("🔄 Mirroring trade from master vault {}", master_vault.key());
     msg!("  Position ID: {}", params.master_position_id);
     msg!("  Trade Type: {:?}", params.trade_type);
     msg!("  Master Amount: {}", params.master_amount);
+    msg!("  Slot: {} (Execution: {}, Grace: {})", current_slot, execution_slot, grace_window);
 
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
         apply_mirror_to_copier(copier_vault, master_vault.total_volume, &params, clock.unix_timestamp)?;

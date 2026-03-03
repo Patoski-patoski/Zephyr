@@ -333,41 +333,47 @@ describe("general test", () => {
       // RiskConfig doesn't exist
     }
 
-    if (!riskConfigExists) {
-      await program.methods
-        .initializeRiskConfig(
-          80, // max_drawdown_cap_pct
-          100, // max_trade_size_cap_pct
-          5, // min_stop_loss_pct
-          new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
-          authority.publicKey, // admin
-        )
-        .accountsPartial({
-          authority: authority.publicKey,
-          riskConfig: riskConfigPda,
-          systemProgram: anchor.web3.SystemProgram.programId,
-        })
-        .rpc();
-      console.log("✅ RiskConfig initialized");
-    } else {
-      // Force update to known values
-      await program.methods
-        .updateRiskConfig(
-          80, // max_drawdown_cap_pct
-          100, // max_trade_size_cap_pct
-          5, // min_stop_loss_pct
-          new anchor.BN(100_000_000),
-          null, // emergency_risk_override
-          null, // new_authority
-          null, // new_admin
-        )
-        .accountsPartial({
-          authority: authority.publicKey,
-          riskConfig: riskConfigPda,
-        })
-        .rpc();
-      console.log("✅ RiskConfig updated to consistent state");
-    }
+        if (!riskConfigExists) {
+          await program.methods
+            .initializeRiskConfig(
+              80, // max_drawdown_cap_pct
+              100, // max_trade_size_cap_pct
+              2000, // max_daily_loss_bps_cap
+              3000, // max_stop_loss_bps_cap
+              5, // min_stop_loss_pct
+              new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
+              authority.publicKey, // admin
+            )
+            .accountsPartial({
+              authority: authority.publicKey,
+              riskConfig: riskConfigPda,
+              systemProgram: anchor.web3.SystemProgram.programId,
+            })
+            .rpc();
+    
+          console.log("✅ RiskConfig initialized");
+        } else {
+          // Force update to known values
+          await program.methods
+            .updateRiskConfig(
+              80, // max_drawdown_cap_pct
+              100, // max_trade_size_cap_pct
+              2000, // max_daily_loss_bps_cap
+              3000, // max_stop_loss_bps_cap
+              5, // min_stop_loss_pct
+              new anchor.BN(100_000_000),
+              null, // emergency_risk_override
+              null, // global_pause
+              null, // new_authority
+              null, // new_admin
+            )
+            .accountsPartial({
+              authority: authority.publicKey,
+              riskConfig: riskConfigPda,
+            })
+            .rpc();
+          console.log("✅ RiskConfig updated to consistent state");
+        }
   });
 
   it("Initializes a Master Execution Vault with position tracking", async () => {

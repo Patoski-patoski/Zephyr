@@ -100,13 +100,13 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
 
       if (!exists) {
         await program.methods
-          .initializeRiskConfig(80, 100, 5, new BN(100_000_000), provider.wallet.publicKey)
+          .initializeRiskConfig(80, 100, 2000, 3000, 5, new BN(100_000_000), provider.wallet.publicKey)
           .accounts({ authority: provider.wallet.publicKey, riskConfig: riskConfigPda, systemProgram: SystemProgram.programId })
           .rpc();
         console.log("   ✅ RiskConfig initialized");
       } else {
         await program.methods
-          .updateRiskConfig(80, 100, 5, new BN(100_000_000), null, null, null)
+          .updateRiskConfig(80, 100, 2000, 3000, 5, new BN(100_000_000), null, null, null, null)
           .accounts({ authority: provider.wallet.publicKey, riskConfig: riskConfigPda })
           .rpc();
         console.log("   ✅ RiskConfig forced update");

@@ -17,6 +17,7 @@
 
 use anchor_lang::prelude::*;
 use crate::state::copier_vault::CopierVault;
+use crate::state::master_trade::MasterTrade;
 use crate::state::risk_config::RiskConfig;
 use crate::state::position_types::PositionState;
 use crate::errors::VaultError;
@@ -43,6 +44,19 @@ pub struct TriggerStopLoss<'info> {
         constraint = !copier_vault.is_paused @ VaultError::CopierVaultPaused,
     )]
     pub copier_vault: Account<'info, CopierVault>,
+
+    /// Week 7: MasterTrade storage for Slot-based execution.
+    #[account(
+        init_if_needed,
+        payer = executor,
+        space = 8 + MasterTrade::INIT_SPACE,
+        seeds = [
+            MasterTrade::SEED,
+            copier_vault.master_vault.as_ref(),
+        ],
+        bump
+    )]
+    pub master_trade: Account<'info, MasterTrade>,
 
     /// Protocol risk config — read to verify emergency override status.
     #[account(seeds = [RiskConfig::SEED], bump = risk_config.bump)]
@@ -249,6 +263,21 @@ pub fn handler(
                 msg!("⚠️  Daily loss limit reached ({}bps). Vault auto-paused.", daily_loss_bps);
             }
         }
+    }
+
+    // 10.5. Week 7: Initialize MasterTrade for Slot-based execution
+    {
+        let master_trade = &mut ctx.accounts.master_trade;
+        master_trade.master_vault = vault.master_vault;
+        master_trade.position_id = position_id;
+        // In stop-loss, the asset being "mirrored" is the one being sold
+        master_trade.asset_mint = Pubkey::default(); // TODO: get real mint from position
+        master_trade.trade_type = 2; // PartialSell (or full if remaining_size == 0)
+        master_trade.master_amount = sell_quantity;
+        master_trade.execution_slot = clock.slot;
+        master_trade.execution_price = oracle_price;
+        master_trade.timestamp = clock.unix_timestamp;
+        master_trade.bump = ctx.bumps.master_trade;
     }
 
     // ─────────────────────────────────────────────────────────────────────

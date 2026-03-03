@@ -9,12 +9,17 @@ use anchor_lang::prelude::*;
 #[account]
 #[derive(InitSpace)]
 pub struct MasterTrade {
-    pub trade_id: u64,
-    pub mint: Pubkey,
-    pub side: u8,
-    pub amount: u64,
+    pub master_vault: Pubkey,
+    pub position_id: u64,
+    pub asset_mint: Pubkey,
+    pub trade_type: u8, // 0=Buy, 1=Sell, 2=PartialSell
+    pub master_amount: u64,
     pub execution_slot: u64,
     pub execution_price: u64,
-    pub route_hash: [u8; 32],
-    pub slippage_bps: u16,
+    pub timestamp: i64,
+    pub bump: u8,
+}
+
+impl MasterTrade {
+    pub const SEED: &'static [u8] = b"master_trade";
 }

@@ -6,6 +6,7 @@ use anchor_lang::AccountSerialize;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
+use crate::state::master_trade::MasterTrade;
 use crate::state::position_types::{PositionData, PositionState, TradeType};
 use crate::errors::VaultError;
 use crate::instructions::mirror_trade::{apply_mirror_to_copier_raw, MirrorTradeParams, TradeMirroredEvent};
@@ -43,6 +44,20 @@ pub struct CallTrade<'info> {
     )]
 
     pub master_vault: Account<'info, MasterExecutionVault>,
+
+    /// Week 7: MasterTrade storage for Slot-based execution.
+    /// Initialized only when active_copier_count > atomic_threshold.
+    #[account(
+        init_if_needed,
+        payer = master,
+        space = 8 + MasterTrade::INIT_SPACE,
+        seeds = [
+            MasterTrade::SEED,
+            master_vault.key().as_ref(),
+        ],
+        bump
+    )]
+    pub master_trade: Account<'info, MasterTrade>,
 
     /// Platform fee wallet (where platform fees go)
     /// CHECK: This is read from Config, so we just verifies it matches
@@ -300,6 +315,24 @@ pub fn handler(
             clock.unix_timestamp,
         )
     };
+
+    // 3. Slot-Level Deterministic Execution: Record MasterTrade if not using atomic path
+    if !use_atomic {
+        let master_trade = &mut ctx.accounts.master_trade;
+        master_trade.master_vault = master_vault_key;
+        master_trade.position_id = mirror_params.master_position_id;
+        master_trade.asset_mint = mirror_params.asset_mint;
+        master_trade.trade_type = trade_params.trade_type as u8;
+        master_trade.master_amount = trade_params.amount_in;
+        master_trade.execution_slot = Clock::get()?.slot;
+        master_trade.execution_price = trade_params.oracle_price;
+        master_trade.timestamp = ts;
+        master_trade.bump = ctx.bumps.master_trade;
+
+        msg!("📝 MasterTrade registered for slot-based mirroring");
+        msg!("  Slot: {}", master_trade.execution_slot);
+        msg!("  Price: {}", master_trade.execution_price);
+    }
 
     if use_atomic {
         let program_id = ctx.program_id;
