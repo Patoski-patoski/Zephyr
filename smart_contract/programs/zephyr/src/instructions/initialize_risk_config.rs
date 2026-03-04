@@ -22,6 +22,7 @@ pub struct InitializeRiskConfig<'info> {
     pub system_program: Program<'info, System>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn handler(
     ctx: Context<InitializeRiskConfig>,
     max_drawdown_cap_pct: u8,

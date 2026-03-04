@@ -3,9 +3,10 @@
 use anchor_lang::prelude::*;
 
 /// Position state machine for tracking position lifecycle
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace)]
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace, Default)]
 pub enum PositionState {
     /// No active position
+    #[default]
     Closed,
 
     /// Position is fully open
@@ -13,12 +14,6 @@ pub enum PositionState {
 
     /// Position has been partially closed (some profit taken)
     PartialClosed,
-}
-
-impl Default for PositionState {
-    fn default() -> Self {
-        PositionState::Closed
-    }
 }
 
 /// Trade type classification for events

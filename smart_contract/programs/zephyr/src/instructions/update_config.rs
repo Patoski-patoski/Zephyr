@@ -17,6 +17,7 @@ pub struct UpdateConfig<'info> {
     pub config: Account<'info, Config>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn handler(
     ctx: Context<UpdateConfig>,
     platform_fee_bps: Option<u16>,

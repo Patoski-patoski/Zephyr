@@ -22,6 +22,7 @@ pub struct CallTrade<'info> {
     pub master: Signer<'info>,
 
     /// 1. THE GLOBAL CONFIG (Singleton)
+    ///
     /// We use b"config" to find the ONE global settings file.
     #[account(
         seeds = [Config::SEED],

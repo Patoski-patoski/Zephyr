@@ -19,6 +19,7 @@ pub struct UpdateRiskConfig<'info> {
     pub risk_config: Account<'info, RiskConfig>,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn handler(
     ctx: Context<UpdateRiskConfig>,
     max_drawdown_cap_pct: Option<u8>,

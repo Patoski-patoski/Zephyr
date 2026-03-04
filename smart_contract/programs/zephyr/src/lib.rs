@@ -16,6 +16,7 @@ use instructions::*;
 use state::RiskParams;
 
 #[program]
+#[allow(clippy::too_many_arguments)]
 pub mod zephyr {
     use super::*;
 
