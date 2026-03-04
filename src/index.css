@@ -118,3 +118,11 @@ body {
 .leftinfo {
   @apply w-[40%] md:w-[30%] lg:w-auto  flex flex-col;
 }
+
+.dd {
+  @apply text-[10px] font-[600] leading-[15px] tracking-[0.25px] uppercase text-right text-[#6B7280];
+}
+
+.numm {
+  @apply leading-[20px] text-[13px] text-center;
+}

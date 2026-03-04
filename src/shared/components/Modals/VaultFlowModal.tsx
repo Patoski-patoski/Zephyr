@@ -6,6 +6,7 @@ import { StepTwo } from './Steps/StepTwo'
 import { StepOne } from './Steps/StepOne'
 import { FiX } from 'react-icons/fi'
 import { StepFour } from './Steps/StepFour'
+import { useNavigate } from 'react-router-dom'
 
 const stepVariants = {
   initial: { opacity: 0, x: 40 },
@@ -16,7 +17,7 @@ const stepVariants = {
 const VaultFlowModal = () => {
   const { vaultFlowOpen, closeVaultFlow, vaultStep, setVaultStep } =
     useGeneralContext()
-
+  const navigate = useNavigate()
   return (
     <AnimatePresence>
       {vaultFlowOpen && (
@@ -45,7 +46,8 @@ const VaultFlowModal = () => {
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.96, opacity: 0, y: 20 }}
               transition={{ duration: 0.25 }}
-              className='w-full max-w-[650px] rounded-2xl bg-[#0d1f1f] border border-[#1f3c3c] shadow-2xl overflow-hidden'
+              className='w-full max-w-[650px] max-h-[90vh] rounded-2xl bg-[#0d1f1f] border border-[#1f3c3c] shadow-2xl flex flex-col
+'
               onClick={e => e.stopPropagation()}
             >
               {/* ================= HEADER ================= */}
@@ -54,6 +56,7 @@ const VaultFlowModal = () => {
                   {vaultStep === 1 && 'Copy Trading Setup'}
                   {vaultStep === 2 && 'Create Copier Vault'}
                   {vaultStep === 3 && 'Set Up Copy Trading'}
+
                   {vaultStep === 4 && 'Active Copy Enabled'}
                 </h2>
 
@@ -62,7 +65,7 @@ const VaultFlowModal = () => {
                 </button>
               </div>
               {/* ================= PROGRESS BAR ================= */}
-    
+
               <div className='px-6  '>
                 {/* LABELS */}
                 <div className='flex justify-between text-[10px] tracking-wider text-gray-400 mb-3'>
@@ -86,7 +89,7 @@ const VaultFlowModal = () => {
                 </div>
               </div>
               {/* ================= STEP CONTENT ================= */}
-              <div className='p-6 min-h-[300px] border-t border-[#1c3535] border-b mt-4'>
+              <div className='side relative flex-1 overflow-y-auto border-t border-[#1c3535]  mt-4'>
                 <AnimatePresence mode='wait'>
                   {vaultStep === 1 && (
                     <motion.div
@@ -147,6 +150,8 @@ const VaultFlowModal = () => {
                         onGoDashboard={() => {
                           closeVaultFlow()
                           // optionally navigate here
+
+                          navigate('/')
                         }}
                       />
                     </motion.div>
