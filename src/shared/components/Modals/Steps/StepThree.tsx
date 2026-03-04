@@ -197,7 +197,7 @@ export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
           </p>
         </div>
       </div>
-      <div className='mt-6 border-t border-[#1f3c3c] py-4 flex justify-between items-center'>
+      <div className='px-6 mt-6 border-t border-[#1f3c3c] py-4 flex justify-between items-center'>
         <span onClick={onNext} className='text-[14px] font-[500] text-[#F3F3F3]'>Skip for now</span>
         <FooterButtons
           onBack={onBack}
