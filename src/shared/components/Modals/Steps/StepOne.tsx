@@ -1,3 +1,5 @@
+import { FaArrowRight } from 'react-icons/fa'
+import { useGeneralContext } from '../../../../Context/GeneralContext'
 import FooterButtons from '../Components/FooterButtons'
 import Input from '../Components/Input'
 
@@ -6,29 +8,109 @@ type StepOneProps = {
 }
 
 export const StepOne = ({ onNext }: StepOneProps) => {
+  const { selectedTrader, closeVaultFlow } = useGeneralContext()
   return (
-    <>
-      <div className='space-y-6 text-gray-300'>
-        <div>
-          <div className='flex gap-2'>
+    <div className='pb-4 px-6'>
+      <div className='   flex flex-col gap-2 mt-5'>
+        {/* section1 rounded edge */}
+        <div className='w-full rounded-lg border-[1px] border-[#1c3535] p-3 flex justify-between items-center flex-col md:flex-row gap-5 md:gap-0'>
+          {/* left side */}
+          <div className='flex justify-between gap-2 w-full md:w-auto'>
             <span
-              className='h-[24px] w-[24px] bg-center bg-cover inline-block'
-              style={{ backgroundImage: `url("/images/sheild.svg")` }}
+              className='h-[48px] w-[48px]  rounded-full bg-cover bg-center'
+              style={{ backgroundImage: `url(${selectedTrader?.image})` }}
             ></span>
-            <h3 className='text-white font-medium mb-4'>
-              Required Risk Parameters
-            </h3>
+            <div>
+              <div className='flex items-center gap-2'>
+                <p className='text-[18px] font-[700] text-white'>{selectedTrader?.name}</p>
+                <span className='text-[8px] font-[400] leading-[15px] tracking-[0.5px] uppercase bg-ins border border-[#482174] text-[#D8B4FE]  px-1 rounded-sm'>
+                  Institutional
+                </span>
+              </div>
+              <p className='font-[400] text-[10px] leading-4 text-[#F3F3F3]'>
+                Strategy: High-Freq Solana DEX
+              </p>
+            </div>
+          </div>
+          {/* right side */}
+          <div className='flex gap-5 md:gap-3 items-center w-full md:w-auto'>
+            <div className='flex flex-col gap-2'>
+              <p className='dd'>30D PnL</p>
+              <p className='numm text-[#10B981]'>+142.5%</p>
+            </div>
+            <div className='flex flex-col gap-2'>
+              <p className='dd'>Win Rate</p>
+              <p className='numm text-white'>78.4%</p>
+            </div>
+            <div className='flex flex-col gap-2'>
+              <p className='dd'>Max DD</p>
+              <p className='numm text-[#EF4444]'>-12.2%</p>
+            </div>
+          </div>
+        </div>
+        <div className='flex gap-2 items-center mt-6'>
+          <span
+            className='h-[16px] w-[16px] bg-center bg-cover inline-block'
+            style={{ backgroundImage: `url("/images/sheild.svg")` }}
+          ></span>
+          <p className='text-white   font-[400] leading-[20px]  text-[14px]'>
+            Required Risk Parameters
+          </p>
+        </div>
+
+        <div className='grid grid-col-1 md:grid-cols-2 gap-6 mt-2'>
+          <div className='flex flex-col'>
+            {/* <p className='text-[12px] font-[500] leading-[16px]'>Max Vault Drawdown</p> */}
+            <Input
+              label='Max Vault Drawdown'
+              placeholder='20'
+              info='Hard stop if your vault equity drops by this amount.'
+            />
+          </div>
+          <div>
+            <Input
+              label='Max Trade Size'
+              placeholder='5'
+              info='Recommended: 2-5% for conservative risk profile.'
+            />
+          </div>
+          <div>
+            <Input label='Max Entry Slippage' placeholder='0.5' info='' />
           </div>
 
-          <div className='grid grid-cols-2 gap-2'>
-            <Input label='Max Vault Drawdown' value='20%' />
-            <Input label='Max Trade Size' value='5%' />
-            <Input label='Max Entry Slippage' value='0.5%' />
+          <div className='flex items-center gap-2 rounded-md border border-[#EAB308] md:h-[41px] mt-0 md:mt-[1.2rem] bg-mod px-3 py-2 h-auto '>
+            <span>⚠️</span>
+            <p className='text-[10px] font-[400] text-[#EAB308]'>
+              Setting slippage too low may cause missed trades on volatile
+              pairs.
+            </p>
           </div>
         </div>
       </div>
 
-      <FooterButtons onNext={onNext} nextLabel='Create Vault' />
-    </>
+      <div className='flex justify-between items-center mt-5 flex-col md:flex-row gap-4 md:gap-0'>
+        <div className='flex flex-col gap-1 w-full md:w-auto'>
+          <p className='text-[12px] text-white font-[400]'>
+            Non-custodial smart contract.
+          </p>
+          <p className='text-[10px] text-white font-[400]'>
+            Audit verified by CertiK.
+          </p>
+        </div>
+        <div className='flex  items-center gap-6 w-full md:w-auto justify-between md:justify-start'>
+          <span
+            onClick={closeVaultFlow}
+            className='text-[14px] font-[500] text-white cursor-pointer'
+          >
+            Cancel
+          </span>
+          <FooterButtons
+            onNext={onNext}
+            nextLabel='Create Vault'
+            icon={<FaArrowRight />}
+          />
+        </div>
+      </div>
+    </div>
   )
 }

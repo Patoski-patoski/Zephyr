@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import FooterButtons from '../Components/FooterButtons'
-import Input from '../Components/Input'
+import { FaCheckCircle } from 'react-icons/fa'
 
 type StepThreeProps = {
   onBack: () => void
@@ -7,34 +8,203 @@ type StepThreeProps = {
 }
 
 export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
+  const assets = [
+    { symbol: 'SOL', name: 'Solana' },
+    { symbol: 'USDC', name: 'USD Coin' },
+    { symbol: 'BTC', name: 'Bitcoin' },
+    { symbol: 'ETH', name: 'Ethereum' }
+  ]
+
+  const [selectedAsset, setSelectedAsset] = useState('SOL')
+
   return (
     <>
-      <div className='space-y-6 text-gray-300'>
-        <div className='bg-green-500/10 border border-green-500/20 p-3 rounded-md text-green-400 text-sm'>
-          Vault successfully initialized on-chain.
+      <div className='space-y-6 text-gray-300 mt-2 px-6'>
+        {/* SUCCESS BANNER */}
+        <div className='bg-[#0f2f28] border border-[#1f4d3f] px-4 py-2 rounded-md text-[13px] text-teal-400 flex gap-3 items-center'>
+          <span>
+            <FaCheckCircle className='text-[#22C55E]' />
+          </span>
+          <p className='text-[#22C55E] text-[8px] md:text-[14px] font-[500]'>
+            Vault successfully initialized on-chain.
+          </p>
         </div>
-
-        <div>
-          <h3 className='text-white font-medium mb-4'>Deposit Funds</h3>
-
-          <div className='grid grid-cols-2 gap-4'>
-            <Input label='Asset' value='SOL' />
-            <Input label='Network' value='Solana Mainnet' />
+        {/* DEPOSIT HEADER */}
+        <div className='flex items-center justify-between'>
+          <div className='flex flex-col gap-1'>
+            <h3 className='text-white  text-[12px] md:text-[10px] font-[700]'>
+              Deposit Funds
+            </h3>
+            <p className='text-[7px] md:text-[14px] font-[400] text-[#F3F3F3]'>
+              Fund your vault to start copying trades.
+            </p>
           </div>
 
-          <Input label='Amount' value='0.00' />
+          <div className='bg-[#0F1216] border border-[#1f3c3c] px-3 py-1 rounded-md  text-gray-400 flex items-center gap-2'>
+            <p className='w-[8px] h-[8px] bg-[#14F195] rounded-full animate-pulse'></p>
+            <p className='text-[11px]'> vault ID: #8293</p>
+          </div>
         </div>
+        {/* VAULT ADDRESS */}
+        <div>
+          <p className='text-[8px] md:text-[12px] uppercase font-[500] tracking-[2px] text-[#5f7d84] mb-2'>
+            YOUR VAULT ADDRESS
+          </p>
 
-        <div className='bg-yellow-500/10 border border-yellow-500/20 p-4 rounded-lg text-sm text-yellow-400'>
-          You are depositing into a vault you control.
+          <div
+            className='
+    bg-[#0b1818]
+    border border-[#183a3a]
+    px-4 py-3
+    rounded-lg
+    flex items-center justify-between
+  '
+          >
+            <span className='truncate text-[8px] md:text-[13px]'>
+              <span className='text-teal-400 mr-1'>vault:</span>
+              <span className='text-gray-300'>
+                EPYFasd9sdfk9sd9d92kskapskS9...
+              </span>
+            </span>
+
+            {/* Copy Icon Button */}
+            <button
+              className='
+        text-[#5f7d84]
+        hover:text-white
+        transition-colors
+        ml-4
+      '
+            >
+              <svg
+                xmlns='http://www.w3.org/2000/svg'
+                className='w-4 h-4'
+                fill='none'
+                viewBox='0 0 24 24'
+                stroke='currentColor'
+                strokeWidth={1.8}
+              >
+                <path
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
+                  d='M8 16h8M8 12h8m-6-8h6a2 2 0 012 2v12a2 2 0 01-2 2h-6a2 2 0 01-2-2V6a2 2 0 012-2z'
+                />
+              </svg>
+            </button>
+          </div>
+
+          <p className='text-[12px] text-[#e6b800] mt-2'>
+            Important: Only deposit assets on the Solana network.
+          </p>
+        </div>
+        {/* FORM SECTION */}
+        <div className='space-y-5'>
+          {/* ASSET + NETWORK */}
+          <div className='grid grid-cols-2 gap-4'>
+            {/* ASSET */}
+            <div>
+              <p className='text-[11px] uppercase tracking-wider text-gray-500 mb-2'>
+                Asset
+              </p>
+
+              <div className='relative'>
+                <select
+                  value={selectedAsset}
+                  onChange={e => setSelectedAsset(e.target.value)}
+                  className='
+          w-full
+          appearance-none
+          bg-[#0f1f1f]
+          border border-[#1f3c3c]
+          px-4 py-3
+          rounded-lg
+          text-white
+          outline-none
+          cursor-pointer
+        '
+                >
+                  {assets.map(asset => (
+                    <option
+                      key={asset.symbol}
+                      value={asset.symbol}
+                      className='bg-[#0f1f1f] text-white'
+                    >
+                      {asset.symbol}
+                    </option>
+                  ))}
+                </select>
+
+                <div className='pointer-events-none absolute inset-y-0 right-3 flex items-center text-gray-500 text-xs'>
+                  ▼
+                </div>
+              </div>
+            </div>
+
+            {/* NETWORK */}
+            <div>
+              <p className='text-[11px] uppercase tracking-wider text-gray-500 mb-2'>
+                Network
+              </p>
+
+              <div
+                className='
+      bg-[#0f1f1f]
+      border border-[#1f3c3c]
+      px-4 py-3
+      rounded-lg
+      flex items-center
+      text-white
+      text-sm
+   
+      gap-2
+    '
+              >
+                <span className='w-2 h-2 bg-green-500 rounded-full'></span>
+                <p className='text-[8px] md:text-[14px]'> Solana Mainnet</p>
+              </div>
+            </div>
+          </div>
+          {/* AMOUNT */}
+          <div>
+            <p className='text-[11px] uppercase tracking-wider text-gray-500 mb-2'>
+              Amount
+            </p>
+
+            <div className='bg-[#0f1f1f] border border-[#1f3c3c] px-4 py-3 rounded-lg flex items-center justify-between'>
+              <input
+                type='number'
+                placeholder='0.00'
+                className='bg-transparent outline-none text-white w-full'
+              />
+
+              <button className='text-teal-400 text-xs font-medium ml-4'>
+                MAX
+              </button>
+            </div>
+
+            <div className='flex justify-between text-[11px] text-gray-500 mt-2'>
+              <span>≈ $0.00 USD</span>
+              <span>Est. Fee: 0.000005 SOL</span>
+            </div>
+          </div>
+        </div>
+        {/* BOTTOM NOTICE */}
+        <div className='bg-[#2b2414] border border-[#4a3b16] px-4 py-3 rounded-lg text-[12px] text-yellow-400'>
+          <span className='font-medium'>Non-Custodial Deposit</span>
+          <p className='mt-1 text-yellow-300'>
+            You are depositing into a smart contract vault you control. Funds
+            can be withdrawn at any time.
+          </p>
         </div>
       </div>
-      
-      <FooterButtons
-        onBack={onBack}
-        onNext={onNext} // 👈 THIS WAS MISSING
-        nextLabel='Deposit Funds'
-      />
+      <div className='mt-6 border-t border-[#1f3c3c] py-4 flex justify-between items-center'>
+        <span onClick={onNext} className='text-[14px] font-[500] text-[#F3F3F3]'>Skip for now</span>
+        <FooterButtons
+          onBack={onBack}
+          onNext={onNext} // 👈 THIS WAS MISSING
+          nextLabel='Deposit Funds'
+        />
+      </div>
     </>
   )
 }

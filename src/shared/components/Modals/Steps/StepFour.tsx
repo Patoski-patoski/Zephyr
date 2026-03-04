@@ -1,107 +1,148 @@
+import { useGeneralContext } from '../../../../Context/GeneralContext'
+
 type StepFourProps = {
   onClose: () => void
   onGoDashboard: () => void
 }
 
 export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
+  const { selectedTrader } = useGeneralContext()
   return (
-    <div className='flex flex-col h-full justify-between'>
-      {/* ================= MAIN CONTENT ================= */}
-      <div className='space-y-8 text-gray-300'>
-        {/* SUCCESS ICON */}
-        <div className='flex flex-col items-center pt-8'>
-          <div className='relative flex items-center justify-center'>
-            {/* Glow circle */}
-            <div className='absolute h-24 w-24 bg-teal-400/20 rounded-full blur-2xl' />
+    <div>
+      <div className='flex flex-col h-full justify-between px-6'>
+        {/* ================= MAIN CONTENT ================= */}
+        <div className='space-y-8 text-gray-300'>
+          {/* SUCCESS ICON */}
+          <div className='flex flex-col items-center pt-4'>
+            <div className='relative flex items-center justify-center'>
+              {/* Your custom check icon */}
+              <div className='relative h-[50px] w-[50px] rounded-full border border-teal-400/40 flex items-center justify-center bg-[#0a1717]'>
+                <span
+                  style={{ backgroundImage: `url("/images/copycheck.svg")` }}
+                  className='inline-block bg-center bg-contain bg-no-repeat h-[40px] w-[40px]'
+                ></span>
+              </div>
+            </div>
 
-            {/* Your custom check icon */}
-            <div className='relative h-20 w-20 rounded-full border border-teal-400/40 flex items-center justify-center bg-[#0a1717]'>
-              <span
-                style={{ backgroundImage: `url("/images/check.svg")` }}
-                className='inline-block bg-center bg-contain bg-no-repeat h-8 w-8'
-              />
+            <h2 className='text-white text-[24px] font-[700] mt-4'>
+              Active Copy Enabled
+            </h2>
+
+            <p className='text-gray-400 text-sm text-center mt-2 max-w-md'>
+              You are now mirroring
+              <span className='text-white font-medium text-[16px]'>
+                @{selectedTrader?.name}
+              </span>
+              . Your assets are deposited in the on-chain vault.
+            </p>
+          </div>
+          {/* VAULT SUMMARY CARD */}
+          <div className='bg-[#081414] border border-[#132b2b] rounded-2xl overflow-hidden'>
+            {/* HEADER */}
+            <div className='flex justify-between items-center px-5 py-4 border-b border-[#0f2424]'>
+              <div className='flex items-center gap-3'>
+                {/* Avatar circle */}
+                <span
+                  style={{ backgroundImage: `url(${selectedTrader?.image})` }}
+                  className='w-9 h-9 bg-center bg-cover rounded-full bg-[#102a2a] flex items-center justify-center text-xs text-teal-400 font-semibold'
+                ></span>
+
+                <div>
+                  <p className='text-white text-[14px] font-medium'>
+                    AlphaPrime Vault
+                  </p>
+                  <p className='text-[11px] text-[#5f7d84]'>7xWp...3aQ1</p>
+                </div>
+              </div>
+
+              {/* LIVE BADGE */}
+              <div className='flex items-center gap-2 bg-[#0e2d22] text-[#19d3a2] px-2.5 py-1 rounded-md border border-[#123f33]'>
+                <p className='animate-pulse h-[6px] w-[6px] rounded-full bg-[#22C55E]'></p>
+                <span className='text-[10px]'>LIVE</span>
+              </div>
+            </div>
+
+            {/* STATS GRID */}
+            <div className='grid grid-cols-2 px-5 py-5 gap-y-6 gap-x-8 text-sm'>
+              <div>
+                <p className='text-[10px] text-[#5f7d84] uppercase tracking-widest mb-1'>
+                  INITIAL DEPOSIT
+                </p>
+                <p className='text-white font-semibold text-[14px]'>
+                  50.00 SOL
+                </p>
+              </div>
+
+              <div>
+                <p className='text-[10px] text-[#5f7d84] uppercase tracking-widest mb-1'>
+                  STOP LOSS
+                </p>
+                <p className='text-[#ef4444] font-semibold text-[14px]'>
+                  -15.0%
+                </p>
+              </div>
+
+              <div>
+                <p className='text-[10px] text-[#5f7d84] uppercase tracking-widest mb-1'>
+                  POSITION SIZE
+                </p>
+                <p className='text-white font-semibold text-[14px]'>
+                  Fixed (2.5 SOL)
+                </p>
+              </div>
+
+              <div>
+                <p className='text-[10px] text-[#5f7d84] uppercase tracking-widest mb-1'>
+                  TAKE PROFIT
+                </p>
+                <p className='text-[#9ca3af] font-semibold text-[14px]'>
+                  None Set
+                </p>
+              </div>
+            </div>
+
+            {/* TRANSACTION ROW */}
+            <div className='flex justify-between items-center px-5 py-4 border-t border-[#0f2424] text-[11px] text-[#5f7d84]'>
+              <span className='text-[#6B7280]'>Transaction ID</span>
+
+              <button className='text-[#14B8A6] hover:text-teal-300 transition'>
+                View on Solscan ↗
+              </button>
             </div>
           </div>
 
-          <h2 className='text-white text-xl font-semibold mt-6'>
-            Active Copy Enabled
-          </h2>
+          {/* PRIMARY CTA */}
+          <button
+            onClick={onGoDashboard}
+            className='
+    w-full
+    mt-6
+    py-3.5
+    rounded-xl
+    bg-gradient-to-r from-[#19d3c5] to-[#0fbfae]
+    font-semibold
+    text-[14px]
+    hover:brightness-110
+    transition
+    text-white
+  '
+          >
+            View Portfolio Dashboard
+          </button>
 
-          <p className='text-gray-400 text-sm text-center mt-2 max-w-md'>
-            You are now mirroring{' '}
-            <span className='text-white font-medium'>@AlphaPrime</span>. Your
-            assets are deposited in the on-chain vault.
-          </p>
-        </div>
-
-        {/* VAULT SUMMARY CARD */}
-        <div className='bg-[#0a1717] border border-[#1c3535] rounded-xl p-5 space-y-5'>
-          {/* HEADER */}
-          <div className='flex justify-between items-center'>
-            <div>
-              <p className='text-white font-medium'>AlphaPrime Vault</p>
-              <p className='text-xs text-gray-500'>7xWp...3aQ1</p>
-            </div>
-
-            <span className='text-xs bg-green-500/20 text-green-400 px-2 py-1 rounded-md'>
-              • LIVE
-            </span>
-          </div>
-
-          {/* GRID */}
-          <div className='grid grid-cols-2 gap-6 text-sm'>
-            <div>
-              <p className='text-gray-400 text-xs mb-1'>INITIAL DEPOSIT</p>
-              <p className='text-white font-semibold'>50.00 SOL</p>
-            </div>
-
-            <div>
-              <p className='text-gray-400 text-xs mb-1'>STOP LOSS</p>
-              <p className='text-red-400 font-semibold'>-15.0%</p>
-            </div>
-
-            <div>
-              <p className='text-gray-400 text-xs mb-1'>POSITION SIZE</p>
-              <p className='text-white font-semibold'>Fixed (2.5 SOL)</p>
-            </div>
-
-            <div>
-              <p className='text-gray-400 text-xs mb-1'>TAKE PROFIT</p>
-              <p className='text-white font-semibold'>None Set</p>
-            </div>
-          </div>
-
-          {/* TRANSACTION ROW */}
-          <div className='flex justify-between items-center text-xs text-gray-500 border-t border-[#1c3535] pt-4'>
-            <span>Transaction ID</span>
-
-            <button className='text-teal-400 hover:underline'>
-              View on Solscan ↗
+          {/* CLOSE TEXT BUTTON */}
+          <div className='text-center'>
+            <button
+              onClick={onClose}
+              className='text-[#6B7280] text-sm hover:text-white transition'
+            >
+              Close
             </button>
           </div>
         </div>
-
-        {/* PRIMARY CTA */}
-        <button
-          onClick={onGoDashboard}
-          className='w-full py-3 rounded-lg bg-teal-400 text-black font-semibold hover:brightness-110 transition'
-        >
-          View Portfolio Dashboard
-        </button>
-
-        {/* CLOSE TEXT BUTTON */}
-        <div className='text-center'>
-          <button
-            onClick={onClose}
-            className='text-gray-400 text-sm hover:text-white transition'
-          >
-            Close
-          </button>
-        </div>
       </div>
-
       {/* ================= GUARANTEE STRIP ================= */}
-      <div className='mt-10 bg-yellow-500/10 border-t border-yellow-500/20 px-6 py-4 text-xs text-yellow-400'>
+      <div className=' mt-6 bg-yellow-500/10 border-t border-yellow-500/20 px-6 py-4 text-xs text-yellow-400'>
         <p className='font-medium mb-1'>Non-Custodial Guarantee</p>
         <p>
           All vault permissions are enforced on-chain via smart contracts. The
