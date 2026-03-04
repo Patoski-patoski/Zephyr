@@ -1,9 +1,9 @@
 // smart_contract/programs/zephyr/src/instructions/initialize_risk_config.rs
 // Week 7: RiskConfig PDA - protocol-level risk caps
 
-use anchor_lang::prelude::*;
-use crate::state::risk_config::RiskConfig;
 use crate::errors::VaultError;
+use crate::state::risk_config::RiskConfig;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct InitializeRiskConfig<'info> {
@@ -32,9 +32,18 @@ pub fn handler(
     min_vault_deposit_lamports: u64,
     admin: Pubkey,
 ) -> Result<()> {
-    require!(max_drawdown_cap_pct > 0 && max_drawdown_cap_pct <= 100, VaultError::InvalidRiskParams);
-    require!(max_trade_size_cap_pct > 0 && max_trade_size_cap_pct <= 100, VaultError::InvalidRiskParams);
-    require!(min_stop_loss_pct > 0 && min_stop_loss_pct <= 100, VaultError::InvalidRiskParams);
+    require!(
+        max_drawdown_cap_pct > 0 && max_drawdown_cap_pct <= 100,
+        VaultError::InvalidRiskParams
+    );
+    require!(
+        max_trade_size_cap_pct > 0 && max_trade_size_cap_pct <= 100,
+        VaultError::InvalidRiskParams
+    );
+    require!(
+        min_stop_loss_pct > 0 && min_stop_loss_pct <= 100,
+        VaultError::InvalidRiskParams
+    );
 
     let risk_config = &mut ctx.accounts.risk_config;
     let clock = Clock::get()?;
@@ -52,6 +61,10 @@ pub fn handler(
     risk_config.updated_at = clock.unix_timestamp;
     risk_config.bump = ctx.bumps.risk_config;
 
-    msg!("RiskConfig initialized: drawdown cap {}%, trade size cap {}%", max_drawdown_cap_pct, max_trade_size_cap_pct);
+    msg!(
+        "RiskConfig initialized: drawdown cap {}%, trade size cap {}%",
+        max_drawdown_cap_pct,
+        max_trade_size_cap_pct
+    );
     Ok(())
 }

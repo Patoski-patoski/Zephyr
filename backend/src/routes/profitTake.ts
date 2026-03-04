@@ -135,7 +135,7 @@ router.post("/trigger", authenticate, globalLimiter, async (req, res, next) => {
       });
     }
     // importing the monitor service lazily to avoid circular deps
-    const { profitTakeMonitorService } = await import("../services/ProfitTakenMonitorService");
+    // const { profitTakeMonitorService } = await import("../services/ProfitTakenMonitorService");
 
     // Use the monitor service's internal trigger method indirectly
     // by exposing a public triggerForVault method (see service).

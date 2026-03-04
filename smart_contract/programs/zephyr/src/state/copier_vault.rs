@@ -1,9 +1,9 @@
 // smart_contract programs/zephyr/src/state/copier_vault.rs
 
 // Copier vault now link to Master execution vault, not master wallet
+use super::position_types::PositionData;
 use anchor_lang::prelude::*;
-use super::position_types::{ PositionData };
-use serde::{ Deserialize, Serialize };
+use serde::{Deserialize, Serialize};
 
 /// Represents a copier's vault.
 /// CRITICAL: Links to Master Execution vault PDA. not master wallet  
@@ -34,7 +34,7 @@ pub struct CopierVault {
     pub is_paused: bool,
 
     /// Time Created
-    pub created_at: i64, 
+    pub created_at: i64,
 
     /// Bump seed for PDA derivation
     pub bump: u8,
@@ -60,7 +60,6 @@ pub struct CopierVault {
     // ----------------------------------------------------------
     // Week 7: Risk Parameter System - Daily Loss Tracking
     // ----------------------------------------------------------
-
     /// Accumulated loss in the current 24-hour window (in lamports).
     /// Reset to 0 when the current unis timestamp exceeds
     /// `daily_loss_reset_timestamp + 86400`.

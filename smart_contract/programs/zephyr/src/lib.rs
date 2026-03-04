@@ -11,9 +11,9 @@ pub mod instructions;
 pub mod state;
 pub mod utils;
 
+use instructions::mirror_trade::MirrorTradeParams;
 use instructions::*;
 use state::RiskParams;
-use instructions::mirror_trade::MirrorTradeParams;
 
 #[program]
 pub mod zephyr {
@@ -241,10 +241,7 @@ pub mod zephyr {
     ///
     /// After this fires, the backend ProfitTakeMonitorService executes the
     /// Jupiter swap and calls record_profit_take to settle the position.
-    pub fn trigger_profit_take(
-        ctx: Context<TriggerProfitTake>,
-        oracle_price: u64,
-    ) -> Result<()> {
+    pub fn trigger_profit_take(ctx: Context<TriggerProfitTake>, oracle_price: u64) -> Result<()> {
         instructions::trigger_profit_take::handler(ctx, oracle_price)
     }
 
@@ -259,24 +256,18 @@ pub mod zephyr {
     pub fn resume_copying(ctx: Context<PauseCopying>) -> Result<()> {
         instructions::pause_copying::resume_handler(ctx)
     }
-    
+
     /// Admin-only emergency withdrawal.
     /// Requires RiskConfig.emergency_risk_override == true.
     pub fn emergency_withdraw(ctx: Context<EmergencyWithdraw>) -> Result<()> {
         instructions::emergency_withdraw::handler(ctx)
     }
 
-
     // ── Stop-Loss System ──────────────────────────────────────────────────
 
     /// Permissionless stop-loss trigger.
     /// Any caller can submit oracle price; program enforces all rules on-chain.
-    pub fn trigger_stop_loss(
-        ctx: Context<TriggerStopLoss>,
-        oracle_price: u64,
-    ) -> Result<()> {
+    pub fn trigger_stop_loss(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         instructions::trigger_stop_loss::handler(ctx, oracle_price)
     }
-
-
 }

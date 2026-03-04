@@ -3,10 +3,10 @@
 // Week 7: Copier-only instruction to update vault-level risk parameters.
 // Validates new params against current RiskConfig caps.
 
-use anchor_lang::prelude::*;
+use crate::errors::VaultError;
 use crate::state::copier_vault::{CopierVault, RiskParams};
 use crate::state::risk_config::RiskConfig;
-use crate::errors::VaultError;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct UpdateRiskParams<'info> {
@@ -54,20 +54,41 @@ pub fn handler(
 
     if let Some(params) = new_risk_params {
         // Validate against RiskConfig caps
-        require!(params.max_loss_pct > 0 && params.max_loss_pct <= 100, VaultError::InvalidRiskParams);
-        require!(params.max_trade_size_pct > 0 && params.max_trade_size_pct <= 100, VaultError::InvalidRiskParams);
-        require!(params.max_drawdown_pct > 0 && params.max_drawdown_pct <= 100, VaultError::InvalidRiskParams);
+        require!(
+            params.max_loss_pct > 0 && params.max_loss_pct <= 100,
+            VaultError::InvalidRiskParams
+        );
+        require!(
+            params.max_trade_size_pct > 0 && params.max_trade_size_pct <= 100,
+            VaultError::InvalidRiskParams
+        );
+        require!(
+            params.max_drawdown_pct > 0 && params.max_drawdown_pct <= 100,
+            VaultError::InvalidRiskParams
+        );
 
-        require!(params.max_drawdown_pct <= risk_config.max_drawdown_cap_pct, VaultError::RiskParamExceedsCap);
-        require!(params.max_trade_size_pct <= risk_config.max_trade_size_cap_pct, VaultError::RiskParamExceedsCap);
-        require!(params.max_loss_pct >= risk_config.min_stop_loss_pct, VaultError::RiskParamExceedsCap);
+        require!(
+            params.max_drawdown_pct <= risk_config.max_drawdown_cap_pct,
+            VaultError::RiskParamExceedsCap
+        );
+        require!(
+            params.max_trade_size_pct <= risk_config.max_trade_size_cap_pct,
+            VaultError::RiskParamExceedsCap
+        );
+        require!(
+            params.max_loss_pct >= risk_config.min_stop_loss_pct,
+            VaultError::RiskParamExceedsCap
+        );
 
         vault.risk_params = params;
     }
 
     if let Some(bps) = new_stop_loss_trigger_bps {
         if bps > 0 {
-            require!(bps <= risk_config.max_stop_loss_bps_cap, VaultError::RiskParamExceedsCap);
+            require!(
+                bps <= risk_config.max_stop_loss_bps_cap,
+                VaultError::RiskParamExceedsCap
+            );
         }
         vault.stop_loss_trigger_bps = bps;
     }
@@ -81,7 +102,10 @@ pub fn handler(
 
     if let Some(bps) = new_daily_loss_limit_bps {
         if bps > 0 {
-            require!(bps <= risk_config.max_daily_loss_bps_cap, VaultError::RiskParamExceedsCap);
+            require!(
+                bps <= risk_config.max_daily_loss_bps_cap,
+                VaultError::RiskParamExceedsCap
+            );
         }
         vault.daily_loss_limit_bps = bps;
     }

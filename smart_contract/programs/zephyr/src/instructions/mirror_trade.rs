@@ -1,14 +1,14 @@
 // smart_contract/programs/zephyr/src/instructions/mirror_trade.rs
 
-use anchor_lang::prelude::*;
-use crate::instructions::call_trade;
-use crate::state::copier_vault::{CopierVault};
-use crate::state::master_vault::MasterExecutionVault;
-use crate::state::master_trade::MasterTrade;
-use crate::state::config::Config;
-use crate::state::position_types::{ PositionData, PositionState, TradeType };
 use crate::errors::VaultError;
+use crate::instructions::call_trade;
+use crate::state::config::Config;
+use crate::state::copier_vault::CopierVault;
+use crate::state::master_trade::MasterTrade;
+use crate::state::master_vault::MasterExecutionVault;
+use crate::state::position_types::{PositionData, PositionState, TradeType};
 use crate::utils::risk_checks::RiskChecker;
+use anchor_lang::prelude::*;
 
 /// Mirror a master vault trade
 /// Called by the indexer service when it detects a TradeExecutedEvent
@@ -74,7 +74,7 @@ pub struct TradeMirroredEvent {
     pub slippage_bps: u16,
     pub timestamp: i64,
     pub fully_executed: bool,
-    pub filled_amount: u64
+    pub filled_amount: u64,
 }
 
 /// Parameters for mirroring a trade
@@ -95,7 +95,7 @@ pub fn apply_mirror_to_copier_raw(
     timestamp: i64,
 ) -> Result<(u64, u64, u16, PositionState, PositionState)> {
     let old_state = copier_vault.current_position.state;
-    
+
     // Reset daily window if needed
     RiskChecker::sync_daily_loss(copier_vault, timestamp);
 
@@ -113,7 +113,9 @@ pub fn apply_mirror_to_copier_raw(
             params.master_position_id,
             timestamp,
         )?,
-        TradeType::Sell => handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?,
+        TradeType::Sell => {
+            handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?
+        }
         TradeType::PartialSell => {
             handle_mirror_partial_sell(copier_vault, proportional_amount, params.master_price)?
         }
@@ -132,7 +134,13 @@ pub fn apply_mirror_to_copier_raw(
         .ok_or(VaultError::MathOverflow)?;
     RiskChecker::update_peak_balance(copier_vault);
     let new_state = copier_vault.current_position.state;
-    Ok((filled_amount, proportional_amount, slippage_bps, old_state, new_state))
+    Ok((
+        filled_amount,
+        proportional_amount,
+        slippage_bps,
+        old_state,
+        new_state,
+    ))
 }
 
 /// Apply mirror logic to a single copier vault (used by mirror_trade and by call_trade atomic path).
@@ -146,10 +154,7 @@ pub fn apply_mirror_to_copier(
 }
 
 /// Handler for mirror_trade instruction
-pub fn handler(
-    ctx: Context<MirrorTrade>,
-    params: MirrorTradeParams,
-) -> Result<()> {
+pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {
     let copier_vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
     let master_vault: &Account<'_, MasterExecutionVault> = &ctx.accounts.master_vault;
     let master_trade: &Account<'_, MasterTrade> = &ctx.accounts.master_trade;
@@ -158,9 +163,21 @@ pub fn handler(
 
     // 1. Slot-Level Deterministic Execution: Validate against MasterTrade
     // A. Ensure we are mirroring the correct position/trade
-    require_eq!(params.master_position_id, master_trade.position_id, VaultError::PositionNotOpen);
-    require_eq!(params.master_price, master_trade.execution_price, VaultError::InvalidOraclePrice);
-    require_eq!(params.master_amount, master_trade.master_amount, VaultError::InvalidTradeAmount);
+    require_eq!(
+        params.master_position_id,
+        master_trade.position_id,
+        VaultError::PositionNotOpen
+    );
+    require_eq!(
+        params.master_price,
+        master_trade.execution_price,
+        VaultError::InvalidOraclePrice
+    );
+    require_eq!(
+        params.master_amount,
+        master_trade.master_amount,
+        VaultError::InvalidTradeAmount
+    );
 
     // B. Enforce Slot Grace Window
     let current_slot = clock.slot;
@@ -172,14 +189,27 @@ pub fn handler(
         VaultError::SlotGraceWindowExceeded
     );
 
-    msg!("🔄 Mirroring trade from master vault {}", master_vault.key());
+    msg!(
+        "🔄 Mirroring trade from master vault {}",
+        master_vault.key()
+    );
     msg!("  Position ID: {}", params.master_position_id);
     msg!("  Trade Type: {:?}", params.trade_type);
     msg!("  Master Amount: {}", params.master_amount);
-    msg!("  Slot: {} (Execution: {}, Grace: {})", current_slot, execution_slot, grace_window);
+    msg!(
+        "  Slot: {} (Execution: {}, Grace: {})",
+        current_slot,
+        execution_slot,
+        grace_window
+    );
 
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
-        apply_mirror_to_copier(copier_vault, master_vault.total_volume, &params, clock.unix_timestamp)?;
+        apply_mirror_to_copier(
+            copier_vault,
+            master_vault.total_volume,
+            &params,
+            clock.unix_timestamp,
+        )?;
 
     if old_state != new_state {
         emit!(call_trade::PositionStateChangedEvent {
@@ -209,7 +239,10 @@ pub fn handler(
 
     msg!("✅ Trade mirrored successfully!");
     msg!("  Filled: {} / {}", filled_amount, proportional_amount);
-    msg!("  New Position State: {:?}", copier_vault.current_position.state);
+    msg!(
+        "  New Position State: {:?}",
+        copier_vault.current_position.state
+    );
 
     Ok(())
 }
@@ -221,7 +254,6 @@ fn handle_mirror_buy(
     price: u64,
     master_position_id: u64,
     timestamp: i64,
-
 ) -> Result<(u64, u16)> {
     // Check if we should re-enter after full exit
     if vault.current_position.state == PositionState::Closed {
@@ -231,20 +263,20 @@ fn handle_mirror_buy(
         }
 
         // start a new position matching master's position ID
-        vault.current_position = PositionData::new(
-            master_position_id,
-            price,
-            amount,
-            timestamp,
-        );
+        vault.current_position = PositionData::new(master_position_id, price, amount, timestamp);
 
         msg!("📈 New position started (re-entry)");
     } else {
         // Add to existing position with weighted average entry price
-        vault.current_position.update_weighted_entry_price(amount, price);
+        vault
+            .current_position
+            .update_weighted_entry_price(amount, price);
         vault.current_position.state = PositionState::Open;
 
-        msg!("📈 Position increased. New weighted entry: {}", vault.current_position.entry_price);
+        msg!(
+            "📈 Position increased. New weighted entry: {}",
+            vault.current_position.entry_price
+        );
     }
 
     let filled_amount = amount;
@@ -253,13 +285,8 @@ fn handle_mirror_buy(
     Ok((filled_amount, slippage_bps))
 }
 
-
 /// Handle mirroring a full sell trade
-fn handle_mirror_sell(
-    vault: &mut CopierVault,
-    amount: u64,
-    price: u64,
-) -> Result<(u64, u16)> {
+fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> Result<(u64, u16)> {
     require!(
         vault.current_position.state != PositionState::Closed,
         VaultError::TradeFromWalletNotAllowed
@@ -273,8 +300,11 @@ fn handle_mirror_sell(
     );
 
     // Close the position
-    vault.current_position.reduce_size(vault.current_position.size, pnl);
-    vault.total_realized_profit = vault.total_realized_profit
+    vault
+        .current_position
+        .reduce_size(vault.current_position.size, pnl);
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(pnl)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -285,7 +315,9 @@ fn handle_mirror_sell(
 
     // Update winning trades if profit
     if pnl > 0 {
-        vault.stats.winning_trades = vault.stats.winning_trades
+        vault.stats.winning_trades = vault
+            .stats
+            .winning_trades
             .checked_add(1)
             .ok_or(VaultError::MathOverflow)?;
     }
@@ -296,7 +328,6 @@ fn handle_mirror_sell(
     let slippage_bps: u16 = 0;
 
     Ok((filled_amount, slippage_bps))
-
 }
 
 // Handle mirroring a partial sell trade
@@ -315,15 +346,12 @@ fn handle_mirror_partial_sell(
     );
 
     // Calculate realized p7l for the sold portion
-    let pnl: i64 = calculate_realized_pnl(
-        vault.current_position.entry_price,
-        price,
-        amount
-    );
+    let pnl: i64 = calculate_realized_pnl(vault.current_position.entry_price, price, amount);
 
     // Reduce position
     vault.current_position.reduce_size(amount, pnl);
-    vault.total_realized_profit = vault.total_realized_profit
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(pnl)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -332,16 +360,17 @@ fn handle_mirror_partial_sell(
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
 
-    msg!("📉 Position partially closed. Remaining: {}. P&L: {}", vault.current_position.size, pnl);
+    msg!(
+        "📉 Position partially closed. Remaining: {}. P&L: {}",
+        vault.current_position.size,
+        pnl
+    );
 
     let filled_amount = amount;
     let sllipage_bps = 0;
 
     Ok((filled_amount, sllipage_bps))
 }
-
-
-
 
 /// Calculate proportional amount based on capital ratio
 fn calculate_proportional_amount(
@@ -356,7 +385,7 @@ fn calculate_proportional_amount(
     // proportional amount = (copier_capital / master_capital) * master_amount
     let ratio: u128 = (copier_capital as u128)
         .checked_mul(10000)
-        .and_then(| val: u128| -> Option<u128> { val.checked_div(master_capital as u128) })
+        .and_then(|val: u128| -> Option<u128> { val.checked_div(master_capital as u128) })
         .ok_or(VaultError::MathOverflow)?;
 
     let proportional: u128 = ((master_amount as u128) * ratio) / 10000;

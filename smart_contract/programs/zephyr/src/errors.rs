@@ -82,7 +82,6 @@ pub enum VaultError {
     // =========================================================
     // Week 6: Profit-Taking Errors (NEW)
     // =========================================================
-
     /// Emitted by trigger_profit_take when the oracle price has not yet
     /// crossed the configured take_profit_trigger_bps threshold.
     #[msg("Profit threshold not yet met - current price is below take-profit trigger")]
@@ -122,14 +121,12 @@ pub enum VaultError {
     #[msg("Requested risk parameter exceeds the protocol-level cap.")]
     RiskParamExceedsCap,
 
-
     #[msg("Deposit below minimum required by RiskConfig")]
     DepositBelowMinimum,
 
     // =========================================================
     // Week 7: Stop-Loss & Daily Loss Errors (NEW)
     // =========================================================
-
     /// Emitted by trigger_stop_loss when no risk limit has been breached.
     /// At least one of the max_loss_pct, max_drawdown_pct, stop_loss_trigger_bps,
     /// or daily_loss_limit_bps must be violated for the instruction to succeed.
@@ -153,5 +150,4 @@ pub enum VaultError {
     // ── Misc ─────────────────────────────────────────────────────────────
     #[msg("Protocol is globally paused — no new operations allowed.")]
     GlobalPause,
-
 }

@@ -1,9 +1,9 @@
-use anchor_lang::prelude::*;
-use crate::state::position_types::PositionState;
-use crate::state::master_vault::MasterExecutionVault;
-use crate::state::master_trade::MasterTrade;
-use crate::state::Config;
 use crate::errors::VaultError;
+use crate::state::master_trade::MasterTrade;
+use crate::state::master_vault::MasterExecutionVault;
+use crate::state::position_types::PositionState;
+use crate::state::Config;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct TriggerProfitTake<'info> {
@@ -50,7 +50,7 @@ pub struct ProfitTakeTriggeredEvent {
     pub sell_quantity: u64,
     pub remaining_size: u64,
     pub realized_profit_usd: u64,
-    pub fees_earned_usd: u64,      // ← NOW PROPERLY DEFINED
+    pub fees_earned_usd: u64, // ← NOW PROPERLY DEFINED
     pub timestamp: i64,
 }
 
@@ -80,13 +80,13 @@ pub struct ProfitTakeSettledEvent {
 /// 11. Emit ProfitTakeTriggeredEvent for backend
 pub fn handler(
     ctx: Context<TriggerProfitTake>,
-    oracle_price: u64,  // micro-USD price from backend
+    oracle_price: u64, // micro-USD price from backend
 ) -> Result<()> {
     let vault_key = ctx.accounts.master_vault.key();
     let vault = &mut ctx.accounts.master_vault;
     let config = &ctx.accounts.config;
     let clock = Clock::get()?;
-    
+
     let pos = &vault.current_position;
 
     // ─────────────────────────────────────────────────────────────
@@ -100,10 +100,7 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // 2. VALIDATE: profit_taken must be false (prevent re-trigger)
     // ─────────────────────────────────────────────────────────────
-    require!(
-        !pos.profit_taken,
-        VaultError::PositionNotOpen
-    );
+    require!(!pos.profit_taken, VaultError::PositionNotOpen);
 
     let entry_price = pos.entry_price;
     let position_size = pos.size;
@@ -112,10 +109,7 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // 3. VALIDATE: Oracle price must be above entry price
     // ─────────────────────────────────────────────────────────────
-    require_gt!(
-        oracle_price, entry_price,
-        VaultError::ProfitThresholdNotMet
-    );
+    require_gt!(oracle_price, entry_price, VaultError::ProfitThresholdNotMet);
 
     // ─────────────────────────────────────────────────────────────
     // 4. CALCULATE: Profit in basis points
@@ -148,10 +142,7 @@ pub fn handler(
         .and_then(|v| u64::try_from(v).ok())
         .ok_or(VaultError::MathOverflow)?;
 
-    require_gt!(
-        sell_quantity, 0u64,
-        VaultError::SellQuantityZero
-    );
+    require_gt!(sell_quantity, 0u64, VaultError::SellQuantityZero);
 
     // ─────────────────────────────────────────────────────────────
     // 7. CALCULATE: Realized PnL for the sold portion
@@ -162,11 +153,11 @@ pub fn handler(
     let entry_value = (entry_price as i128)
         .checked_mul(sell_quantity as i128)
         .ok_or(VaultError::MathOverflow)?;
-    
+
     let exit_value = (oracle_price as i128)
         .checked_mul(sell_quantity as i128)
         .ok_or(VaultError::MathOverflow)?;
-    
+
     let realized_pnl_micro_usd: i64 = (exit_value - entry_value) as i64;
 
     // ─────────────────────────────────────────────────────────────
@@ -177,7 +168,7 @@ pub fn handler(
         // Only charge fees on positive PnL
         let success_fee_bps = config.max_success_fee_bps as u128;
         fee_amount = ((realized_pnl_micro_usd as u128) * success_fee_bps / 10000) as u64;
-        
+
         // Safety check: fees never exceed profit
         if fee_amount > (realized_pnl_micro_usd as u64) {
             fee_amount = realized_pnl_micro_usd as u64;
@@ -185,7 +176,8 @@ pub fn handler(
     }
 
     // Update vault fee tracking
-    vault.total_fees_earned = vault.total_fees_earned
+    vault.total_fees_earned = vault
+        .total_fees_earned
         .checked_add(fee_amount)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -211,11 +203,14 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // 11. ACCUMULATE: Realized profit in vault
     // ─────────────────────────────────────────────────────────────
-    vault.current_position.realized_profit = vault.current_position.realized_profit
+    vault.current_position.realized_profit = vault
+        .current_position
+        .realized_profit
         .checked_add(realized_pnl_micro_usd)
         .ok_or(VaultError::MathOverflow)?;
 
-    vault.total_realized_profit = vault.total_realized_profit
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(realized_pnl_micro_usd)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -295,7 +290,7 @@ mod tests {
 
     #[test]
     fn test_profit_bps_calculation() {
-        let entry_price: u64 = 1_000_000;  // $1.00
+        let entry_price: u64 = 1_000_000; // $1.00
         let oracle_price: u64 = 1_100_000; // $1.10
 
         let profit_bps = (oracle_price - entry_price)
@@ -303,14 +298,14 @@ mod tests {
             .and_then(|v| v.checked_div(entry_price))
             .unwrap();
 
-        assert_eq!(profit_bps, 1000);  // 1000 bps = 10% profit
+        assert_eq!(profit_bps, 1000); // 1000 bps = 10% profit
     }
 
     #[test]
     fn test_threshold_exactly_met() {
         let entry_price: u64 = 1_000_000;
         let trigger_bps: u64 = 1000;
-        let oracle_price: u64 = 1_100_000;  // exactly 10% above entry
+        let oracle_price: u64 = 1_100_000; // exactly 10% above entry
 
         let profit_bps: u64 = (oracle_price - entry_price)
             .checked_mul(10_000)
@@ -323,7 +318,7 @@ mod tests {
     #[test]
     fn test_sell_quantity_fifty_percent() {
         let position_size: u64 = 1000;
-        let take_profit_sell_bps: u64 = 5000;  // 50%
+        let take_profit_sell_bps: u64 = 5000; // 50%
 
         let sell_qty = (position_size as u128)
             .checked_mul(take_profit_sell_bps as u128)
@@ -337,7 +332,7 @@ mod tests {
     #[test]
     fn test_sell_quantity_very_small_position() {
         let position_size: u64 = 50;
-        let take_profit_sell_bps: u64 = 100;  // 1%
+        let take_profit_sell_bps: u64 = 100; // 1%
 
         let sell_qty: u64 = (position_size as u128)
             .checked_mul(take_profit_sell_bps as u128)
@@ -345,23 +340,23 @@ mod tests {
             .and_then(|v| u64::try_from(v).ok())
             .unwrap();
 
-        assert_eq!(sell_qty, 0);  // Caught by SellQuantityZero check
+        assert_eq!(sell_qty, 0); // Caught by SellQuantityZero check
     }
 
     #[test]
     fn test_fee_calculation_80_percent() {
-        let realized_pnl: i64 = 500_000_000;  // $500 in µUSD
-        let success_fee_bps: u128 = 8000;    // 80%
+        let realized_pnl: i64 = 500_000_000; // $500 in µUSD
+        let success_fee_bps: u128 = 8000; // 80%
 
         let fee = ((realized_pnl as u128) * success_fee_bps / 10000) as u64;
 
-        assert_eq!(fee, 400_000_000);  // $400 in µUSD
+        assert_eq!(fee, 400_000_000); // $400 in µUSD
     }
 
     #[test]
     fn test_high_water_mark_update() {
-        let mut hwm: u64 = 1_000_000_000;  // $1,000
-        let current_profit: i64 = 1_500_000_000;  // $1,500
+        let mut hwm: u64 = 1_000_000_000; // $1,000
+        let current_profit: i64 = 1_500_000_000; // $1,500
 
         if current_profit > 0 {
             let current_profit_u64 = current_profit as u64;
@@ -370,13 +365,13 @@ mod tests {
             }
         }
 
-        assert_eq!(hwm, 1_500_000_000);  // Updated to new high
+        assert_eq!(hwm, 1_500_000_000); // Updated to new high
     }
 
     #[test]
     fn test_high_water_mark_no_decrease() {
-        let mut hwm: u64 = 1_500_000_000;  // Previous high: $1,500
-        let current_profit: i64 = 700_000_000;   // Current: $700 (loss)
+        let mut hwm: u64 = 1_500_000_000; // Previous high: $1,500
+        let current_profit: i64 = 700_000_000; // Current: $700 (loss)
 
         if current_profit > 0 {
             let current_profit_u64 = current_profit as u64;
@@ -385,6 +380,6 @@ mod tests {
             }
         }
 
-        assert_eq!(hwm, 1_500_000_000);  // Stays at previous high
+        assert_eq!(hwm, 1_500_000_000); // Stays at previous high
     }
 }

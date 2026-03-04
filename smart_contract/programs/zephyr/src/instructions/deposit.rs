@@ -1,12 +1,12 @@
 // smart_contract/programs/zephyr/src/instructions/deposit.rs
 
-use anchor_lang::prelude::*;
-use anchor_lang::system_program;
+use crate::errors::VaultError;
+use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::risk_config::RiskConfig;
-use crate::errors::VaultError;
 use crate::utils::risk_checks::RiskChecker;
-use crate::state::config::Config;
+use anchor_lang::prelude::*;
+use anchor_lang::system_program;
 
 /// Deposit SOL into a copier vault
 #[derive(Accounts)]
@@ -21,7 +21,7 @@ pub struct Deposit<'info> {
     /// Week 7: Min deposit enforced for first deposit
     #[account(seeds = [RiskConfig::SEED], bump = risk_config.bump)]
     pub risk_config: Account<'info, RiskConfig>,
-    
+
     /// The vault account to deposit into
     #[account(
         mut,
@@ -34,7 +34,7 @@ pub struct Deposit<'info> {
         constraint = vault.copier == copier.key() @ VaultError::UnauthorizedAccess
     )]
     pub vault: Account<'info, CopierVault>,
-    
+
     /// System program for SOL transfers
     pub system_program: Program<'info, System>,
 }
@@ -77,21 +77,23 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         ),
         amount,
     )?;
-        
+
     // 2. Update Vault Internal State
-    vault.balance = vault.balance
+    vault.balance = vault
+        .balance
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
-    
-    vault.total_deposited = vault.total_deposited
+
+    vault.total_deposited = vault
+        .total_deposited
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
-    
+
     // 3. Update High-Water Mark
     // We update the peak on depsoit so that the drawdown is measured
     // from the new, higher balance.
     RiskChecker::update_peak_balance(vault);
-    
+
     // Sync daily tracking
     RiskChecker::sync_daily_loss(vault, clock.unix_timestamp);
 
@@ -103,9 +105,13 @@ pub fn handler(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         new_balance: vault.balance,
         timestamp: clock.unix_timestamp,
     });
-    
+
     msg!("Deposited successful. New balance: {}", vault.balance);
-    msg!("Deposited {} lamports to vault {}", amount, ctx.accounts.vault.key());
-    
+    msg!(
+        "Deposited {} lamports to vault {}",
+        amount,
+        ctx.accounts.vault.key()
+    );
+
     Ok(())
 }

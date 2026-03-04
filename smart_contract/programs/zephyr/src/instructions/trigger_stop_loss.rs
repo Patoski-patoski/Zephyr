@@ -15,13 +15,13 @@
 // the same guard (`profit_taken` / `stop_loss_triggered`) and neither can
 // re-fire once the other has already set its flag.
 
-use anchor_lang::prelude::*;
+use crate::errors::VaultError;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
-use crate::state::risk_config::RiskConfig;
 use crate::state::position_types::PositionState;
-use crate::errors::VaultError;
+use crate::state::risk_config::RiskConfig;
 use crate::utils::risk_checks::RiskChecker;
+use anchor_lang::prelude::*;
 
 // ── Accounts ────────────────────────────────────────────────────────────────
 
@@ -116,10 +116,7 @@ pub struct StopLossSettledEvent {
 /// 10. Reduce position size; update state
 /// 11. Check and auto-pause if daily loss limit is now breached
 /// 12. Emit StopLossTriggeredEvent for backend
-pub fn handler(
-    ctx: Context<TriggerStopLoss>,
-    oracle_price: u64,
-) -> Result<()> {
+pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
     let vault_key = ctx.accounts.copier_vault.key();
     let vault = &mut ctx.accounts.copier_vault;
     let clock = Clock::get()?;
@@ -132,7 +129,7 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────────────
     require!(
         vault.stop_loss_trigger_bps > 0,
-        VaultError::InvalidTakeProfitParameters  // reuse closest error variant
+        VaultError::InvalidTakeProfitParameters // reuse closest error variant
     );
 
     // ─────────────────────────────────────────────────────────────────────
@@ -145,7 +142,7 @@ pub fn handler(
     );
     require!(
         !vault.stop_loss_triggered,
-        VaultError::PositionNotOpen  // already fired this cycle
+        VaultError::PositionNotOpen // already fired this cycle
     );
     // Profit-take and stop-loss are mutually exclusive within one position cycle
     require!(
@@ -162,7 +159,7 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────────────
     require!(
         oracle_price < entry_price,
-        VaultError::ProfitThresholdNotMet  // price not yet at stop-loss level
+        VaultError::ProfitThresholdNotMet // price not yet at stop-loss level
     );
 
     // ─────────────────────────────────────────────────────────────────────
@@ -226,11 +223,14 @@ pub fn handler(
     }
 
     // Accumulate realized loss into position
-    vault.current_position.realized_profit = vault.current_position.realized_profit
+    vault.current_position.realized_profit = vault
+        .current_position
+        .realized_profit
         .checked_add(unrealized_loss)
         .ok_or(VaultError::MathOverflow)?;
 
-    vault.total_realized_profit = vault.total_realized_profit
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(unrealized_loss)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -247,10 +247,15 @@ pub fn handler(
         // Estimate post-swap balance: balance minus the value of what we're selling
         let estimated_loss_lamports = (sell_quantity as i128)
             .checked_mul(entry_price as i128 - oracle_price as i128)
-            .unwrap_or(0) / 1_000_000; // scale from micro-USD to lamports (approx)
+            .unwrap_or(0)
+            / 1_000_000; // scale from micro-USD to lamports (approx)
 
-        let estimated_new_balance = vault.balance.saturating_sub(estimated_loss_lamports.unsigned_abs() as u64);
-        let daily_loss = vault.daily_loss_start_balance.saturating_sub(estimated_new_balance);
+        let estimated_new_balance = vault
+            .balance
+            .saturating_sub(estimated_loss_lamports.unsigned_abs() as u64);
+        let daily_loss = vault
+            .daily_loss_start_balance
+            .saturating_sub(estimated_new_balance);
 
         if vault.daily_loss_start_balance > 0 {
             let daily_loss_bps = (daily_loss as u128)
@@ -260,7 +265,10 @@ pub fn handler(
 
             if daily_loss_bps >= vault.daily_loss_limit_bps as u64 {
                 vault.is_paused = true;
-                msg!("⚠️  Daily loss limit reached ({}bps). Vault auto-paused.", daily_loss_bps);
+                msg!(
+                    "⚠️  Daily loss limit reached ({}bps). Vault auto-paused.",
+                    daily_loss_bps
+                );
             }
         }
     }
@@ -315,8 +323,8 @@ mod tests {
 
     #[test]
     fn test_loss_bps_five_percent() {
-        let entry_price: u64 = 1_000_000;   // $1.00
-        let oracle_price: u64 = 950_000;    // $0.95 — 5% loss
+        let entry_price: u64 = 1_000_000; // $1.00
+        let oracle_price: u64 = 950_000; // $0.95 — 5% loss
 
         let loss_bps = (entry_price - oracle_price)
             .checked_mul(10_000)
@@ -371,11 +379,11 @@ mod tests {
     #[test]
     fn test_unrealized_loss_negative() {
         let entry_price: u64 = 1_000_000;
-        let oracle_price: u64 = 900_000;  // $0.90 — 10% loss
+        let oracle_price: u64 = 900_000; // $0.90 — 10% loss
         let sell_quantity: u64 = 100;
 
         let entry_value = (entry_price as i128) * (sell_quantity as i128);
-        let exit_value  = (oracle_price as i128) * (sell_quantity as i128);
+        let exit_value = (oracle_price as i128) * (sell_quantity as i128);
         let loss = (exit_value - entry_value) as i64;
 
         assert!(loss < 0, "Expected negative loss, got {}", loss);

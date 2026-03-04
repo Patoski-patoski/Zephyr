@@ -1,8 +1,8 @@
 // smart_contract/programs/zephyr/src/instructions/toggle_master_pause.rs
 
-use anchor_lang::prelude::*;
-use crate::state::master_vault::MasterExecutionVault;
 use crate::errors::VaultError;
+use crate::state::master_vault::MasterExecutionVault;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct MasterStatusUpdate<'info> {

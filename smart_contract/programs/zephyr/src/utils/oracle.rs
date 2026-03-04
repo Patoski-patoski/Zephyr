@@ -11,8 +11,8 @@
 // On-chain Pyth CPI will be integrated in Milestone 4 (mainnet readiness).
 // This file provides the validation primitives that will be used by that CPI
 
-use anchor_lang::prelude::*;
 use crate::errors::VaultError;
+use anchor_lang::prelude::*;
 
 /// Maximum price age in seconds
 /// If the oracle price is older than this, the instruction should reject it.
@@ -50,7 +50,7 @@ pub const MAX_PRICE_MICROUSD: u64 = 10_000_000 * 1_000_000; // 10 million USD
 /// # Errors
 /// - `VaultError::MathOverflow` if price is zero or out of range
 /// - `VaultError::ProfitThresholdNotMet` if price is below entry
-/// 
+///
 /// Example:
 ///   Pyth: $10.00
 ///   Switchboard: $10.49 (4.9% divergence)
@@ -94,7 +94,7 @@ pub fn profit_bps(oracle_price: u64, entry_price: u64) -> Option<u64> {
         return Some(0); // No profit if price is below entry, and avoid division by zero
     }
 
-    (oracle_price  - entry_price)
+    (oracle_price - entry_price)
         .checked_mul(10_000)?
         .checked_div(entry_price)
 }

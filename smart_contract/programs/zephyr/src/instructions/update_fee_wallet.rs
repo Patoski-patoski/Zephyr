@@ -1,8 +1,8 @@
 // smart_contract/programs/zephyr/src/instructions/update_fee_wallet.rs
 
-use anchor_lang::prelude::*;
-use crate::state::config::Config;
 use crate::errors::VaultError;
+use crate::state::config::Config;
+use anchor_lang::prelude::*;
 
 /// Update the fee wallet address
 /// CRITICAL: This enables migration from simple wallet → multisig → DAO treasury
@@ -11,7 +11,7 @@ pub struct UpdateFeeWallet<'info> {
     /// The current authority
     #[account(mut)]
     pub authority: Signer<'info>,
-    
+
     /// The Config to update
     #[account(
         mut,
@@ -20,7 +20,7 @@ pub struct UpdateFeeWallet<'info> {
         has_one = authority @ VaultError::UnauthorizedAccess
     )]
     pub config: Account<'info, Config>,
-    
+
     /// CHECK: The new fee wallet (can be any Pubkey)
     /// We don't validate this account because it could be a multisig or program
     pub new_fee_wallet: UncheckedAccount<'info>,
@@ -40,20 +40,16 @@ pub struct FeeWalletUpdated {
 pub fn handler(ctx: Context<UpdateFeeWallet>) -> Result<()> {
     let config: &mut Account<'_, Config> = &mut ctx.accounts.config;
     let clock: Clock = Clock::get()?;
-    
+
     let old_wallet: Pubkey = config.fee_wallet;
     let new_wallet: Pubkey = ctx.accounts.new_fee_wallet.key();
-    
+
     // Prevent accidentally setting to the same address
-    require_neq!(
-        old_wallet,
-        new_wallet,
-        VaultError::InvalidFeeConfig
-    );
-    
+    require_neq!(old_wallet, new_wallet, VaultError::InvalidFeeConfig);
+
     // Update the fee wallet
     config.fee_wallet = new_wallet;
-    
+
     // Emit event for transparency
     emit!(FeeWalletUpdated {
         old_wallet,
@@ -61,11 +57,11 @@ pub fn handler(ctx: Context<UpdateFeeWallet>) -> Result<()> {
         updated_by: ctx.accounts.authority.key(),
         timestamp: clock.unix_timestamp,
     });
-    
+
     msg!("🔄 Fee wallet migrated:");
     msg!("  Old: {}", old_wallet);
     msg!("  New: {}", new_wallet);
     msg!("  By: {}", ctx.accounts.authority.key());
-    
+
     Ok(())
 }

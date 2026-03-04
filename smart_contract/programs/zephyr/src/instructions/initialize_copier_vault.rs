@@ -2,20 +2,15 @@
 
 // Now links copier vault to Master execution Vault PDA
 
-use anchor_lang::prelude::*;
-use crate::state::{PositionData, PositionState};
+use crate::errors::VaultError;
 use crate::state::config::Config;
 use crate::state::risk_config::RiskConfig;
-use crate::state::{copier_vault::{
-        CopierVault,
-        RiskParams,
-        VaultStats,
-    }, master_vault::{
-        MasterExecutionVault,
-        VaultCreatedEvent
-    }
+use crate::state::{
+    copier_vault::{CopierVault, RiskParams, VaultStats},
+    master_vault::{MasterExecutionVault, VaultCreatedEvent},
 };
-use crate::errors::VaultError;
+use crate::state::{PositionData, PositionState};
+use anchor_lang::prelude::*;
 
 /// Initialize a new copier vault linked to a Master Execution Vault
 #[derive(Accounts)]
@@ -27,7 +22,7 @@ pub struct InitializeCopierVault<'info> {
 
     /// CHECK: The master_wallet is used to derive the master_vault PDA, which is then validated.
     pub master_wallet: UncheckedAccount<'info>,
-    
+
     /// The copier vault PDA being initialized
     /// Derived from: ["vault", master_vault]
     #[account(
@@ -67,7 +62,7 @@ pub struct InitializeCopierVault<'info> {
         bump = risk_config.bump
     )]
     pub risk_config: Account<'info, RiskConfig>,
-    
+
     pub system_program: Program<'info, System>,
 }
 
@@ -79,7 +74,7 @@ pub fn handler(
     stop_loss_trigger_bps: u16,
     stop_loss_sell_bps: u16,
     // Daily loss limit (0 = disabled)
-    daily_loss_limit_bps: u16
+    daily_loss_limit_bps: u16,
 ) -> Result<()> {
     let risk_config: &Account<'_, RiskConfig> = &ctx.accounts.risk_config;
 
@@ -98,10 +93,7 @@ pub fn handler(
     );
 
     // Week 7: Enforce RiskConfig protocol caps
-    require!(
-        !risk_config.global_pause,
-        VaultError::GlobalPause
-    );
+    require!(!risk_config.global_pause, VaultError::GlobalPause);
     require!(
         risk_params.max_drawdown_pct <= risk_config.max_drawdown_cap_pct,
         VaultError::RiskParamExceedsCap
@@ -130,7 +122,8 @@ pub fn handler(
     }
 
     if stop_loss_trigger_bps > 0 {
-        require!(stop_loss_sell_bps <= risk_config.max_stop_loss_bps_cap,
+        require!(
+            stop_loss_sell_bps <= risk_config.max_stop_loss_bps_cap,
             VaultError::RiskParamExceedsCap
         );
         // sell_bps must be 1–10_000 (1 bps to 100%)
@@ -139,7 +132,7 @@ pub fn handler(
             VaultError::InvalidTakeProfitParameters
         );
     }
-    
+
     // Initialize copier vault state
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
     let clock: Clock = Clock::get()?;
@@ -211,8 +204,10 @@ pub fn handler(
         timestamp: clock.unix_timestamp,
     });
 
-    
-    msg!("Copier Vault successfully linked to Master Vault: {}", ctx.accounts.master_vault.key());
-    
+    msg!(
+        "Copier Vault successfully linked to Master Vault: {}",
+        ctx.accounts.master_vault.key()
+    );
+
     Ok(())
 }

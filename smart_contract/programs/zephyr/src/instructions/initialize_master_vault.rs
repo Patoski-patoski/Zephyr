@@ -1,14 +1,10 @@
 // smart_contract/programs/zephyr/src/instructions/initialize_master_vault.rs
 
-use anchor_lang::prelude::*;
-use crate::state::master_vault::{
-    MasterExecutionVault,
-    VaultCreatedEvent
-};
-use crate::state::config::Config;
 use crate::errors::VaultError; // Import VaultError
+use crate::state::config::Config;
+use crate::state::master_vault::{MasterExecutionVault, VaultCreatedEvent};
 use crate::state::position_types::PositionData;
-
+use anchor_lang::prelude::*;
 
 /// Initialize a Master Execution Vault for a master trader
 /// THis vault enforces all copy trading rules and fee collection
@@ -39,9 +35,8 @@ pub struct InitializeMasterVault<'info> {
     )]
     pub config: Account<'info, Config>,
 
-    pub system_program: Program<'info, System>
+    pub system_program: Program<'info, System>,
 }
-
 
 /// Handler for initialize_master_vault instruction
 pub fn handler(
@@ -51,12 +46,12 @@ pub fn handler(
     take_profit_trigger_bps: u16,
     take_profit_sell_bps: u16,
 ) -> Result<()> {
-    let master_vault: &mut Account<'_, MasterExecutionVault>= &mut ctx.accounts.master_vault;
+    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
     let config: &Account<'_, Config> = &ctx.accounts.config; // Get config account
     let clock: Clock = Clock::get()?;
 
     // Validate fees against global config limits
-    
+
     require!(
         success_fee_percent <= config.max_success_fee_bps,
         VaultError::MasterFeeExceedsConfig
@@ -75,7 +70,6 @@ pub fn handler(
         take_profit_sell_bps > 0 && take_profit_sell_bps <= 10000, // Max 100%
         VaultError::InvalidTakeProfitParameters
     );
-
 
     // Initialize Master Execution Vault State
     master_vault.master_wallet = ctx.accounts.master.key();
@@ -104,7 +98,10 @@ pub fn handler(
         timestamp: clock.unix_timestamp
     });
 
-    msg!("Master Execution Vault Active: {}", ctx.accounts.master_vault.key());
+    msg!(
+        "Master Execution Vault Active: {}",
+        ctx.accounts.master_vault.key()
+    );
 
     Ok(())
 }

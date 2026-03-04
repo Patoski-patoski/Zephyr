@@ -9,7 +9,7 @@ pub struct Config {
     pub platform_fee_bps: u16,
 
     /// Master trader's share of fees in basis points (e.g., 8000 = 80%)
-    /// Note: platform_fees_bps + trader_fee_bps should = 10000 (100%) 
+    /// Note: platform_fees_bps + trader_fee_bps should = 10000 (100%)
     pub trader_fee_bps: u16,
 
     /// Maximum success fee a master can charge (basis points)
@@ -83,7 +83,7 @@ mod tests {
     fn test_fee_split_validation() {
         let config: Config = Config {
             platform_fee_bps: 2000, // 20%
-            trader_fee_bps: 8000, // 80%
+            trader_fee_bps: 8000,   // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
             fee_wallet: Pubkey::default(),
@@ -102,7 +102,7 @@ mod tests {
     fn test_fee_calculations() {
         let config: Config = Config {
             platform_fee_bps: 2000, // 20%
-            trader_fee_bps: 8000, // 80%
+            trader_fee_bps: 8000,   // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
             fee_wallet: Pubkey::default(),

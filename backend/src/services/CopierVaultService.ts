@@ -298,9 +298,11 @@ class CopierVaultService {
     if (params.maxLossPct !== undefined) updateData.maxLossPct = params.maxLossPct;
     if (params.maxTradeSizePct !== undefined) updateData.maxTradeSizePct = params.maxTradeSizePct;
     if (params.maxDrawdownPct !== undefined) updateData.maxDrawdownPct = params.maxDrawdownPct;
-    if (params.stopLossTriggerBps !== undefined) updateData.stopLossTriggerBps = params.stopLossTriggerBps;
+    if (params.stopLossTriggerBps !== undefined)
+      updateData.stopLossTriggerBps = params.stopLossTriggerBps;
     if (params.stopLossSellBps !== undefined) updateData.stopLossSellBps = params.stopLossSellBps;
-    if (params.dailyLossLimitBps !== undefined) updateData.dailyLossLimitBps = params.dailyLossLimitBps;
+    if (params.dailyLossLimitBps !== undefined)
+      updateData.dailyLossLimitBps = params.dailyLossLimitBps;
 
     const updated = await copierVaultRepository.updateCopierVault(vaultPda, updateData);
     // After updating DB, sync from chain to be sure

@@ -1,9 +1,9 @@
 // smart_contract/programs/zephyr/src/instructions/update_risk_config.rs
 // Week 7: Authority-only updates to RiskConfig
 
-use anchor_lang::prelude::*;
-use crate::state::risk_config::RiskConfig;
 use crate::errors::VaultError;
+use crate::state::risk_config::RiskConfig;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct UpdateRiskConfig<'info> {

@@ -1,8 +1,8 @@
 // smart_contract/programs/zephyr/src/instructions/copier_status.rs
 
-use anchor_lang::prelude::*;
-use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
+use crate::state::copier_vault::CopierVault;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct CopierStatusUpdate<'info> {
@@ -19,8 +19,8 @@ pub struct CopierStatusUpdate<'info> {
 #[event]
 pub struct CopierVaultStatusEvent {
     pub copier_vault: Pubkey,
-    pub action_by: Pubkey,  // Unified name for the signer
-    pub is_paused: bool,    // True if paused, False if resumed
+    pub action_by: Pubkey, // Unified name for the signer
+    pub is_paused: bool,   // True if paused, False if resumed
     pub timestamp: i64,
 }
 
@@ -37,7 +37,11 @@ pub fn pause_handler(ctx: Context<CopierStatusUpdate>) -> Result<()> {
         timestamp: Clock::get()?.unix_timestamp,
     });
 
-    msg!("Vault {} paused by {}", vault.key(), ctx.accounts.copier.key());
+    msg!(
+        "Vault {} paused by {}",
+        vault.key(),
+        ctx.accounts.copier.key()
+    );
     Ok(())
 }
 
@@ -54,6 +58,10 @@ pub fn resume_handler(ctx: Context<CopierStatusUpdate>) -> Result<()> {
         timestamp: Clock::get()?.unix_timestamp,
     });
 
-    msg!("Copier Vault {} resumed by {}", vault.key(), ctx.accounts.copier.key());
+    msg!(
+        "Copier Vault {} resumed by {}",
+        vault.key(),
+        ctx.accounts.copier.key()
+    );
     Ok(())
 }

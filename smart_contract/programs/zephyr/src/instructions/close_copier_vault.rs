@@ -3,11 +3,11 @@
 // Closes a copier vault and decrements MasterExecutionVault.active_copier_count.
 // Execution Architecture: keeps atomic_threshold vs active_copier_count accurate.
 
-use anchor_lang::prelude::*;
+use crate::errors::VaultError;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::PositionState;
-use crate::errors::VaultError;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct CloseCopierVault<'info> {

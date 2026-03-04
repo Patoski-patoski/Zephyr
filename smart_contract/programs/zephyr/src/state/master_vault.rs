@@ -1,7 +1,7 @@
 // smart_contract/programs/zephyr/src/state/master_vault.rs
 
+use super::position_types::PositionData;
 use anchor_lang::prelude::*;
-use super::position_types::{ PositionData };
 
 // Master Exexution Vault - The Only way masters can execute copy-triggering trades
 // this vault has no provate key and can only execute via program instructions
@@ -15,8 +15,8 @@ pub struct MasterExecutionVault {
     pub total_deposits: u64,
 
     // Fee configuration
-    pub success_fee_percent: u16,   // Basis points (2000 = 20%)
-    pub volume_fee_percent: u16,   // Basis point (50 = 0.5%)
+    pub success_fee_percent: u16, // Basis points (2000 = 20%)
+    pub volume_fee_percent: u16,  // Basis point (50 = 0.5%)
 
     // Performance tracking
     pub total_volume: u64,
@@ -32,7 +32,7 @@ pub struct MasterExecutionVault {
     /// PDA bump seed
     pub bump: u8,
 
-    // Fields for position tracking 
+    // Fields for position tracking
     /// position counter. (increments on each. new postion)
     pub position_counter: u64,
 
@@ -43,8 +43,8 @@ pub struct MasterExecutionVault {
     pub total_realized_profit: i64,
 
     /// progit taking parameters
-    pub take_profit_trigger_bps: u16,  // e.g 10000 = 100%
-    pub take_profit_sell_bps: u16,    // e.g 5000 = 50%
+    pub take_profit_trigger_bps: u16, // e.g 10000 = 100%
+    pub take_profit_sell_bps: u16, // e.g 5000 = 50%
 
     /// High-water mark for fee calculation
     pub high_water_mark: u64,
@@ -60,7 +60,7 @@ pub struct VaultCreatedEvent {
     pub master_vault: Option<Pubkey>,
 
     /// Copier vault address (Some if copier, None if master)
-    pub copier_vault:  Option<Pubkey>,
+    pub copier_vault: Option<Pubkey>,
 
     /// Master wallet address (for master vaults)
     pub master_wallet: Option<Pubkey>,
@@ -69,5 +69,5 @@ pub struct VaultCreatedEvent {
     pub copier_wallet: Option<Pubkey>,
 
     /// Timestamp pf creation
-    pub timestamp: i64
+    pub timestamp: i64,
 }

@@ -8,9 +8,9 @@
 // Both are copier-owned operations — only the vault owner can pause/resume
 // their own vault (admin can force-pause via emergency_withdraw instead).
 
-use anchor_lang::prelude::*;
-use crate::state::copier_vault::CopierVault;
 use crate::errors::VaultError;
+use crate::state::copier_vault::CopierVault;
+use anchor_lang::prelude::*;
 
 // Accounts -----------------------------------
 
@@ -85,5 +85,4 @@ pub fn resume_handler(ctx: Context<PauseCopying>) -> Result<()> {
 
     msg!("▶️  Vault resumed: {}", vault.key());
     Ok(())
-
 }

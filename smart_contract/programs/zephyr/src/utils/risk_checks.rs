@@ -7,9 +7,9 @@
 //   - Check and reset daily loss tracking
 //   - Compute proportional and Kelly-criterion position sizes
 
-use anchor_lang::prelude::*;
-use crate::state::copier_vault::{CopierVault};
 use crate::errors::VaultError;
+use crate::state::copier_vault::CopierVault;
+use anchor_lang::prelude::*;
 
 /// Number of seconds in one calendar day.
 pub const SECONDS_PER_DAY: i64 = 86_400;
@@ -18,10 +18,7 @@ pub struct RiskChecker;
 
 impl RiskChecker {
     /// Check if a trade is allowed based on risk parameters (Immutable Invariants)
-    pub fn validate_trade(
-        vault: &CopierVault,
-        trade_amount: u64,
-    ) -> Result<()> {
+    pub fn validate_trade(vault: &CopierVault, trade_amount: u64) -> Result<()> {
         // 1. Check if vault is paused
         require!(!vault.is_paused, VaultError::CopierVaultPaused);
 
@@ -30,7 +27,8 @@ impl RiskChecker {
             let current_loss = vault.daily_loss_start_balance.saturating_sub(vault.balance);
             let loss_bps = (current_loss as u128)
                 .saturating_mul(10_000)
-                .saturating_div(vault.daily_loss_start_balance as u128) as u64;
+                .saturating_div(vault.daily_loss_start_balance as u128)
+                as u64;
 
             require!(
                 loss_bps < vault.daily_loss_limit_bps as u64,
@@ -39,7 +37,8 @@ impl RiskChecker {
         }
 
         // 3. Trade Size Check (percentage of current balance)
-        let max_trade_size: u64 = vault.balance
+        let max_trade_size: u64 = vault
+            .balance
             .checked_mul(vault.risk_params.max_trade_size_pct as u64)
             .and_then(|val: u64| -> Option<u64> { val.checked_div(100) })
             .ok_or(VaultError::MathOverflow)?;
@@ -51,21 +50,21 @@ impl RiskChecker {
 
         // 4. Max Loss Check (Absolute loss relative to total deposits)
         let total_loss: u64 = vault.total_deposited.saturating_sub(vault.balance);
-        let max_loss: u64 = vault.total_deposited
+        let max_loss: u64 = vault
+            .total_deposited
             .checked_mul(vault.risk_params.max_loss_pct as u64)
             .and_then(|val: u64| -> Option<u64> { val.checked_div(100) })
             .ok_or(VaultError::MathOverflow)?;
 
-        require!(
-            total_loss <= max_loss,
-            VaultError::MaxLossExceeded
-        );
+        require!(total_loss <= max_loss, VaultError::MaxLossExceeded);
 
         // 5. Drawdown Check (Loss relative to the high-water mark/peak)
         let current_drawdown: u64 = vault.stats.peak_balance.saturating_sub(vault.balance);
-        let max_drawdown: u64 = vault.stats.peak_balance
+        let max_drawdown: u64 = vault
+            .stats
+            .peak_balance
             .checked_mul(vault.risk_params.max_drawdown_pct as u64)
-            .and_then(|val: u64 | -> Option<u64> { val.checked_div(100) })
+            .and_then(|val: u64| -> Option<u64> { val.checked_div(100) })
             .ok_or(VaultError::MathOverflow)?;
 
         require!(
@@ -79,13 +78,16 @@ impl RiskChecker {
     /// Sync daily loss tracking: resets balance/loss if 24h window passed.
     pub fn sync_daily_loss(vault: &mut CopierVault, current_timestamp: i64) {
         let elapsed = current_timestamp.saturating_sub(vault.last_day_reset);
-        
+
         if elapsed >= SECONDS_PER_DAY || vault.daily_loss_start_balance == 0 {
             // Reset window
             vault.daily_loss_start_balance = vault.balance;
             vault.daily_loss_lamports = 0;
             vault.last_day_reset = current_timestamp;
-            msg!("📅 Daily risk window reset. Start balance: {}", vault.daily_loss_start_balance);
+            msg!(
+                "📅 Daily risk window reset. Start balance: {}",
+                vault.daily_loss_start_balance
+            );
         }
     }
 

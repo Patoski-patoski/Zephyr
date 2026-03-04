@@ -1,8 +1,8 @@
 // smart_contract/programs/zephyr/src/instructions/update_config.rs
 
-use anchor_lang::prelude::*;
-use crate::state::config::Config;
 use crate::errors::VaultError;
+use crate::state::config::Config;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct UpdateConfig<'info> {

@@ -14,11 +14,11 @@
 //   - Emits an auditable event
 //   - Does NOT close the account (copier can resume later)
 
-use anchor_lang::prelude::*;
-use crate::state::copier_vault::CopierVault;
-use crate::state::risk_config::RiskConfig;
-use crate::state::position_types::PositionState;
 use crate::errors::VaultError;
+use crate::state::copier_vault::CopierVault;
+use crate::state::position_types::PositionState;
+use crate::state::risk_config::RiskConfig;
+use anchor_lang::prelude::*;
 
 // ── Accounts ─────────────────────────────────────────────────────────────────
 
@@ -109,10 +109,17 @@ pub fn handler(ctx: Context<EmergencyWithdraw>) -> Result<()> {
         .checked_sub(withdrawable)
         .ok_or(VaultError::MathOverflow)?;
 
-    **ctx.accounts.copier.to_account_info().try_borrow_mut_lamports()? =
-        ctx.accounts.copier.to_account_info().lamports()
-            .checked_add(withdrawable)
-            .ok_or(VaultError::MathOverflow)?;
+    **ctx
+        .accounts
+        .copier
+        .to_account_info()
+        .try_borrow_mut_lamports()? = ctx
+        .accounts
+        .copier
+        .to_account_info()
+        .lamports()
+        .checked_add(withdrawable)
+        .ok_or(VaultError::MathOverflow)?;
 
     // ─────────────────────────────────────────────────────────────────────
     // 3. Update vault state

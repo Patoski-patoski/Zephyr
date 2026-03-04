@@ -9,15 +9,12 @@ import { Program, BN, AnchorProvider, Wallet } from "@coral-xyz/anchor";
 import * as bs58 from "bs58";
 
 import { prisma } from "../database/client";
-import { fetchPythPrice, microUsdToDisplay, OraclePrice } from "../utils/orcale";
+import { fetchPythPrice } from "../utils/orcale";
 import { jupiterService } from "./JupiterService";
 import solanaService from "./SolanaService";
 import { Zephyr } from "../target/types/zephyr";
 import IDL from "../target/idl/zephyr.json";
 import logger from "../config/logger";
-import { Public } from "@prisma/client/runtime/client";
-import { boolean, number } from "zod";
-import { cachedDataVersionTag } from "v8";
 
 const log = logger.child({ module: "ProfitTakenMonitorService" });
 
@@ -194,7 +191,13 @@ class ProfitTakeMonitorService {
     if (!onChain) return;
 
     const pos = onChain.currentPosition;
-    if (!pos || (pos.state && "closed" in pos.state) || onChain.stopLossTriggered || pos.profitTaken) return;
+    if (
+      !pos ||
+      (pos.state && "closed" in pos.state) ||
+      onChain.stopLossTriggered ||
+      pos.profitTaken
+    )
+      return;
 
     const entryPrice: bigint = BigInt(pos.entryPrice.toString());
     const currentPrice = await this.getCurrentPrice(onChain.tokenMint?.toString());
@@ -208,11 +211,12 @@ class ProfitTakeMonitorService {
   }
 
   private async getCurrentPrice(tokenMint?: string): Promise<bigint | null> {
-    const feedId = FEED_ID_MAP[tokenMint ?? ""] ?? FEED_ID_MAP["So11111111111111111111111111111111111111112"];
+    const feedId =
+      FEED_ID_MAP[tokenMint ?? ""] ?? FEED_ID_MAP["So11111111111111111111111111111111111111112"];
     try {
       const oraclePrice = await fetchPythPrice(feedId);
       return oraclePrice.microUsd;
-    } catch (error: any) {
+    } catch {
       return null;
     }
   }
@@ -222,7 +226,7 @@ class ProfitTakeMonitorService {
   private async fetchOnChainMasterVault(vaultPda: string): Promise<any | null> {
     try {
       return await this.program.account.masterExecutionVault.fetch(new PublicKey(vaultPda));
-    } catch (error: any) {
+    } catch {
       return null;
     }
   }
@@ -230,15 +234,12 @@ class ProfitTakeMonitorService {
   private async fetchOnChainCopierVault(vaultPda: string): Promise<any | null> {
     try {
       return await this.program.account.copierVault.fetch(new PublicKey(vaultPda));
-    } catch (error: any) {
+    } catch {
       return null;
     }
   }
 
-  private async submitMasterTrigger(
-    vaultPda: string,
-    oraclePriceMicroUsd: bigint,
-  ): Promise<void> {
+  private async submitMasterTrigger(vaultPda: string, oraclePriceMicroUsd: bigint): Promise<void> {
     try {
       const masterVaultPubkey = new PublicKey(vaultPda);
       const [configPda] = await solanaService.getConfigPDA();
@@ -261,10 +262,7 @@ class ProfitTakeMonitorService {
     }
   }
 
-  private async submitCopierTrigger(
-    vaultPda: string,
-    oraclePriceMicroUsd: bigint,
-  ): Promise<void> {
+  private async submitCopierTrigger(vaultPda: string, oraclePriceMicroUsd: bigint): Promise<void> {
     try {
       const copierVaultPubkey = new PublicKey(vaultPda);
       const [riskConfigPda] = await solanaService.getRiskConfigPDA();
@@ -330,13 +328,21 @@ class ProfitTakeMonitorService {
       });
 
       const fillSummary = await jupiterService.executeWithRetry(
-        SOL_MINT, USDC_MINT_DEVNET, sellQuantity, this.executorKeypair,
+        SOL_MINT,
+        USDC_MINT_DEVNET,
+        sellQuantity,
+        this.executorKeypair,
       );
 
       await this.recordTriggerTrade(
-        vaultPda, vaultType, SOL_MINT, USDC_MINT_DEVNET,
-        fillSummary.totalInputConsumed, fillSummary.totalOutputReceived,
-        fillSummary.signatures, triggerSignature,
+        vaultPda,
+        vaultType,
+        SOL_MINT,
+        USDC_MINT_DEVNET,
+        fillSummary.totalInputConsumed,
+        fillSummary.totalOutputReceived,
+        fillSummary.signatures,
+        triggerSignature,
       );
     } catch (error) {
       log.error("Post-trigger swap failed", { vaultPda, err: error.message });
@@ -370,7 +376,8 @@ class ProfitTakeMonitorService {
           amountOutDecimal: Number(amountOutRaw) / 1e6,
           slippage: 0.5,
           status: "CONFIRMED",
-          errorMessage: extraSigs.length > 0 ? `Partial fill retry sigs: ${extraSigs.join(", ")}` : null,
+          errorMessage:
+            extraSigs.length > 0 ? `Partial fill retry sigs: ${extraSigs.join(", ")}` : null,
         },
       });
 

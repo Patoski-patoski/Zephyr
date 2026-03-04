@@ -43,7 +43,7 @@ pub struct PositionData {
 
     /// Current state
     pub state: PositionState,
-    
+
     /// Entry price (weighted average for partial re-enteries)
     /// Stored in basis point (e.g., $100.00 = 10000)
     pub entry_price: u64,
@@ -60,8 +60,8 @@ pub struct PositionData {
     /// Timestamp when position was opened
     pub opened_at: i64,
 
-    /// Timestamp of last update 
-    pub last_updated: i64
+    /// Timestamp of last update
+    pub last_updated: i64,
 }
 
 impl PositionData {
@@ -75,7 +75,7 @@ impl PositionData {
             realized_profit: 0,
             profit_taken: false,
             opened_at: timestamp,
-            last_updated: timestamp
+            last_updated: timestamp,
         }
     }
 
@@ -120,4 +120,3 @@ impl PositionData {
         self.realized_profit += realized_pnl;
     }
 }
-

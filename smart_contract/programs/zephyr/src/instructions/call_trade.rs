@@ -1,16 +1,17 @@
 // smart_contract/programs/zephyr/src/instructions/call_trade.rs
 
-use anchor_lang::prelude::*;
-use anchor_lang::AccountDeserialize;
-use anchor_lang::AccountSerialize;
-use crate::state::master_vault::MasterExecutionVault;
+use crate::errors::VaultError;
+use crate::instructions::mirror_trade::{
+    apply_mirror_to_copier_raw, MirrorTradeParams, TradeMirroredEvent,
+};
 use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
+use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::{PositionData, PositionState, TradeType};
-use crate::errors::VaultError;
-use crate::instructions::mirror_trade::{apply_mirror_to_copier_raw, MirrorTradeParams, TradeMirroredEvent};
-
+use anchor_lang::prelude::*;
+use anchor_lang::AccountDeserialize;
+use anchor_lang::AccountSerialize;
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -25,8 +26,7 @@ pub struct CallTrade<'info> {
     #[account(
         seeds = [Config::SEED],
         bump = config.bump,
-    )]  
-
+    )]
     pub config: Account<'info, Config>,
 
     /// We use the master's key to find THEIR specific vault.
@@ -42,7 +42,6 @@ pub struct CallTrade<'info> {
         // GLOBAL CIRCUIT BREAKER: Fails here if the whole vault is paused
         constraint = !master_vault.is_paused @ VaultError::MasterVaultPaused
     )]
-
     pub master_vault: Account<'info, MasterExecutionVault>,
 
     /// Week 7: MasterTrade storage for Slot-based execution.
@@ -69,9 +68,6 @@ pub struct CallTrade<'info> {
 
     /// System program for fee transfers
     pub system_program: Program<'info, System>,
-
-    
-
     // Jupiter/swap program accounts will be added here for actual trading
     // for now, this is a placeholder for the trade intent system
 }
@@ -82,10 +78,9 @@ pub struct TradeParams {
     pub token_in: Pubkey,    // Token to sell
     pub token_out: Pubkey,   // Token to buy
     pub amount_in: u64,      // Amount to sell
-    pub min_amount_out: u64,  // Minimum amount to receive (slippage protection)
+    pub min_amount_out: u64, // Minimum amount to receive (slippage protection)
 
-    
-    pub oracle_price: u64,  // oracle price for position tracking
+    pub oracle_price: u64, // oracle price for position tracking
     pub trade_type: TradeType,
 }
 
@@ -127,7 +122,8 @@ pub struct TradeExecutedEvent {
 #[event]
 pub struct FeeCollectedEvent {
     pub master_vault: Pubkey,
-    pub trade_signature: String, /// Will be populated in M2 week 6 with real trade
+    pub trade_signature: String,
+    /// Will be populated in M2 week 6 with real trade
     pub total_fee: u64,
     pub platform_fee: u64,
     pub trader_fee: u64,
@@ -146,19 +142,15 @@ pub struct PositionStateChangedEvent {
     pub timestamp: i64,
 }
 
-
 /// Handle for call_trade instruction
-/// 
+///
 /// Flow:
 /// 1. Master wallet signs trade intent
 /// 2. Validate master owns the vault
 /// 3. Master Execution Vault executes trade via CPI (Jupiter) + Week 6
 /// 4. Emit event that copiers will listen to
 /// 5. Update vault stats
-pub fn handler(
-    ctx: Context<CallTrade>,
-    trade_params: TradeParams,
-) -> Result<()> {
+pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
     let master_key: Pubkey = ctx.accounts.master.key();
     let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
     let config: &Account<'_, Config> = &ctx.accounts.config;
@@ -166,8 +158,16 @@ pub fn handler(
 
     // 1. Validate trade params (read-only)
     require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
-    require_gt!(trade_params.min_amount_out, 0, VaultError::InvalidTradeAmount);
-    require_neq!(trade_params.token_in, trade_params.token_out, VaultError::InvalidTokenPair);
+    require_gt!(
+        trade_params.min_amount_out,
+        0,
+        VaultError::InvalidTradeAmount
+    );
+    require_neq!(
+        trade_params.token_in,
+        trade_params.token_out,
+        VaultError::InvalidTokenPair
+    );
     let active_copier_count = ctx.accounts.master_vault.active_copier_count;
     require_gte!(
         config.max_success_fee_bps,
@@ -182,8 +182,7 @@ pub fn handler(
 
     // Execution Architecture: on-chain path decision (atomic vs slot)
     let atomic_threshold = config.atomic_threshold as u32;
-    let use_atomic =
-        active_copier_count > 0 && active_copier_count <= atomic_threshold;
+    let use_atomic = active_copier_count > 0 && active_copier_count <= atomic_threshold;
     if use_atomic {
         require!(
             ctx.remaining_accounts.len() == active_copier_count as usize,
@@ -212,9 +211,11 @@ pub fn handler(
                 trade_params.oracle_price,
                 clock.unix_timestamp,
             )?,
-            TradeType::Sell => {
-                execute_sell(master_vault, trade_params.amount_in, trade_params.oracle_price)?
-            }
+            TradeType::Sell => execute_sell(
+                master_vault,
+                trade_params.amount_in,
+                trade_params.oracle_price,
+            )?,
             TradeType::PartialSell => execute_partial_sell(
                 master_vault,
                 trade_params.amount_in,
@@ -236,8 +237,7 @@ pub fn handler(
         }
 
         let trade_volume = trade_params.amount_in;
-        let volume_fee =
-            calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
+        let volume_fee = calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
@@ -339,7 +339,10 @@ pub fn handler(
         for i in 0..ctx.remaining_accounts.len() {
             let acc_info = &ctx.remaining_accounts[i];
             let copier_vault_pubkey = acc_info.key();
-            require!(acc_info.owner == program_id, VaultError::CopierVaultMasterMismatch);
+            require!(
+                acc_info.owner == program_id,
+                VaultError::CopierVaultMasterMismatch
+            );
             let mut data = acc_info.try_borrow_mut_data()?;
             require!(data.len() >= 8, VaultError::CopierVaultMasterMismatch);
             let mut copier_vault = CopierVault::try_deserialize(&mut &data[..])?;
@@ -350,7 +353,12 @@ pub fn handler(
             require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
 
             let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
-                apply_mirror_to_copier_raw(&mut copier_vault, master_total_volume, &mirror_params, ts)?;
+                apply_mirror_to_copier_raw(
+                    &mut copier_vault,
+                    master_total_volume,
+                    &mirror_params,
+                    ts,
+                )?;
 
             let mut out: &mut [u8] = &mut data[..];
             copier_vault.try_serialize(&mut out)?;
@@ -391,7 +399,7 @@ pub fn handler(
 
 // Position management functions
 
-fn execute_buy (
+fn execute_buy(
     vault: &mut MasterExecutionVault,
     amount: u64,
     price: u64,
@@ -401,29 +409,26 @@ fn execute_buy (
         PositionState::Closed => {
             // Opening a new position
             vault.position_counter += 1;
-            vault.current_position = PositionData::new(
-                vault.position_counter,
-                price,
-                amount,
-                timestamp
-            );
+            vault.current_position =
+                PositionData::new(vault.position_counter, price, amount, timestamp);
             msg!("New Position #{} opened", vault.position_counter);
         }
         PositionState::Open | PositionState::PartialClosed => {
             // Adding to existing position
-            vault.current_position.update_weighted_entry_price(amount, price);
+            vault
+                .current_position
+                .update_weighted_entry_price(amount, price);
             vault.current_position.state = PositionState::Open;
-            msg!("📈 Position increased. New weighted entry: {}", vault.current_position.entry_price);
+            msg!(
+                "📈 Position increased. New weighted entry: {}",
+                vault.current_position.entry_price
+            );
         }
     }
     Ok(())
 }
 
-fn execute_sell(
-    vault: &mut MasterExecutionVault,
-    _amount: u64,
-    price: u64,
-) -> Result<()> {
+fn execute_sell(vault: &mut MasterExecutionVault, _amount: u64, price: u64) -> Result<()> {
     require!(
         vault.current_position.state != PositionState::Closed,
         VaultError::TradeFromWalletNotAllowed // Using existing error
@@ -435,8 +440,11 @@ fn execute_sell(
         vault.current_position.size,
     );
 
-    vault.current_position.reduce_size(vault.current_position.size, pnl);
-    vault.total_realized_profit = vault.total_realized_profit
+    vault
+        .current_position
+        .reduce_size(vault.current_position.size, pnl);
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(pnl)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -444,34 +452,31 @@ fn execute_sell(
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
 
-    msg!("📉 Position partially closed. Remaining: {}. P&L: {}", vault.current_position.size, pnl);
+    msg!(
+        "📉 Position partially closed. Remaining: {}. P&L: {}",
+        vault.current_position.size,
+        pnl
+    );
 
     Ok(())
-        
 }
 
-fn execute_partial_sell(
-    vault: &mut MasterExecutionVault,
-    amount: u64,
-    price: u64,
-) -> Result<()> {
+fn execute_partial_sell(vault: &mut MasterExecutionVault, amount: u64, price: u64) -> Result<()> {
     require!(
         vault.current_position.state != PositionState::Closed,
         VaultError::TradeFromWalletNotAllowed
     );
     require_gt!(
-        vault.current_position.size, amount,
+        vault.current_position.size,
+        amount,
         VaultError::InvalidTradeAmount
     );
 
-    let pnl: i64 = calculate_pnl(
-        vault.current_position.entry_price,
-        price,
-        amount
-    );
+    let pnl: i64 = calculate_pnl(vault.current_position.entry_price, price, amount);
 
     vault.current_position.reduce_size(amount, pnl);
-    vault.total_realized_profit = vault.total_realized_profit
+    vault.total_realized_profit = vault
+        .total_realized_profit
         .checked_add(pnl)
         .ok_or(VaultError::MathOverflow)?;
 
@@ -479,9 +484,12 @@ fn execute_partial_sell(
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
 
-    msg!("📉 Position partially closed. Remaining: {}. P&L: {}", vault.current_position.size, pnl);
+    msg!(
+        "📉 Position partially closed. Remaining: {}. P&L: {}",
+        vault.current_position.size,
+        pnl
+    );
     Ok(())
-
 }
 
 /// Calculate volume fee from trade amount
@@ -532,6 +540,5 @@ mod tests {
         // Large trade (100 SOL)
         let large_trade: u64 = 100_000_000_000;
         assert_eq!(calculate_volume_fee(large_trade, 50).unwrap(), 500_000_000);
-
     }
 }
