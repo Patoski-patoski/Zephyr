@@ -130,7 +130,7 @@ const VaultFlowModal = () => {
                       transition={{ duration: 0.3 }}
                     >
                       <StepThree
-                        onBack={() => setVaultStep(2)}
+                        // onBack={() => setVaultStep(2)}
                         onNext={() => setVaultStep(4)}
                       />
                     </motion.div>
