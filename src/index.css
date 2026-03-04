@@ -126,3 +126,10 @@ body {
 .numm {
   @apply leading-[20px] text-[13px] text-center;
 }
+
+@media (max-width: 400px) {
+  .smm{
+    font-size: 8px;
+  }
+ 
+}
