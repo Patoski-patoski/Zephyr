@@ -16,7 +16,7 @@ export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
           <div className='flex flex-col items-center pt-4'>
             <div className='relative flex items-center justify-center'>
               {/* Your custom check icon */}
-              <div className='relative h-[50px] w-[50px] rounded-full border border-teal-400/40 flex items-center justify-center bg-[#0a1717]'>
+              <div className='relative h-[50px] w-[50px] rounded-full border-[1.4px] border-teal-400/40 flex items-center justify-center bg-acopy shadow-[0px_0px_12px_8px_rgba(20,184,166,0.1)]'>
                 <span
                   style={{ backgroundImage: `url("/images/copycheck.svg")` }}
                   className='inline-block bg-center bg-contain bg-no-repeat h-[40px] w-[40px]'
@@ -24,11 +24,11 @@ export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
               </div>
             </div>
 
-            <h2 className='text-white text-[24px] font-[700] mt-4'>
+            <h2 className='text-white text-[24px] font-[700] mt-2'>
               Active Copy Enabled
             </h2>
 
-            <p className='text-gray-400 text-sm text-center mt-2 max-w-md'>
+            <p className='text-gray-400 text-sm text-center mt-2 w-[60%]'>
               You are now mirroring
               <span className='text-white font-medium text-[16px]'>
                 @{selectedTrader?.name}
