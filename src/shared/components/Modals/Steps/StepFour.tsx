@@ -49,7 +49,7 @@ export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
 
                 <div>
                   <p className='text-white text-[14px] font-medium'>
-                    AlphaPrime Vault
+                    {selectedTrader?.name} Vault
                   </p>
                   <p className='text-[11px] text-[#5f7d84]'>7xWp...3aQ1</p>
                 </div>
