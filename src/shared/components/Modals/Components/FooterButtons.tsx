@@ -27,10 +27,10 @@ const FooterButtons = ({
 
     <button
       onClick={onNext}
-      className=' py-2 rounded-lg bg-teal-400 text-white font-medium flex items-center gap-2 px-3'
+      className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700]'
     >
       {nextLabel}
-      {icon}
+      {icon && icon}
     </button>
   </div>
 )
