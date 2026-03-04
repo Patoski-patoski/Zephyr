@@ -46,9 +46,12 @@ export default {
         pad2: 'rgba(250, 105, 56, 0.3)',
         padborder: 'rgba(250, 105, 56, 0.5)',
         padborde2: 'rgba(250, 105, 56, 0.6)',
-        mod:'rgba(234, 179, 8, 0.2)',
-        ins:'rgba(72, 33, 116, 0.4)'
-
+        mod: 'rgba(234, 179, 8, 0.2)',
+        ins: 'rgba(72, 33, 116, 0.4)',
+        acopy: 'rgb(20, 184, 166, 0.1)'
+      },
+      fontFamily: {
+        jetbrains: ['"JetBrains Mono"', 'monospace']
       }
     }
   },

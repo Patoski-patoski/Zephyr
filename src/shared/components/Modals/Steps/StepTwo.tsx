@@ -3,6 +3,7 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 import Card from '../Components/Card'
 import FooterButtons from '../Components/FooterButtons'
 import { IoFingerPrintSharp } from 'react-icons/io5'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 type StepTwoProps = {
   onBack: () => void
@@ -10,6 +11,7 @@ type StepTwoProps = {
 }
 
 export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
+  const { connected } = useWallet()
   const { selectedTrader } = useGeneralContext()
   return (
     <div className='pb-4 px-6'>
@@ -42,7 +44,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
         </div>
       </div>
 
-      <p className='text-[#6B7280] font-[600] mt-5 uppercase leading-[16px] tracking-[0.6px]'>
+      <p className='text-[#6B7280] text-[12px] font-[600] mt-5 uppercase leading-[16px] tracking-[0.6px]'>
         Vault Configuration
       </p>
       <div className='space-y-6 mt-2 '>
@@ -77,10 +79,18 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
             Network Fee Estimate:~0.00005 SOL
           </p>
           <div className='flex gap-2 items-center'>
-            <p className='h-[8px] w-[8px] rounded-full animate-pulse bg-[#22C55E]'></p>
-            <p className='text-[12px] font-[400] text-[#F3F3F3]'>
-              Wallet Connected
-            </p>
+            {connected ? (
+              <div>
+                <p className='h-[8px] w-[8px] rounded-full animate-pulse bg-[#22C55E]'></p>
+                <p className='text-[12px] font-[400] text-[#F3F3F3]'>
+                  Wallet Connected
+                </p>
+              </div>
+            ) : (
+              <p className='text-[12px] font-[400] text-[#F3F3F3]'>
+              Wallet Not Connected
+              </p>
+            )}
           </div>
         </div>
         <FooterButtons

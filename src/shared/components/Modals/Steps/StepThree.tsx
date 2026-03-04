@@ -1,18 +1,21 @@
 import { useState } from 'react'
-import FooterButtons from '../Components/FooterButtons'
-import { FaCheckCircle } from 'react-icons/fa'
+
+import { FaCheckCircle, FaQrcode } from 'react-icons/fa'
+import { MdOutlineContentCopy } from 'react-icons/md'
+import { useGeneralContext } from '../../../../Context/GeneralContext'
 
 type StepThreeProps = {
-  onBack: () => void
+  // onBack: () => void
   onNext: () => void // 👈 ADD THIS
 }
 
-export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
+export const StepThree = ({ onNext }: StepThreeProps) => {
+  const {  closeVaultFlow } = useGeneralContext()
   const assets = [
-    { symbol: 'SOL', name: 'Solana' },
-    { symbol: 'USDC', name: 'USD Coin' },
-    { symbol: 'BTC', name: 'Bitcoin' },
-    { symbol: 'ETH', name: 'Ethereum' }
+    { symbol: 'SOL', name: 'Solana' }
+    // { symbol: 'USDC', name: 'USD Coin' },
+    // { symbol: 'BTC', name: 'Bitcoin' },
+    // { symbol: 'ETH', name: 'Ethereum' }
   ]
 
   const [selectedAsset, setSelectedAsset] = useState('SOL')
@@ -68,33 +71,19 @@ export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
             </span>
 
             {/* Copy Icon Button */}
-            <button
-              className='
-        text-[#5f7d84]
-        hover:text-white
-        transition-colors
-        ml-4
-      '
-            >
-              <svg
-                xmlns='http://www.w3.org/2000/svg'
-                className='w-4 h-4'
-                fill='none'
-                viewBox='0 0 24 24'
-                stroke='currentColor'
-                strokeWidth={1.8}
-              >
-                <path
-                  strokeLinecap='round'
-                  strokeLinejoin='round'
-                  d='M8 16h8M8 12h8m-6-8h6a2 2 0 012 2v12a2 2 0 01-2 2h-6a2 2 0 01-2-2V6a2 2 0 012-2z'
-                />
-              </svg>
-            </button>
+            <div className='flex items-center gap-2'>
+              <span>
+                <MdOutlineContentCopy className='h-[20px] w-[14px]' />
+              </span>
+              <span>
+                <FaQrcode className='h-[20px] w-[14px]' />
+              </span>
+            </div>
           </div>
 
-          <p className='text-[12px] text-[#e6b800] mt-2'>
-            Important: Only deposit assets on the Solana network.
+          <p className='text-[12px] text-[#F3F3F3] mt-2'>
+            <span className='text-[#e6b800]'>⚠️ Important:</span> Only deposit
+            assets on the Solana network.
           </p>
         </div>
         {/* FORM SECTION */}
@@ -198,12 +187,27 @@ export const StepThree = ({ onBack, onNext }: StepThreeProps) => {
         </div>
       </div>
       <div className='px-6 mt-6 border-t border-[#1f3c3c] py-4 flex justify-between items-center'>
-        <span onClick={onNext} className='text-[14px] font-[500] text-[#F3F3F3]'>Skip for now</span>
-        <FooterButtons
-          onBack={onBack}
-          onNext={onNext} // 👈 THIS WAS MISSING
-          nextLabel='Deposit Funds'
-        />
+        <span
+          onClick={onNext}
+          className='text-[14px] font-[500] text-[#F3F3F3]'
+        >
+          Skip for now
+        </span>
+
+        <div className='flex items-center  gap-2'>
+          <button
+            onClick={closeVaultFlow}
+            className='px-5 py-2 rounded-lg border border-[#1c3535] text-gray-400 hover:bg-teal-400 hover:text-white transition ease-in-out duration-500'
+          >
+            Cancel
+          </button>
+          <button
+            onClick={onNext}
+            className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700]'
+          >
+            Deposit Funds
+          </button>
+        </div>
       </div>
     </>
   )
