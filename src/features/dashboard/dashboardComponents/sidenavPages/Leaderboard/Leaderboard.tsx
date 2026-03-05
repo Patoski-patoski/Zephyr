@@ -400,9 +400,13 @@ const Leaderboard: React.FC = () => {
                     <td className='pdd text-[11px]'>{trader.rank}</td>
                     <td className='pdd trader'>
                       <span
-                        className='bg-center bg-cover h-[32px] w-[32px] rounded-full'
+                        className='bg-center bg-cover h-[32px] w-[32px] rounded-full relative'
                         style={{ backgroundImage: `url(${trader.image})` }}
-                      ></span>
+                      >
+                        <span className='absolute bottom-[1px] right-[1px] flex justify-center items-center h-[9.5px] w-[9.5px] border-[1.3px] rounded-full border-[#6A7282] bg-primary'>
+                          <span className=' animate-pulse h-[4px] w-[4px] bg-[#6A7282] rounded-full inline-block'></span>
+                        </span>
+                      </span>
 
                       <div>
                         <p className='font-[900] text-[14px] '>{trader.name}</p>
