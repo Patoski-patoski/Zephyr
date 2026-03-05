@@ -10,6 +10,7 @@ import {
 } from 'recharts'
 import React, { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
+import { getTier } from '../../../../../utils/Gettiter'
 
 const Leaderboard: React.FC = () => {
   const { openVaultFlow } = useGeneralContext()
@@ -31,10 +32,10 @@ const Leaderboard: React.FC = () => {
       id: 1,
       rank: 1,
       name: 'Stableking',
-      tag: 'Verified Alpha',
-      image: '',
+      tag: 'Alpha Caller',
+      image: '/images/img2.png',
       tiers: 'Verified Alpha',
-      type: 'PRO',
+      type: 'Verified Alpha',
       pnl: '+18.2%',
       aum: '$0.31M',
       winRate: '88.5%',
@@ -49,10 +50,10 @@ const Leaderboard: React.FC = () => {
       id: 2,
       rank: 2,
       name: 'AlphaPrime',
-      tag: 'Institutional',
-      image: '',
-      type: 'PRO',
-      tiers: 'PRO',
+      tag: 'Legendary',
+      image: '/images/img3.png',
+      type: 'Institutional',
+      tiers: 'Institutional',
       pnl: '+142.9%',
       aum: '$1.25M',
       winRate: '70.4%',
@@ -67,10 +68,10 @@ const Leaderboard: React.FC = () => {
       id: 3,
       rank: 3,
       name: 'SolWhale',
-      tag: 'Elite',
-      image: '',
-      tiers: 'Legendary',
-      type: 'PRO',
+      tag: 'Elite Alpha',
+      image: '/images/img1.png',
+      tiers: 'Elite',
+      type: 'Elite',
       pnl: '+98.2%',
       aum: '$0.84M',
       winRate: '72.1%',
@@ -85,10 +86,10 @@ const Leaderboard: React.FC = () => {
       id: 4,
       rank: 4,
       name: 'RiskManaged',
-      tag: 'Elite',
-      image: '',
-      tiers: 'Legendary',
-      type: 'PRO',
+      tag: 'Proven Caller',
+      image: '/images/img2.png',
+      tiers: 'Elite',
+      type: 'Elite',
       pnl: '+34.3%',
       aum: '$0.33M',
       winRate: '71.8%',
@@ -103,10 +104,10 @@ const Leaderboard: React.FC = () => {
       id: 5,
       rank: 5,
       name: 'CryptoFlow',
-      tag: 'Community',
-      image: '',
+      tag: 'Alpha Caller',
+      image: '/images/img3.png',
       tiers: 'Community',
-      type: 'PRO',
+      type: 'Community',
       pnl: '+28.5%',
       aum: '$0.94M',
       winRate: '74.2%',
@@ -121,10 +122,10 @@ const Leaderboard: React.FC = () => {
       id: 6,
       rank: 6,
       name: 'ZenTrade',
-      tag: 'Verified Alpha',
-      image: '',
+      tag: 'Alpha Caller',
+      image: '/images/img2.png',
       tiers: 'Verified Alpha',
-      type: 'PRO',
+      type: 'Verified Alpha',
       pnl: '+66.4%',
       aum: '$0.42M',
       winRate: '68.9%',
@@ -139,10 +140,10 @@ const Leaderboard: React.FC = () => {
       id: 7,
       rank: 7,
       name: 'DefiSage',
-      tag: 'Verified Alpha',
-      image: '',
-      tiers: 'Proven Caller',
-      type: 'PRO',
+      tag: 'Proven Caller',
+      image: '/images/img3.png',
+      tiers: 'Verified Alpha',
+      type: 'Verified Alpha',
       pnl: '+42.1%',
       aum: '$0.38M',
       winRate: '64.2%',
@@ -157,10 +158,10 @@ const Leaderboard: React.FC = () => {
       id: 8,
       rank: 8,
       name: 'TrendFollower',
-      tag: 'Rising',
-      image: '',
+      tag: 'Alpha Caller',
+      image: '/images/img3.png',
       tiers: 'Rising',
-      type: 'PRO',
+      type: 'Rising',
       pnl: '+55.2%',
       aum: '$0.05M',
       winRate: '62.1%',
@@ -175,10 +176,10 @@ const Leaderboard: React.FC = () => {
       id: 9,
       rank: 9,
       name: 'MoonShot',
-      tag: 'Rising',
-      image: '',
-      tiers: 'Alpha Caller',
-      type: 'PRO',
+      tag: 'Proven Caller',
+      image: '/images/img2.png',
+      tiers: 'Rising',
+      type: 'Rising',
       pnl: '+112.8%',
       aum: '$0.10M',
       winRate: '58.7%',
@@ -193,10 +194,10 @@ const Leaderboard: React.FC = () => {
       id: 10,
       rank: 10,
       name: 'ApeMaster',
-      tag: 'Community',
-      image: '',
+      tag: 'Elite Alpha',
+      image: '/images/img2.png',
       tiers: 'Elite Alpha',
-      type: 'PRO',
+      type: 'Elite Alpha',
       pnl: '+84.2%',
       aum: '$0.06M',
       winRate: '52.4%',
@@ -388,37 +389,58 @@ const Leaderboard: React.FC = () => {
             </thead>
             {/* TABLE BODY */}
             <tbody>
-              {filteredTraders.map(trader => (
-                <tr
-                  key={trader.id}
-                  className='border-t bg-[#102221] border-[#0f3a40] hover:bg-[#0f2a2a] transition'
-                >
-                  <td className='pdd text-[11px]'>{trader.rank}</td>
-                  <td className='pdd'>
-                    <p className='font-[900] text-[14px]'>{trader.name}</p>
-                    <p className='text-[8px] text-[#5f7d84]'>{trader.tag}</p>
-                  </td>
-                  <td className='pdd text-[10px] text-[#709692] uppercase font-[700]'>
-                    {trader.type}
-                  </td>
-                  <td className='dd text-[#19d3c5] font-bold'>{trader.pnl}</td>
-                  <td className='pdd'>{trader.aum}</td>
-                  <td className='pdd'>{trader.winRate}</td>
-                  <td className='pdd text-red-400 font-semibold'>
-                    {trader.drawdown}
-                  </td>
-                  <td className='pdd'>{trader.trades}</td>
-                  <td className='pdd'>{trader.copiers}</td>
-                  <td className='pdd'>
-                    <button
-                      onClick={() => openVaultFlow(1, trader)}
-                      className='bg-[#19d3c5] text-white hover:opacity-90 transition text-[10px] font-[900] px-3 py-1 rounded-lg'
-                    >
-                      Copy
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {filteredTraders.map(trader => {
+                const tag = getTier(trader.tag)
+
+                return (
+                  <tr
+                    key={trader.id}
+                    className='border-t bg-[#102221] border-[#0f3a40] hover:bg-[#0f2a2a] transition'
+                  >
+                    <td className='pdd text-[11px]'>{trader.rank}</td>
+                    <td className='pdd trader'>
+                      <span
+                        className='bg-center bg-cover h-[32px] w-[32px] rounded-full'
+                        style={{ backgroundImage: `url(${trader.image})` }}
+                      ></span>
+
+                      <div>
+                        <p className='font-[900] text-[14px] '>{trader.name}</p>
+                        <span
+                          // style={{
+                          //   color: getTier(trader.tiers)?.color,
+                          //   backgroundColor: getTier(trader.tiers)?.opacity_color
+                          // }}
+                          className={`text-[8px] uppercase rounded-md font-medium ${tag?.text} ${tag?.bg} border-[1.1px] ${tag?.border}  p-[4px] `}
+                        >
+                          {trader.tag}
+                        </span>
+                      </div>
+                    </td>
+                    <td className='pdd text-[10px] text-[#709692] uppercase font-[700]'>
+                      {trader.type}
+                    </td>
+                    <td className='dd text-[#19d3c5] font-bold'>
+                      {trader.pnl}
+                    </td>
+                    <td className='pdd'>{trader.aum}</td>
+                    <td className='pdd'>{trader.winRate}</td>
+                    <td className='pdd text-red-400 font-semibold'>
+                      {trader.drawdown}
+                    </td>
+                    <td className='pdd'>{trader.trades}</td>
+                    <td className='pdd'>{trader.copiers}</td>
+                    <td className='pdd'>
+                      <button
+                        onClick={() => openVaultFlow(1, trader)}
+                        className='bg-[#19d3c5] text-white hover:opacity-90 transition text-[10px] font-[900] px-3 py-1 rounded-lg'
+                      >
+                        Copy
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

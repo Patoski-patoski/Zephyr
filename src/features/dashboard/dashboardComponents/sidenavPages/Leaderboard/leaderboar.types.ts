@@ -20,7 +20,8 @@ export type Trader = {
   image: string;
   tag: string;
   tiers: string;
-  type: "PRO" | "STANDARD" | "ELITE";
+  // type: "PRO" | "STANDARD" | "ELITE";
+  type: string;
   pnl: string;
   aum: string;
   winRate: string;

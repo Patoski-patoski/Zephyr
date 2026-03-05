@@ -112,15 +112,17 @@ body{
 }
 
 .pdd {
-  @apply px-4 py-2;
+  @apply px-2 py-2;
 }
-
+.trader{
+  @apply flex items-center gap-2
+}
 .leftinfo {
   @apply w-[40%] md:w-[30%] lg:w-auto  flex flex-col;
 }
 
 .dd {
-  @apply text-[10px] font-[600] leading-[15px] tracking-[0.25px] uppercase text-right text-[#6B7280];
+  @apply text-[10px] font-[600] leading-[15px] tracking-[0.25px] uppercase  text-[#6B7280];
 }
 
 .numm {
