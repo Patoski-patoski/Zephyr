@@ -15,7 +15,9 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
   const { selectedTrader } = useGeneralContext()
   return (
     <div className='pb-4 px-6'>
-      <p className='text-[#F3F3F3] mt-6'>Selected Master Trader</p>
+      <p className='font-inter mt-6 text-[#F3F3F3] text-[12px] font-[600] leading-[16px] tracking-[0.6px] uppercase'>
+        Selected Master Trader
+      </p>
       <div className=' mt-2 w-full rounded-lg border-[1px] border-[#1c3535] p-3 flex justify-between items-center flex-col md:flex-row gap-5 md:gap-0 text-gray-300 '>
         {/* left side */}
         <div className='flex justify-between gap-2 w-full md:w-auto'>
@@ -25,7 +27,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
           ></span>
           <div>
             <div className='flex items-center gap-2'>
-              <p className='text-[18px] font-[700]'>{selectedTrader?.name}</p>
+              <p className='text-[18px] font-[700] leading-[28px] font-[Inter]'>{selectedTrader?.name}</p>
               <span className='text-[8px] font-[400] leading-[15px] tracking-[0.5px] uppercase bg-ins border border-[#482174] text-[#D8B4FE]  px-1 rounded-sm'>
                 Institutional
               </span>
@@ -80,7 +82,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
           </p>
           <div className='flex gap-2 items-center'>
             {connected ? (
-              <div>
+              <div className='flex items-center gap-2'>
                 <p className='h-[8px] w-[8px] rounded-full animate-pulse bg-[#22C55E]'></p>
                 <p className='text-[12px] font-[400] text-[#F3F3F3]'>
                   Wallet Connected
@@ -88,7 +90,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
               </div>
             ) : (
               <p className='text-[12px] font-[400] text-[#F3F3F3]'>
-              Wallet Not Connected
+                Wallet Not Connected
               </p>
             )}
           </div>

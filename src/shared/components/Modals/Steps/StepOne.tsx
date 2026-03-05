@@ -2,13 +2,15 @@ import { FaArrowRight } from 'react-icons/fa'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
 import FooterButtons from '../Components/FooterButtons'
 import Input from '../Components/Input'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 type StepOneProps = {
   onNext: () => void
 }
 
 export const StepOne = ({ onNext }: StepOneProps) => {
-  const { selectedTrader, closeVaultFlow } = useGeneralContext()
+  const { selectedTrader, closeVaultFlow, setWalletModal } = useGeneralContext()
+  const {  connected } = useWallet()
   return (
     <div className='pb-4 px-6'>
       <div className='   flex flex-col gap-2 mt-5'>
@@ -22,7 +24,9 @@ export const StepOne = ({ onNext }: StepOneProps) => {
             ></span>
             <div>
               <div className='flex items-center gap-2'>
-                <p className='text-[18px] font-[700] text-white'>{selectedTrader?.name}</p>
+                <p className='text-[18px] font-[700] text-white'>
+                  {selectedTrader?.name}
+                </p>
                 <span className='text-[8px] font-[400] leading-[15px] tracking-[0.5px] uppercase bg-ins border border-[#482174] text-[#D8B4FE]  px-1 rounded-sm'>
                   Institutional
                 </span>
@@ -87,14 +91,10 @@ export const StepOne = ({ onNext }: StepOneProps) => {
           </div>
         </div>
       </div>
-
       <div className='flex justify-between items-center mt-5 flex-col md:flex-row gap-4 md:gap-0'>
         <div className='flex flex-col gap-1 w-full md:w-auto'>
           <p className='text-[12px] text-white font-[400]'>
             Non-custodial smart contract.
-          </p>
-          <p className='text-[10px] text-white font-[400]'>
-            Audit verified by CertiK.
           </p>
         </div>
         <div className='flex  items-center gap-6 w-full md:w-auto justify-between md:justify-start'>
@@ -109,6 +109,40 @@ export const StepOne = ({ onNext }: StepOneProps) => {
             nextLabel='Create Vault'
             icon={<FaArrowRight />}
           />
+        </div>
+      </div>
+
+      <div className='flex justify-center items-center mt-4'>
+        <div className=' text-[12px] font-[400] text-[#F3F3F3] text-center  p-2 border border-gray-500 rounded-md flex items-center gap-3'>
+          <span
+            className='h-[12px] w-[12px] bg-center bg-cover'
+            style={{
+              backgroundImage: `url("/images/wallet.svg")`
+            }}
+          ></span>
+          {connected ? (
+            <>
+              <span
+                className='cursor-pointer'
+                onClick={() => {
+                  closeVaultFlow()
+                  setWalletModal(true)
+                }}
+              >
+                Wallet Connected
+              </span>
+            </>
+          ) : (
+            <span
+              className='cursor-pointer'
+              onClick={() => {
+                closeVaultFlow()
+                setWalletModal(true)
+              }}
+            >
+              Connect Wallet
+            </span>
+          )}
         </div>
       </div>
     </div>
