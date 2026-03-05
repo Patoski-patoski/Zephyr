@@ -7,8 +7,8 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  margin: 0;
+body{
+  font-family: "Inter", sans-serif;
 }
 .herochild {
   @apply w-full  lg:w-1/2;
