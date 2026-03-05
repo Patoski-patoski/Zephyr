@@ -148,7 +148,7 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
       gap-2
     '
               >
-                <span className='w-2 h-2 bg-green-500 rounded-full'></span>
+                <span className='w-2 h-2 bg-green-500 rounded-full animate-pulse'></span>
                 <p className='text-[8px] md:text-[14px]'> Solana Mainnet</p>
               </div>
             </div>
