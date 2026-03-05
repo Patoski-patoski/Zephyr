@@ -2,15 +2,14 @@ name: Backend Deploy to Render
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [main, master]
     paths:
       - 'backend/**'
       - '.github/workflows/backend-deploy.yml'
   workflow_dispatch:
-
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: tenki-standard-medium-4c-8g
     steps:
       - name: Deploy to Render
         env:
