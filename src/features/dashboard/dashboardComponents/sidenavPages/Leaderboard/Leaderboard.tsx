@@ -255,6 +255,11 @@ const Leaderboard: React.FC = () => {
 
   //   return matchesSearch && matchesPeriod
   // })
+
+  const [activeMetric, setActiveMetric] = useState<'CONSISTENCY' | 'MOMENTUM'>(
+  'CONSISTENCY'
+)
+
   const filteredTraders = traders.filter(trader => {
     const matchesSearch =
       trader.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -358,6 +363,50 @@ const Leaderboard: React.FC = () => {
               ))}
             </div>
           )}
+        </div>
+        {/* CONSISTENCY / MOMENTUM TOGGLE */}
+        <div className='flex items-center bg-[#0a1d20] border border-[#123c42] rounded-full p-1'>
+          {/* CONSISTENCY */}
+          <button
+            onClick={() => setActiveMetric('CONSISTENCY')}
+            className={`flex items-center gap-2 px-4 py-1.5 text-[10px] font-bold rounded-full transition
+      ${
+        activeMetric === 'CONSISTENCY'
+          ? 'bg-[#1b4ed8] text-white'
+          : 'text-[#5f7d84] hover:text-white'
+      }`}
+          >
+            <span className='w-3 h-3 rounded-full border border-current flex items-center justify-center'>
+              <span className='w-1.5 h-1.5 bg-current rounded-full'></span>
+            </span>
+            CONSISTENCY
+          </button>
+
+          {/* MOMENTUM */}
+          <button
+            onClick={() => setActiveMetric('MOMENTUM')}
+            className={`flex items-center gap-2 px-4 py-1.5 text-[10px] font-bold rounded-full transition
+      ${
+        activeMetric === 'MOMENTUM'
+          ? 'bg-[#1b4ed8] text-white'
+          : 'text-[#5f7d84] hover:text-white'
+      }`}
+          >
+            <svg
+              className='w-3 h-3'
+              fill='none'
+              stroke='currentColor'
+              strokeWidth='2'
+              viewBox='0 0 24 24'
+            >
+              <path
+                strokeLinecap='round'
+                strokeLinejoin='round'
+                d='M3 12h4l3-6 4 12 3-6h4'
+              />
+            </svg>
+            MOMENTUM
+          </button>
         </div>
         {/* SEARCH INPUT */}
         <input
