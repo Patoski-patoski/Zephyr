@@ -15,7 +15,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
         <>
           {/* BACKDROP */}
           <motion.div
-            className='fixed inset-0 bg-black/70 backdrop-blur-[2px] z-40'
+            className='fixed inset-0 bg-black/70 backdrop-blur-[2px] z-[60]'
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -24,7 +24,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
 
           {/* MODAL */}
           <motion.div
-            className='fixed inset-0 z-50 flex items-center justify-center'
+            className='fixed inset-0 z-[70] flex items-center justify-center'
             initial={{ scale: 0.96, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.96, opacity: 0 }}

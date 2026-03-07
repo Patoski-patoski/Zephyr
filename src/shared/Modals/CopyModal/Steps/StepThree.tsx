@@ -4,13 +4,14 @@ import { FaCheckCircle, FaQrcode } from 'react-icons/fa'
 import { MdOutlineContentCopy } from 'react-icons/md'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
 
+
 type StepThreeProps = {
   // onBack: () => void
   onNext: () => void // 👈 ADD THIS
 }
 
 export const StepThree = ({ onNext }: StepThreeProps) => {
-  const {  closeVaultFlow } = useGeneralContext()
+  const { closeVaultFlow } = useGeneralContext()
   const assets = [
     { symbol: 'SOL', name: 'Solana' }
     // { symbol: 'USDC', name: 'USD Coin' },

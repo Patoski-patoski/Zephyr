@@ -8,10 +8,10 @@ import ErrorBoundary from './shared/components/ErrorBoundary'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useWalletPersistSync } from './features/wallet/useWalletPersistSync'
 import { useTradingModeStore } from './features/dashboard/useTradingModeStore'
-import { CustomWalletModal } from './features/dashboard/CustomWalletModal'
+import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
 import Layout from './shared/Layout/Layout'
 import { useGeneralContext } from './Context/GeneralContext'
-import VaultFlowModal from './shared/components/Modals/VaultFlowModal'
+
 
 import type { UserProfile } from './features/users/user.types'
 import { useAuthReady } from './features/auth/useAuthReady'
@@ -20,6 +20,7 @@ import { useWalletMismatch } from './core/hooks/useWalletMismatch'
 import StateScreen from './shared/components/StateScreen'
 
 import ScrollToTop from './utils/ScrollToTop'
+import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
 
 
 // ❌ REMOVE these imports:

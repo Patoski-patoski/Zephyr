@@ -1,8 +1,9 @@
 import { FaArrowRight } from 'react-icons/fa'
-import { useGeneralContext } from '../../../../Context/GeneralContext'
+
 import FooterButtons from '../Components/FooterButtons'
 import Input from '../Components/Input'
 import { useWallet } from '@solana/wallet-adapter-react'
+import { useGeneralContext } from '../../../../Context/GeneralContext'
 
 type StepOneProps = {
   onNext: () => void
@@ -10,7 +11,7 @@ type StepOneProps = {
 
 export const StepOne = ({ onNext }: StepOneProps) => {
   const { selectedTrader, closeVaultFlow, setWalletModal } = useGeneralContext()
-  const {  connected } = useWallet()
+  const { connected } = useWallet()
   return (
     <div className='pb-4 px-6'>
       <div className='   flex flex-col gap-2 mt-5'>
@@ -122,21 +123,13 @@ export const StepOne = ({ onNext }: StepOneProps) => {
           ></span>
           {connected ? (
             <>
-              <span
-                className='cursor-pointer'
-                onClick={() => {
-                  closeVaultFlow()
-                  setWalletModal(true)
-                }}
-              >
-                Wallet Connected
-              </span>
+              <span className='cursor-pointer'>Wallet Connected</span>
             </>
           ) : (
             <span
               className='cursor-pointer'
               onClick={() => {
-                closeVaultFlow()
+                // closeVaultFlow()
                 setWalletModal(true)
               }}
             >
