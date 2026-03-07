@@ -1,3 +1,4 @@
+import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { PinnedVault, Strategy } from './portfolio.types'
 interface MasterModeProps {
@@ -14,6 +15,7 @@ const MasterMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
+  const { setDepositOpen } = useGeneralContext()
   return (
     <div className=''>
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
@@ -137,7 +139,10 @@ const MasterMode = ({
 
                   {/* Buttons */}
                   <div className='flex gap-3'>
-                    <button className='border border-[#0a4e45] text-[#009883] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:bg-[#00ffa3]/10 transition'>
+                    <button
+                      onClick={() => setDepositOpen(true)}
+                      className='border border-[#0a4e45] text-[#009883] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:bg-[#00ffa3]/10 transition'
+                    >
                       + DEPOSIT
                     </button>
                     <button className='border border-[#0a4e45] text-[#fff] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'>

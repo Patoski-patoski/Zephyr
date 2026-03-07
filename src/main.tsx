@@ -14,7 +14,7 @@ import { queryClient } from './core/query/reactQuery.ts'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import { WalletProviders } from './features/wallet/WalletProviders.tsx'
-import AuthGuard from './features/auth/auth.guard.tsx'
+// import AuthGuard from './features/auth/auth.guard.tsx'
 import Loader from './shared/Loader.tsx'
 import { GeneralProvider } from './Context/GeneralContext.tsx'
 
@@ -26,7 +26,7 @@ import { GeneralProvider } from './Context/GeneralContext.tsx'
 // Lazy-loaded pages
 // const HomePage = lazy(() => import('./features/home/HomePage.tsx'))
 const WalletPage = lazy(() => import('./features/wallet/WalletPage.tsx'))
-const VaultPage = lazy(() => import('./features/vault/VaultPage.tsx'))
+
 
 // const SignInPage = lazy(()=> import('./features/auth/SignInPage.tsx'))
 
@@ -92,10 +92,10 @@ const router = createBrowserRouter([
       // { index: true, element: <Dashboard /> },
 
       // 🔐 PROTECTED ROUTES
-      {
-        element: <AuthGuard />,
-        children: [{ path: 'vaults/create', element: <VaultPage /> }]
-      }
+      // {
+      //   element: <AuthGuard />,
+      //   children: [{ path: 'vaults/create', element: <VaultPage /> }]
+      // }
     ]
   }
 ])
