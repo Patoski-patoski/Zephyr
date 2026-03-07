@@ -45,6 +45,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
               onClick={e => e.stopPropagation()}
               className='
               w-full
+              md:max-w-[400px]
               max-w-[360px]
               rounded-2xl
               border
@@ -112,7 +113,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
                     AMOUNT
                   </p>
 
-                  <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[900]'>
+                  <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
                     Available: 152.08 SOL
                   </p>
                 </div>
@@ -152,8 +153,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
                     px-2
                     py-1
                     rounded
-                    bg-[#0f3d39]
+                  bg-[#09211f]
                     text-[#6ef3d6]
+                    border-[1px]
+                    border-[#1f4d47]
                   '
                   >
                     MAX
@@ -212,13 +215,14 @@ export const DepositModal = ({ open, onClose }: Props) => {
                 shadow-[0px_7px_10px_1px_rgb(14,165,147,0.3)]
                 text-white
                 text-[16px]
+                uppercase
                 '
               >
                 CONFIRM DEPOSIT →
               </button>
 
               {/* FOOTER TEXT */}
-              <p className='text-[9px] text-center text-[#5f7f7c]'>
+              <p className='text-[9px] leading-[3.5px]  uppercase text-center text-[#B0E4DD1A]'>
                 Secure transaction via Solana wallet signature
               </p>
             </motion.div>

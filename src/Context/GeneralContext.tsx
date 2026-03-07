@@ -13,8 +13,12 @@ type VaultStep = 1 | 2 | 3 | 4
 type GeneralContextType = {
   walletModal: boolean
   setWalletModal: (val: boolean) => void
+  //Depositional
   depositOpen: boolean
   setDepositOpen: (val: boolean) => void
+  //Withdrawal Modal
+  withdrawOpen: boolean
+  setWithdrawOpen: (val: boolean) => void
   // Vault Flow Modal
   vaultFlowOpen: boolean
   vaultStep: VaultStep
@@ -42,6 +46,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [walletModal, setWalletModal] = useState(false)
   //Deposit Modal
   const [depositOpen, setDepositOpen] = useState(false)
+  //Withdrawal Modal
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
 
   // 🔥 Vault Flow State
   const [vaultFlowOpen, setVaultFlowOpen] = useState(false)
@@ -74,7 +80,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         selectedTrader,
         setSelectedTrader,
         depositOpen,
-        setDepositOpen
+        setDepositOpen,
+        withdrawOpen,
+        setWithdrawOpen
       }}
     >
       {children}
