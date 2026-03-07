@@ -1,12 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 
 import { useGeneralContext } from '../../../Context/GeneralContext'
-import { StepThree } from './Steps/StepThree'
-import { StepTwo } from './Steps/StepTwo'
-import { StepOne } from './Steps/StepOne'
+
 import { FiX } from 'react-icons/fi'
-import { StepFour } from './Steps/StepFour'
+
 import { useNavigate } from 'react-router-dom'
+import { StepOne } from './Steps/StepOne'
+import { StepTwo } from './Steps/StepTwo'
+import { StepThree } from './Steps/StepThree'
+import { StepFour } from './Steps/StepFour'
 
 const stepVariants = {
   initial: { opacity: 0, x: 40 },

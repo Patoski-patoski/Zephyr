@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { useGeneralContext } from '../../../../Context/GeneralContext'
+
 import Card from '../Components/Card'
 import FooterButtons from '../Components/FooterButtons'
 import { IoFingerPrintSharp } from 'react-icons/io5'
 import { useWallet } from '@solana/wallet-adapter-react'
+import { useGeneralContext } from '../../../../Context/GeneralContext'
 
 type StepTwoProps = {
   onBack: () => void
@@ -27,7 +28,9 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
           ></span>
           <div>
             <div className='flex items-center gap-2'>
-              <p className='text-[18px] font-[700] leading-[28px] font-[Inter]'>{selectedTrader?.name}</p>
+              <p className='text-[18px] font-[700] leading-[28px] font-[Inter]'>
+                {selectedTrader?.name}
+              </p>
               <span className='text-[8px] font-[400] leading-[15px] tracking-[0.5px] uppercase bg-ins border border-[#482174] text-[#D8B4FE]  px-1 rounded-sm'>
                 Institutional
               </span>

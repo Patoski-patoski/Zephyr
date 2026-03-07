@@ -1,4 +1,5 @@
-import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { useGeneralContext } from "../../../../Context/GeneralContext"
+
 
 type StepFourProps = {
   onClose: () => void
@@ -29,7 +30,7 @@ export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
             </h2>
 
             <p className='text-gray-400 text-sm text-center mt-2 w-[60%]'>
-              You are now mirroring
+              You are now mirroring{' '}
               <span className='text-white font-medium text-[16px]'>
                 @{selectedTrader?.name}
               </span>

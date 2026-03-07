@@ -256,9 +256,6 @@ const Leaderboard: React.FC = () => {
   //   return matchesSearch && matchesPeriod
   // })
 
-  const [activeMetric, setActiveMetric] = useState<'CONSISTENCY' | 'MOMENTUM'>(
-  'CONSISTENCY'
-)
 
   const filteredTraders = traders.filter(trader => {
     const matchesSearch =
@@ -304,69 +301,75 @@ const Leaderboard: React.FC = () => {
       </div>
       {/* FILTER / SEARCH */}
       <div className='flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-8'>
-        {/* PERIOD BUTTONS */}
-        <div className='flex items-center gap-2 bg-[#0a1d20] p-1 rounded-xl border border-[#123c42] w-fit'>
-          {(['7D', '30D', '90D', 'ALLTIME'] as const).map(period => (
+        <div className='flex flex-col md:flex-row  gap-5 md:gap-6 '>
+          {/* PERIOD BUTTONS */}
+          <div className='flex items-center gap-2 bg-[#0a1d20] p-1 rounded-xl border border-[#123c42] w-fit'>
+            {(['7D', '30D', '90D', 'ALLTIME'] as const).map(period => (
+              <button
+                key={period}
+                onClick={() => setPeriod(period)}
+                className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  activePeriod === period
+                    ? 'bg-[#19d3c5] text-black'
+                    : 'text-[#5f7d84] hover:text-white'
+                }`}
+              >
+                {period === 'ALLTIME' ? 'ALL-TIME' : period}
+              </button>
+            ))}
+          </div>
+          {/* TIER DROPDOWN */}
+          <div className='relative flex items-center gap-[5px]'>
+
+            <span style={{backgroundImage:`url("images/funnel.svg")`}} className='h-[16px] w-[16px] bg-center bg-cover inline-block'>
+
+            </span>
             <button
-              key={period}
-              onClick={() => setPeriod(period)}
-              className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
-                activePeriod === period
-                  ? 'bg-[#19d3c5] text-black'
-                  : 'text-[#5f7d84] hover:text-white'
-              }`}
+              onClick={() => setTierOpen(!tierOpen)}
+              className='flex items-center justify-between gap-3 bg-[#0a1d20] border border-[#123c42] rounded-xl px-4 py-2 text-xs text-white min-w-[140px] hover:border-[#19d3c5] transition'
             >
-              {period === 'ALLTIME' ? 'ALL-TIME' : period}
+              <span className='uppercase text-[#5f7d84]'>{activeTier}</span>
+
+              {/* Chevron */}
+              <svg
+                className={`w-3 h-3 transition-transform ${
+                  tierOpen ? 'rotate-180' : ''
+                }`}
+                fill='none'
+                stroke='#5f7d84'
+                strokeWidth='2'
+                viewBox='0 0 24 24'
+              >
+                <path
+                  strokeLinecap='round'
+                  strokeLinejoin='round'
+                  d='M19 9l-7 7-7-7'
+                />
+              </svg>
             </button>
-          ))}
-        </div>
-        {/* TIER DROPDOWN */}
-        <div className='relative'>
-          <button
-            onClick={() => setTierOpen(!tierOpen)}
-            className='flex items-center justify-between gap-3 bg-[#0a1d20] border border-[#123c42] rounded-xl px-4 py-2 text-xs text-white min-w-[140px] hover:border-[#19d3c5] transition'
-          >
-            <span className='uppercase text-[#5f7d84]'>{activeTier}</span>
 
-            {/* Chevron */}
-            <svg
-              className={`w-3 h-3 transition-transform ${
-                tierOpen ? 'rotate-180' : ''
-              }`}
-              fill='none'
-              stroke='#5f7d84'
-              strokeWidth='2'
-              viewBox='0 0 24 24'
-            >
-              <path
-                strokeLinecap='round'
-                strokeLinejoin='round'
-                d='M19 9l-7 7-7-7'
-              />
-            </svg>
-          </button>
-
-          {/* DROPDOWN MENU */}
-          {tierOpen && (
-            <div className='absolute mt-2 w-full bg-[#0f2a2f] border border-[#123c42] rounded-xl shadow-xl z-50 overflow-hidden'>
-              {tiers.map(tier => (
-                <button
-                  key={tier}
-                  onClick={() => {
-                    setActiveTier(tier)
-                    setTierOpen(false)
-                  }}
-                  className='w-full text-left px-4 py-2 text-xs text-[#5f7d84] hover:bg-[#102221] hover:text-white transition'
-                >
-                  {tier}
-                </button>
-              ))}
-            </div>
-          )}
+            {/* DROPDOWN MENU */}
+            {tierOpen && (
+              <div className='absolute mt-2 w-full bg-[#0f2a2f] border border-[#123c42] rounded-xl shadow-xl z-50 overflow-hidden'>
+                {tiers.map(tier => (
+                  <button
+                    key={tier}
+                    onClick={() => {
+                      setActiveTier(tier)
+                      setTierOpen(false)
+                    }}
+                    className='w-full text-left px-4 py-2 text-xs text-[#5f7d84] hover:bg-[#102221] hover:text-white transition'
+                  >
+                    {tier}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {/* CONSISTENCY / MOMENTUM TOGGLE */}
-        <div className='flex items-center bg-[#0a1d20] border border-[#123c42] rounded-full p-1'>
-          {/* CONSISTENCY */}
+        {/* <div className='flex items-center bg-[#0a1d20] border border-[#123c42] rounded-full p-1'>
+      
           <button
             onClick={() => setActiveMetric('CONSISTENCY')}
             className={`flex items-center gap-2 px-4 py-1.5 text-[10px] font-bold rounded-full transition
@@ -382,7 +385,6 @@ const Leaderboard: React.FC = () => {
             CONSISTENCY
           </button>
 
-          {/* MOMENTUM */}
           <button
             onClick={() => setActiveMetric('MOMENTUM')}
             className={`flex items-center gap-2 px-4 py-1.5 text-[10px] font-bold rounded-full transition
@@ -407,7 +409,7 @@ const Leaderboard: React.FC = () => {
             </svg>
             MOMENTUM
           </button>
-        </div>
+        </div> */}
         {/* SEARCH INPUT */}
         <input
           type='text'
