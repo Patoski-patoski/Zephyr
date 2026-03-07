@@ -1,3 +1,4 @@
+import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
 interface MasterModeProps {
@@ -12,6 +13,7 @@ const CopierMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
+  const { setDepositOpen } = useGeneralContext()
   return (
     <div>
       {/* <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
@@ -166,7 +168,10 @@ const CopierMode = ({
                           backgroundImage: `url("/images/plus.svg")`
                         }}
                       ></span>
-                      <span className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'>
+                      <span
+                        onClick={() => setDepositOpen(true)}
+                        className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'
+                      >
                         DEPOSIT
                       </span>
                     </button>

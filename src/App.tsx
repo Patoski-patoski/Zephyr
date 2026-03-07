@@ -8,12 +8,10 @@ import ErrorBoundary from './shared/components/ErrorBoundary'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useWalletPersistSync } from './features/wallet/useWalletPersistSync'
 import { useTradingModeStore } from './features/dashboard/useTradingModeStore'
-import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
+
 import Layout from './shared/Layout/Layout'
 import { useGeneralContext } from './Context/GeneralContext'
 
-
-import type { UserProfile } from './features/users/user.types'
 import { useAuthReady } from './features/auth/useAuthReady'
 import { API_BASE } from './core/query/authClient'
 import { useWalletMismatch } from './core/hooks/useWalletMismatch'
@@ -21,14 +19,15 @@ import StateScreen from './shared/components/StateScreen'
 
 import ScrollToTop from './utils/ScrollToTop'
 import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
-
+import type { UserProfile } from './features/users/user.types'
+import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
+import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
 // import { useAuthSession } from './features/auth/useAuthSession'
 
 function App () {
-
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
@@ -138,7 +137,8 @@ function App () {
 
   const { masterMode } = useTradingModeStore()
   // const [walletModal, setWalletModal] = useState(false)
-  const { walletModal, setWalletModal } = useGeneralContext()
+  const { walletModal, setWalletModal, depositOpen, setDepositOpen } =
+    useGeneralContext()
   if (!authReady) {
     return (
       <StateScreen
@@ -180,7 +180,7 @@ function App () {
           >
             <span className="bg-[url('/images/logo.png')] bg-cover bg-center h-16 w-16  animate-spin-slow animate-spin-reverse  "></span>
           </div>
-          
+
           <p className='text-white font-[900] text-xl text-center'>
             Loading Profile...
           </p>
@@ -270,10 +270,14 @@ function App () {
             </Layout>
           </div>
         </div>
-
         <CustomWalletModal
           open={walletModal}
           onClose={() => setWalletModal(false)}
+        />
+
+        <DepositModal
+          open={depositOpen}
+          onClose={() => setDepositOpen(false)}
         />
         <VaultFlowModal />
       </ErrorBoundary>

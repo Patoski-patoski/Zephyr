@@ -4,7 +4,6 @@ import { createContext, useContext, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Trader } from '../features/dashboard/dashboardComponents/sidenavPages/Leaderboard/leaderboar.types'
 
-
 /* ------------------------------------------------ */
 /* TYPES */
 /* ------------------------------------------------ */
@@ -14,7 +13,8 @@ type VaultStep = 1 | 2 | 3 | 4
 type GeneralContextType = {
   walletModal: boolean
   setWalletModal: (val: boolean) => void
-
+  depositOpen: boolean
+  setDepositOpen: (val: boolean) => void
   // Vault Flow Modal
   vaultFlowOpen: boolean
   vaultStep: VaultStep
@@ -38,7 +38,10 @@ const GeneralContext = createContext<GeneralContextType | undefined>(undefined)
 /* ------------------------------------------------ */
 
 export const GeneralProvider = ({ children }: { children: ReactNode }) => {
+  // Wallet Modal
   const [walletModal, setWalletModal] = useState(false)
+  //Deposit Modal
+  const [depositOpen, setDepositOpen] = useState(false)
 
   // 🔥 Vault Flow State
   const [vaultFlowOpen, setVaultFlowOpen] = useState(false)
@@ -69,7 +72,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         closeVaultFlow,
         setVaultStep,
         selectedTrader,
-        setSelectedTrader
+        setSelectedTrader,
+        depositOpen,
+        setDepositOpen
       }}
     >
       {children}
