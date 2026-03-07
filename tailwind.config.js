@@ -50,9 +50,7 @@ export default {
         ins: 'rgba(72, 33, 116, 0.4)',
         acopy: 'rgb(20, 184, 166, 0.1)'
       },
-      fontFamily: {
-        jetbrains: ['"JetBrains Mono"', 'monospace']
-      }
+
     }
   },
   plugins: [require('tailwind-scrollbar-hide')]

@@ -22,6 +22,7 @@ import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
 import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
 import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
+import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -137,8 +138,14 @@ function App () {
 
   const { masterMode } = useTradingModeStore()
   // const [walletModal, setWalletModal] = useState(false)
-  const { walletModal, setWalletModal, depositOpen, setDepositOpen } =
-    useGeneralContext()
+  const {
+    walletModal,
+    setWalletModal,
+    depositOpen,
+    setDepositOpen,
+    withdrawOpen,
+    setWithdrawOpen
+  } = useGeneralContext()
   if (!authReady) {
     return (
       <StateScreen
@@ -274,10 +281,14 @@ function App () {
           open={walletModal}
           onClose={() => setWalletModal(false)}
         />
-
         <DepositModal
           open={depositOpen}
           onClose={() => setDepositOpen(false)}
+        />
+
+        <WithdrawModal
+          open={withdrawOpen}
+          onClose={() => setWithdrawOpen(false)}
         />
         <VaultFlowModal />
       </ErrorBoundary>

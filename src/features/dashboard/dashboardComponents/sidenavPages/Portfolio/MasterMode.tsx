@@ -15,7 +15,7 @@ const MasterMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
-  const { setDepositOpen } = useGeneralContext()
+  const { setDepositOpen, setWithdrawOpen } = useGeneralContext()
   return (
     <div className=''>
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
@@ -340,7 +340,10 @@ const MasterMode = ({
                           backgroundImage: `url("/images/minus.svg")`
                         }}
                       ></span>
-                      <span className='text-[8px] font-[900]tracking-[0.1em] text-[#009883]'>
+                      <span
+                        onClick={() => setWithdrawOpen(true)}
+                        className='text-[8px] font-[900]tracking-[0.1em] text-[#009883]'
+                      >
                         WITHDRAW
                       </span>
                     </button>
