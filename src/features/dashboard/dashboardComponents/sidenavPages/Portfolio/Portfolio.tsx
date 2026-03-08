@@ -323,21 +323,36 @@ export default function Portfolio () {
                     {item.tittle}
                   </span>
                 </div>
-                <span
-                  className={`text-[22px] font-bold ${
-                    item.tittle === '24h Change'
-                      ? 'text-[#00C0A8]'
-                      : item.tittle === 'Claimable Fees'
-                      ? 'text-[#FE9A00]'
-                      : 'text-white'
-                  } tracking-tight`}
-                >
-                  {item.type === 'compactCurrency'
-                    ? fmtCompactCurrency(item.value)
-                    : item.type === 'currency'
-                    ? fmt(item.value)
-                    : item.value}
-                </span>
+
+                {!connected ? (
+                  <span
+                    className={`text-[22px] font-bold ${
+                      item.tittle === '24h Change'
+                        ? 'text-[#00C0A8]'
+                        : item.tittle === 'Claimable Fees'
+                        ? 'text-[#FE9A00]'
+                        : 'text-white'
+                    } tracking-tight`}
+                  >
+                    $0
+                  </span>
+                ) : (
+                  <span
+                    className={`text-[22px] font-bold ${
+                      item.tittle === '24h Change'
+                        ? 'text-[#00C0A8]'
+                        : item.tittle === 'Claimable Fees'
+                        ? 'text-[#FE9A00]'
+                        : 'text-white'
+                    } tracking-tight`}
+                  >
+                    {item.type === 'compactCurrency'
+                      ? fmtCompactCurrency(item.value)
+                      : item.type === 'currency'
+                      ? fmt(item.value)
+                      : item.value}
+                  </span>
+                )}
               </div>
             ))}
         </div>
@@ -409,7 +424,7 @@ export default function Portfolio () {
 
                   {/* Title */}
                   <h2 className='text-lg md:text-xl font-bold text-white tracking-wide uppercase '>
-                    ⚠️ No Wallet, No Vault!
+                 Wallet not Connected
                   </h2>
 
                   {/* Description */}
@@ -443,9 +458,7 @@ export default function Portfolio () {
                         <th className='text-left'>Token</th>
                         <th className='text-left'>Amount</th>
                         <th className='text-left'>Status</th>
-                        <th className='text-right px-6'>
-                          Timestamp / Explorer
-                        </th>
+                        <th className='text-right px-6'>Explorer</th>
                       </tr>
                     </thead>
 

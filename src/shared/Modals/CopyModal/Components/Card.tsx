@@ -11,7 +11,7 @@ const Card = ({ label, value }: CardProps) => (
         label === 'Profit Take'
           ? ' text-[#10b981]'
           : label === 'Max Drawdown Stop'
-          ? 'text-[green]'
+          ? 'text-[red]'
           : 'text-white'
       } `}
     >

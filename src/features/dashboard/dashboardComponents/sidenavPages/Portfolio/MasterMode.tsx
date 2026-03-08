@@ -145,7 +145,10 @@ const MasterMode = ({
                     >
                       + DEPOSIT
                     </button>
-                    <button className='border border-[#0a4e45] text-[#fff] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'>
+                    <button
+                      onClick={() => setWithdrawOpen(true)}
+                      className='border border-[#0a4e45] text-[#fff] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'
+                    >
                       − WITHDRAW
                     </button>
                   </div>
@@ -207,7 +210,7 @@ const MasterMode = ({
             style={{ backgroundImage: `url("/images/thunder.svg")` }}
           ></span>
           <p className='text-white text-[10px] md:text-[14px] font-[900] uppercase leading-5 tracking-[4.2px]'>
-            Strategy Mirroring Vaults
+            Mirroring Vaults
           </p>
         </div>
         <div className='flex flex-col gap-4 mt-5'>
@@ -329,7 +332,10 @@ const MasterMode = ({
                           backgroundImage: `url("/images/plus.svg")`
                         }}
                       ></span>
-                      <span className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'>
+                      <span
+                        onClick={() => setDepositOpen(true)}
+                        className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'
+                      >
                         DEPOSIT
                       </span>
                     </button>

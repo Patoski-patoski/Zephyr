@@ -1,9 +1,10 @@
 import { FaArrowRight } from 'react-icons/fa'
 
-import FooterButtons from '../Components/FooterButtons'
-import Input from '../Components/Input'
+import FooterButtons from '../../Components/FooterButtons'
+import Input from '../../Components/Input'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { useGeneralContext } from '../../../../../Context/GeneralContext'
+import OptionalProfitParameters from './Component/OptionalProfitParameters'
 
 type StepOneProps = {
   onNext: () => void
@@ -91,6 +92,8 @@ export const StepOne = ({ onNext }: StepOneProps) => {
             </p>
           </div>
         </div>
+
+        <OptionalProfitParameters />
       </div>
       <div className='flex justify-between items-center mt-5 flex-col md:flex-row gap-4 md:gap-0'>
         <div className='flex flex-col gap-1 w-full md:w-auto'>

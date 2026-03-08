@@ -45,7 +45,7 @@ const CopierMode = ({
             style={{ backgroundImage: `url("/images/thunder.svg")` }}
           ></span>
           <p className='text-white text-[14px] font-[900] uppercase leading-5 tracking-[4.2px]'>
-            Strategy Mirroring Vaults
+            Mirroring Vaults
           </p>
         </div>
 

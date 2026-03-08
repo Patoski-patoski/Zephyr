@@ -1,9 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { FaCheckCircle, FaQrcode } from 'react-icons/fa'
 import { MdOutlineContentCopy } from 'react-icons/md'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
-
 
 type StepThreeProps = {
   // onBack: () => void
@@ -11,7 +10,20 @@ type StepThreeProps = {
 }
 
 export const StepThree = ({ onNext }: StepThreeProps) => {
-  const { closeVaultFlow } = useGeneralContext()
+  const {
+    closeVaultFlow,
+    setDepositOpen,
+    depositConfirmed,
+    setDepositConfirm
+  } = useGeneralContext()
+
+  useEffect(() => {
+    if (depositConfirmed) {
+      onNext()
+    }
+
+    setDepositConfirm(false)
+  }, [depositConfirmed, onNext, setDepositConfirm])
   const assets = [
     { symbol: 'SOL', name: 'Solana' }
     // { symbol: 'USDC', name: 'USD Coin' },
@@ -203,7 +215,8 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
             Cancel
           </button>
           <button
-            onClick={onNext}
+            // onClick={onNext}
+            onClick={() => setDepositOpen(true)}
             className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700]'
           >
             Deposit Funds
