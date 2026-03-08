@@ -83,6 +83,7 @@ export default function OptionalProfitParameters () {
                 <input
                   placeholder='e.g., 25'
                   className='
+                  opt
                   w-full
                   bg-[#081a1a]
                   border
@@ -115,6 +116,7 @@ export default function OptionalProfitParameters () {
                 <input
                   placeholder='e.g., 10'
                   className='
+                  opt
                   w-full
                   bg-[#081a1a]
                   border
@@ -147,6 +149,7 @@ export default function OptionalProfitParameters () {
                 <input
                   placeholder='e.g., 5'
                   className='
+                 opt
                   w-full
                   bg-[#081a1a]
                   border
@@ -168,6 +171,7 @@ export default function OptionalProfitParameters () {
               {/* INFO BOX */}
               <div
                 className='
+                opt
                 flex
                 items-center
                 gap-3
@@ -181,7 +185,9 @@ export default function OptionalProfitParameters () {
                 text-[#009883]
                 '
               >
-                <span className='text-[14px] bg-[#009883] h-[16px] w-[16px] p-1 rounded-full text-white flex justify-center items-center'>✓</span>
+                <span className='text-[14px] bg-[#009883] h-[16px] w-[16px] p-1 rounded-full text-white flex justify-center items-center'>
+                  ✓
+                </span>
 
                 <p className='font-[400] leading-[16px]'>
                   These parameters are optional and will override the trader’s
