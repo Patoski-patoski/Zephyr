@@ -5,7 +5,7 @@ import { useGeneralContext } from '../../../Context/GeneralContext'
 import { FiX } from 'react-icons/fi'
 
 import { useNavigate } from 'react-router-dom'
-import { StepOne } from './Steps/StepOne'
+import { StepOne } from './Steps/Stepone/StepOne'
 import { StepTwo } from './Steps/StepTwo'
 import { StepThree } from './Steps/StepThree'
 import { StepFour } from './Steps/StepFour'

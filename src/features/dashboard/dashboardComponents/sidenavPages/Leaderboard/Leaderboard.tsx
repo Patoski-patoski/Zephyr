@@ -27,6 +27,25 @@ const Leaderboard: React.FC = () => {
     { date: 'Day 30', roi: 60 }
   ]
 
+  const traderOfWeek: Trader = {
+    id: 1,
+    rank: 2,
+    name: 'AlphaPrime',
+    tag: 'Legendary',
+    image: '/images/img3.png',
+    type: 'Institutional',
+    tiers: 'Institutional',
+    pnl: '+142.9%',
+    aum: '$1.25M',
+    winRate: '70.4%',
+    drawdown: '-12.2%',
+    trades: 128,
+    copiers: 840,
+    rio: 112.4,
+    follows: 840,
+    sol: '2,810'
+  }
+
   const traders: Trader[] = [
     {
       id: 1,
@@ -256,7 +275,6 @@ const Leaderboard: React.FC = () => {
   //   return matchesSearch && matchesPeriod
   // })
 
-
   const filteredTraders = traders.filter(trader => {
     const matchesSearch =
       trader.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -320,10 +338,10 @@ const Leaderboard: React.FC = () => {
           </div>
           {/* TIER DROPDOWN */}
           <div className='relative flex items-center gap-[5px]'>
-
-            <span style={{backgroundImage:`url("images/funnel.svg")`}} className='h-[16px] w-[16px] bg-center bg-cover inline-block'>
-
-            </span>
+            <span
+              style={{ backgroundImage: `url("images/funnel.svg")` }}
+              className='h-[16px] w-[16px] bg-center bg-cover inline-block'
+            ></span>
             <button
               onClick={() => setTierOpen(!tierOpen)}
               className='flex items-center justify-between gap-3 bg-[#0a1d20] border border-[#123c42] rounded-xl px-4 py-2 text-xs text-white min-w-[140px] hover:border-[#19d3c5] transition'
@@ -548,7 +566,10 @@ const Leaderboard: React.FC = () => {
               </div>
 
               {/* BUTTON */}
-              <button className='mt-8 bg-[#19d3c5] hover:opacity-90 transition text-black font-bold text-sm px-6 py-3 rounded-xl'>
+              <button
+                onClick={() => openVaultFlow(1, traderOfWeek)}
+                className='mt-8 bg-[#19d3c5] hover:opacity-90 transition text-black font-bold text-sm px-6 py-3 rounded-xl'
+              >
                 COPY MASTER STRATEGY ⚡
               </button>
             </div>

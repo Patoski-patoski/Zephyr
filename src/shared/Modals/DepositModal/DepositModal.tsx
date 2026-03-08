@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiX } from 'react-icons/fi'
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 type Props = {
   open: boolean
@@ -17,6 +18,7 @@ const modal = {
 }
 
 export const DepositModal = ({ open, onClose }: Props) => {
+  const { setDepositConfirm } = useGeneralContext()
   return (
     <AnimatePresence>
       {open && (
@@ -195,6 +197,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
               {/* CONFIRM BUTTON */}
               <button
+                onClick={() => {
+                  onClose()
+                  setDepositConfirm(true)
+                }}
                 className='
                 mt-1
                 w-full
