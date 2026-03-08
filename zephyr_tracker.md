@@ -971,22 +971,22 @@ if divergence_bps > max_divergence_bps {
 
 #### 🎯 Tasks_9 (Updated)
 
-- [ ] **Ranking Algorithm**
-  - [ ] Rank by total PnL
-  - [ ] Rank by ROI
-  - [ ] Rank by consistency (low volatility)
-  - [ ] Rank by number of followers
-  - [ ] Rank by tier level (read from TierConfig calculations)
-  - [ ] Composite score calculation
+- [x] **Ranking Algorithm**
+  - [x] Rank by total PnL
+  - [x] Rank by ROI
+  - [x] Rank by consistency (low volatility)
+  - [x] Rank by number of followers
+  - [x] Rank by tier level (read from TierConfig calculations)
+  - [x] Composite score calculation
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ Algorithm design
 
 - [ ] **Leaderboard API Endpoints**
-  - [ ] `GET /api/leaderboard?sort=pnl` (top traders by PnL)
-  - [ ] `GET /api/leaderboard?sort=roi` (top traders by ROI)
-  - [ ] `GET /api/leaderboard?sort=followers` (most followed)
-  - [ ] `GET /api/leaderboard?tier=3` (filter by tier)
-  - [ ] `GET /api/leaderboard?category=memecoin` (category-specific)
+  - [x] `GET /api/leaderboard?sort=pnl` (top traders by PnL)
+  - [x] `GET /api/leaderboard?sort=roi` (top traders by ROI)
+  - [x] `GET /api/leaderboard?sort=followers` (most followed)
+  - [x] `GET /api/leaderboard?tier=3` (filter by tier)
+  - [x] `GET /api/leaderboard?category=memecoin` (category-specific)
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 

@@ -62,7 +62,6 @@ pub struct InitializeCopierVault<'info> {
         bump = risk_config.bump
     )]
     pub risk_config: Account<'info, RiskConfig>,
-
     pub system_program: Program<'info, System>,
 }
 
@@ -111,7 +110,7 @@ pub fn handler(
         require!(
             daily_loss_limit_bps <= risk_config.max_daily_loss_bps_cap,
             VaultError::RiskParamExceedsCap
-        )
+        );
     }
 
     if stop_loss_sell_bps > 0 {
@@ -130,7 +129,7 @@ pub fn handler(
         require!(
             stop_loss_sell_bps > 0 && stop_loss_sell_bps <= 10_000,
             VaultError::InvalidTakeProfitParameters
-        );
+        )
     }
 
     // Initialize copier vault state
@@ -189,7 +188,7 @@ pub fn handler(
     vault.last_day_reset = clock.unix_timestamp;
 
     // Execution Architecture: increment active copier count for atomic vs slot path decision
-    let master_vault = &mut ctx.accounts.master_vault;
+    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
     master_vault.active_copier_count = master_vault
         .active_copier_count
         .checked_add(1)
