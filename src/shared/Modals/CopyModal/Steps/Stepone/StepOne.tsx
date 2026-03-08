@@ -95,7 +95,8 @@ export const StepOne = ({ onNext }: StepOneProps) => {
 
         <OptionalProfitParameters />
       </div>
-      <div className='flex justify-between items-center mt-5 flex-col md:flex-row gap-4 md:gap-0'>
+      <div className=' flex justify-between items-center mt-20 md:mt-24 lg:mt-20 flex-col md:flex-row gap-4 md:gap-0 '>
+      
         <div className='flex flex-col gap-1 w-full md:w-auto'>
           <p className='text-[12px] text-white font-[400]'>
             Non-custodial smart contract.
