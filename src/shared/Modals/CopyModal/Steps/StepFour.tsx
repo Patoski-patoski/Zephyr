@@ -1,12 +1,11 @@
-import { useGeneralContext } from "../../../../Context/GeneralContext"
-
+import { useGeneralContext } from '../../../../Context/GeneralContext'
 
 type StepFourProps = {
   onClose: () => void
-  onGoDashboard: () => void
+  onGoPortfolio: () => void
 }
 
-export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
+export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
   const { selectedTrader } = useGeneralContext()
   return (
     <div>
@@ -114,7 +113,7 @@ export const StepFour = ({ onClose, onGoDashboard }: StepFourProps) => {
 
           {/* PRIMARY CTA */}
           <button
-            onClick={onGoDashboard}
+            onClick={onGoPortfolio}
             className='
     w-full
     mt-6
