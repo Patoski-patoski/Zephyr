@@ -263,9 +263,12 @@ class SolanaIndexer {
         }
       }
       log.info("✅ All vaults synced.");
-    } catch (error) {
+    } catch (error: any) {
       log.error("❌ A critical error occurred during syncAllVaults.", {
-        err: error,
+        message: error.message,
+        stack: error.stack,
+        code: error.code,
+        meta: error.meta
       });
     }
   }
