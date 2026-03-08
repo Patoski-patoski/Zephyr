@@ -147,7 +147,8 @@ export default function OptionalProfitParameters () {
                   </span>
                 </div>
                 <input
-                  placeholder='e.g., 5'
+                  disabled
+                  placeholder='Coming soon'
                   className='
                  opt
                   w-full
