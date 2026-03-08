@@ -92,7 +92,6 @@ const VaultFlowModal = () => {
               </div>
               {/* ================= STEP CONTENT ================= */}
               <div className='side relative flex-1 overflow-y-auto border-t border-[#1c3535]  mt-4'>
-                
                 <p className='border-t border-[#1c3535] absolute top-[124%] md:top-[74%] lg:top-[120%] left-0 w-full h-[1px] z-30 '></p>
                 <AnimatePresence mode='wait'>
                   {vaultStep === 1 && (
@@ -151,11 +150,12 @@ const VaultFlowModal = () => {
                     >
                       <StepFour
                         onClose={closeVaultFlow}
-                        onGoDashboard={() => {
-                          closeVaultFlow()
-                          // optionally navigate here
+                        onGoPortfolio={() => {
+                          navigate('/portfolio')
 
-                          navigate('/')
+                          setTimeout(() => {
+                            closeVaultFlow()
+                          }, 50)
                         }}
                       />
                     </motion.div>
