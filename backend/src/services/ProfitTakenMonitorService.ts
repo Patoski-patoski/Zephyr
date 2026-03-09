@@ -85,17 +85,21 @@ class ProfitTakeMonitorService {
     log.info(`🔍 ProfitTakeMonitorService starting (poll every ${POLL_INTERVAL_MS / 1000}s)`);
 
     // Run immediately then on interval
-    this.poll().catch((err) => log.error("Initial pool error", { 
-      message: err.message,
-      code: err.code,
-      meta: err.meta 
-    }));
-    this.poolTimer = setInterval(() => {
-      this.poll().catch((err) => log.error("Pool error", { 
+    this.poll().catch((err) =>
+      log.error("Initial pool error", {
         message: err.message,
         code: err.code,
-        meta: err.meta 
-      }));
+        meta: err.meta,
+      }),
+    );
+    this.poolTimer = setInterval(() => {
+      this.poll().catch((err) =>
+        log.error("Pool error", {
+          message: err.message,
+          code: err.code,
+          meta: err.meta,
+        }),
+      );
     }, POLL_INTERVAL_MS);
   }
 
@@ -254,7 +258,7 @@ class ProfitTakeMonitorService {
 
       const signature = await this.program.methods
         .triggerProfitTake(new BN(oraclePriceMicroUsd.toString()))
-        .accountsStrict({
+        .accountsPartial({
           executor: this.executorKeypair.publicKey,
           masterVault: masterVaultPubkey,
           config: configPda,
@@ -277,7 +281,7 @@ class ProfitTakeMonitorService {
 
       const signature = await this.program.methods
         .triggerStopLoss(new BN(oraclePriceMicroUsd.toString()))
-        .accountsStrict({
+        .accountsPartial({
           executor: this.executorKeypair.publicKey,
           copierVault: copierVaultPubkey,
           riskConfig: riskConfigPda,

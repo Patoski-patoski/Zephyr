@@ -869,34 +869,66 @@ if divergence_bps > max_divergence_bps {
 
 **Focus:** Master Trader Metrics + Trader Progression System
 
+> ⚠️ **UPDATED (Mar 2026):** TierConfig structure revised per PM requirements.
+> New 5-tier system replaces the original 4-tier design. Revenue splits now
+> range from 80/20 up to 95/5. See updated `TierConfig` struct and
+> tier thresholds below.
+
 #### 🎯 Tasks_8 (Updated)
 
-- [ ] **🆕 TierConfig PDA Implementation (NEW)**
-  - [ ] Design `TierConfig` account structure
+- [ ] **🆕 TierConfig PDA Implementation (UPDATED)**
+  - [ ] Design `TierConfig` account structure with 5 tiers + revenue splits:
 
     ```rust
     #[account]
     pub struct TierConfig {
-        // Tier 1: Novice
-        pub tier1_min_followers: u32,           // e.g., 0
-        pub tier1_min_volume_usd: u64,          // e.g., $1,000
-        pub tier1_min_trades: u32,              // e.g., 10
-        
-        // Tier 2: Intermediate  
-        pub tier2_min_followers: u32,           // e.g., 50
-        pub tier2_min_volume_usd: u64,          // e.g., $50,000
-        pub tier2_min_trades: u32,              // e.g., 100
-        
-        // Tier 3: Advanced
-        pub tier3_min_followers: u32,           // e.g., 200
-        pub tier3_min_volume_usd: u64,          // e.g., $500,000
-        pub tier3_min_trades: u32,              // e.g., 500
-        
-        // Tier 4: Elite
-        pub tier4_min_followers: u32,           // e.g., 1000
-        pub tier4_min_volume_usd: u64,          // e.g., $5,000,000
-        pub tier4_min_trades: u32,              // e.g., 2000
-        
+        // ── Tier 1: Community Trader (80% / 20%) ──────────────────────
+        pub community_min_trades: u32,           // 20 closed trades
+        pub community_min_volume_usd: u64,       // $50,000 cumulative volume
+        pub community_min_activity_days: u16,    // 30-day minimum activity
+        pub community_min_win_rate_bps: u16,     // 5000 (≥ 50%)
+        pub community_max_drawdown_bps: u16,     // 3500 (≤ 35%)
+        pub community_min_copiers: u32,          // 1 active copier
+        pub community_trader_fee_bps: u16,       // 8000 (80% to trader)
+
+        // ── Tier 2: Rising Trader (85% / 15%) ─────────────────────────
+        pub rising_min_trades: u32,              // 100 closed trades
+        pub rising_min_volume_usd: u64,          // $300,000 cumulative volume
+        pub rising_min_track_record_days: u16,   // 60-day verified track record
+        pub rising_min_win_rate_bps: u16,        // 5500 (≥ 55%)
+        pub rising_max_drawdown_bps: u16,        // 2500 (≤ 25%)
+        pub rising_min_aum_usd: u64,             // $50,000 average rolling AUM
+        pub rising_min_copier_retention_bps: u16,// 6000 (≥ 60% retention)
+        pub rising_trader_fee_bps: u16,          // 8500 (85% to trader)
+
+        // ── Tier 3: Verified Alpha (90% / 10%) ────────────────────────
+        pub verified_min_trades: u32,            // 250 closed trades
+        pub verified_min_volume_usd: u64,        // $1,000,000 cumulative volume
+        pub verified_min_track_record_days: u16, // 90-day performance history
+        pub verified_min_win_rate_bps: u16,      // 5800 (≥ 58%)
+        pub verified_max_drawdown_bps: u16,      // 2000 (≤ 20%)
+        pub verified_min_aum_usd: u64,           // $250,000 average rolling AUM
+        pub verified_min_copiers: u32,           // 20 active copiers
+        pub verified_trader_fee_bps: u16,        // 9000 (90% to trader)
+        // Note: positive risk-adjusted return metric required (verified off-chain)
+
+        // ── Tier 4: Elite Alpha (92.5% / 7.5%) ────────────────────────
+        pub elite_min_volume_usd: u64,           // $3,000,000 cumulative volume
+        pub elite_min_aum_usd: u64,              // $750,000 sustained AUM
+        pub elite_min_track_record_days: u16,    // 120-day performance record
+        pub elite_max_drawdown_bps: u16,         // 1800 (≤ 18%)
+        pub elite_min_copiers: u32,              // 50 active copiers
+        pub elite_trader_fee_bps: u16,           // 9250 (92.5% to trader)
+        // Note: monthly copier PnL net positive required (verified off-chain)
+
+        // ── Tier 5: Institutional Alpha (95% / 5%) ────────────────────
+        pub institutional_min_volume_usd: u64,   // $5,000,000 cumulative volume
+        pub institutional_min_aum_usd: u64,      // $1,000,000 sustained AUM
+        pub institutional_min_track_record_days: u16, // 180 days (6 months)
+        pub institutional_max_drawdown_bps: u16, // 1500 (≤ 15%)
+        pub institutional_trader_fee_bps: u16,   // 9500 (95% to trader)
+        // Note: verified identity/legal entity + manual governance review required
+
         pub authority: Pubkey,
         pub bump: u8,
     }
@@ -905,18 +937,26 @@ if divergence_bps > max_divergence_bps {
   - [ ] Build `initialize_tier_config()` instruction
   - [ ] Build `update_tier_config()` instruction (authority-only)
   - [ ] Derive TierConfig PDA: `["tier_config"]`
-  - [ ] Write tests
-  - **Est. Time:** 8 hours
+  - [ ] Write tests for all 5 tiers
+  - **Est. Time:** 12 hours *(+4h vs original — extra tier + revenue split fields)*
   - **Blocker?** ❌ None
 
 - [ ] **Tier Calculation Logic**
-  - [ ] Build `calculate_trader_tier()` helper function
+  - [ ] Build `calculate_trader_tier()` helper function supporting all 5 tiers
   - [ ] Read TierConfig PDA for threshold values
-  - [ ] Compare master's stats (followers, volume, trades) against tiers
-  - [ ] Return tier level (1-4)
+  - [ ] Compare master's stats against each tier (trades, volume, AUM, win rate, drawdown, copiers, retention)
+  - [ ] Return tier level (1–5) and associated `trader_fee_bps`
+  - [ ] Handle off-chain-only criteria (risk-adjusted return, copier PnL, identity verification) via a `manual_override` flag for Institutional
   - [ ] Cache tier calculation results
-  - **Est. Time:** 6 hours
+  - **Est. Time:** 8 hours *(+2h vs original)*
   - **Blocker?** ⚠️ Requires TierConfig PDA
+
+- [ ] **Revenue Split Enforcement**
+  - [ ] Update fee collection logic to read `trader_fee_bps` from TierConfig (instead of FeeConfig flat rate)
+  - [ ] Validate `trader_fee_bps + platform_fee_bps == 10000` at runtime
+  - [ ] Write tests for all 5 split scenarios (80/20, 85/15, 90/10, 92.5/7.5, 95/5)
+  - **Est. Time:** 6 hours *(new task)*
+  - **Blocker?** ⚠️ Requires Tier Calculation Logic complete
 
 - [ ] **Performance Calculation System**
   - [ ] Calculate PnL (Profit and Loss)
@@ -924,26 +964,28 @@ if divergence_bps > max_divergence_bps {
   - [ ] Calculate win rate (% of profitable trades)
   - [ ] Calculate average trade size
   - [ ] Calculate Sharpe ratio (risk-adjusted returns)
-  - [ ] Calculate trader tier (using TierConfig)
-  - **Est. Time:** 12 hours
+  - [ ] Calculate rolling AUM
+  - [ ] Calculate copier retention rate
+  - [ ] Calculate trader tier (using updated TierConfig)
+  - **Est. Time:** 14 hours *(+2h for AUM + retention metrics)*
   - **Blocker?** ⚠️ Financial math
 
 - [ ] **Historical Data Storage**
   - [ ] Store daily snapshots of vault balances
   - [ ] Store trade history
   - [ ] Store performance metrics over time
-  - [ ] Store tier progression history
+  - [ ] Store tier progression history (track tier changes and dates)
   - [ ] Build efficient queries for time-series data
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
 - [ ] **Analytics API Endpoints**
-  - [ ] `GET /api/masters/:address/performance` (overall stats + tier)
+  - [ ] `GET /api/masters/:address/performance` (overall stats + current tier)
   - [ ] `GET /api/masters/:address/trades` (trade history)
   - [ ] `GET /api/masters/:address/chart` (performance chart data)
-  - [ ] `GET /api/masters/:address/followers` (copier list)
-  - [ ] `GET /api/masters/:address/tier` (current tier + progress to next)
-  - [ ] `GET /api/config/tiers` (get tier thresholds from TierConfig)
+  - [ ] `GET /api/masters/:address/followers` (copier list + retention rate)
+  - [ ] `GET /api/masters/:address/tier` (current tier, revenue split, progress to next tier)
+  - [ ] `GET /api/config/tiers` (get all 5 tier thresholds + splits from TierConfig)
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
@@ -951,17 +993,31 @@ if divergence_bps > max_divergence_bps {
   - [ ] Build data aggregation service
   - [ ] Cache frequently accessed metrics
   - [ ] Optimize database queries
-  - [ ] Add tier badge logic
+  - [ ] Add tier badge logic for all 5 tiers
+  - [ ] Add "progress to next tier" calculation
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
 **Week 9 Goals (Updated):**
 
-- ✅ TierConfig PDA deployed
+- ✅ TierConfig PDA deployed with 5-tier structure
+- ✅ Revenue splits enforced per tier (80/20 → 95/5)
 - ✅ Performance metrics calculated (including tier)
 - ✅ Analytics API working
 - ✅ Historical data tracked
 - ✅ Trader progression system operational
+
+---
+
+### 📊 Tier Summary Table (Updated)
+
+| Tier | Split | Min Volume | Min AUM | Max Drawdown | Min Track Record | Min Copiers |
+| ------ | ------- | ------------ | --------- | -------------- | ------------------ | ------------- |
+| Community Trader | 80 / 20 | $50k | $10k+ | 35% | 30 days | 1+ |
+| Rising Trader | 85 / 15 | $300k | $50k+ | 25% | 60 days | 5+ |
+| Verified Alpha | 90 / 10 | $1M | $250k+ | 20% | 90 days | 20+ |
+| Elite Alpha | 92.5 / 7.5 | $3M | $750k+ | 18% | 120 days | 50+ |
+| Institutional Alpha | 95 / 5 | $5M+ | $1M+ | 15% | 6 months | Manual review |
 
 ---
 
@@ -971,29 +1027,29 @@ if divergence_bps > max_divergence_bps {
 
 #### 🎯 Tasks_9 (Updated)
 
-- [x] **Ranking Algorithm**
-  - [x] Rank by total PnL
-  - [x] Rank by ROI
-  - [x] Rank by consistency (low volatility)
-  - [x] Rank by number of followers
-  - [x] Rank by tier level (read from TierConfig calculations)
-  - [x] Composite score calculation
+- [ ] **Ranking Algorithm**
+  - [ ] Rank by total PnL
+  - [ ] Rank by ROI
+  - [ ] Rank by consistency (low volatility)
+  - [ ] Rank by number of followers
+  - [ ] Rank by tier level (read from TierConfig calculations)
+  - [ ] Composite score calculation
   - **Est. Time:** 10 hours
   - **Blocker?** ⚠️ Algorithm design
 
 - [ ] **Leaderboard API Endpoints**
-  - [x] `GET /api/leaderboard?sort=pnl` (top traders by PnL)
-  - [x] `GET /api/leaderboard?sort=roi` (top traders by ROI)
-  - [x] `GET /api/leaderboard?sort=followers` (most followed)
-  - [x] `GET /api/leaderboard?tier=3` (filter by tier)
-  - [x] `GET /api/leaderboard?category=memecoin` (category-specific)
+  - [ ] `GET /api/leaderboard?sort=pnl` (top traders by PnL)
+  - [ ] `GET /api/leaderboard?sort=roi` (top traders by ROI)
+  - [ ] `GET /api/leaderboard?sort=followers` (most followed)
+  - [ ] `GET /api/leaderboard?tier=verified_alpha` (filter by tier name)
+  - [ ] `GET /api/leaderboard?category=memecoin` (category-specific)
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
 
 - [ ] **Filtering & Search**
   - [ ] Filter by token category (DeFi, memecoin, etc.)
   - [ ] Filter by minimum followers
-  - [ ] Filter by tier level
+  - [ ] Filter by tier level (all 5 tiers)
   - [ ] Filter by time period (7d, 30d, all-time)
   - [ ] Search by wallet address or username
   - **Est. Time:** 8 hours
@@ -1018,9 +1074,7 @@ if divergence_bps > max_divergence_bps {
 
 **Focus:** User Interaction
 
-(No Config PDA changes needed - these are standard features)
-
-#### 🎯 Tasks_10 (Same as Original)
+#### 🎯 Tasks_10
 
 - [ ] **Follow/Unfollow System**
   - [ ] `POST /api/masters/:address/follow` (start copying)
@@ -1042,7 +1096,8 @@ if divergence_bps > max_divergence_bps {
   - [ ] Build profile page data structure
   - [ ] Add bio, avatar, social links
   - [ ] Display trade strategy description
-  - [ ] Display tier badge
+  - [ ] Display tier badge (5-tier system)
+  - [ ] Show current revenue split on profile
   - [ ] Show verified badge logic
   - **Est. Time:** 8 hours
   - **Blocker?** ❌ None
@@ -1059,7 +1114,7 @@ if divergence_bps > max_divergence_bps {
 - ✅ Social features working
 - ✅ Users can follow/unfollow
 - ✅ Notifications sent
-- ✅ Tier badges displayed
+- ✅ Tier badges displayed (all 5 tiers)
 
 ---
 
@@ -1070,11 +1125,13 @@ if divergence_bps > max_divergence_bps {
 #### 🎯 Tasks_11 (Updated)
 
 - [ ] **TierConfig Testing**
-  - [ ] Test tier threshold updates
-  - [ ] Test tier calculation logic with edge cases
+  - [ ] Test all 5 tier threshold updates
+  - [ ] Test tier calculation logic for each tier boundary (edge cases)
+  - [ ] Test revenue split enforcement (all 5 splits)
   - [ ] Test tier badge display across frontend
-  - [ ] Verify tier progression tracking
-  - **Est. Time:** 6 hours
+  - [ ] Verify tier progression tracking (tier-up and tier-down scenarios)
+  - [ ] Test `manual_override` flag for Institutional Alpha
+  - **Est. Time:** 10 hours *(+4h vs original)*
   - **Blocker?** ❌ None
 
 - [ ] **Analytics Testing**
@@ -1107,26 +1164,28 @@ if divergence_bps > max_divergence_bps {
 - [ ] **Milestone 3 Demo Video**
   - [ ] Record demo showing:
     - Performance analytics dashboard
-    - **Tier system in action (badges, progression)**
+    - **5-tier system in action (badges, progression, revenue splits)**
     - Leaderboard filtering (by tier, PnL, etc.)
     - Follow/unfollow flow
     - Notifications
     - TierConfig threshold adjustments
+    - **Revenue split changing as trader advances tiers**
   - **Est. Time:** 3 hours
   - **Blocker?** ❌ None
 
 - [ ] **Documentation Update**
   - [ ] Document analytics API
   - [ ] Document social features API
-  - [ ] Document TierConfig architecture
-  - [ ] Document tier calculation logic
+  - [ ] Document updated TierConfig architecture (5 tiers)
+  - [ ] Document tier calculation logic and revenue split enforcement
   - [ ] Update README
   - **Est. Time:** 5 hours
   - **Blocker?** ❌ None
 
 - [ ] **Milestone 3 Submission**
   - [ ] Email client with deliverables
-  - [ ] Highlight TierConfig implementation
+  - [ ] Highlight updated 5-tier TierConfig implementation
+  - [ ] Highlight revenue split enforcement per tier
   - [ ] Request approval
   - [ ] Request payment (₦420,000)
   - **Est. Time:** 2 hours
@@ -1135,7 +1194,8 @@ if divergence_bps > max_divergence_bps {
 **Week 12 Goals (Updated):**
 
 - ✅ Analytics & social features complete
-- ✅ **TierConfig PDA implemented and working**
+- ✅ **5-tier TierConfig PDA implemented and working**
+- ✅ **Revenue splits (80/20 → 95/5) enforced on-chain**
 - ✅ Trader progression system operational
 - ✅ All tests passing
 - ✅ Milestone 3 submitted
@@ -1215,7 +1275,7 @@ if divergence_bps > max_divergence_bps {
     - Fee percentages (FeeConfig)
     - Fee wallet address (FeeConfig)
     - Risk caps (RiskConfig)
-    - Tier thresholds (TierConfig)
+    - Tier thresholds & revenue splits (TierConfig)
     - Jupiter routing (ExecutionConfig)
     - Governance authority (GovernanceConfig)
     ```
@@ -1287,7 +1347,7 @@ if divergence_bps > max_divergence_bps {
     - FeeConfig: Set initial fee wallet (founder), fee percentages
     - RiskConfig: Set conservative initial caps
     - ExecutionConfig: Set Jupiter parameters
-    - TierConfig: Set tier thresholds
+    - TierConfig: Set 5-tier thresholds + revenue splits per PM spec
     - GovernanceConfig: Set founder as authority, set emergency admin
   - [ ] Document Config PDA initialization order
   - [ ] Create initialization scripts for mainnet
@@ -1392,6 +1452,7 @@ if divergence_bps > max_divergence_bps {
   - [ ] Track platform revenue over time
   - [ ] Build simple admin dashboard
   - [ ] Add Config PDA value history
+  - [ ] **Track revenue splits per tier (how much going to each tier's traders)**
   - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
@@ -1423,10 +1484,11 @@ if divergence_bps > max_divergence_bps {
   - [ ] Test fee percentage updates on mainnet
   - [ ] Test fee wallet migration (simple → new address)
   - [ ] Test risk cap adjustments
-  - [ ] Test tier threshold updates
+  - [ ] Test all 5 tier threshold updates
   - [ ] Test emergency pause functionality
   - [ ] Verify timelock enforcement
-  - **Est. Time:** 8 hours
+  - [ ] Test revenue split changes per tier
+  - **Est. Time:** 10 hours *(+2h for 5-tier testing)*
   - **Blocker?** ⚠️ Need test SOL on mainnet
 
 - [ ] **End-to-End Mainnet Testing**
@@ -1436,6 +1498,7 @@ if divergence_bps > max_divergence_bps {
   - [ ] Test with 5+ real users
   - [ ] Verify fees collected to correct wallet
   - [ ] Test all Config PDA integrations
+  - [ ] **Verify revenue splits applied correctly for traders at each tier**
   - **Est. Time:** 12 hours
   - **Blocker?** ⚠️ Need test users
 
@@ -1445,7 +1508,8 @@ if divergence_bps > max_divergence_bps {
   - [ ] Test concurrent trades
   - [ ] Test extreme market conditions
   - [ ] Test Config PDA concurrent updates
-  - **Est. Time:** 8 hours
+  - [ ] Test tier boundary transitions (just below / just above threshold)
+  - **Est. Time:** 10 hours
   - **Blocker?** ❌ None
 
 - [ ] **Bug Fixes**
@@ -1465,7 +1529,7 @@ if divergence_bps > max_divergence_bps {
 **Week 16 Goals (Updated):**
 
 - ✅ No critical bugs
-- ✅ Config PDAs tested on mainnet
+- ✅ Config PDAs tested on mainnet (all 5 tiers)
 - ✅ Platform stable
 - ✅ Ready for launch
 
@@ -1482,11 +1546,12 @@ if divergence_bps > max_divergence_bps {
   - [ ] Document how to update fee percentages
   - [ ] Document fee wallet migration process
   - [ ] Document risk cap adjustment process
-  - [ ] Document tier threshold updates
+  - [ ] **Document all 5 tier thresholds and revenue splits**
+  - [ ] **Document how to adjust tier requirements and splits**
   - [ ] Document authority transfer process (founder → multisig → DAO)
   - [ ] Document emergency procedures (pause protocol)
   - [ ] Add troubleshooting section
-  - **Est. Time:** 8 hours
+  - **Est. Time:** 10 hours *(+2h for 5-tier docs)*
   - **Blocker?** ❌ None
 
 - [ ] **Complete API Documentation**
@@ -1548,6 +1613,7 @@ if divergence_bps > max_divergence_bps {
   - [ ] Explain monitoring tools
   - [ ] **Demonstrate Config PDA management**
   - [ ] Show fee wallet migration process
+  - [ ] **Walk through 5-tier system and how to adjust thresholds**
   - [ ] Answer questions
   - **Est. Time:** 4 hours
   - **Blocker?** ⚠️ Client schedule
@@ -1556,7 +1622,7 @@ if divergence_bps > max_divergence_bps {
   - [ ] Record comprehensive demo
   - [ ] Show all major features
   - [ ] Demonstrate admin functions
-  - [ ] **Show Config PDA updates in action**
+  - [ ] **Show Config PDA updates in action (including tier adjustments)**
   - [ ] Show live on mainnet
   - **Est. Time:** 3 hours
   - **Blocker?** ❌ None
@@ -1583,7 +1649,7 @@ if divergence_bps > max_divergence_bps {
 **Week 17 Goals (Updated):**
 
 - ✅ All documentation complete
-- ✅ **Config PDA admin guide delivered**
+- ✅ **Config PDA admin guide delivered (5-tier system documented)**
 - ✅ **Governance transition plan documented**
 - ✅ Platform launched
 - ✅ Final payment requested
@@ -1593,10 +1659,9 @@ if divergence_bps > max_divergence_bps {
 ## 📊 SUMMARY: Config PDA Distribution Across Milestones
 
 | Milestone | Config PDAs Implemented | Why These? |
-
-|-----------|-------------------------|-----------|
+| ----------- | ------------------------- | ----------- |
 | **M2: Copy Trading** | FeeConfig, RiskConfig, ExecutionConfig | Fee collection, risk enforcement, Jupiter routing |
-| **M3: Analytics** | TierConfig | Trader progression system |
+| **M3: Analytics** | TierConfig | 5-tier trader progression + revenue splits (80/20 → 95/5) |
 | **M4: Mainnet** | GovernanceConfig | Authority management, emergency controls |
 
 ---
@@ -1617,7 +1682,7 @@ if divergence_bps > max_divergence_bps {
 - ⚙️ Fee percentages (FeeConfig)
 - ⚙️ Fee wallet address (FeeConfig)
 - ⚙️ Risk caps (RiskConfig)
-- ⚙️ Tier thresholds (TierConfig)
+- ⚙️ Tier thresholds & revenue splits (TierConfig — 5 tiers, 80/20 to 95/5)
 - ⚙️ Jupiter parameters (ExecutionConfig)
 - ⚙️ Governance authority (GovernanceConfig)
 
@@ -1630,8 +1695,7 @@ if divergence_bps > max_divergence_bps {
 ## 💰 PAYMENT TRACKER (Unchanged)
 
 | Milestone | Amount | Status | Due Date |
-
-|-----------|--------|--------|----------|
+| ----------- | -------- | -------- | ---------- |
 | Upfront (40%) | ₦840,000 | ✅ PAID | Jan 14, 2025 |
 | Milestone 2 (20%) | ₦420,000 | ⏳ PENDING | Mar 12, 2025 |
 | Milestone 3 (20%) | ₦420,000 | ⏳ PENDING | Apr 12, 2025 |
@@ -1644,11 +1708,12 @@ if divergence_bps > max_divergence_bps {
 ## 🚨 UPDATED RISK TRACKER
 
 | Risk | Impact | Mitigation | Status |
-
-|------|--------|------------|--------|
+| ------ | -------- | ------------ | -------- |
 | Config PDA complexity | Medium | Clear documentation, phased implementation | ⚠️ MONITOR |
 | Fee wallet migration testing | Medium | Test on devnet extensively | ⚠️ MONITOR |
 | Governance authority transition | High | Document process clearly, test thoroughly | 🔴 HIGH PRIORITY |
+| 5-tier revenue split enforcement | Medium | Validate trader_fee_bps + platform_fee_bps == 10000 at runtime | ⚠️ MONITOR |
+| Institutional Alpha manual review flow | Medium | Design off-chain governance approval process early | ⚠️ MONITOR |
 | All original M2-M4 risks | Various | (Same as original tracker) | ⚠️ MONITOR |
 
 ---
@@ -1661,13 +1726,13 @@ if divergence_bps > max_divergence_bps {
 - [ ] Feb 18: Jupiter integration + **ExecutionConfig demo**
 - [ ] Feb 25: Risk management + **RiskConfig demo**
 - [ ] Mar 7: Milestone 2 submission + **Config PDA overview**
-- [ ] Mar 14: M3 kickoff + **TierConfig demo**
+- [ ] Mar 14: M3 kickoff + **TierConfig demo (5-tier system)**
 - [ ] Apr 11: M4 kickoff + **GovernanceConfig demo**
 - [ ] May 9: Final delivery + **Config PDA admin training**
 
 ---
 
-**Last updated:** February 2, 2026 (v2.0 - Config PDA Integration)
+**Last updated:** March 2026 (v3.0 - 5-Tier Structure Update per PM Requirements)
 
 ## 💡 PRO TIPS
 
@@ -1687,6 +1752,7 @@ if divergence_bps > max_divergence_bps {
 - ❌ Don't forget to push code to GitHub daily
 - ❌ Don't ignore small bugs (they compound)
 - 🆕 ❌ **Don't skip Master Execution Vault - it's the foundation of everything**
+- 🆕 ❌ **Don't hard-code tier thresholds or revenue splits — they live in TierConfig PDA**
 
 ### Communication
 
@@ -1701,9 +1767,9 @@ if divergence_bps > max_divergence_bps {
 
 - **₦840k received** ✅ (Completed!)
 - **First vault created on devnet** ✅ (Completed!)
-- **Master Execution Vault deployed** 🎯 (Week 3.5)
-- **First successful copy trade** 🎯 (Week 5)
-- **₦1,260k earned (M2 paid)** 🎯
+- **Master Execution Vault deployed** ✅ (Completed!)
+- **First successful copy trade** ✅ (Completed!)
+- **₦1,260k earned (M2 paid)** ✅ (Completed!)
 - **₦1,680k earned (M3 paid)** 🎯
 - **Mainnet launch** 🎯
 - **₦2,100k earned (Final payment)** 🎯
@@ -1733,4 +1799,4 @@ With it:
 
 **You've got this! 💪 Now go build something amazing.**
 
-### Last updated: February 2, 2026
+### Last updated: March 2026 (v3.0 - 5-Tier Structure)
