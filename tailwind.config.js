@@ -48,7 +48,14 @@ export default {
         padborde2: 'rgba(250, 105, 56, 0.6)',
         mod: 'rgba(234, 179, 8, 0.2)',
         ins: 'rgba(72, 33, 116, 0.4)',
-        acopy: 'rgb(20, 184, 166, 0.1)'
+        acopy: 'rgb(20, 184, 166, 0.1)',
+        medal:'rgb(255, 185, 0, 0.1)',
+        medal_border:'rgb(255, 185, 0, 0.4)',
+        profile_btn:'rgba(255, 255, 255, 0.05)',
+        next:'rgba(194, 122, 255, 0.1)',
+        next2:'rgba(194, 122, 255, 0.3)',
+        tier:'rgba(107, 114, 128, 0.1)',
+        tier_border:'#009883',
       },
 
     }
