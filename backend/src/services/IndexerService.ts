@@ -268,7 +268,7 @@ class SolanaIndexer {
         message: error.message,
         stack: error.stack,
         code: error.code,
-        meta: error.meta
+        meta: error.meta,
       });
     }
   }

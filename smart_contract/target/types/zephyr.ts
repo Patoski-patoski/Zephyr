@@ -42,6 +42,7 @@ export type Zephyr = {
           "name": "config",
           "docs": [
             "1. THE GLOBAL CONFIG (Singleton)",
+            "",
             "We use b\"config\" to find the ONE global settings file."
           ],
           "pda": {

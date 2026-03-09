@@ -31,6 +31,7 @@ export type Zephyr = {
           name: "config";
           docs: [
             "1. THE GLOBAL CONFIG (Singleton)",
+            "",
             'We use b"config" to find the ONE global settings file.',
           ];
           pda: {
@@ -58,6 +59,26 @@ export type Zephyr = {
               {
                 kind: "account";
                 path: "master";
+              },
+            ];
+          };
+        },
+        {
+          name: "masterTrade";
+          docs: [
+            "Week 7: MasterTrade storage for Slot-based execution.",
+            "Initialized only when active_copier_count > atomic_threshold.",
+          ];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 116, 114, 97, 100, 101];
+              },
+              {
+                kind: "account";
+                path: "masterVault";
               },
             ];
           };
@@ -568,6 +589,14 @@ export type Zephyr = {
           type: "u8";
         },
         {
+          name: "maxDailyLossBpsCap";
+          type: "u16";
+        },
+        {
+          name: "maxStopLossBpsCap";
+          type: "u16";
+        },
+        {
           name: "minStopLossPct";
           type: "u8";
         },
@@ -592,10 +621,6 @@ export type Zephyr = {
         {
           name: "copierVault";
           docs: ["The copier vault that will mirror the trade"];
-        },
-        {
-          name: "masterVault";
-          docs: ["The master vault being copied (read-only for validation)"];
           writable: true;
           pda: {
             seeds: [
@@ -617,12 +642,8 @@ export type Zephyr = {
           };
         },
         {
-          name: "authority";
-          docs: [
-            "Authority that can trigger mirror trades (indexer service)",
-            "todo: In production, we'll use a PDA or multisig for better security",
-          ];
-          signer: true;
+          name: "masterVault";
+          docs: ["The master vault being copied (read-only for validation)"];
           pda: {
             seeds: [
               {
@@ -636,6 +657,41 @@ export type Zephyr = {
               },
             ];
           };
+        },
+        {
+          name: "masterTrade";
+          docs: ["Slot-Level Deterministic Execution: The recorded master trade execution."];
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 116, 114, 97, 100, 101];
+              },
+              {
+                kind: "account";
+                path: "masterVault";
+              },
+            ];
+          };
+        },
+        {
+          name: "config";
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [99, 111, 110, 102, 105, 103];
+              },
+            ];
+          };
+        },
+        {
+          name: "authority";
+          docs: [
+            "Authority that can trigger mirror trades (indexer service)",
+            "todo: In production, we'll use a PDA or multisig for better security",
+          ];
+          signer: true;
         },
       ];
       args: [
@@ -877,6 +933,23 @@ export type Zephyr = {
           };
         },
         {
+          name: "masterTrade";
+          docs: ["Week 7: MasterTrade storage for Slot-based execution."];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 116, 114, 97, 100, 101];
+              },
+              {
+                kind: "account";
+                path: "masterVault";
+              },
+            ];
+          };
+        },
+        {
           name: "config";
           docs: ["← ADD THIS: Read fee configuration"];
         },
@@ -923,6 +996,24 @@ export type Zephyr = {
                 kind: "account";
                 path: "copier_vault.copier";
                 account: "copierVault";
+              },
+              {
+                kind: "account";
+                path: "copier_vault.master_vault";
+                account: "copierVault";
+              },
+            ];
+          };
+        },
+        {
+          name: "masterTrade";
+          docs: ["Week 7: MasterTrade storage for Slot-based execution."];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [109, 97, 115, 116, 101, 114, 95, 116, 114, 97, 100, 101];
               },
               {
                 kind: "account";
@@ -1115,6 +1206,18 @@ export type Zephyr = {
           };
         },
         {
+          name: "maxDailyLossBpsCap";
+          type: {
+            option: "u16";
+          };
+        },
+        {
+          name: "maxStopLossBpsCap";
+          type: {
+            option: "u16";
+          };
+        },
+        {
           name: "minStopLossPct";
           type: {
             option: "u8";
@@ -1128,6 +1231,12 @@ export type Zephyr = {
         },
         {
           name: "emergencyRiskOverride";
+          type: {
+            option: "bool";
+          };
+        },
+        {
+          name: "globalPause";
           type: {
             option: "bool";
           };
@@ -1281,6 +1390,10 @@ export type Zephyr = {
     {
       name: "masterExecutionVault";
       discriminator: [155, 50, 126, 91, 210, 175, 31, 2];
+    },
+    {
+      name: "masterTrade";
+      discriminator: [238, 249, 207, 174, 66, 50, 71, 31];
     },
     {
       name: "riskConfig";
@@ -2051,6 +2164,50 @@ export type Zephyr = {
               "Incremented on initialize_copier_vault; decremented when copier vault is closed",
             ];
             type: "u32";
+          },
+        ];
+      };
+    },
+    {
+      name: "masterTrade";
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "masterVault";
+            type: "pubkey";
+          },
+          {
+            name: "positionId";
+            type: "u64";
+          },
+          {
+            name: "assetMint";
+            type: "pubkey";
+          },
+          {
+            name: "tradeType";
+            type: "u8";
+          },
+          {
+            name: "masterAmount";
+            type: "u64";
+          },
+          {
+            name: "executionSlot";
+            type: "u64";
+          },
+          {
+            name: "executionPrice";
+            type: "u64";
+          },
+          {
+            name: "timestamp";
+            type: "i64";
+          },
+          {
+            name: "bump";
+            type: "u8";
           },
         ];
       };

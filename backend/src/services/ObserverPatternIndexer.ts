@@ -1,32 +1,41 @@
 // backend/src/services/ObserverPatternIndexer.ts
 // Observer Pattern Indexer - Handles copy trading logic
 
-import { Connection } from "@solana/web3.js";
-import { Program, BN } from "@coral-xyz/anchor";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
 import { prisma } from "../database/client";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
+import bs58 from "bs58";
 
 const log = logger.child({ module: "ObserverPatternIndexer" });
 
 /**
  * ObserverPatternIndexer handles the copy trading observer pattern.
  * Listens for TradeExecutedEvent and triggers mirror_trade for copiers.
- *
- * Works ALONGSIDE existing IndexerService:
- * - IndexerService: Syncs vault state (balances, stats)
- * - ObserverPatternIndexer: Handles copy trading (master → copier mirror)
  */
 class ObserverPatternIndexer {
   private connection: Connection;
   private program: Program<Zephyr>;
   private isRunning: boolean = false;
   private eventListenerId: number | null = null;
+  private executorKeypair: Keypair;
 
   constructor(program: Program<Zephyr>) {
     this.connection = solanaService.getConnection();
     this.program = program;
+
+    const privateKey = process.env.EXECUTOR_PRIVATE_KEY;
+    if (!privateKey) {
+      throw new Error("EXECUTOR_PRIVATE_KEY not found in environment variables");
+    }
+    this.executorKeypair = Keypair.fromSecretKey(bs58.decode(privateKey));
+
+    // Re-initialize program with executor wallet for signing
+    const wallet = new Wallet(this.executorKeypair);
+    const provider = new AnchorProvider(this.connection, wallet, AnchorProvider.defaultOptions());
+    this.program = new Program<Zephyr>(program.idl as any, provider);
   }
 
   /**
@@ -89,6 +98,7 @@ class ObserverPatternIndexer {
         where: {
           masterExecutionVaultPda: masterVaultPda,
           isPaused: false,
+          copyActive: true,
         },
         include: {
           copier: { select: { walletAddress: true, displayName: true } },
@@ -112,7 +122,7 @@ class ObserverPatternIndexer {
     const successful = results.filter((r) => r.status === "fulfilled").length;
     const failed = results.filter((r) => r.status === "rejected").length;
 
-    log.info("Mirror trades complete", { total: copiers.length, successful, failed });
+    log.info("Mirror trades fan-out complete", { total: copiers.length, successful, failed });
   }
 
   /**
@@ -124,7 +134,8 @@ class ObserverPatternIndexer {
     index: number,
     originalSignature: string,
   ) {
-    await this.sleep(index * 100); // Rate limiting
+    // Basic jitter to prevent RPC hammering, though in production we'd use a queue
+    await this.sleep(index * 50);
 
     const shouldMirror = this.shouldMirrorTrade(copier, event);
     if (!shouldMirror.allowed) {
@@ -132,50 +143,73 @@ class ObserverPatternIndexer {
       return;
     }
 
-    const proportionalAmount = this.calculateProportionalAmount(event.amountIn, copier.balance);
+    try {
+      const masterVaultPubkey = new PublicKey(copier.masterExecutionVaultPda);
+      const copierVaultPubkey = new PublicKey(copier.vaultPda);
+      const assetMint = new PublicKey(event.tokenOut); // Assuming tokenOut is the asset being bought/sold
 
-    log.info("🎯 Mirror trade triggered", {
-      copier: copier.vaultPda,
-      proportionalAmount,
-    });
+      // Derive MasterTrade PDA (Deterministic Slot Execution)
+      const [masterTradePda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("master_trade"), masterVaultPubkey.toBuffer()],
+        this.program.programId,
+      );
 
-    // TODO: Execute on-chain mirror_trade after smart contract integration
+      const [configPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("config")],
+        this.program.programId,
+      );
 
-    await this.recordMirrorTrade(copier, event, originalSignature, proportionalAmount);
+      // Execute on-chain mirror_trade
+      const txSignature = await this.program.methods
+        .mirrorTrade({
+          masterPositionId: event.positionId || new BN(0), // Ensure positionId is in event
+          assetMint: assetMint,
+          tradeType: event.tradeType || { buy: {} }, // Match IDL enum
+          masterAmount: event.amountIn,
+          masterPrice: event.price || new BN(0),
+        })
+        .accounts({
+          copierVault: copierVaultPubkey,
+          masterVault: masterVaultPubkey,
+          masterTrade: masterTradePda,
+          config: configPda,
+          authority: this.executorKeypair.publicKey,
+        })
+        .signers([this.executorKeypair])
+        .rpc();
+
+      log.info("✅ Mirror trade executed on-chain", {
+        copier: copier.vaultPda,
+        signature: txSignature,
+      });
+
+      await this.recordMirrorTrade(copier, event, originalSignature, txSignature);
+    } catch (error: any) {
+      log.error("Failed to execute on-chain mirror trade", {
+        copier: copier.vaultPda,
+        error: error.message,
+      });
+      throw error;
+    }
   }
 
   /**
    * Check if copier should mirror trade
    */
-  private shouldMirrorTrade(copier: any, event: any): { allowed: boolean; reason?: string } {
+  private shouldMirrorTrade(copier: any, _event: any): { allowed: boolean; reason?: string } {
     if (copier.isPaused) return { allowed: false, reason: "Paused" };
+    if (!copier.copyActive) return { allowed: false, reason: "Copy inactive" };
     if (copier.balance <= BigInt(0)) return { allowed: false, reason: "No balance" };
 
-    const proportionalAmount = this.calculateProportionalAmount(event.amountIn, copier.balance);
-    const maxTradeSize = (Number(copier.balance) * copier.maxTradeSizePct) / 100;
-
-    if (proportionalAmount > maxTradeSize) {
-      return { allowed: false, reason: "Exceeds risk limit" };
-    }
-
+    // More complex risk checks can be added here
     return { allowed: true };
-  }
-
-  /**
-   * Calculate proportional amount
-   */
-  private calculateProportionalAmount(masterAmount: BN, _copierBalance: bigint): number {
-    // Simplified 1:1 for now - TODO: Use actual master balance ratio
-    return masterAmount.toNumber();
   }
 
   /**
    * Record mirror trade in database
    */
-  private async recordMirrorTrade(copier: any, event: any, originalSig: string, amount: number) {
+  private async recordMirrorTrade(copier: any, event: any, originalSig: string, mirrorSig: string) {
     try {
-      const mirrorSig = `MIRROR_${originalSig.slice(0, 32)}_${copier.vaultPda.slice(0, 8)}`;
-
       await prisma.trade.create({
         data: {
           signature: mirrorSig,
@@ -184,18 +218,20 @@ class ObserverPatternIndexer {
           copierVaultId: copier.id,
           tokenIn: event.tokenIn.toString(),
           tokenOut: event.tokenOut.toString(),
-          amountInRaw: BigInt(amount),
+          amountInRaw: BigInt(event.amountIn.toString()),
           amountOutRaw: BigInt(event.minAmountOut.toString()),
-          amountInDecimal: amount / 1e9,
+          // These should be adjusted based on actual fill from on-chain event later
+          amountInDecimal: Number(event.amountIn.toString()) / 1e9,
           amountOutDecimal: Number(event.minAmountOut.toString()) / 1e9,
           slippage: 0,
-          status: "PENDING",
+          status: "CONFIRMED",
+          masterTradeId: originalSig, // Link to master trade signature
         },
       });
 
-      log.info("✅ Mirror trade recorded", { copier: copier.vaultPda });
+      log.info("📝 Mirror trade recorded in DB", { copier: copier.vaultPda });
     } catch (error: any) {
-      log.error("Failed to record mirror trade", { error: error.message });
+      log.error("Failed to record mirror trade in DB", { error: error.message });
     }
   }
 
@@ -215,7 +251,7 @@ class ObserverPatternIndexer {
     try {
       const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] = await Promise.all([
         prisma.copierVault.count({ where: { isPaused: false } }),
-        prisma.copierVault.count({ where: { isPaused: false } }),
+        prisma.copierVault.count({ where: { copyActive: true } }),
         prisma.masterExecutionVault.count({ where: { isPaused: false } }),
         prisma.trade.count({ where: { vaultType: "COPIER" } }),
       ]);
