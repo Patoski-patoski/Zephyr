@@ -18,7 +18,6 @@ import { WalletProviders } from './features/wallet/WalletProviders.tsx'
 import Loader from './shared/Loader.tsx'
 import { GeneralProvider } from './Context/GeneralContext.tsx'
 
-
 // import DashboardView from './features/dashboard/dashboardComponents/sidenavPages/DashboardView/DashboardView.tsx'
 
 // import { SignInPage } from './features/auth/SignInPage.tsx'
@@ -26,7 +25,6 @@ import { GeneralProvider } from './Context/GeneralContext.tsx'
 // Lazy-loaded pages
 // const HomePage = lazy(() => import('./features/home/HomePage.tsx'))
 const WalletPage = lazy(() => import('./features/wallet/WalletPage.tsx'))
-
 
 // const SignInPage = lazy(()=> import('./features/auth/SignInPage.tsx'))
 
@@ -75,6 +73,7 @@ const Docs = lazy(
     )
 )
 
+const Profile = lazy(() => import('./Pages/Profile.tsx'))
 const router = createBrowserRouter([
   {
     element: <App />,
@@ -89,6 +88,7 @@ const router = createBrowserRouter([
       { path: '/settings', element: <Settings /> },
       { path: '/support', element: <Support /> },
       { path: '/docs', element: <Docs /> },
+      { path: '/profile', element: <Profile /> }
       // { index: true, element: <Dashboard /> },
 
       // 🔐 PROTECTED ROUTES
