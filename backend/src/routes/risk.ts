@@ -20,7 +20,7 @@ import { serializeBigInt } from "../utils/serialization";
 
 const router = Router();
 
-// ── Schemas ───────────────────────────────────────────────────────────────────
+// ── Schemas
 
 const UpdateRiskParamsSchema = z.object({
   stopLossTriggerBps: z.number().int().min(0).max(10_000),
@@ -28,7 +28,7 @@ const UpdateRiskParamsSchema = z.object({
   dailyLossLimitBps: z.number().int().min(0).max(10_000),
 });
 
-// ── PUT /api/vaults/copier/:address/risk-params ──────────────────────────────────────────
+// ── PUT /api/vaults/copier/:address/risk-params ──────────────
 
 router.put(
   "/copier/:address/risk-params",
@@ -78,7 +78,7 @@ router.put(
   },
 );
 
-// ── POST /api/vaults/copier/:address/pause ────────────────────────────────────────────────
+// ── POST /api/vaults/copier/:address/pause
 
 router.post(
   "/copier/:address/pause",
@@ -105,7 +105,7 @@ router.post(
   },
 );
 
-// ── POST /api/vaults/copier/:address/resume ───────────────────────────────────────────────
+// ── POST /api/vaults/copier/:address/resume
 
 router.post(
   "/copier/:address/resume",
@@ -150,7 +150,7 @@ router.get(
   },
 );
 
-// ── GET /api/config/risk ──────────────────────────────────────────────────────
+// ── GET /api/config/risk
 
 router.get("/config/risk", async (_req: Request, res: Response, next: NextFunction) => {
   try {

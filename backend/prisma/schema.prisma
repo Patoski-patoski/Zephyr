@@ -8,32 +8,43 @@ datasource db {
   provider = "postgresql"
 }
 
+// ============================================
+// ENUMS
+// ============================================
 
-// Define the enum for Prisma
 enum VaultEventType {
   VAULT_CREATED
   DEPOSIT
   WITHDRAWAL
   TRADE_EXECUTED
-  STATUS_CHANGED // Replaced Paused/Resumed with a single type for simpler indexing
+  STATUS_CHANGED
 }
 
 enum VaultStatus {
-  PENDING      // Created in DB, waiting for on-chain 'VaultCreatedEvent'
-  ACTIVE       // Confirmed on-chain and ready for trades
-  INACTIVE     // Manually disabled by system admin
-  FAILED       // On-chain initialization failed
+  PENDING
+  ACTIVE
+  INACTIVE
+  FAILED
 }
 
 enum VaultType {
-  MASTER  // Trade executed by Master Execution Vault
-  COPIER  // Trade executed by Copier Vault (mirrored from master)
+  MASTER
+  COPIER
 }
 
 enum TradeStatus {
-  PENDING    // Submitted to Solana cluster
-  CONFIRMED  // Transaction landed in a block
-  FAILED     // Transaction dropped or reverted
+  PENDING
+  CONFIRMED
+  FAILED
+}
+
+// M3: Tier system — records why a tier changed
+enum TierChangeType {
+  UPGRADE // Criteria crossed upward; applied immediately
+  DOWNGRADE_STAGED // Criteria fell below threshold; pending admin approval
+  DOWNGRADE_APPROVED // Admin confirmed the staged downgrade
+  DOWNGRADE_REJECTED // Admin rejected the staged downgrade (tier stays)
+  ADMIN_SET // Manual override via set_verified_flags or direct admin action
 }
 
 // ============================================
@@ -41,23 +52,21 @@ enum TradeStatus {
 // ============================================
 
 model User {
-  id            String   @id @default(cuid())
-  walletAddress String   @unique @map("wallet_address")
-  displayName   String?  @map("display_name")
+  id            String  @id @default(cuid())
+  walletAddress String  @unique @map("wallet_address")
+  displayName   String? @map("display_name")
   bio           String?
   avatar        String?
-  refreshToken  String?  @map("refresh_token")
-  
-  // Master trader flags
-  isMaster      Boolean  @default(false) @map("is_master")
-  isVerified    Boolean  @default(false) @map("is_verified")
-  
-  createdAt     DateTime @default(now()) @map("created_at")
-  updatedAt     DateTime @updatedAt @map("updated_at")
+  refreshToken  String? @map("refresh_token")
 
-  // Relations
-  masterExecutionVault  MasterExecutionVault? // One master vault per user
-  copierVaults          CopierVault[]         // Multiple copier vaults
+  isMaster   Boolean @default(false) @map("is_master")
+  isVerified Boolean @default(false) @map("is_verified")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  masterExecutionVault MasterExecutionVault?
+  copierVaults         CopierVault[]
 
   @@map("users")
 }
@@ -67,49 +76,87 @@ model User {
 // ============================================
 
 model MasterExecutionVault {
-  id                String   @id @default(cuid())
-  
-  // Vault Identity
-  vaultPda          String   @unique @map("vault_pda") // Program Derived Address (no private key)
-  masterWallet      String   @unique @map("master_wallet")
-  
-  // Vault Configuration
-  programId         String   @map("program_id")
-  bump              Int      // PDA bump seed
-  
-  // Fee Configuration (Used Int for Basis Points (bps) to match Anchir u16)
-  successFeeBps Int  @default(2000) @map("success_fee_bbs")
-  volumeFeeBps  Int  @default(50) @map("volume_fee_bps")
-  
-  // Performance Tracking
-  totalDeposits     BigInt   @default(0) @map("total_deposits")
-  totalVolume       BigInt   @default(0) @map("total_volume")
-  totalFeesEarned   BigInt   @default(0) @map("total_fees_earned")
-  totalTrades       Int      @default(0) @map("total_trades")
-  
-  // Status
-  isPaused          Boolean  @default(false) @map("is_paused")
+  id String @id @default(cuid())
 
-  // New fields from smart contract
-  positionCounter   BigInt   @default(0) @map("position_counter")
-  totalRealizedProfit BigInt @default(0) @map("total_realized_profit")
-  takeProfitTriggerBps Int @default(0) @map("take_profit_trigger_bps")
-  takeProfitSellBps Int @default(0) @map("take_profit_sell_bps")
-  highWaterMark     BigInt   @default(0) @map("high_water_mark")
+  // Vault Identity
+  vaultPda     String @unique @map("vault_pda")
+  masterWallet String @unique @map("master_wallet")
+
+  // Vault Configuration
+  programId String @map("program_id")
+  bump      Int
+
+  // Fee Configuration
+  successFeeBps Int @default(2000) @map("success_fee_bbs")
+  volumeFeeBps  Int @default(50) @map("volume_fee_bps")
+
+  // Performance Tracking
+  totalDeposits   BigInt @default(0) @map("total_deposits")
+  totalVolume     BigInt @default(0) @map("total_volume")
+  totalFeesEarned BigInt @default(0) @map("total_fees_earned")
+  totalTrades     Int    @default(0) @map("total_trades")
+
+  // Status
+  isPaused Boolean @default(false) @map("is_paused")
+
+  // On-chain state (synced from smart contract)
+  positionCounter      BigInt @default(0) @map("position_counter")
+  totalRealizedProfit  BigInt @default(0) @map("total_realized_profit")
+  takeProfitTriggerBps Int    @default(0) @map("take_profit_trigger_bps")
+  takeProfitSellBps    Int    @default(0) @map("take_profit_sell_bps")
+  highWaterMark        BigInt @default(0) @map("high_water_mark")
+
+  // ── M3: Tier system (mirrors MasterExecutionVault on-chain fields) ──────────
+  //
+  // verifiedFlags: 4-bit admin-attested bitmask
+  //   bit 0 = IDENTITY_VERIFIED           (required: Institutional Alpha)
+  //   bit 1 = RISK_ADJ_RETURN_POSITIVE    (required: Verified Alpha, Elite Alpha, Institutional)
+  //   bit 2 = COPIER_PNL_NET_POSITIVE     (required: Elite Alpha, Institutional)
+  //   bit 3 = GOVERNANCE_APPROVED         (required: Institutional Alpha)
+  //
+  // currentTier:        0 = Unranked, 1–5 = Community → Institutional
+  // pendingDowngradeTier: 0 = none; >0 = staged downgrade awaiting admin approval
+  // tierConfirmedSlot:  Solana slot of last tier write (for ordering / audit)
+  verifiedFlags        Int    @default(0) @map("verified_flags")
+  currentTier          Int    @default(0) @map("current_tier")
+  pendingDowngradeTier Int    @default(0) @map("pending_downgrade_tier")
+  tierConfirmedSlot    BigInt @default(0) @map("tier_confirmed_slot")
+
+  // ── M3: Rolling metrics (written by AnalyticsAggregationService) ────────────
+  //
+  // These are pre-computed off-chain and passed into call_trade as TradeParams
+  // so the smart contract can run calculate_trader_tier() without reading history.
+  //
+  // rollingVolumeUsd:    30-day trailing volume in USD (Decimal for precision)
+  // rollingAumUsd:       assets-under-management at last snapshot
+  // daysActive:          calendar days since vault was created on-chain
+  // winRateBps:          (winning_trades / total_trades) * 10_000
+  // maxDrawdownBps:      peak-to-trough drawdown * 10_000 (worst in track record)
+  // copierRetentionBps:  (copiers still active / copiers who ever joined) * 10_000
+  rollingVolumeUsd   Decimal @default(0) @map("rolling_volume_usd") @db.Decimal(20, 2)
+  rollingAumUsd      Decimal @default(0) @map("rolling_aum_usd") @db.Decimal(20, 2)
+  daysActive         Int     @default(0) @map("days_active")
+  winRateBps         Int     @default(0) @map("win_rate_bps")
+  maxDrawdownBps     Int     @default(0) @map("max_drawdown_bps")
+  copierRetentionBps Int     @default(0) @map("copier_retention_bps")
 
   // Timestamps
-  createdAt         DateTime  @default(now()) @map("created_at")
-  updatedAt         DateTime  @updatedAt @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   // Relations
-  user              User           @relation(fields: [masterWallet], references: [walletAddress], onDelete: Cascade)
-  copierVaults      CopierVault[]  // All copiers following this master
-  trades            Trade[]        // All trades executed by this master vault
-  
+  user                 User                  @relation(fields: [masterWallet], references: [walletAddress], onDelete: Cascade)
+  copierVaults         CopierVault[]
+  trades               Trade[]
+  performanceSnapshots PerformanceSnapshot[] // M3
+  tierHistory          TierHistoryEntry[] // M3
+
   @@index([vaultPda])
   @@index([masterWallet])
   @@index([isPaused])
   @@index([createdAt])
+  @@index([currentTier]) // M3 — leaderboard queries filter/sort by tier
+  @@index([rollingVolumeUsd(sort: Desc)]) // M3 — leaderboard ordering
   @@map("master_execution_vaults")
 }
 
@@ -118,69 +165,58 @@ model MasterExecutionVault {
 // ============================================
 
 model CopierVault {
-  id                      String   @id @default(cuid())
-  // Vault Identity
-  vaultPda                String   @unique @map("vault_pda") // Program Derived Address
-  copierWallet            String   @map("copier_wallet")
-  customName              String?  @map("custom_name")
-  
-  // Master Linkage (CRITICAL - links to Master Execution Vault, NOT master wallet)
-  masterExecutionVaultId  String   @map("master_execution_vault_id")
-  masterExecutionVaultPda String   @map("master_execution_vault_pda")
-  
-  // Vault Configuration
-  programId               String   @map("program_id")
-  bump                    Int      // PDA bump seed
-  
-  // Balance & Risk Tracking
-  balance                 BigInt   @default(0)
-  peakBalance             BigInt   @default(0) @map("peak_balance")  // From VaultStats
-  totalDeposited          BigInt   @default(0) @map("total_deposited")
-  
-  // Risk Parameters (From RiskParams)
-  maxLossPct              Int      @map("max_loss_pct")
-  maxTradeSizePct         Int      @map("max_trade_size_pct")
-  maxDrawdownPct          Int      @map("max_drawdown_pct")
+  id String @id @default(cuid())
 
-  // ALIGNMENT: Stats Mirror (Direct Mirror of VaultStats struct)
-  winningTrades           Int      @default(0) @map("winning_trades")
-  feesOwed                BigInt   @default(0) @map("fees_owed")
-  allocationPercentage    Int      @default(100) @map("allocation_percentage")
-  totalTrades             Int      @default(0) @map("total_trades")
-  copyCount               Int      @default(0) @map("copy_count") // New from VaultStats
+  vaultPda     String  @unique @map("vault_pda")
+  copierWallet String  @map("copier_wallet")
+  customName   String? @map("custom_name")
 
-  // Copy Trading Settings (Off-chain Bot logic) - Existing copyRatio and new copyActive, allowReentryAfterFullExit
-  copyRatio               Decimal  @default(1.0) @map("copy_ratio") @db.Decimal(5, 2)
-  copyActive              Boolean  @default(true) @map("copy_active") // New from SC
-  allowReentryAfterFullExit Boolean @default(false) @map("allow_reentry_after_full_exit") // New from SC
+  masterExecutionVaultId  String @map("master_execution_vault_id")
+  masterExecutionVaultPda String @map("master_execution_vault_pda")
 
-  // Status - Only isPaused remains as explicit status, VaultStatus enum is still used in VaultEvent
-  isPaused                Boolean  @default(false) @map("is_paused")
-  
-  // Performance Tracking (New/Updated from SC)
-  lastSyncedPositionId    BigInt   @default(0) @map("last_synced_position_id") // New from SC
-  takeProfitTriggerBps    Int      @default(0) @map("take_profit_trigger_bps") // New from SC
-  takeProfitSellBps       Int      @default(0) @map("take_profit_sell_bps") // New from SC
-  totalRealizedProfit     BigInt   @default(0) @map("total_realized_profit") // New from SC
-  highWaterMark           BigInt   @default(0) @map("high_water_mark") // New from SC
+  programId String @map("program_id")
+  bump      Int
 
-  // Week 7: Risk Parameter System
-  dailyLossLimitBps       Int      @default(0) @map("daily_loss_limit_bps")
-  stopLossTriggerBps      Int      @default(0) @map("stop_loss_trigger_bps")
-  stopLossSellBps         Int      @default(0) @map("stop_loss_sell_bps")
-  stopLossTriggered       Boolean  @default(false) @map("stop_loss_triggered")
-  dailyLossStartBalance   BigInt   @default(0) @map("daily_loss_start_balance")
-  lastDayReset            BigInt   @default(0) @map("last_day_reset")
+  balance        BigInt @default(0)
+  peakBalance    BigInt @default(0) @map("peak_balance")
+  totalDeposited BigInt @default(0) @map("total_deposited")
 
-  // Timestamps
-  createdAt               DateTime @default(now()) @map("created_at")
-  updatedAt               DateTime @updatedAt @map("updated_at")
-  
-  // Relations
-  copier                  User                  @relation(fields: [copierWallet], references: [walletAddress], onDelete: Cascade)
-  masterExecutionVault    MasterExecutionVault  @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
-  trades                  Trade[]               // All trades mirrored by this copier vault
-  
+  maxLossPct      Int @map("max_loss_pct")
+  maxTradeSizePct Int @map("max_trade_size_pct")
+  maxDrawdownPct  Int @map("max_drawdown_pct")
+
+  winningTrades        Int    @default(0) @map("winning_trades")
+  feesOwed             BigInt @default(0) @map("fees_owed")
+  allocationPercentage Int    @default(100) @map("allocation_percentage")
+  totalTrades          Int    @default(0) @map("total_trades")
+  copyCount            Int    @default(0) @map("copy_count")
+
+  copyRatio                 Decimal @default(1.0) @map("copy_ratio") @db.Decimal(5, 2)
+  copyActive                Boolean @default(true) @map("copy_active")
+  allowReentryAfterFullExit Boolean @default(false) @map("allow_reentry_after_full_exit")
+
+  isPaused Boolean @default(false) @map("is_paused")
+
+  lastSyncedPositionId BigInt @default(0) @map("last_synced_position_id")
+  takeProfitTriggerBps Int    @default(0) @map("take_profit_trigger_bps")
+  takeProfitSellBps    Int    @default(0) @map("take_profit_sell_bps")
+  totalRealizedProfit  BigInt @default(0) @map("total_realized_profit")
+  highWaterMark        BigInt @default(0) @map("high_water_mark")
+
+  dailyLossLimitBps     Int     @default(0) @map("daily_loss_limit_bps")
+  stopLossTriggerBps    Int     @default(0) @map("stop_loss_trigger_bps")
+  stopLossSellBps       Int     @default(0) @map("stop_loss_sell_bps")
+  stopLossTriggered     Boolean @default(false) @map("stop_loss_triggered")
+  dailyLossStartBalance BigInt  @default(0) @map("daily_loss_start_balance")
+  lastDayReset          BigInt  @default(0) @map("last_day_reset")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  copier               User                 @relation(fields: [copierWallet], references: [walletAddress], onDelete: Cascade)
+  masterExecutionVault MasterExecutionVault @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
+  trades               Trade[]
+
   @@unique([createdAt, id], name: "createdAt_id")
   @@index([vaultPda])
   @@index([copierWallet])
@@ -196,52 +232,39 @@ model CopierVault {
 // ============================================
 
 model Trade {
-  id                      String   @id @default(cuid())
-  
-  // Trade Source (which vault executed this trade)
-  vaultPda                String   @map("vault_pda")
-  vaultType               VaultType @map("vault_type")
-  
-  // Master Trade Linkage
-  masterTradeId           String?  @map("master_trade_id") // For copied trades, links to original master trade
-  masterExecutionVaultId  String?  @map("master_execution_vault_id")
-  
-  // Copier Trade Linkage
-  copierVaultId           String?  @map("copier_vault_id")
-  
-  // Trade Details
-  signature               String   @unique // Solana transaction signature
-  tokenIn                 String   @map("token_in") // Token sold
-  tokenOut                String   @map("token_out") // Token bought
+  id String @id @default(cuid())
 
-  // DUAL-COLUMN ACCOUNTING
-  // 1. Raw BigInt for Math (Lamports)
-  amountInRaw       BigInt   @map("amount_in_raw")
-  amountOutRaw      BigInt?  @map("amount_out_raw")
+  vaultPda  String    @map("vault_pda")
+  vaultType VaultType @map("vault_type")
 
-  // 2. Decimal for Frontend (Easier to read)
-  amountInDecimal       Decimal  @map("amount_in_decimal") @db.Decimal(20, 8)
-  amountOutDecimal      Decimal  @map("amount_out_decimal") @db.Decimal(20, 8)
-  
-  // Execution Details
-  slippage                Decimal  @db.Decimal(5, 2)
-  priceImpact             Decimal? @map("price_impact") @db.Decimal(5, 2)
-  route                   Json?    // Jupiter route information
-  
-  // Status
-  status                  TradeStatus @default(PENDING)
-  errorMessage            String?  @map("error_message")
-  
-  // Timestamps
-  executedAt              DateTime @default(now()) @map("executed_at")
-  confirmedAt             DateTime? @map("confirmed_at")
-  
-  // Relations
-  masterExecutionVault    MasterExecutionVault? @relation(fields: [masterExecutionVaultId], references: [id], onDelete: SetNull)
-  copierVault             CopierVault?          @relation(fields: [copierVaultId], references: [id], onDelete: SetNull)
-  masterTrade             Trade?                @relation("CopiedTrades", fields: [masterTradeId], references: [id], onDelete: SetNull)
-  copiedTrades            Trade[]               @relation("CopiedTrades")
-  
+  masterTradeId          String? @map("master_trade_id")
+  masterExecutionVaultId String? @map("master_execution_vault_id")
+  copierVaultId          String? @map("copier_vault_id")
+
+  signature String @unique
+  tokenIn   String @map("token_in")
+  tokenOut  String @map("token_out")
+
+  amountInRaw      BigInt  @map("amount_in_raw")
+  amountOutRaw     BigInt? @map("amount_out_raw")
+  amountInDecimal  Decimal @map("amount_in_decimal") @db.Decimal(20, 8)
+  amountOutDecimal Decimal @map("amount_out_decimal") @db.Decimal(20, 8)
+
+  slippage    Decimal  @db.Decimal(5, 2)
+  priceImpact Decimal? @map("price_impact") @db.Decimal(5, 2)
+  route       Json?
+
+  status       TradeStatus @default(PENDING)
+  errorMessage String?     @map("error_message")
+
+  executedAt  DateTime  @default(now()) @map("executed_at")
+  confirmedAt DateTime? @map("confirmed_at")
+
+  masterExecutionVault MasterExecutionVault? @relation(fields: [masterExecutionVaultId], references: [id], onDelete: SetNull)
+  copierVault          CopierVault?          @relation(fields: [copierVaultId], references: [id], onDelete: SetNull)
+  masterTrade          Trade?                @relation("CopiedTrades", fields: [masterTradeId], references: [id], onDelete: SetNull)
+  copiedTrades         Trade[]               @relation("CopiedTrades")
+
   @@index([vaultPda])
   @@index([vaultType])
   @@index([masterTradeId])
@@ -252,23 +275,24 @@ model Trade {
   @@map("trades")
 }
 
+// ============================================
+// VAULT EVENT
+// ============================================
 
 model VaultEvent {
-  id            String   @id @default(cuid())
-  type          VaultEventType @map("event_type")
-  vaultAddress  String         @map("vault_address") // PublicKey can be stored as string
-  
-  // Transaction details
-  signature     String?        @unique   @map("tx_signature") // Transaction signature, optional as some events might not have one
-  timestamp     DateTime       @default(now())
-  
-  data         Json?          // Store arbitrary event data as JSON
-  
-  // Metadata
-  processed     Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  
+  id           String         @id @default(cuid())
+  type         VaultEventType @map("event_type")
+  vaultAddress String         @map("vault_address")
+
+  signature String?  @unique @map("tx_signature")
+  timestamp DateTime @default(now())
+
+  data Json?
+
+  processed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   @@index([vaultAddress])
   @@index([type])
   @@index([timestamp])
@@ -292,4 +316,99 @@ model Nonce {
   @@map("nonces")
 }
 
+// ============================================
+// M3: PERFORMANCE SNAPSHOT
+// ============================================
+//
+// Written once per day by AnalyticsAggregationService.
+// Captures a point-in-time picture of every active master vault's key
+// metrics so the analytics service can compute accurate rolling windows
+// (30-day volume, AUM, win rate, drawdown) without scanning the full
+// trades table on every call_trade invocation.
+//
+// The analytics service reads the last 30 rows per vault to build the
+// rolling figures that are then written back to MasterExecutionVault and
+// passed into the smart contract as TradeParams.
 
+model PerformanceSnapshot {
+  id                     String @id @default(cuid())
+  masterExecutionVaultId String @map("master_execution_vault_id")
+
+  // The calendar date this snapshot represents (UTC midnight, one row per day)
+  snapshotDate DateTime @map("snapshot_date") @db.Date
+
+  // ── Day-level activity ───────────────────────────────────────────────────────
+  dailyVolumeUsd     Decimal @default(0) @map("daily_volume_usd") @db.Decimal(20, 2)
+  dailyTrades        Int     @default(0) @map("daily_trades")
+  dailyWinningTrades Int     @default(0) @map("daily_winning_trades")
+  dailyFeesEarnedRaw BigInt  @default(0) @map("daily_fees_earned_raw") // in lamports
+
+  // ── Rolling 30-day aggregates (pre-computed at snapshot time) ───────────────
+  rolling30dVolumeUsd Decimal @default(0) @map("rolling_30d_volume_usd") @db.Decimal(20, 2)
+  rolling30dAumUsd    Decimal @default(0) @map("rolling_30d_aum_usd") @db.Decimal(20, 2)
+
+  // ── Cumulative metrics as of this date ──────────────────────────────────────
+  totalTradesLifetime Int @default(0) @map("total_trades_lifetime")
+  winRateBps          Int @default(0) @map("win_rate_bps") // (wins/total)*10_000
+  maxDrawdownBps      Int @default(0) @map("max_drawdown_bps") // worst peak-trough*10_000
+  copierCount         Int @default(0) @map("copier_count") // active copiers at EOD
+  copierRetentionBps  Int @default(0) @map("copier_retention_bps") // (still_active/ever_joined)*10_000
+
+  // ── Tier state captured at this snapshot ────────────────────────────────────
+  tierAtSnapshot Int @default(0) @map("tier_at_snapshot") // 0-5 at EOD
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  masterExecutionVault MasterExecutionVault @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
+
+  // One snapshot per vault per day
+  @@unique([masterExecutionVaultId, snapshotDate], name: "vault_snapshot_date")
+  @@index([masterExecutionVaultId])
+  @@index([snapshotDate])
+  @@map("performance_snapshots")
+}
+
+// ============================================
+// M3: TIER HISTORY ENTRY
+// ============================================
+//
+// An append-only audit log written whenever a master vault's tier changes.
+// Sources:
+//   • call_trade.rs         → emits TierUpgradedEvent / TierDowngradeStagedEvent
+//   • approve_tier_downgrade → emits TierDowngradeApprovedEvent / TierDowngradeRejectedEvent
+//   • set_verified_flags     → emits VerifiedFlagsChangedEvent (may trigger tier re-eval)
+//
+// The indexer catches those events and calls TierService.recordTierChange().
+// Frontend uses this table to draw a trader's tier progression timeline.
+
+model TierHistoryEntry {
+  id                     String @id @default(cuid())
+  masterExecutionVaultId String @map("master_execution_vault_id")
+
+  // Transition
+  fromTier Int @map("from_tier") // 0-5 before change
+  toTier   Int @map("to_tier") // 0-5 after change
+
+  changeType TierChangeType @map("change_type")
+
+  // On-chain evidence — ties entry to exact blockchain moment
+  confirmedSlot BigInt  @map("confirmed_slot")
+  txSignature   String? @map("tx_signature")
+
+  // For DOWNGRADE_APPROVED / DOWNGRADE_REJECTED / ADMIN_SET: who acted
+  actorWallet String? @map("actor_wallet")
+
+  // Snapshot of criteria that triggered the change (for audit / display)
+  // Stored as JSON so schema doesn't need to change as criteria evolve.
+  // Example: { "rollingVolumeUsd": 320000, "winRateBps": 6200, "daysActive": 92 }
+  criteriaSnapshot Json? @map("criteria_snapshot")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  masterExecutionVault MasterExecutionVault @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
+
+  @@index([masterExecutionVaultId])
+  @@index([createdAt])
+  @@index([changeType])
+  @@map("tier_history_entries")
+}

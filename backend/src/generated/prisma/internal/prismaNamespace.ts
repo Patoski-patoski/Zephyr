@@ -389,7 +389,9 @@ export const ModelName = {
   CopierVault: 'CopierVault',
   Trade: 'Trade',
   VaultEvent: 'VaultEvent',
-  Nonce: 'Nonce'
+  Nonce: 'Nonce',
+  PerformanceSnapshot: 'PerformanceSnapshot',
+  TierHistoryEntry: 'TierHistoryEntry'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -405,7 +407,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade" | "vaultEvent" | "nonce"
+    modelProps: "user" | "masterExecutionVault" | "copierVault" | "trade" | "vaultEvent" | "nonce" | "performanceSnapshot" | "tierHistoryEntry"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -853,6 +855,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PerformanceSnapshot: {
+      payload: Prisma.$PerformanceSnapshotPayload<ExtArgs>
+      fields: Prisma.PerformanceSnapshotFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PerformanceSnapshotFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PerformanceSnapshotFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        findFirst: {
+          args: Prisma.PerformanceSnapshotFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PerformanceSnapshotFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        findMany: {
+          args: Prisma.PerformanceSnapshotFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>[]
+        }
+        create: {
+          args: Prisma.PerformanceSnapshotCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        createMany: {
+          args: Prisma.PerformanceSnapshotCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PerformanceSnapshotCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>[]
+        }
+        delete: {
+          args: Prisma.PerformanceSnapshotDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        update: {
+          args: Prisma.PerformanceSnapshotUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        deleteMany: {
+          args: Prisma.PerformanceSnapshotDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PerformanceSnapshotUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PerformanceSnapshotUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>[]
+        }
+        upsert: {
+          args: Prisma.PerformanceSnapshotUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PerformanceSnapshotPayload>
+        }
+        aggregate: {
+          args: Prisma.PerformanceSnapshotAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePerformanceSnapshot>
+        }
+        groupBy: {
+          args: Prisma.PerformanceSnapshotGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PerformanceSnapshotGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PerformanceSnapshotCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PerformanceSnapshotCountAggregateOutputType> | number
+        }
+      }
+    }
+    TierHistoryEntry: {
+      payload: Prisma.$TierHistoryEntryPayload<ExtArgs>
+      fields: Prisma.TierHistoryEntryFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TierHistoryEntryFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TierHistoryEntryFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        findFirst: {
+          args: Prisma.TierHistoryEntryFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TierHistoryEntryFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        findMany: {
+          args: Prisma.TierHistoryEntryFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>[]
+        }
+        create: {
+          args: Prisma.TierHistoryEntryCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        createMany: {
+          args: Prisma.TierHistoryEntryCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TierHistoryEntryCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>[]
+        }
+        delete: {
+          args: Prisma.TierHistoryEntryDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        update: {
+          args: Prisma.TierHistoryEntryUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        deleteMany: {
+          args: Prisma.TierHistoryEntryDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TierHistoryEntryUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TierHistoryEntryUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>[]
+        }
+        upsert: {
+          args: Prisma.TierHistoryEntryUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TierHistoryEntryPayload>
+        }
+        aggregate: {
+          args: Prisma.TierHistoryEntryAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTierHistoryEntry>
+        }
+        groupBy: {
+          args: Prisma.TierHistoryEntryGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TierHistoryEntryGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TierHistoryEntryCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TierHistoryEntryCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -926,6 +1076,16 @@ export const MasterExecutionVaultScalarFieldEnum = {
   takeProfitTriggerBps: 'takeProfitTriggerBps',
   takeProfitSellBps: 'takeProfitSellBps',
   highWaterMark: 'highWaterMark',
+  verifiedFlags: 'verifiedFlags',
+  currentTier: 'currentTier',
+  pendingDowngradeTier: 'pendingDowngradeTier',
+  tierConfirmedSlot: 'tierConfirmedSlot',
+  rollingVolumeUsd: 'rollingVolumeUsd',
+  rollingAumUsd: 'rollingAumUsd',
+  daysActive: 'daysActive',
+  winRateBps: 'winRateBps',
+  maxDrawdownBps: 'maxDrawdownBps',
+  copierRetentionBps: 'copierRetentionBps',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -1025,6 +1185,44 @@ export const NonceScalarFieldEnum = {
 } as const
 
 export type NonceScalarFieldEnum = (typeof NonceScalarFieldEnum)[keyof typeof NonceScalarFieldEnum]
+
+
+export const PerformanceSnapshotScalarFieldEnum = {
+  id: 'id',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  snapshotDate: 'snapshotDate',
+  dailyVolumeUsd: 'dailyVolumeUsd',
+  dailyTrades: 'dailyTrades',
+  dailyWinningTrades: 'dailyWinningTrades',
+  dailyFeesEarnedRaw: 'dailyFeesEarnedRaw',
+  rolling30dVolumeUsd: 'rolling30dVolumeUsd',
+  rolling30dAumUsd: 'rolling30dAumUsd',
+  totalTradesLifetime: 'totalTradesLifetime',
+  winRateBps: 'winRateBps',
+  maxDrawdownBps: 'maxDrawdownBps',
+  copierCount: 'copierCount',
+  copierRetentionBps: 'copierRetentionBps',
+  tierAtSnapshot: 'tierAtSnapshot',
+  createdAt: 'createdAt'
+} as const
+
+export type PerformanceSnapshotScalarFieldEnum = (typeof PerformanceSnapshotScalarFieldEnum)[keyof typeof PerformanceSnapshotScalarFieldEnum]
+
+
+export const TierHistoryEntryScalarFieldEnum = {
+  id: 'id',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  fromTier: 'fromTier',
+  toTier: 'toTier',
+  changeType: 'changeType',
+  confirmedSlot: 'confirmedSlot',
+  txSignature: 'txSignature',
+  actorWallet: 'actorWallet',
+  criteriaSnapshot: 'criteriaSnapshot',
+  createdAt: 'createdAt'
+} as const
+
+export type TierHistoryEntryScalarFieldEnum = (typeof TierHistoryEntryScalarFieldEnum)[keyof typeof TierHistoryEntryScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -1208,6 +1406,20 @@ export type ListEnumVaultEventTypeFieldRefInput<$PrismaModel> = FieldRefInputTyp
 
 
 /**
+ * Reference to a field of type 'TierChangeType'
+ */
+export type EnumTierChangeTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TierChangeType'>
+    
+
+
+/**
+ * Reference to a field of type 'TierChangeType[]'
+ */
+export type ListEnumTierChangeTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TierChangeType[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -1321,6 +1533,8 @@ export type GlobalOmitConfig = {
   trade?: Prisma.TradeOmit
   vaultEvent?: Prisma.VaultEventOmit
   nonce?: Prisma.NonceOmit
+  performanceSnapshot?: Prisma.PerformanceSnapshotOmit
+  tierHistoryEntry?: Prisma.TierHistoryEntryOmit
 }
 
 /* Types for Logging */

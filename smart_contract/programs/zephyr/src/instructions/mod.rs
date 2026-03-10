@@ -22,6 +22,10 @@ pub mod update_fee_wallet;
 pub mod update_risk_config;
 pub mod update_risk_params;
 pub mod withdraw;
+pub mod initialize_tier_config;
+pub mod update_tier_config;
+pub mod set_verified_flags;
+pub mod approve_tier_downgrade;
 
 pub use call_trade::*;
 pub use close_copier_vault::*;
@@ -43,3 +47,7 @@ pub use update_fee_wallet::*;
 pub use update_risk_config::*;
 pub use update_risk_params::*;
 pub use withdraw::*;
+pub use initialize_tier_config::*;
+pub use update_tier_config::*;
+pub use set_verified_flags::*;
+pub use approve_tier_downgrade::*;

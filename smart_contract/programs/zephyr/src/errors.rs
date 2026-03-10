@@ -150,4 +150,7 @@ pub enum VaultError {
     // ── Misc ─────────────────────────────────────────────────────────────
     #[msg("Protocol is globally paused — no new operations allowed.")]
     GlobalPause,
+
+    #[msg("No pending tier downgrade to approve or reject")]
+    NoPendingDowngrade,
 }

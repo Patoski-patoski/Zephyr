@@ -1,5 +1,7 @@
 //backend/src/index.ts
 
+import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
+import { Connection, Keypair } from "@solana/web3.js";
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
@@ -16,17 +18,16 @@ import UserRoutes from "./routes/users";
 import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
 import RiskRoutes from "./routes/risk";
+import TierRoutes from "./routes/tier";
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
 import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
 import { riskService } from "./services/RiskService";
+import { analyticsAggregationService } from "./services/AnnalyticsAggregationService";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "./utils/errors/ApiError";
-
-import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
-import { Connection, Keypair } from "@solana/web3.js";
 import { Zephyr } from "./target/types/zephyr";
 import IDL from "./target/idl/zephyr.json";
 
@@ -116,6 +117,8 @@ class Server {
           auth: "/api/auth",
           users: "/api/users",
           vaults: "/api/vaults",
+          risk: "/api/risk",
+          tier: "/api/tier",
           docs: "/api-docs",
           idl: "/idl/zephyr.json",
         },
@@ -165,6 +168,7 @@ class Server {
     this.app.use("/api/users", UserRoutes);
     this.app.use("/api/vaults", VaultRoutes);
     this.app.use("/api/risk", RiskRoutes);
+    this.app.use("api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
   }
 
@@ -278,6 +282,8 @@ class Server {
         await this.observerIndexer.start();
         profitTakeMonitorService.start();
         await riskService.startRiskEventListeners(program);
+        logger.info("\n📈 Starting Analytics Aggregation Service...");
+        analyticsAggregationService.start();
 
         const stats = await this.observerIndexer.getStats();
         logger.info("📊 Observer Pattern Indexer stats:", stats);
@@ -293,6 +299,7 @@ class Server {
       indexer.stop();
       if (this.observerIndexer) {
         await this.observerIndexer.stop();
+        analyticsAggregationService.stop();
       }
       profitTakeMonitorService.stop();
       process.exit(0);
