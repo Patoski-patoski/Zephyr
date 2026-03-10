@@ -34,7 +34,7 @@ export default function TierStep ({ label, value }: Props) {
       </div>
 
       <p
-        className={`text-[12px] font-[700] leading-[18px]  mt-2 uppercase ${
+        className={`text-[9px] md:text-[12px] font-[700] leading-[18px]  mt-2 uppercase ${
           label === 'Elite Alpha' ? ' text-[#FFB900] ' : 'text-teal-200/60'
         }`}
       >
@@ -45,7 +45,7 @@ export default function TierStep ({ label, value }: Props) {
         <p
           className={`${
             label === 'Elite Alpha' ? ' text-[#FFB900] ' : 'text-teal-200/60'
-          } text-[11px] font-[900] `}
+          } text-[8px] md:text-[11px] font-[900] `}
         >
           {value}
         </p>

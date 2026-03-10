@@ -2,7 +2,7 @@ import Card from './Card'
 
 export default function ProfileHeader () {
   return (
-    <Card className='flex justify-between flex-col-reverse md:flex-row gap-6 md:gap-0 '>
+    <Card className='flex justify-between flex-col md:flex-row gap-6 md:gap-0  p-2'>
       <div className='flex flex-col lg:flex-row  gap-4  w-full md:w-auto'>
         <div className='flex flex-col gap-10 lg:gap-14  items-center md:items-start '>
           <div className='w-[96px] h-[96px] rounded-lg flex items-center justify-center  font-[900] text-[30px] leading-[36px] text-white bg-gradient-to-b from-[#009883] to-[#00A991]'>
