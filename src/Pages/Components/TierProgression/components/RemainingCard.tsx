@@ -1,7 +1,7 @@
 export default function RemainingCard () {
   return (
     <div className='bg-[#031414] border border-teal-900/30 rounded-xl p-4'>
-      <h4 className='text-xs font-semibold text-teal-200 mb-3'>
+      <h4 className='text-xs  font-semibold text-teal-200 mb-3'>
         REMAINING TO REACH INSTITUTIONAL ALPHA
       </h4>
 

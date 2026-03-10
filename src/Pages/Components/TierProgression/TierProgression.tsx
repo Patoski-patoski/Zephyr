@@ -109,7 +109,7 @@ export default function TierProgression () {
       {/* REQUIREMENTS */}
 
       <div className='space-y-3'>
-        <h4 className='text-[18px] text-white font-[900] uppercase '>
+        <h4 className='text-[12px] md:text-[18px] text-white font-[900] uppercase '>
           REQUIREMENTS FOR INSTITUTIONAL ALPHA
         </h4>
 
