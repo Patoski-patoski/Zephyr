@@ -129,6 +129,32 @@
           "writable": true
         },
         {
+          "name": "tier_config",
+          "docs": [
+            "Singleton tier configuration. Used to resolve master's revenue split."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "system_program",
           "docs": [
             "System program for fee transfers"
@@ -2116,6 +2142,19 @@
         0,
         31
       ]
+    },
+    {
+      "name": "TierConfig",
+      "discriminator": [
+        142,
+        18,
+        118,
+        115,
+        76,
+        33,
+        208,
+        58
+      ]
     }
   ],
   "events": [
@@ -2276,6 +2315,58 @@
       ]
     },
     {
+      "name": "TierDowngradeApprovedEvent",
+      "discriminator": [
+        236,
+        128,
+        201,
+        211,
+        92,
+        30,
+        212,
+        198
+      ]
+    },
+    {
+      "name": "TierDowngradeRejectedEvent",
+      "discriminator": [
+        235,
+        53,
+        56,
+        41,
+        168,
+        27,
+        144,
+        44
+      ]
+    },
+    {
+      "name": "TierDowngradeStagedEvent",
+      "discriminator": [
+        206,
+        254,
+        107,
+        178,
+        93,
+        137,
+        141,
+        157
+      ]
+    },
+    {
+      "name": "TierUpgradedEvent",
+      "discriminator": [
+        110,
+        162,
+        186,
+        192,
+        67,
+        172,
+        70,
+        140
+      ]
+    },
+    {
       "name": "TradeExecutedEvent",
       "discriminator": [
         177,
@@ -2338,6 +2429,19 @@
         71,
         26,
         192
+      ]
+    },
+    {
+      "name": "VerifiedFlagsChangedEvent",
+      "discriminator": [
+        146,
+        145,
+        70,
+        177,
+        86,
+        21,
+        166,
+        190
       ]
     }
   ],
@@ -2536,6 +2640,11 @@
       "code": 6038,
       "name": "GlobalPause",
       "msg": "Protocol is globally paused — no new operations allowed."
+    },
+    {
+      "code": 6039,
+      "name": "NoPendingDowngrade",
+      "msg": "No pending tier downgrade to approve or reject"
     }
   ],
   "types": [
@@ -2939,9 +3048,6 @@
           },
           {
             "name": "total_fee",
-            "docs": [
-              "Will be populated in M2 week 6 with real trade"
-            ],
             "type": "u64"
           },
           {
@@ -2959,6 +3065,14 @@
           {
             "name": "timestamp",
             "type": "i64"
+          },
+          {
+            "name": "tier",
+            "type": "u8"
+          },
+          {
+            "name": "trader_fee_bps",
+            "type": "u16"
           }
         ]
       }
@@ -3099,6 +3213,41 @@
               "Incremented on initialize_copier_vault; decremented when copier vault is closed"
             ],
             "type": "u32"
+          },
+          {
+            "name": "verified_flags",
+            "docs": [
+              "Bitmask of off-chain criteria verified by the admin.",
+              "Use the constants in `verified_flags` module to read/write.",
+              "Only the TierConfig admin can modify via `set_verified_flags`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "current_tier",
+            "docs": [
+              "Master's currently active tier (0 = Unranked, 1–5).",
+              "Updated immediately on upgrade; only updated after admin approval on downgrade."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pending_downgrade_tier",
+            "docs": [
+              "When a downgrade is detected, the new lower tier is staged here.",
+              "Zero = no downgrade pending.",
+              "The current tier (and its fee split) remains active until admin",
+              "calls approve_tier_downgrade."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "tier_confirmed_slot",
+            "docs": [
+              "Slot at which current_tier was last confirmed (upgrade or approved downgrade).",
+              "Used by the leaderboard to display how long a master has held their tier."
+            ],
+            "type": "u64"
           }
         ]
       }
@@ -3686,6 +3835,314 @@
       }
     },
     {
+      "name": "TierConfig",
+      "docs": [
+        "Protocol-wide tier configuration.",
+        "PDA seed: b\"tier_config\""
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "community_min_trades",
+            "type": "u32"
+          },
+          {
+            "name": "community_min_volume_usd",
+            "type": "u64"
+          },
+          {
+            "name": "community_min_activity_days",
+            "type": "u16"
+          },
+          {
+            "name": "community_min_win_rate_bps",
+            "type": "u16"
+          },
+          {
+            "name": "community_max_drawdown_bps",
+            "type": "u16"
+          },
+          {
+            "name": "community_min_copiers",
+            "type": "u32"
+          },
+          {
+            "name": "community_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "rising_min_trades",
+            "type": "u32"
+          },
+          {
+            "name": "rising_min_volume_usd",
+            "type": "u64"
+          },
+          {
+            "name": "rising_min_track_record_days",
+            "type": "u16"
+          },
+          {
+            "name": "rising_min_win_rate_bps",
+            "type": "u16"
+          },
+          {
+            "name": "rising_max_drawdown_bps",
+            "type": "u16"
+          },
+          {
+            "name": "rising_min_aum_usd",
+            "type": "u64"
+          },
+          {
+            "name": "rising_min_copier_retention_bps",
+            "type": "u16"
+          },
+          {
+            "name": "rising_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "verified_min_trades",
+            "type": "u32"
+          },
+          {
+            "name": "verified_min_volume_usd",
+            "type": "u64"
+          },
+          {
+            "name": "verified_min_track_record_days",
+            "type": "u16"
+          },
+          {
+            "name": "verified_min_win_rate_bps",
+            "type": "u16"
+          },
+          {
+            "name": "verified_max_drawdown_bps",
+            "type": "u16"
+          },
+          {
+            "name": "verified_min_aum_usd",
+            "type": "u64"
+          },
+          {
+            "name": "verified_min_copiers",
+            "type": "u32"
+          },
+          {
+            "name": "verified_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "elite_min_volume_usd",
+            "type": "u64"
+          },
+          {
+            "name": "elite_min_aum_usd",
+            "type": "u64"
+          },
+          {
+            "name": "elite_min_track_record_days",
+            "type": "u16"
+          },
+          {
+            "name": "elite_max_drawdown_bps",
+            "type": "u16"
+          },
+          {
+            "name": "elite_min_copiers",
+            "type": "u32"
+          },
+          {
+            "name": "elite_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "institutional_min_volume_usd",
+            "type": "u64"
+          },
+          {
+            "name": "institutional_min_aum_usd",
+            "type": "u64"
+          },
+          {
+            "name": "institutional_min_track_record_days",
+            "type": "u16"
+          },
+          {
+            "name": "institutional_max_drawdown_bps",
+            "type": "u16"
+          },
+          {
+            "name": "institutional_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Protocol admin — only this key may call update_tier_config or",
+              "set_verified_flags / approve_tier_downgrade."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Who can update tier thresholds (update_tier_config)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "updated_at",
+            "docs": [
+              "Unix timestamp of last update."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierDowngradeApprovedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "from_tier",
+            "type": "u8"
+          },
+          {
+            "name": "to_tier",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierDowngradeRejectedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "kept_tier",
+            "type": "u8"
+          },
+          {
+            "name": "rejected_tier",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierDowngradeStagedEvent",
+      "docs": [
+        "Emitted when a tier downgrade is detected and staged for admin approval.",
+        "The master's current (higher) split remains active until approve_tier_downgrade is called."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "current_tier",
+            "type": "u8"
+          },
+          {
+            "name": "pending_tier",
+            "type": "u8"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TierUpgradedEvent",
+      "docs": [
+        "Emitted when a master's tier upgrades immediately during a trade."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "from_tier",
+            "type": "u8"
+          },
+          {
+            "name": "to_tier",
+            "type": "u8"
+          },
+          {
+            "name": "new_trader_fee_bps",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "TradeExecutedEvent",
       "docs": [
         "Emitted when a trade is executed on a master vault"
@@ -3876,6 +4333,41 @@
                 "name": "TradeType"
               }
             }
+          },
+          {
+            "name": "days_active",
+            "docs": [
+              "Days since this master vault was created (clock.unix_timestamp - created_at) / 86400."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "win_rate_bps",
+            "docs": [
+              "Win rate in bps (profitable closed trades / total closed trades × 10000)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "max_drawdown_bps",
+            "docs": [
+              "Max drawdown in bps since vault inception (off-chain computed from snapshot history)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "rolling_aum_usd",
+            "docs": [
+              "Rolling average AUM in USD (×1e6) over the relevant window."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "copier_retention_bps",
+            "docs": [
+              "Copier retention rate in bps (backend-computed)."
+            ],
+            "type": "u16"
           }
         ]
       }
@@ -4040,6 +4532,38 @@
               "Allocation percentage"
             ],
             "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "VerifiedFlagsChangedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master_wallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_flags",
+            "type": "u8"
+          },
+          {
+            "name": "new_flags",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }

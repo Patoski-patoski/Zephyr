@@ -56,7 +56,9 @@ export const ModelName = {
   CopierVault: 'CopierVault',
   Trade: 'Trade',
   VaultEvent: 'VaultEvent',
-  Nonce: 'Nonce'
+  Nonce: 'Nonce',
+  PerformanceSnapshot: 'PerformanceSnapshot',
+  TierHistoryEntry: 'TierHistoryEntry'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -109,6 +111,16 @@ export const MasterExecutionVaultScalarFieldEnum = {
   takeProfitTriggerBps: 'takeProfitTriggerBps',
   takeProfitSellBps: 'takeProfitSellBps',
   highWaterMark: 'highWaterMark',
+  verifiedFlags: 'verifiedFlags',
+  currentTier: 'currentTier',
+  pendingDowngradeTier: 'pendingDowngradeTier',
+  tierConfirmedSlot: 'tierConfirmedSlot',
+  rollingVolumeUsd: 'rollingVolumeUsd',
+  rollingAumUsd: 'rollingAumUsd',
+  daysActive: 'daysActive',
+  winRateBps: 'winRateBps',
+  maxDrawdownBps: 'maxDrawdownBps',
+  copierRetentionBps: 'copierRetentionBps',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -208,6 +220,44 @@ export const NonceScalarFieldEnum = {
 } as const
 
 export type NonceScalarFieldEnum = (typeof NonceScalarFieldEnum)[keyof typeof NonceScalarFieldEnum]
+
+
+export const PerformanceSnapshotScalarFieldEnum = {
+  id: 'id',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  snapshotDate: 'snapshotDate',
+  dailyVolumeUsd: 'dailyVolumeUsd',
+  dailyTrades: 'dailyTrades',
+  dailyWinningTrades: 'dailyWinningTrades',
+  dailyFeesEarnedRaw: 'dailyFeesEarnedRaw',
+  rolling30dVolumeUsd: 'rolling30dVolumeUsd',
+  rolling30dAumUsd: 'rolling30dAumUsd',
+  totalTradesLifetime: 'totalTradesLifetime',
+  winRateBps: 'winRateBps',
+  maxDrawdownBps: 'maxDrawdownBps',
+  copierCount: 'copierCount',
+  copierRetentionBps: 'copierRetentionBps',
+  tierAtSnapshot: 'tierAtSnapshot',
+  createdAt: 'createdAt'
+} as const
+
+export type PerformanceSnapshotScalarFieldEnum = (typeof PerformanceSnapshotScalarFieldEnum)[keyof typeof PerformanceSnapshotScalarFieldEnum]
+
+
+export const TierHistoryEntryScalarFieldEnum = {
+  id: 'id',
+  masterExecutionVaultId: 'masterExecutionVaultId',
+  fromTier: 'fromTier',
+  toTier: 'toTier',
+  changeType: 'changeType',
+  confirmedSlot: 'confirmedSlot',
+  txSignature: 'txSignature',
+  actorWallet: 'actorWallet',
+  criteriaSnapshot: 'criteriaSnapshot',
+  createdAt: 'createdAt'
+} as const
+
+export type TierHistoryEntryScalarFieldEnum = (typeof TierHistoryEntryScalarFieldEnum)[keyof typeof TierHistoryEntryScalarFieldEnum]
 
 
 export const SortOrder = {

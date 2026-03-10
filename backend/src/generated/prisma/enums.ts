@@ -45,3 +45,14 @@ export const TradeStatus = {
 } as const
 
 export type TradeStatus = (typeof TradeStatus)[keyof typeof TradeStatus]
+
+
+export const TierChangeType = {
+  UPGRADE: 'UPGRADE',
+  DOWNGRADE_STAGED: 'DOWNGRADE_STAGED',
+  DOWNGRADE_APPROVED: 'DOWNGRADE_APPROVED',
+  DOWNGRADE_REJECTED: 'DOWNGRADE_REJECTED',
+  ADMIN_SET: 'ADMIN_SET'
+} as const
+
+export type TierChangeType = (typeof TierChangeType)[keyof typeof TierChangeType]

@@ -3,8 +3,9 @@ node_modules
 # .env
 
 # Prisma migration files
-# prisma/migrations/
-
+prisma/migrations/
+src/generated/
+src/public/
 dist
 architecture.md
 generated

@@ -69,3 +69,13 @@ export type VaultEvent = Prisma.VaultEventModel
  * 
  */
 export type Nonce = Prisma.NonceModel
+/**
+ * Model PerformanceSnapshot
+ * 
+ */
+export type PerformanceSnapshot = Prisma.PerformanceSnapshotModel
+/**
+ * Model TierHistoryEntry
+ * 
+ */
+export type TierHistoryEntry = Prisma.TierHistoryEntryModel

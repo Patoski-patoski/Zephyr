@@ -52,6 +52,25 @@ pub struct MasterExecutionVault {
     /// Number of active copier vaults (for execution path: atomic vs slot)
     /// Incremented on initialize_copier_vault; decremented when copier vault is closed
     pub active_copier_count: u32,
+
+    /// Bitmask of off-chain criteria verified by the admin.
+    /// Use the constants in `verified_flags` module to read/write.
+    /// Only the TierConfig admin can modify via `set_verified_flags`.
+    pub verified_flags: u8,
+
+    /// Master's currently active tier (0 = Unranked, 1–5).
+    /// Updated immediately on upgrade; only updated after admin approval on downgrade.
+    pub current_tier: u8,
+
+    /// When a downgrade is detected, the new lower tier is staged here.
+    /// Zero = no downgrade pending.
+    /// The current tier (and its fee split) remains active until admin
+    /// calls approve_tier_downgrade.
+    pub pending_downgrade_tier: u8,
+
+    /// Slot at which current_tier was last confirmed (upgrade or approved downgrade).
+    /// Used by the leaderboard to display how long a master has held their tier.
+    pub tier_confirmed_slot: u64,
 }
 
 #[event]

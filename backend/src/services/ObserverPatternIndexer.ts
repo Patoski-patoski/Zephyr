@@ -168,7 +168,7 @@ class ObserverPatternIndexer {
           masterAmount: event.amountIn,
           masterPrice: event.price || new BN(0),
         })
-        .accounts({
+        .accountsPartial({
           copierVault: copierVaultPubkey,
           masterVault: masterVaultPubkey,
           masterTrade: masterTradePda,

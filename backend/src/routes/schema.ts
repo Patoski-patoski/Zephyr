@@ -120,6 +120,28 @@ const manualTriggerSchema = z.object({
   oraclePriceOverride: z.number().int().positive().optional(),
 });
 
+// Used by GET /api/tier/masters/:address/tier/history
+const tierHistoryQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+// Used by GET /api/tier/masters/:address/performance
+const performanceQuerySchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+});
+
+// Used by POST /api/tier/admin/set-verified-flags
+const setVerifiedFlagsSchema = z.object({
+  masterVaultPda: publicKeySchema,
+  newFlags: z.number().int().min(0).max(15),
+});
+
+// Used by POST /api/tier/admin/approve-downgrade
+const approveDowngradeSchema = z.object({
+  masterVaultPda: publicKeySchema,
+  reject: z.boolean(),
+});
+
 // types
 export type ListVaultsQuery = z.infer<typeof listVaultsSchema>;
 
@@ -136,5 +158,9 @@ export {
   publicKeySchema,
   paginationSchema,
   listVaultsCursorSchema,
+  tierHistoryQuerySchema,
+  performanceQuerySchema,
+  setVerifiedFlagsSchema,
+  approveDowngradeSchema,
   ListVaultsCursorQuery,
 };

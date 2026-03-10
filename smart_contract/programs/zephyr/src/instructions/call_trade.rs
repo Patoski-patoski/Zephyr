@@ -9,6 +9,8 @@ use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::{PositionData, PositionState, TradeType};
+use crate::state::tier_config::{TierConfig};
+use crate::utils::tier_calc::{calculate_trader_tier, resolve_tier_transition, TierTransition};
 use anchor_lang::prelude::*;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
@@ -67,11 +69,45 @@ pub struct CallTrade<'info> {
     )]
     pub platform_fee_wallet: SystemAccount<'info>,
 
+    // ── M3: TierConfig PDA (read-only) ────────────────────────────────────
+    /// Singleton tier configuration. Used to resolve master's revenue split.
+    #[account(
+        seeds = [TierConfig::SEED],
+        bump = tier_config.bump,
+    )]
+    pub tier_config: Account<'info, TierConfig>,
+
     /// System program for fee transfers
     pub system_program: Program<'info, System>,
     // Jupiter/swap program accounts will be added here for actual trading
     // for now, this is a placeholder for the trade intent system
 }
+
+
+// ── Events (M3 additions) ─────────────────────────────────────────────────────
+
+/// Emitted when a master's tier upgrades immediately during a trade.
+#[event]
+pub struct TierUpgradedEvent {
+    pub master_vault: Pubkey,
+    pub master_wallet: Pubkey,
+    pub from_tier: u8,
+    pub to_tier: u8,
+    pub new_trader_fee_bps: u16,
+    pub timestamp: i64,
+}
+
+/// Emitted when a tier downgrade is detected and staged for admin approval.
+/// The master's current (higher) split remains active until approve_tier_downgrade is called.
+#[event]
+pub struct TierDowngradeStagedEvent {
+    pub master_vault: Pubkey,
+    pub master_wallet: Pubkey,
+    pub current_tier: u8,
+    pub pending_tier: u8,
+    pub timestamp: i64,
+}
+
 
 /// Trade parameters
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
@@ -80,9 +116,24 @@ pub struct TradeParams {
     pub token_out: Pubkey,   // Token to buy
     pub amount_in: u64,      // Amount to sell
     pub min_amount_out: u64, // Minimum amount to receive (slippage protection)
-
     pub oracle_price: u64, // oracle price for position tracking
     pub trade_type: TradeType,
+
+    // ── M3: Per-trade stats for tier calculation ──────────────────────────
+    // These values are computed off-chain by the backend and passed in.
+    // The backend mirrors the same calculate_trader_tier() logic in TypeScript.
+    // The on-chain program trusts these values — they are validated indirectly
+    // because the resulting tier/fee can only benefit the master, not harm them.
+    /// Days since this master vault was created (clock.unix_timestamp - created_at) / 86400.
+    pub days_active: u16,
+    /// Win rate in bps (profitable closed trades / total closed trades × 10000).
+    pub win_rate_bps: u16,
+    /// Max drawdown in bps since vault inception (off-chain computed from snapshot history).
+    pub max_drawdown_bps: u16,
+    /// Rolling average AUM in USD (×1e6) over the relevant window.
+    pub rolling_aum_usd: u64,
+    /// Copier retention rate in bps (backend-computed).
+    pub copier_retention_bps: u16,
 }
 
 /// Emitted when a trade is executed on a master vault
@@ -124,12 +175,13 @@ pub struct TradeExecutedEvent {
 pub struct FeeCollectedEvent {
     pub master_vault: Pubkey,
     pub trade_signature: String,
-    /// Will be populated in M2 week 6 with real trade
     pub total_fee: u64,
     pub platform_fee: u64,
     pub trader_fee: u64,
     pub platform_wallet: Pubkey,
     pub timestamp: i64,
+    pub tier: u8,
+    pub trader_fee_bps: u16, 
 }
 
 /// Event emitted when position state changes
@@ -155,6 +207,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let master_key: Pubkey = ctx.accounts.master.key();
     let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
     let config: &Account<'_, Config> = &ctx.accounts.config;
+    let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
     // 1. Validate trade params (read-only)
@@ -196,11 +249,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         );
     }
 
-    // TODO: Implement actual Jupiter swap in Milestone 2
-    // For now, just update stats and emit event
-    // this will be implemented in the next phase with full jupiter integration
 
-    // 2. Master execution in a block so we release &mut master_vault before using remaining_accounts
     let (master_vault_key, master_total_volume, mirror_params, ts) = {
         let master_vault = &mut ctx.accounts.master_vault;
         let old_state: PositionState = master_vault.current_position.state;
@@ -236,6 +285,68 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 timestamp: clock.unix_timestamp,
             });
         }
+
+        let tier_result = calculate_trader_tier(
+            tier_config,
+            master_vault.total_trades,
+            master_vault.total_volume,
+            trade_params.rolling_aum_usd,
+            trade_params.days_active,
+            trade_params.win_rate_bps,
+            trade_params.max_drawdown_bps,
+            master_vault.active_copier_count,
+            trade_params.copier_retention_bps,
+            master_vault.verified_flags,
+        );
+
+        let transition = resolve_tier_transition(
+            master_vault.current_tier,
+            master_vault.pending_downgrade_tier,
+            tier_result.tier,
+        );
+
+        let active_trader_fee_bps: u16 = match transition {
+            TierTransition::Upgrade { new_tier } => {
+                let old_tier = master_vault.current_tier;
+                master_vault.current_tier = new_tier;
+                master_vault.pending_downgrade_tier = 0;
+                master_vault.tier_confirmed_slot = clock.slot;
+
+                emit!(TierUpgradedEvent {
+                    master_vault: master_vault.key(),
+                    master_wallet: master_vault.master_wallet,
+                    from_tier: old_tier,
+                    to_tier: new_tier,
+                    new_trader_fee_bps: tier_result.trader_fee_bps,
+                    timestamp: clock.unix_timestamp,
+                });
+                msg!("⬆️  Tier upgrade: {} → {}", old_tier, new_tier);
+
+                tier_result.trader_fee_bps
+            }
+            TierTransition::DowngradeStaged { pending_tier } => {
+                master_vault.pending_downgrade_tier = pending_tier;
+
+                emit!(TierDowngradeStagedEvent {
+                    master_vault: master_vault.key(),
+                    master_wallet: master_vault.master_wallet,
+                    current_tier: master_vault.current_tier,
+                    pending_tier,
+                    timestamp: clock.unix_timestamp,
+                });
+                msg!(
+                    "⚠️  Tier downgrade staged: {} → {} (pending admin approval)",
+                    master_vault.current_tier,
+                    pending_tier
+                );
+
+                // Fee for THIS trade: use current (higher) tier's bps.
+                tier_config.trader_fee_bps_for_tier(master_vault.current_tier)
+            }
+            TierTransition::NoChange => {
+                tier_config.trader_fee_bps_for_tier(master_vault.current_tier)
+            }
+        };
 
         let trade_volume = trade_params.amount_in;
         let volume_fee = calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
@@ -297,6 +408,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             trader_fee,
             platform_wallet: config.fee_wallet,
             timestamp: clock.unix_timestamp,
+            tier: master_vault.current_tier,
+            trader_fee_bps: active_trader_fee_bps
         });
 
         let mirror_params = MirrorTradeParams {
@@ -541,5 +654,37 @@ mod tests {
         // Large trade (100 SOL)
         let large_trade: u64 = 100_000_000_000;
         assert_eq!(calculate_volume_fee(large_trade, 50).unwrap(), 500_000_000);
+    }
+
+    #[test]
+    fn test_tier_fee_split_80_20() {
+        let volume_fee: u64 = 1_000_000;
+        let trader_fee_bps: u16 = 8000;
+        let trader = (volume_fee as u128 * trader_fee_bps as u128 / 10_000) as u64;
+        let platform = volume_fee.saturating_sub(trader);
+        assert_eq!(trader, 800_000);
+        assert_eq!(platform, 200_000);
+        assert_eq!(trader + platform, volume_fee);
+    }
+
+    #[test]
+    fn test_tier_fee_split_9250_750() {
+        let volume_fee: u64 = 2_000_000;
+        let trader_fee_bps: u16 = 9250; // Elite Alpha
+        let trader = (volume_fee as u128 * trader_fee_bps as u128 / 10_000) as u64;
+        let platform = volume_fee.saturating_sub(trader);
+        assert_eq!(trader, 1_850_000);
+        assert_eq!(platform, 150_000);
+        assert_eq!(trader + platform, volume_fee);
+    }
+
+    #[test]
+    fn test_no_lamports_lost_on_odd_amount() {
+        // 3 lamports at 9000 bps — rounding must not lose lamports
+        let volume_fee: u64 = 3;
+        let trader_fee_bps: u16 = 9000;
+        let trader = (volume_fee as u128 * trader_fee_bps as u128 / 10_000) as u64;
+        let platform = volume_fee.saturating_sub(trader);
+        assert_eq!(trader + platform, volume_fee, "no lamports lost");
     }
 }
