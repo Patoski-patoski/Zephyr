@@ -147,9 +147,6 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // 7. CALCULATE: Realized PnL for the sold portion
     // ─────────────────────────────────────────────────────────────
-    // pnl = (oracle_price - entry_price) * sell_quantity
-    // Note: This can be negative if we have a short position
-    // Result is in micro-USD (1_000_000 = $1.00)
     let entry_value = (entry_price as i128)
         .checked_mul(sell_quantity as i128)
         .ok_or(VaultError::MathOverflow)?;
@@ -161,18 +158,36 @@ pub fn handler(
     let realized_pnl_micro_usd: i64 = (exit_value - entry_value) as i64;
 
     // ─────────────────────────────────────────────────────────────
-    // 8. CALCULATE & COLLECT: Fees on realized profit
+    // 8. UPDATE: Vault realized profit and HWM (moved up for fee calculation)
+    // ─────────────────────────────────────────────────────────────
+    vault.current_position.realized_profit = vault
+        .current_position
+        .realized_profit
+        .checked_add(realized_pnl_micro_usd)
+        .ok_or(VaultError::MathOverflow)?;
+
+    let old_total_profit = vault.total_realized_profit;
+    vault.total_realized_profit = vault
+        .total_realized_profit
+        .checked_add(realized_pnl_micro_usd)
+        .ok_or(VaultError::MathOverflow)?;
+
+    // ─────────────────────────────────────────────────────────────
+    // 9. CALCULATE & COLLECT: Fees on NEW profit above High-Water Mark
     // ─────────────────────────────────────────────────────────────
     let mut fee_amount: u64 = 0;
-    if realized_pnl_micro_usd > 0 {
-        // Only charge fees on positive PnL
-        let success_fee_bps = config.max_success_fee_bps as u128;
-        fee_amount = ((realized_pnl_micro_usd as u128) * success_fee_bps / 10000) as u64;
+    if vault.total_realized_profit > (vault.high_water_mark as i64) {
+        // portion_above_hwm = total_profit - max(old_total_profit, hwm)
+        let previous_peak = (vault.high_water_mark as i64).max(old_total_profit);
+        let taxable_profit = (vault.total_realized_profit - previous_peak).max(0) as u64;
 
-        // Safety check: fees never exceed profit
-        if fee_amount > (realized_pnl_micro_usd as u64) {
-            fee_amount = realized_pnl_micro_usd as u64;
+        if taxable_profit > 0 {
+            let success_fee_bps = vault.success_fee_percent as u128;
+            fee_amount = ((taxable_profit as u128) * success_fee_bps / 10000) as u64;
         }
+
+        // Update HWM to the new peak
+        vault.high_water_mark = vault.total_realized_profit as u64;
     }
 
     // Update vault fee tracking
@@ -182,14 +197,14 @@ pub fn handler(
         .ok_or(VaultError::MathOverflow)?;
 
     // ─────────────────────────────────────────────────────────────
-    // 9. SET: profit_taken = true (re-entry guard)
+    // 10. SET: profit_taken = true (re-entry guard)
     // ─────────────────────────────────────────────────────────────
     // This prevents double-triggering while the Jupiter swap settles.
     // Will be reset after record_profit_take is called (Week 6 Part 2).
     vault.current_position.profit_taken = true;
 
     // ─────────────────────────────────────────────────────────────
-    // 10. UPDATE: Position size and state after partial sell
+    // 11. UPDATE: Position size and state after partial sell
     // ─────────────────────────────────────────────────────────────
     let remaining_size = position_size.saturating_sub(sell_quantity);
     vault.current_position.size = remaining_size;
@@ -200,41 +215,8 @@ pub fn handler(
         vault.current_position.state = PositionState::PartialClosed;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    // 11. ACCUMULATE: Realized profit in vault
-    // ─────────────────────────────────────────────────────────────
-    vault.current_position.realized_profit = vault
-        .current_position
-        .realized_profit
-        .checked_add(realized_pnl_micro_usd)
-        .ok_or(VaultError::MathOverflow)?;
-
-    vault.total_realized_profit = vault
-        .total_realized_profit
-        .checked_add(realized_pnl_micro_usd)
-        .ok_or(VaultError::MathOverflow)?;
-
-    // ─────────────────────────────────────────────────────────────
-    // 12. UPDATE: High-water mark (max profit ever achieved)
-    // ─────────────────────────────────────────────────────────────
-    // HWM is used for performance fee calculations: only charge fees
-    // on profit ABOVE the previous high-water mark.
-    //
-    // See POSITION_LIFECYCLE.md for detailed explanation.
-    //
-    // Example:
-    //   Profit 1: $1,000 → HWM = $1,000 → fees on $1,000
-    //   Profit 2: +$500 → HWM = $1,500 → fees on $500 (new profit)
-    //   Loss 3:   -$800 → HWM = $1,500 → NO fees (underwater)
-    //   Profit 4: +$900 → HWM = $1,600 → fees on $100 (above HWM)
-    if vault.total_realized_profit > 0 {
-        let current_profit_u64 = vault.total_realized_profit as u64;
-        if current_profit_u64 > vault.high_water_mark {
-            vault.high_water_mark = current_profit_u64;
-        }
-    }
-
     vault.current_position.last_updated = clock.unix_timestamp;
+
 
     // 12.5. Week 7: Initialize MasterTrade for Slot-based execution
     {

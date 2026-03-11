@@ -93,6 +93,14 @@ function riskConfigPda(programId: PublicKey): [PublicKey, number] {
   );
 }
 
+/** Derive the TierConfig PDA. */
+function tierConfigPda(programId: PublicKey): [PublicKey, number] {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("tier_config")],
+    programId,
+  );
+}
+
 /**
  * Full test fixture: initializes config + master vault with an open position.
  * All tests start from this state.
@@ -117,6 +125,7 @@ async function createFixture(
 
   // 1. Get existing global config
   const [configPda] = globalConfigPda(programId);
+  const [tierPda] = tierConfigPda(programId);
   const configAccount = await program.account.config.fetch(configPda);
   const finalFeeWalletKey = configAccount.feeWallet;
 
@@ -137,6 +146,7 @@ async function createFixture(
       master: masterWallet.publicKey,
       masterVault: vaultPda,
       config: configPda,
+      tierConfig: tierPda,
       systemProgram: SystemProgram.programId,
     })
     .signers([masterWallet])
@@ -152,11 +162,18 @@ async function createFixture(
       minAmountOut: new BN(1),
       oraclePrice: entryPrice,
       tradeType: { buy: {} },
+      // Added missing TradeParams fields for Tier Calculation
+      daysActive: 0,
+      winRateBps: 0,
+      maxDrawdownBps: 0,
+      rollingAumUsd: new BN(0),
+      copierRetentionBps: 0,
     })
     .accounts({
       master: masterWallet.publicKey,
       masterVault: vaultPda,
       config: configPda,
+      tierConfig: tierPda,
       platformFeeWallet: finalFeeWalletKey,
       systemProgram: SystemProgram.programId,
     })
@@ -191,12 +208,14 @@ async function callTrigger(
   executor: Keypair,
   oraclePrice: BN,
 ): Promise<string> {
+  const [tierPda] = tierConfigPda(program.programId);
   return program.methods
     .triggerProfitTake(oraclePrice)
     .accounts({
       executor: executor.publicKey,
       masterVault: vaultPda,
       config: configPda,
+      tierConfig: tierPda,
       systemProgram: SystemProgram.programId,
     })
     .signers([executor])
@@ -251,6 +270,7 @@ describe("trigger_profit_take", () => {
     configAuthority = payer;
     [configPda] = globalConfigPda(program.programId);
     const [riskPda] = riskConfigPda(program.programId);
+    const [tierPda] = tierConfigPda(program.programId);
 
     // Initialize global config once for the entire suite
     const feeWallet = Keypair.generate();
@@ -295,6 +315,17 @@ describe("trigger_profit_take", () => {
       .accounts({
         authority: configAuthority.publicKey,
         riskConfig: riskPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([configAuthority])
+      .rpc();
+
+    // Initialize TierConfig for the suite
+    await program.methods
+      .initializeTierConfig(configAuthority.publicKey)
+      .accounts({
+        authority: configAuthority.publicKey,
+        tierConfig: tierPda,
         systemProgram: SystemProgram.programId,
       })
       .signers([configAuthority])
@@ -802,7 +833,7 @@ describe("trigger_profit_take", () => {
       
       const expectedRealizedProfit = 500_000_000;  // µUSD
       const expectedFee = Math.floor(
-        (expectedRealizedProfit * config.maxSuccessFeeBps) / 10000
+        (expectedRealizedProfit * vault.successFeePercent) / 10000
       ) + 8; // +8 µUSD from call_trade in createFixture
   
       assert.equal(
@@ -832,7 +863,7 @@ describe("trigger_profit_take", () => {
   
       // Verify vault read it correctly
       const expectedFee = Math.floor(
-        (vault.totalRealizedProfit.toNumber() * config.maxSuccessFeeBps) / 10000
+        (vault.totalRealizedProfit.toNumber() * vault.successFeePercent) / 10000
       ) + 8;
       assert.equal(vault.totalFeesEarned.toNumber(), expectedFee);
     });
@@ -913,7 +944,9 @@ describe("trigger_profit_take", () => {
   
       // Fee: calculated based on config.maxSuccessFeeBps (no overflow)
       const config = await program.account.config.fetch(configPda);
-      const expectedFee = Math.floor((expectedProfit * config.maxSuccessFeeBps) / 10000) + 80;
+      const expectedFee = Math.floor(
+        (expectedProfit * vault3.successFeePercent) / 10000
+      ) + 80;
       assert.equal(vault3.totalFeesEarned.toNumber(), expectedFee);
       assert.isTrue(vault3.totalFeesEarned.toNumber() > 0);
     });
@@ -1101,7 +1134,7 @@ describe("trigger_profit_take", () => {
       // - fees collected: profit * config share + 8 µUSD initial
       
       const expectedFeesOnFirstProfit = Math.floor(
-        (vault.totalRealizedProfit.toNumber() * configAcc.maxSuccessFeeBps) / 10000
+        (vault.totalRealizedProfit.toNumber() * vault.successFeePercent) / 10000
       ) + 8;
       
       assert.equal(vault.totalFeesEarned.toNumber(), expectedFeesOnFirstProfit);
