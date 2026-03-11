@@ -25,6 +25,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
   let copier2VaultPda: PublicKey;
   let configPda: PublicKey;
   let riskConfigPda: PublicKey;
+  let tierConfigPda: PublicKey;
   let platformFeeWallet: Keypair;
 
   before(async () => {
@@ -72,6 +73,11 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       program.programId
     );
 
+    [tierConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("tier_config")],
+      program.programId
+    );
+
     const configAccount = await program.account.config.fetch(configPda);
     platformFeeWallet = configAccount.feeWallet;
   });
@@ -113,10 +119,36 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       }
     });
 
+    it("D1.1c - Should initialize TierConfig", async () => {
+      let exists = false;
+      try {
+        await program.account.tierConfig.fetch(tierConfigPda);
+        exists = true;
+      } catch {}
+
+      if (!exists) {
+        await program.methods
+          .initializeTierConfig(provider.wallet.publicKey)
+          .accountsPartial({
+            authority: provider.wallet.publicKey,
+            tierConfig: tierConfigPda,
+            systemProgram: SystemProgram.programId,
+          })
+          .rpc();
+        console.log("   ✅ TierConfig initialized");
+      }
+    });
+
     it("D1.2 - Should initialize master vault", async () => {
       await program.methods
-        .initializeMasterVault(2000, 50, 1000, 1000)
-        .accounts({ master: master.publicKey, masterVault: masterVaultPda, config: configPda, systemProgram: SystemProgram.programId })
+        .initializeMasterVault(2000, 50, 10000, 5000)
+        .accountsPartial({ 
+          master: master.publicKey, 
+          masterVault: masterVaultPda, 
+          config: configPda, 
+          tierConfig: tierConfigPda,
+          systemProgram: SystemProgram.programId 
+        })
         .signers([master])
         .rpc();
 
@@ -202,9 +234,10 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
             oraclePrice: new BN(1_000_000_000),
             tradeType: { buy: {} },
           })
-          .accounts({
+          .accountsPartial({
             master: master.publicKey,
             config: configPda,
+            tierConfig: tierConfigPda,
             masterVault: masterVaultPda,
             platformFeeWallet: platformFeeWallet,
             systemProgram: SystemProgram.programId,
@@ -371,8 +404,14 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
       );
 
       await program.methods
-        .initializeMasterVault(2000, 50, 1000, 1000)
-        .accounts({ master: freshMaster.publicKey, masterVault: freshMasterVaultPda, config: configPda, systemProgram: SystemProgram.programId })
+        .initializeMasterVault(2000, 50, 10000, 5000)
+        .accountsPartial({ 
+          master: freshMaster.publicKey, 
+          masterVault: freshMasterVaultPda, 
+          config: configPda, 
+          tierConfig: tierConfigPda,
+          systemProgram: SystemProgram.programId 
+        })
         .signers([freshMaster])
         .rpc();
 
@@ -413,9 +452,10 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
             oraclePrice: new BN(1_000_000_000),
             tradeType: { buy: {} },
           })
-          .accounts({
+          .accountsPartial({
             master: freshMaster.publicKey,
             config: configPda,
+            tierConfig: tierConfigPda,
             masterVault: freshMasterVaultPda,
             platformFeeWallet: platformFeeWallet,
             systemProgram: SystemProgram.programId,

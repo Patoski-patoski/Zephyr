@@ -28,6 +28,7 @@ describe("general test", () => {
   let multisigWallet = Keypair.generate(); // Declared at higher scope
   let configPda: PublicKey;
   let riskConfigPda: PublicKey;
+  let tierConfigPda: PublicKey;
 
   const DESIRED_SUCCESS_FEE_BPS = 2000; // 20%
   const DESIRED_VOLUME_FEE_BPS = 50; // 0.5%
@@ -75,6 +76,10 @@ describe("general test", () => {
     );
     [riskConfigPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("risk_config")],
+      program.programId,
+    );
+    [tierConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("tier_config")],
       program.programId,
     );
     console.log("Config PDA:", configPda.toBase58());
@@ -376,6 +381,26 @@ describe("general test", () => {
         }
   });
 
+  it("Initializes TierConfig (Week 9)", async () => {
+    try {
+      await program.methods
+        .initializeTierConfig(authority.publicKey)
+        .accountsPartial({
+          authority: authority.publicKey,
+          tierConfig: tierConfigPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+      console.log("✅ TierConfig initialized");
+    } catch (err: any) {
+      if (err.message.includes("already in use")) {
+        console.log("⏭️  TierConfig already exists");
+      } else {
+        throw err;
+      }
+    }
+  });
+
   it("Initializes a Master Execution Vault with position tracking", async () => {
     await program.methods
       .initializeMasterVault(
@@ -388,6 +413,7 @@ describe("general test", () => {
         master: master.publicKey,
         masterVault: masterVaultPda,
         config: configPda,
+        tierConfig: tierConfigPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .signers([master])
@@ -563,6 +589,7 @@ describe("general test", () => {
         // FIXED: Use accountsPartial
         master: master.publicKey,
         config: configPda, // FIXED: Add config
+        tierConfig: tierConfigPda,
         systemProgram: anchor.web3.SystemProgram.programId,
       })
       .signers([master])
@@ -683,12 +710,13 @@ describe("general test", () => {
     } catch {
       console.log("Creating new master vault...");
       await program.methods
-        .initializeMasterVault(200, 100)
+        .initializeMasterVault(200, 100, 10000, 5000)
         .accountsPartial({
           // FIXED: Use accountsPartial
           master: master.publicKey,
           masterVault: masterVaultPda,
           config: configPda,
+          tierConfig: tierConfigPda,
           systemProgram: SystemProgram.programId,
         })
         .signers([master])
@@ -746,6 +774,7 @@ describe("general test", () => {
           // FIXED: Use accountsPartial
           master: master.publicKey,
           config: configPda,
+          tierConfig: tierConfigPda,
           masterVault: masterVaultPda,
           platformFeeWallet: platformFeeWallet,
           systemProgram: SystemProgram.programId,
@@ -792,6 +821,7 @@ describe("general test", () => {
         // FIXED: Use accountsPartial
         master: master.publicKey,
         config: configPda,
+        tierConfig: tierConfigPda,
         masterVault: masterVaultPda,
         platformFeeWallet: platformFeeWallet,
         systemProgram: SystemProgram.programId,

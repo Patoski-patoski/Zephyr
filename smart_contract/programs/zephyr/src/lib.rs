@@ -271,4 +271,104 @@ pub mod zephyr {
     pub fn trigger_stop_loss(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         instructions::trigger_stop_loss::handler(ctx, oracle_price)
     }
+
+    // ── Week 9: Tier System (M3) ──────────────────────────────────────────
+
+    /// Initialize the protocol-wide TierConfig PDA.
+    /// Canonical seeds: ["tier_config"]. Admin-only.
+    pub fn initialize_tier_config(ctx: Context<InitializeTierConfig>, admin: Pubkey) -> Result<()> {
+        instructions::initialize_tier_config::handler(ctx, admin)
+    }
+
+    /// Update TierConfig thresholds or revenue splits (authority-only).
+    #[allow(clippy::too_many_arguments)]
+    pub fn update_tier_config(
+        ctx: Context<UpdateTierConfig>,
+        community_min_trades: Option<u32>,
+        community_min_volume_usd: Option<u64>,
+        community_min_activity_days: Option<u16>,
+        community_min_win_rate_bps: Option<u16>,
+        community_max_drawdown_bps: Option<u16>,
+        community_min_copiers: Option<u32>,
+        community_trader_fee_bps: Option<u16>,
+        rising_min_trades: Option<u32>,
+        rising_min_volume_usd: Option<u64>,
+        rising_min_track_record_days: Option<u16>,
+        rising_min_win_rate_bps: Option<u16>,
+        rising_max_drawdown_bps: Option<u16>,
+        rising_min_aum_usd: Option<u64>,
+        rising_min_copier_retention_bps: Option<u16>,
+        rising_trader_fee_bps: Option<u16>,
+        verified_min_trades: Option<u32>,
+        verified_min_volume_usd: Option<u64>,
+        verified_min_track_record_days: Option<u16>,
+        verified_min_win_rate_bps: Option<u16>,
+        verified_max_drawdown_bps: Option<u16>,
+        verified_min_aum_usd: Option<u64>,
+        verified_min_copiers: Option<u32>,
+        verified_trader_fee_bps: Option<u16>,
+        elite_min_volume_usd: Option<u64>,
+        elite_min_aum_usd: Option<u64>,
+        elite_min_track_record_days: Option<u16>,
+        elite_max_drawdown_bps: Option<u16>,
+        elite_min_copiers: Option<u32>,
+        elite_trader_fee_bps: Option<u16>,
+        institutional_min_volume_usd: Option<u64>,
+        institutional_min_aum_usd: Option<u64>,
+        institutional_min_track_record_days: Option<u16>,
+        institutional_max_drawdown_bps: Option<u16>,
+        institutional_trader_fee_bps: Option<u16>,
+        new_authority: Option<Pubkey>,
+        new_admin: Option<Pubkey>,
+    ) -> Result<()> {
+        instructions::update_tier_config::handler(
+            ctx,
+            community_min_trades,
+            community_min_volume_usd,
+            community_min_activity_days,
+            community_min_win_rate_bps,
+            community_max_drawdown_bps,
+            community_min_copiers,
+            community_trader_fee_bps,
+            rising_min_trades,
+            rising_min_volume_usd,
+            rising_min_track_record_days,
+            rising_min_win_rate_bps,
+            rising_max_drawdown_bps,
+            rising_min_aum_usd,
+            rising_min_copier_retention_bps,
+            rising_trader_fee_bps,
+            verified_min_trades,
+            verified_min_volume_usd,
+            verified_min_track_record_days,
+            verified_min_win_rate_bps,
+            verified_max_drawdown_bps,
+            verified_min_aum_usd,
+            verified_min_copiers,
+            verified_trader_fee_bps,
+            elite_min_volume_usd,
+            elite_min_aum_usd,
+            elite_min_track_record_days,
+            elite_max_drawdown_bps,
+            elite_min_copiers,
+            elite_trader_fee_bps,
+            institutional_min_volume_usd,
+            institutional_min_aum_usd,
+            institutional_min_track_record_days,
+            institutional_max_drawdown_bps,
+            institutional_trader_fee_bps,
+            new_authority,
+            new_admin,
+        )
+    }
+
+    /// Admin confirms or rejects a staged tier downgrade.
+    pub fn approve_tier_downgrade(ctx: Context<ApproveTierDowngrade>, reject: bool) -> Result<()> {
+        instructions::approve_tier_downgrade::handler(ctx, reject)
+    }
+
+    /// Admin attests to off-chain criteria (KYC, risk-adjusted returns, etc).
+    pub fn set_verified_flags(ctx: Context<SetVerifiedFlags>, new_flags: u8) -> Result<()> {
+        instructions::set_verified_flags::handler(ctx, new_flags)
+    }
 }

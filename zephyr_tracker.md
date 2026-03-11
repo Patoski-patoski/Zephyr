@@ -1056,8 +1056,8 @@ if divergence_bps > max_divergence_bps {
   - **Blocker?** ❌ None
 
 - [ ] **Pagination & Caching**
-  - [ ] Implement pagination (50 per page)
-  - [ ] Cache leaderboard results (refresh every 5 min)
+  - [ ] Implement pagination(Cursor or offset) (50 per page)
+  - [ ] Cache leaderboard results(Redis? or Postgres?) (refresh every 5 min)
   - [ ] Optimize for fast loading
   - **Est. Time:** 6 hours
   - **Blocker?** ❌ None
@@ -1688,7 +1688,7 @@ if divergence_bps > max_divergence_bps {
 
 ### **The Golden Rule**
 
-> **"Rules live in code. Numbers live in Config PDAs."**
+> Rules live in code. Numbers live in Config PDAs.
 
 ---
 
