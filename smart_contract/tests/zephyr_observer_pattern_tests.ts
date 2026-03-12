@@ -241,6 +241,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
             masterVault: masterVaultPda,
             platformFeeWallet: platformFeeWallet,
             systemProgram: SystemProgram.programId,
+            jupiterProgram: SystemProgram.programId,
           })
           .remainingAccounts([
             { pubkey: copier1VaultPda, isSigner: false, isWritable: true },
@@ -459,6 +460,7 @@ describe("🎯 Week 5: Observer Pattern - Smart Contract Tests", () => {
             masterVault: freshMasterVaultPda,
             platformFeeWallet: platformFeeWallet,
             systemProgram: SystemProgram.programId,
+            jupiterProgram: SystemProgram.programId,
           })
           .remainingAccounts([
             { pubkey: freshCopierVaultPda, isSigner: false, isWritable: true }
