@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useGeneralContext } from '../../../../../../Context/GeneralContext'
 
 const categories = [
   'All',
@@ -12,10 +13,11 @@ const categories = [
   'Risk Management',
   'Developers',
   'Compliance'
-]
+] as const
 
 export default function DocsCategories () {
   const [activeCategory, setActiveCategory] = useState('All')
+const { setCategory} = useGeneralContext()
 
   return (
     <div>
@@ -28,11 +30,14 @@ export default function DocsCategories () {
           return (
             <button
               key={i}
-              onClick={() => setActiveCategory(c)}
+              onClick={() => {
+                setActiveCategory(c)
+                setCategory(c)
+              }}
               className={`
               px-3 py-1.5
               text-[12px]
-              font-[900]
+              font-[400]
               rounded-lg
               border
               transition

@@ -1,3 +1,4 @@
+
 import ArticlesGrid from './components/ArticlesGrid'
 import DocsCategories from './components/DocsCategories'
 import DocsDifficulty from './components/DocsDifficulty'
@@ -7,7 +8,9 @@ import DocsStats from './components/DocsStats'
 
 import NeedHelpSection from './components/NeedHelpSection'
 
+
 export default function Docs () {
+
   return (
     <div className='bg-docsBg min-h-screen text-white font-inter px-6 py-10'>
       <div className='max-w-7xl mx-auto space-y-8'>
@@ -15,13 +18,13 @@ export default function Docs () {
 
         <DocsSearch />
 
-        <DocsCategories />
+        <DocsCategories   />
 
-        <DocsDifficulty />
+        <DocsDifficulty  />
 
         <DocsStats />
 
-        <ArticlesGrid />
+        <ArticlesGrid  />
 
         <NeedHelpSection />
       </div>
