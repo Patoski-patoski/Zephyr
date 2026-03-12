@@ -17,7 +17,7 @@ const categories = [
 
 export default function DocsCategories () {
   const [activeCategory, setActiveCategory] = useState('All')
-const { setCategory} = useGeneralContext()
+  const { setCategory } = useGeneralContext()
 
   return (
     <div>
@@ -36,8 +36,8 @@ const { setCategory} = useGeneralContext()
               }}
               className={`
               px-3 py-1.5
-              text-[12px]
-              font-[400]
+             text-[12px]
+              font-[900]
               rounded-lg
               border
               transition

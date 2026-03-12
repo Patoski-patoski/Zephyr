@@ -32,9 +32,9 @@ export default function DocsDifficulty () {
               border
               transition
 
-              ${
+               ${
                 isActive
-                  ? 'bg-[#89ada8] text-black border-emerald-400 shadow-md shadow-emerald-500/30'
+                  ? 'bg-[#89ada8] text-white border-emerald-400 shadow-md shadow-emerald-500/30'
                   : 'border-docsBorder bg-[#030707] hover:bg-[#122827] text-[#6A7282]'
               }
               `}
