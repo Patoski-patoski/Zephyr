@@ -66,7 +66,8 @@ export default {
         docsBorder: '#183635',
         docsMuted: '#8FA8A5',
         docsPrimary: '#19C37D',
-        docsAccent: '#10B981'
+        docsAccent: '#10B981',
+        yel:'rgba(234, 179, 8, 0.9)'
       }
     }
   },
