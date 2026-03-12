@@ -9,6 +9,20 @@ import type { Trader } from '../features/dashboard/dashboardComponents/sidenavPa
 /* ------------------------------------------------ */
 
 type VaultStep = 1 | 2 | 3 | 4
+type Category =
+  | 'All'
+  | 'Getting Started'
+  | 'Copy Trading'
+  | 'Vault Security'
+  | 'Transfers'
+  | 'On-Chain'
+  | 'Fees & Payments'
+  | 'Master Trading'
+  | 'Risk Management'
+  | 'Developers'
+  | 'Compliance'
+
+type Difficulty = 'All' | 'Beginner' | 'Intermediate' | 'Advanced'
 
 type GeneralContextType = {
   walletModal: boolean
@@ -27,6 +41,11 @@ type GeneralContextType = {
   openVaultFlow: (step?: VaultStep, trader?: Trader) => void
   closeVaultFlow: () => void
   setVaultStep: (step: VaultStep) => void
+  //filter
+  category: Category
+  setCategory: (category: Category) => void
+  difficulty: Difficulty
+  setDifficulty: (difficulty: Difficulty) => void
 
   // 🔥 Selected Trader
   selectedTrader: Trader | null
@@ -69,6 +88,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
     setVaultStep(1)
   }
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null)
+  const [category, setCategory] = useState<Category>('All')
+
+  const [difficulty, setDifficulty] = useState<Difficulty>('All')
 
   return (
     <GeneralContext.Provider
@@ -87,7 +109,11 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         withdrawOpen,
         setWithdrawOpen,
         depositConfirmed,
-        setDepositConfirm
+        setDepositConfirm,
+        category,
+        setCategory,
+        difficulty,
+        setDifficulty
       }}
     >
       {children}

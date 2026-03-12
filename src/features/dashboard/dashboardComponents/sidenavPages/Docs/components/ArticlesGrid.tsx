@@ -1,4 +1,6 @@
+
 import ArticleCard from './ArticleCard'
+import { useGeneralContext } from '../../../../../../Context/GeneralContext'
 
 // const articles = new Array(12).fill(0).map((_, i) => ({
 //   title: 'Quick Start Guide',
@@ -157,6 +159,17 @@ export default function ArticlesGrid () {
       time: '25 min read'
     }
   ]
+
+  const { difficulty, category } = useGeneralContext()
+
+  const filteredArticles = articles.filter(article => {
+    const categoryMatch = category === 'All' || article.label === category
+
+    const difficultyMatch = difficulty === 'All' || article.level === difficulty
+
+    return categoryMatch && difficultyMatch
+  })
+
   return (
     <div>
       <div className='flex justify-between items-center mb-4'>
@@ -174,7 +187,7 @@ export default function ArticlesGrid () {
         gap-4
       '
       >
-        {articles.map((a, i) => (
+        {filteredArticles.map((a, i) => (
           <ArticleCard
             key={i}
             level={a.level}
