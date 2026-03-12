@@ -169,13 +169,14 @@ async function createFixture(
       rollingAumUsd: new BN(0),
       copierRetentionBps: 0,
     })
-    .accounts({
+    .accountsPartial({
       master: masterWallet.publicKey,
       masterVault: vaultPda,
       config: configPda,
       tierConfig: tierPda,
       platformFeeWallet: finalFeeWalletKey,
       systemProgram: SystemProgram.programId,
+      jupiterProgram: SystemProgram.programId,
     })
     .signers([masterWallet])
     .rpc();
