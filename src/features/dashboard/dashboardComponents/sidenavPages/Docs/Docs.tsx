@@ -1,10 +1,11 @@
-import ArticlesGrid from "./components/ArticlesGrid";
-import DocsCategories from "./components/DocsCategories";
-import DocsHeader from "./components/DocsHeader";
-import DocsSearch from "./components/DocsSearch";
-import DocsStats from "./components/DocsStats";
-import HelpBanner from "./components/HelpBanner";
+import ArticlesGrid from './components/ArticlesGrid'
+import DocsCategories from './components/DocsCategories'
+import DocsDifficulty from './components/DocsDifficulty'
+import DocsHeader from './components/DocsHeader'
+import DocsSearch from './components/DocsSearch'
+import DocsStats from './components/DocsStats'
 
+import NeedHelpSection from './components/NeedHelpSection'
 
 export default function Docs () {
   return (
@@ -16,11 +17,13 @@ export default function Docs () {
 
         <DocsCategories />
 
+        <DocsDifficulty />
+
         <DocsStats />
 
         <ArticlesGrid />
 
-        <HelpBanner />
+        <NeedHelpSection />
       </div>
     </div>
   )
