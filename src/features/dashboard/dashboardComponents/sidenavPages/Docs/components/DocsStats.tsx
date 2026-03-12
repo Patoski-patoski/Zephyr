@@ -1,8 +1,8 @@
 const stats = [
-  { label: 'Articles', value: '54' },
-  { label: 'Guides', value: '18' },
-  { label: 'API Docs', value: '15 min' },
-  { label: 'Weekly Updates', value: 'Weekly' }
+  { label: 'Articles Found', value: '18', img: '/images/file.svg' },
+  { label: 'Categories', value: '10', img: '/images/layers.svg' },
+  { label: 'Avg Read Time', value: '~15 min', img: '/images/clock.svg' },
+  { label: 'Updates', value: 'Weekly', img: '/images/clock.svg' }
 ]
 
 export default function DocsStats () {
@@ -18,9 +18,13 @@ export default function DocsStats () {
           p-4
           '
         >
-          <p className='text-xl font-semibold'>{s.value}</p>
+          <span
+            style={{ backgroundImage: `url(${s.img})` }}
+            className=' bg-center bg-cover h-[16px] w-[16px] inline-block'
+          ></span>
+          <p className='text-[24px]  font-[900]'>{s.value}</p>
 
-          <p className='text-xs text-docsMuted mt-1'>{s.label}</p>
+          <p className='text-[10px] font-[700] leading-[15px] tracking-[1px] text-docsMuted mt-1'>{s.label}</p>
         </div>
       ))}
     </div>
