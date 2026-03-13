@@ -4,8 +4,9 @@ import { HiBars3 } from 'react-icons/hi2'
 import Sidebar from './Sidebar'
 import { useSettingsStore } from './stores/settingsStore'
 import AccountSettings from './Account'
-
-
+import WalletSettings from './WalletSettings'
+import Trading from './Trading'
+import Privacy from './Privacy'
 
 export default function SettingsPage () {
   const activeTab = useSettingsStore(state => state.activeTab)
@@ -18,13 +19,13 @@ export default function SettingsPage () {
         return <AccountSettings />
 
       case 'Wallets':
-        return <div>Wallet Settings</div>
+        return <WalletSettings />
 
       case 'Trading':
-        return <div>Trading Settings</div>
+        return <Trading />
 
       case 'Privacy':
-        return <div>Privacy Settings</div>
+        return <Privacy />
 
       case 'Notifications':
         return <div>Notification Settings</div>
