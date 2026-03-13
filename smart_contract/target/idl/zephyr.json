@@ -1,5 +1,5 @@
 {
-  "address": "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv",
+  "address": "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",
@@ -175,7 +175,7 @@
         {
           "name": "master_trade",
           "docs": [
-            "Week 7: MasterTrade storage for Slot-based execution.",
+            "MasterTrade storage for Slot-based execution.",
             "Initialized only when active_copier_count > atomic_threshold."
           ],
           "writable": true,
@@ -248,7 +248,7 @@
         {
           "name": "jupiter_program",
           "docs": [
-            "Week 10: Jupiter program for actual trading (CPI)"
+            "Jupiter program for actual trading (CPI)"
           ]
         }
       ],

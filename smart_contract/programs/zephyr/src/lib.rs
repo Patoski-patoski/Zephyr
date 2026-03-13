@@ -3,9 +3,9 @@
 #![allow(unexpected_cfgs)]
 
 use anchor_lang::prelude::*;
-// declare_id!("6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3");
+// declare_id!("FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv");
 // Zephyr Program - Force Rebuild for IDL Update
-declare_id!("FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv");
+declare_id!("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu");
 
 pub mod errors;
 pub mod instructions;

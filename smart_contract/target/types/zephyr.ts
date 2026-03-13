@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/zephyr.json`.
  */
 export type Zephyr = {
-  "address": "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv",
+  "address": "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",
@@ -181,7 +181,7 @@ export type Zephyr = {
         {
           "name": "masterTrade",
           "docs": [
-            "Week 7: MasterTrade storage for Slot-based execution.",
+            "MasterTrade storage for Slot-based execution.",
             "Initialized only when active_copier_count > atomic_threshold."
           ],
           "writable": true,
@@ -254,7 +254,7 @@ export type Zephyr = {
         {
           "name": "jupiterProgram",
           "docs": [
-            "Week 10: Jupiter program for actual trading (CPI)"
+            "Jupiter program for actual trading (CPI)"
           ]
         }
       ],
