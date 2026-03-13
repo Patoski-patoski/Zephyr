@@ -81,7 +81,16 @@ export default {
         accent: '#14b8a6',
         accentSoft: '#0d9488',
         textMain: '#d1f7f5',
-        textMuted: '#6ea8a6'
+        textMuted: '#6ea8a6',
+        bgMain: '#020c0c',
+        panel: '#031414',
+        cardTop: '#0a2e2e',
+        cardBottom: '#071f1f',
+        borderSubtle: '#1f4a4a',
+        inputBg: '#031717',
+        accent: '#1dd4c9',
+        textMain: '#e6f6f6',
+        textMuted: '#7aa6a6'
       }
     }
   },
