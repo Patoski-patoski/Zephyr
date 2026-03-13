@@ -67,13 +67,21 @@ export default {
         docsMuted: '#8FA8A5',
         docsPrimary: '#19C37D',
         docsAccent: '#10B981',
-        yel:'rgba(234, 179, 8, 0.9)',
-        advance:'rgba(251, 44, 54, 0.1)',
-        advanceb:'rgba(251, 44, 54, 0.3)',
-        begin:"rgba(34, 197, 94, 0.1)",
-        beginb:"rgba(34, 197, 94, 0.3)",
-        interm:'rgba(254, 154, 0, 0.1)',
-        intermb:'rgba(254, 154, 0, 0.3)'
+        yel: 'rgba(234, 179, 8, 0.9)',
+        advance: 'rgba(251, 44, 54, 0.1)',
+        advanceb: 'rgba(251, 44, 54, 0.3)',
+        begin: 'rgba(34, 197, 94, 0.1)',
+        beginb: 'rgba(34, 197, 94, 0.3)',
+        interm: 'rgba(254, 154, 0, 0.1)',
+        intermb: 'rgba(254, 154, 0, 0.3)',
+        bgMain: '#020f0f',
+        panel: '#051a1a',
+        card: '#0b2a2a',
+        borderSubtle: '#134343',
+        accent: '#14b8a6',
+        accentSoft: '#0d9488',
+        textMain: '#d1f7f5',
+        textMuted: '#6ea8a6'
       }
     }
   },

@@ -54,10 +54,10 @@ const LiveTrade = lazy(
       './features/dashboard/dashboardComponents/sidenavPages/Livetrade/LiveTrade.tsx'
     )
 )
-const Settings = lazy(
+const SettingsPage = lazy(
   () =>
     import(
-      './features/dashboard/dashboardComponents/sidenavPages/Settings/Settings.tsx'
+      './features/dashboard/dashboardComponents/sidenavPages/Settings/SettingsPage.tsx'
     )
 )
 const Support = lazy(
@@ -85,7 +85,7 @@ const router = createBrowserRouter([
       { path: '/leaderboard', element: <Leaderboard /> },
       { path: '/portfolio', element: <Portfolio /> },
       { path: '/livetrade', element: <LiveTrade /> },
-      { path: '/settings', element: <Settings /> },
+      { path: '/settings', element: <SettingsPage /> },
       { path: '/support', element: <Support /> },
       { path: '/docs', element: <Docs /> },
       { path: '/profile', element: <Profile /> }

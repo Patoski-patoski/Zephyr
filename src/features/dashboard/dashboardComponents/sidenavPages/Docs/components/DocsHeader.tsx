@@ -10,10 +10,10 @@ export default function DocsHeader () {
         </div>
 
         <div className="flex flex-col ">
-          <h1 className='text-[48px] leading-[48px] font-[900]'>
+          <h1 className='text-[30px] leading-[48px] font-[900]'>
             DOCUMENTATION
           </h1>
-          <p className='text-[18px] font-[400] text-[#B0E4DD] '>
+          <p className='text-[15px] font-[400] text-[#B0E4DD] '>
             Browse platform guides, developer resources, and trading
             documentation
           </p>

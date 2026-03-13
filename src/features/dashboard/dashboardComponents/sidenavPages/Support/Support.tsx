@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { BiChevronDown, BiNetworkChart } from 'react-icons/bi'
-import { FaWarehouse } from 'react-icons/fa'
-import { GiCheckedShield } from 'react-icons/gi'
+import { BiChevronDown } from 'react-icons/bi'
+// import { FaWarehouse } from 'react-icons/fa'
+// import { GiCheckedShield } from 'react-icons/gi'
 import { LuMessagesSquare } from 'react-icons/lu'
 import { MdMessage } from 'react-icons/md'
 
@@ -10,23 +10,23 @@ type FAQ = {
   answer: string
 }
 
-const knowledge = [
-  {
-    title: 'Vault Security',
-    text: 'Multi-sig escrow and institutional custody',
-    icon: <GiCheckedShield className='w-[32px] h-[48px] text-[#009883]' />
-  },
-  {
-    title: 'Risk Management',
-    text: 'Position sizing and drawdown controls',
-    icon: <FaWarehouse className='w-[32px] h-[48px] text-[#009883]' />
-  },
-  {
-    title: 'Performance Metrics',
-    text: 'Understanding PNL and analytics',
-    icon: <BiNetworkChart className='w-[32px] h-[48px] text-[#009883]' />
-  }
-]
+// const knowledge = [
+//   {
+//     title: 'Vault Security',
+//     text: 'Multi-sig escrow and institutional custody',
+//     icon: <GiCheckedShield className='w-[32px] h-[48px] text-[#009883]' />
+//   },
+//   {
+//     title: 'Risk Management',
+//     text: 'Position sizing and drawdown controls',
+//     icon: <FaWarehouse className='w-[32px] h-[48px] text-[#009883]' />
+//   },
+//   {
+//     title: 'Performance Metrics',
+//     text: 'Understanding PNL and analytics',
+//     icon: <BiNetworkChart className='w-[32px] h-[48px] text-[#009883]' />
+//   }
+// ]
 
 const faqData: FAQ[] = [
   {
@@ -78,7 +78,7 @@ export default function Support () {
     <div className='bg-supportBg min-h-screen text-supportText font-inter px-6 py-12'>
       <div className='max-w-5xl mx-auto'>
         {/* Header */}
-        <h1 className='text-[48px] font-[900] leading-[72px] uppercase text-white mb-2'>
+        <h1 className='text-[30px] font-[900] leading-[72px] uppercase text-white mb-2'>
           SUPPORT CENTER
         </h1>
 
@@ -144,7 +144,7 @@ export default function Support () {
         <div className='grid md:grid-cols-2 gap-10 md:gap-8 mb-12'>
           {/* Contact Support */}
           <div>
-            <h3 className='text-white font-[900] text-[24px] lg:text-[36px]  mb-2'>
+            <h3 className='text-white font-[900] text-[24px] lg:text-[30px]  mb-2'>
               CONTACT SUPPORT
             </h3>
 
@@ -187,7 +187,7 @@ export default function Support () {
 
           {/* Community */}
           <div>
-            <h3 className='text-white font-[900] text-[24px] lg:text-[36px]  mb-2'>
+            <h3 className='text-white font-[900] text-[24px] lg:text-[30px]  mb-2'>
               COMMUNITY
             </h3>
 
@@ -218,7 +218,7 @@ export default function Support () {
 
         {/* Knowledge Base */}
         <div>
-          <div className='flex justify-between mb-4'>
+          {/* <div className='flex justify-between mb-4'>
             <h3 className='text-sm text-white text-[24px] font-[900]'>
               KNOWLEDGE BASE
             </h3>
@@ -226,9 +226,9 @@ export default function Support () {
             <button className='text-xs text-[#009883]'>
               View all articles →
             </button>
-          </div>
+          </div> */}
 
-          <div className='grid md:grid-cols-3 gap-4'>
+          {/* <div className='grid md:grid-cols-3 gap-4'>
             {knowledge.map((item, i) => (
               <div
                 key={i}
@@ -244,7 +244,7 @@ export default function Support () {
                 </div>
               </div>
             ))}
-          </div>
+          </div> */}
         </div>
 
         {/* Security Notice */}
