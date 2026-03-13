@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/zephyr.json`.
  */
 export type Zephyr = {
-  "address": "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv",
+  "address": "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",
@@ -13,6 +13,90 @@ export type Zephyr = {
     "description": "Created with Anchor"
   },
   "instructions": [
+    {
+      "name": "approveTierDowngrade",
+      "docs": [
+        "Admin confirms or rejects a staged tier downgrade."
+      ],
+      "discriminator": [
+        193,
+        23,
+        219,
+        111,
+        254,
+        136,
+        30,
+        116
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Must be TierConfig.admin."
+          ],
+          "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "masterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "reject",
+          "type": "bool"
+        }
+      ]
+    },
     {
       "name": "callTrade",
       "docs": [
@@ -97,7 +181,7 @@ export type Zephyr = {
         {
           "name": "masterTrade",
           "docs": [
-            "Week 7: MasterTrade storage for Slot-based execution.",
+            "MasterTrade storage for Slot-based execution.",
             "Initialized only when active_copier_count > atomic_threshold."
           ],
           "writable": true,
@@ -166,6 +250,12 @@ export type Zephyr = {
             "System program for fee transfers"
           ],
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "jupiterProgram",
+          "docs": [
+            "Jupiter program for actual trading (CPI)"
+          ]
         }
       ],
       "args": [
@@ -936,6 +1026,64 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "initializeTierConfig",
+      "docs": [
+        "Initialize the protocol-wide TierConfig PDA.",
+        "Canonical seeds: [\"tier_config\"]. Admin-only."
+      ],
+      "discriminator": [
+        155,
+        239,
+        39,
+        192,
+        223,
+        254,
+        117,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "mirrorTrade",
       "docs": [
         "Mirror a master vault trade - called by the indexer service",
@@ -1389,6 +1537,93 @@ export type Zephyr = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "setVerifiedFlags",
+      "docs": [
+        "Admin attests to off-chain criteria (KYC, risk-adjusted returns, etc)."
+      ],
+      "discriminator": [
+        78,
+        160,
+        52,
+        169,
+        210,
+        237,
+        89,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Must be TierConfig.admin."
+          ],
+          "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "The MasterExecutionVault whose flags are being updated."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "masterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "newFlags",
+          "type": "u8"
+        }
+      ]
     },
     {
       "name": "triggerProfitTake",
@@ -2014,6 +2249,274 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "updateTierConfig",
+      "docs": [
+        "Update TierConfig thresholds or revenue splits (authority-only)."
+      ],
+      "discriminator": [
+        125,
+        187,
+        7,
+        205,
+        23,
+        68,
+        225,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "tierConfig"
+          ]
+        },
+        {
+          "name": "tierConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "communityMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "communityMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "communityMinActivityDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "communityTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "risingMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "risingMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "risingMinCopierRetentionBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verifiedMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verifiedMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verifiedMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verifiedTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "eliteMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "eliteMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "eliteTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutionalMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutionalMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "newAuthority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "newAdmin",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
       "name": "withdraw",
       "docs": [
         "Withdraw SOL from copier vault"
@@ -2227,6 +2730,19 @@ export type Zephyr = {
         63,
         3,
         248
+      ]
+    },
+    {
+      "name": "jupiterSwapEvent",
+      "discriminator": [
+        71,
+        37,
+        34,
+        221,
+        98,
+        167,
+        26,
+        156
       ]
     },
     {
@@ -3103,6 +3619,41 @@ export type Zephyr = {
           {
             "name": "updatedBy",
             "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "jupiterSwapEvent",
+      "docs": [
+        "Event emitted when a Jupiter swap is triggered via CPI (Week 10)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "inputMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "outputMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amountIn",
+            "type": "u64"
+          },
+          {
+            "name": "minAmountOut",
+            "type": "u64"
           },
           {
             "name": "timestamp",

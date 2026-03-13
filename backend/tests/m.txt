@@ -1,0 +1,25 @@
+-- Active: 1771254869106@@dpg-d60j7nf8bdcs73f4qt80-a.oregon-postgres.render.com@5432
+# server
+PORT=3000
+NODE_ENV=development
+
+# database
+# DATABASE_URL="postgresql://zephyr:zephyr4Christ@localhost:5432/zephyr_db?schema=public"
+# DATABASE_URL="postgresql://zephyr_db_4sfm_user:TYOYHNg0jhHs70tRnsoL7D69I7rAwsIp@dpg-d60j7nf8bdcs73f4qt80-a/zephyr_db_4sfm"
+DATABASE_URL="postgresql://zephyr_db_4sfm_user:TYOYHNg0jhHs70tRnsoL7D69I7rAwsIp@dpg-d60j7nf8bdcs73f4qt80-a.oregon-postgres.render.com/zephyr_db_4sfm?sslmode=verify-full"
+# DATABASE_URL="prisma+postgres://accelerate.prisma-data.net/?api_key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJqd3RfaWQiOjEsInNlY3VyZV9rZXkiOiJza19KQ3B4MFJGU0hrLW1JMjJXNEJfT1YiLCJhcGlfa2V5IjoiMDFLRkU3OVo3V1Q2RjNESEJWNEVNQjZKTjYiLCJ0ZW5hbnRfaWQiOiJjZThjMjhkMDE2MGE4ODBhZmE3OGYzMzVlY2I4MzNlMDFkNzkxNDIzMGNjMDMwNjA2NTVhZWUxZGUxYTJiODY3IiwiaW50ZXJuYWxfc2VjcmV0IjoiODgxMjMwNWYtNjcxMy00ZDFiLTkzNmEtNzIwMDZlYjJmOGVlIn0.jG3bn0-_5BoeFGcHsUyFSQXZ8lFo4AGitD3IWycc6jk"
+
+# DIRECT_URL="postgresql://neondb_owner:npg_MtC5iZJWQUv0@ep-young-sun-abjhai5q-pooler.eu-west-2.aws.neon.tech/cloudflare_productsdb?sslmode=require"
+
+# jwt secrets
+JWT_SECRET="098j7645738920;405983op2[0iop2eriuwopq]"
+JWT_REFRESH_SECRET="-/c,,;dc&^%&*(NBFXGH())"
+
+# solana
+# SOLANA_RPC_URL=http://127.0.0.1:8899
+SOLANA_RPC_URL=https://api.devnet.solana.com
+# SOLANA_RPC_URL=https://devnet.helius-rpc.com/?api-key=69cc78fc-ec15-4f46-a5aa-2eae0b4c6606
+SOLANA_WS_URL="wss://api.devnet.solana.com"
+PROGRAM_ID="6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
+
+EXECUTOR_PRIVATE_KEY="42NXpqk87vfsoJG3E1eZk2uWViR3C1KcnfY1cmxNTGDZaoTmeA9qQELTECBP7w89ZPJDvGCWtwxoxysBMKGefMDW"

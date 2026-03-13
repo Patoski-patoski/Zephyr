@@ -442,22 +442,23 @@ class AnalyticsAggregationService {
 
       for (const trade of todayTrades) {
         const inDec = parseFloat(trade.amountInDecimal.toString());
-        const outDec = parseFloat(trade.amountOutDecimal.toString());
-        if (inDec > outDec) dailyWinningTrades++;
+        const outDec = parseFloat((trade.amountOutDecimal ?? 0).toString());
+
+        if (outDec > inDec) dailyWinningTrades++;
 
         dailyVolSol += inDec;
-        dailyWinningTrades++;
+
         // Use amountInRaw (lamports) as a fee Proxy - in M4 this will be the
         // actual platform fee extracted from the FeeCollectedEvent.
         dailyFeesLamports += BigInt(trade.amountInRaw ?? 0n);
-
-        return {
-          dailyTrades: todayTrades.length,
-          dailyWinningTrades,
-          dailyVolumeUsd: parseFloat((dailyVolSol * solPriceUsd).toFixed(2)),
-          dailyFeesEarnedRaw: dailyFeesLamports,
-        };
       }
+
+      return {
+        dailyTrades: todayTrades.length,
+        dailyWinningTrades,
+        dailyVolumeUsd: parseFloat((dailyVolSol * solPriceUsd).toFixed(2)),
+        dailyFeesEarnedRaw: dailyFeesLamports,
+      };
     } catch (err: any) {
       log.warn("computeDailyTradeStats failed, returning zeros", { message: err.message });
       return {
@@ -501,7 +502,7 @@ class AnalyticsAggregationService {
       dailyFeesEarnedRaw: dailyStats.dailyFeesEarnedRaw,
       rolling30dVolumeUsd: new Decimal(metrics.rolling30dVolumeUsd.toFixed(2)),
       rolling30dAumUsd: new Decimal(metrics.rollingAumUsd.toFixed(2)),
-      totalTradesLifeTime: 0, // filled from vault.totalTrades in extended version
+      totalTradesLifetime: 0, // filled from vault.totalTrades in extended version
       winRateBps: metrics.winRateBps,
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,

@@ -5,7 +5,7 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-zephyr = "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
+zephyr = "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"
 
 [programs.localnet]
 zephyr = "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv"

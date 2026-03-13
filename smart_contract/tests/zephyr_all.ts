@@ -1,5 +1,5 @@
 // smart_contract/tests/test-fee-config.ts
-// FIXED: Updated to match new IDL types
+
 
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
@@ -848,6 +848,143 @@ describe("general test", () => {
     );
     expect(vault.totalTrades).to.be.gte(1);
     expect(vault.totalVolume.toNumber()).to.be.gte(0.5 * LAMPORTS_PER_SOL);
+  });
+
+  it("🎯 EXECUTION ARCHITECTURE: Atomic Fan-out & Deterministic Slot in action", async () => {
+    console.log("\n" + "=".repeat(70));
+    console.log("  TESTING EXECUTION ARCHITECTURE DECISION ENGINE");
+    console.log("=".repeat(70));
+
+    // 1. Force atomic_threshold to 1 for this test
+    // Arguments: platform_fee_bps, trader_fee_bps, max_success_fee_bps, max_volume_fee_bps, fee_wallet, new_authority, admin, atomic_threshold, slot_grace_window, protocol_version
+    await program.methods
+      .updateConfig(null, null, null, null, null, null, null, 1, null, null)
+      .accountsPartial({
+        authority: authority.publicKey,
+        config: configPda,
+      })
+      .rpc();
+    
+    console.log("  ✅ Config updated: atomic_threshold = 1");
+
+    // 2. ATOMIC FAN-OUT: Use 1 copier (<= threshold)
+    console.log("\n  🚀 Scenario 1: Atomic Fan-out (1 copier)");
+    const tx1 = await program.methods
+      .callTrade({
+        tokenIn: new PublicKey("So11111111111111111111111111111111111111112"),
+        tokenOut: new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+        amountIn: new anchor.BN(0.1 * LAMPORTS_PER_SOL),
+        minAmountOut: new anchor.BN(1),
+        oraclePrice: new anchor.BN(1_000_000),
+        tradeType: { buy: {} },
+        daysActive: 10,
+        winRateBps: 7000,
+        maxDrawdownBps: 500,
+        rollingAumUsd: new anchor.BN(50_000_000),
+        copierRetentionBps: 9000,
+      })
+      .accountsPartial({
+        master: master.publicKey,
+        config: configPda,
+        tierConfig: tierConfigPda,
+        masterVault: masterVaultPda,
+        platformFeeWallet: platformFeeWallet,
+        systemProgram: SystemProgram.programId,
+        jupiterProgram: SystemProgram.programId,
+      })
+      .remainingAccounts([
+        { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+      ])
+      .signers([master])
+      .rpc();
+    
+    console.log("  ⚡ [ATOMIC FAN-OUT] Transaction successful");
+
+    // 3. DETERMINISTIC SLOT: Add a second copier (> threshold)
+    console.log("\n  🚀 Scenario 2: Deterministic Slot (2 copiers)");
+    const copier2 = Keypair.generate();
+    await ensureFunded(copier2);
+    
+    const [copier2VaultPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("vault"), copier2.publicKey.toBuffer(), masterVaultPda.toBuffer()],
+      program.programId,
+    );
+
+    await program.methods
+      .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 }, 0, 0, 0)
+      .accounts({
+        copier: copier2.publicKey,
+        masterWallet: master.publicKey,
+        masterVault: masterVaultPda,
+        copierVault: copier2VaultPda,
+        config: configPda,
+        riskConfig: riskConfigPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([copier2])
+      .rpc();
+    
+    // Deposit to activate it
+    await program.methods.deposit(new anchor.BN(1 * LAMPORTS_PER_SOL))
+      .accounts({
+        copier: copier2.publicKey,
+        vault: copier2VaultPda,
+        config: configPda,
+        riskConfig: riskConfigPda,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([copier2])
+      .rpc();
+    
+    console.log("  ✅ Second copier added. Total copiers: 2");
+
+    // Execute trade without remaining accounts (deterministic path)
+    const tx2 = await program.methods
+      .callTrade({
+        tokenIn: new PublicKey("So11111111111111111111111111111111111111112"),
+        tokenOut: new PublicKey("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"),
+        amountIn: new anchor.BN(0.1 * LAMPORTS_PER_SOL),
+        minAmountOut: new anchor.BN(1),
+        oraclePrice: new anchor.BN(1_000_000),
+        tradeType: { buy: {} },
+        daysActive: 10,
+        winRateBps: 7000,
+        maxDrawdownBps: 500,
+        rollingAumUsd: new anchor.BN(50_000_000),
+        copierRetentionBps: 9000,
+      })
+      .accountsPartial({
+        master: master.publicKey,
+        config: configPda,
+        tierConfig: tierConfigPda,
+        masterVault: masterVaultPda,
+        platformFeeWallet: platformFeeWallet,
+        systemProgram: SystemProgram.programId,
+        jupiterProgram: SystemProgram.programId,
+      })
+      .signers([master])
+      .rpc();
+
+    // Verify MasterTrade PDA exists
+    const [masterTradePda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("master_trade"), masterVaultPda.toBuffer()],
+      program.programId
+    );
+    
+    const masterTrade = await program.account.masterTrade.fetch(masterTradePda);
+    expect(masterTrade.masterVault.toString()).to.equal(masterVaultPda.toString());
+    console.log("  🕒 [DETERMINISTIC SLOT] SUCCESS: MasterTrade PDA verified for slot mirroring.");
+
+    // 4. Cleanup: Revert atomic_threshold to 25
+    await program.methods
+      .updateConfig(null, null, null, null, null, null, null, 25, null, null)
+      .accountsPartial({
+        authority: authority.publicKey,
+        config: configPda,
+      })
+      .rpc();
+    console.log("  ✅ Config reverted: atomic_threshold = 25");
+    console.log("=".repeat(70) + "\n");
   });
 });
 

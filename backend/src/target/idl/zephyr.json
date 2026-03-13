@@ -1,5 +1,5 @@
 {
-  "address": "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv",
+  "address": "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",
@@ -7,6 +7,90 @@
     "description": "Created with Anchor"
   },
   "instructions": [
+    {
+      "name": "approve_tier_downgrade",
+      "docs": [
+        "Admin confirms or rejects a staged tier downgrade."
+      ],
+      "discriminator": [
+        193,
+        23,
+        219,
+        111,
+        254,
+        136,
+        30,
+        116
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Must be TierConfig.admin."
+          ],
+          "signer": true
+        },
+        {
+          "name": "tier_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "master_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "MasterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "reject",
+          "type": "bool"
+        }
+      ]
+    },
     {
       "name": "call_trade",
       "docs": [
@@ -91,7 +175,7 @@
         {
           "name": "master_trade",
           "docs": [
-            "Week 7: MasterTrade storage for Slot-based execution.",
+            "MasterTrade storage for Slot-based execution.",
             "Initialized only when active_copier_count > atomic_threshold."
           ],
           "writable": true,
@@ -160,6 +244,12 @@
             "System program for fee transfers"
           ],
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "jupiter_program",
+          "docs": [
+            "Jupiter program for actual trading (CPI)"
+          ]
         }
       ],
       "args": [
@@ -930,6 +1020,64 @@
       ]
     },
     {
+      "name": "initialize_tier_config",
+      "docs": [
+        "Initialize the protocol-wide TierConfig PDA.",
+        "Canonical seeds: [\"tier_config\"]. Admin-only."
+      ],
+      "discriminator": [
+        155,
+        239,
+        39,
+        192,
+        223,
+        254,
+        117,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tier_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "mirror_trade",
       "docs": [
         "Mirror a master vault trade - called by the indexer service",
@@ -1383,6 +1531,93 @@
         }
       ],
       "args": []
+    },
+    {
+      "name": "set_verified_flags",
+      "docs": [
+        "Admin attests to off-chain criteria (KYC, risk-adjusted returns, etc)."
+      ],
+      "discriminator": [
+        78,
+        160,
+        52,
+        169,
+        210,
+        237,
+        89,
+        168
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Must be TierConfig.admin."
+          ],
+          "signer": true
+        },
+        {
+          "name": "tier_config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "master_vault",
+          "docs": [
+            "The MasterExecutionVault whose flags are being updated."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "MasterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "new_flags",
+          "type": "u8"
+        }
+      ]
     },
     {
       "name": "trigger_profit_take",
@@ -2008,6 +2243,274 @@
       ]
     },
     {
+      "name": "update_tier_config",
+      "docs": [
+        "Update TierConfig thresholds or revenue splits (authority-only)."
+      ],
+      "discriminator": [
+        125,
+        187,
+        7,
+        205,
+        23,
+        68,
+        225,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "tier_config"
+          ]
+        },
+        {
+          "name": "tier_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "community_min_trades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "community_min_volume_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "community_min_activity_days",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "community_min_win_rate_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "community_max_drawdown_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "community_min_copiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "community_trader_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "rising_min_trades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "rising_min_volume_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "rising_min_track_record_days",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "rising_min_win_rate_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "rising_max_drawdown_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "rising_min_aum_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "rising_min_copier_retention_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "rising_trader_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verified_min_trades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verified_min_volume_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verified_min_track_record_days",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verified_min_win_rate_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verified_max_drawdown_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verified_min_aum_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verified_min_copiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verified_trader_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "elite_min_volume_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "elite_min_aum_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "elite_min_track_record_days",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "elite_max_drawdown_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "elite_min_copiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "elite_trader_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutional_min_volume_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutional_min_aum_usd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutional_min_track_record_days",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutional_max_drawdown_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutional_trader_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "new_authority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "new_admin",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
       "name": "withdraw",
       "docs": [
         "Withdraw SOL from copier vault"
@@ -2221,6 +2724,19 @@
         63,
         3,
         248
+      ]
+    },
+    {
+      "name": "JupiterSwapEvent",
+      "discriminator": [
+        71,
+        37,
+        34,
+        221,
+        98,
+        167,
+        26,
+        156
       ]
     },
     {
@@ -3097,6 +3613,41 @@
           {
             "name": "updated_by",
             "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "JupiterSwapEvent",
+      "docs": [
+        "Event emitted when a Jupiter swap is triggered via CPI (Week 10)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "input_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "output_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount_in",
+            "type": "u64"
+          },
+          {
+            "name": "min_amount_out",
+            "type": "u64"
           },
           {
             "name": "timestamp",
