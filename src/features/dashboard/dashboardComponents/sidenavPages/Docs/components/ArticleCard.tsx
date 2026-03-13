@@ -56,7 +56,7 @@ export default function ArticleCard ({
             {label}
           </p>
 
-          <h3 className=' text-[24px]  text-white font-[700]'>{sub}</h3>
+          <h3 className=' text-[20px]  text-white font-[700]'>{sub}</h3>
         </div>
 
         <p className='text-xs text-[#80aaa5] leading-relaxed mt-3 '>{info}</p>

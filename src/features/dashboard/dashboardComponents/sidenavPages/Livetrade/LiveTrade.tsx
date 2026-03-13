@@ -259,7 +259,7 @@ const LiveTrade = () => {
       {/* Header */}
       <div className='flex justify-between items-center mb-8 bg-[#091114] p-8 flex-col lg:flex-row gap-5'>
         <div>
-          <h1 className='text-2xl font-bold'>LIVE TRADES</h1>
+          <h1 className='text-[30px] font-bold'>LIVE TRADES</h1>
           <p className='text-sm text-[#B0E4DD80] text-[13px] font-[500]'>
             Real-time execution layer across the Zephyr protocol.
           </p>

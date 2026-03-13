@@ -295,7 +295,7 @@ export default function Portfolio () {
       <header className='flex  flex-col lg:flex-row bg-[#091114] justify-between items-center px-2 lg:px-10 py-7 border-b border-[#111d27] gap-4 lg:gap-0'>
         {/* Left: title */}
         <div className='w-full lg:w-auto'>
-          <p className='text-[32px] font-[900]  text-white  m-0'>PORTFOLIO</p>
+          <p className='text-[30px] font-[900]  text-white  m-0'>PORTFOLIO</p>
           <p className='text-[13px] font-[500] text-[#5c7a78] tracking-wide mt-1 m-0'>
             Financial control center for non-custodial assets.
           </p>
