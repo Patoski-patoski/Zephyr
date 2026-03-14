@@ -3,36 +3,64 @@
 openapi: 3.0.0
 info:
   title: Zephyr API
-  version: 1.0.0
+  version: 2.0.0
   description: |
-    API documentation for the Zephyr Copy Trading Platform backend.
+    API documentation for the **Zephyr Copy Trading Platform** — a decentralised
+    copy-trading system built on Solana.
 
-    # Authentication
+    ## Authentication
+    Most endpoints require a JWT access token obtained from `POST /api/auth/verify`.
+    Pass it in the `Authorization` header as a Bearer token:
 
-    Authorization: Bearer <your-jwt-token>
+    ```
+    Authorization: Bearer <access_token>
+    ```
 
-    ## Base URL
-    - Development: `http://localhost:3000`
-  
+    Refresh tokens are stored in an **httpOnly** cookie (`refreshToken`) and are
+    rotated on every call to `POST /api/auth/refresh`.
 
-    - Production: `https://api.zephyr.com`
+    ## Base URLs
+    | Environment | URL |
+    |-------------|-----|
+    | Development | `http://localhost:3000` |
+    | Production  | `https://api.zephyr.com` |
 
+    ## Rate Limits
+    | Limiter | Window | Max Requests |
+    |---------|--------|--------------|
+    | Global  | 15 min | 100          |
+    | Auth endpoints | 15 min | 10 (failed only) |
+    | Vault sync | 5 min | 30 |
+    | Profile update | 15 min | 5 |
+    | Wallet-keyed | 15 min | 10 |
 
 servers:
   - url: http://localhost:3000
     description: Development server
   - url: https://api.zephyr.com
-    description: production server (coming soon)
+    description: Production server
 
+# ─── Tags ──────────────────────────────────────────────────────────────────────
 
 tags:
+  - name: System
+    description: Health checks and API metadata
   - name: Auth
-    description: Authentication and wallet verification
+    description: Wallet-signature authentication and JWT management
   - name: Users
-    description: User profile and data management
-  - name: vaults
-    description: Copy trading vault opearation
+    description: User profile management
+  - name: Master Vaults
+    description: Master Execution Vault lifecycle and leaderboard
+  - name: Copier Vaults
+    description: Copier vault creation, configuration, and status
+  - name: Risk
+    description: Vault-level and protocol-level risk management
+  - name: Tier
+    description: Trader tier state, history, performance snapshots, and admin operations
+  - name: Profit Take
+    description: Automated and manual profit-taking / stop-loss monitoring
 
+# ─── Security scheme
 
 components:
   securitySchemes:
@@ -40,28 +68,71 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: JWT token obtained from `/api/auth/verify`
+      description: JWT access token obtained from `POST /api/auth/verify`. Expires after 1 hour.
 
+  # ─── Reusable schemas
 
   schemas:
+
+    # ── Shared primitives
+
+    SolanaPublicKey:
+      type: string
+      description: Base58-encoded Solana public key (32 bytes)
+      example: "7v54NWdBtkjuAFJrLGsS2SXnuk8nKam81mZJeeYxVFi9"
+
+    LamportString:
+      type: string
+      description: >
+        A u64 lamport value serialised as a decimal string to avoid
+        JavaScript integer-precision loss. 1 SOL = 1 000 000 000 lamports.
+      example: "1000000000"
+
+    BpsInteger:
+      type: integer
+      description: A basis-point value (1 bps = 0.01%). Range 0–10 000.
+      minimum: 0
+      maximum: 10000
+
+    # ── Error ───────────────────────────────────────────────────────────────
+
+    Error:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [fail, error]
+          description: "'fail' for 4xx, 'error' for 5xx"
+        message:
+          type: string
+      required: [status, message]
+
+    # ── User ────────────────────────────────────────────────────────────────
+
     User:
       type: object
       properties:
         id:
           type: string
-          format: uuid
+          format: cuid
         walletAddress:
-          type: string
-          example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+          $ref: '#/components/schemas/SolanaPublicKey'
         displayName:
           type: string
           nullable: true
+          maxLength: 50
         bio:
           type: string
           nullable: true
+          maxLength: 500
         avatar:
           type: string
           nullable: true
+          format: uri
+        isMaster:
+          type: boolean
+        isVerified:
+          type: boolean
         createdAt:
           type: string
           format: date-time
@@ -69,16 +140,14 @@ components:
           type: string
           format: date-time
 
-    UserPublicProfile:
+    UserPublic:
+      description: Publicly visible subset of a user profile.
       type: object
-      description: Publicly visible user profile data.
       properties:
         id:
           type: string
-          format: uuid
         walletAddress:
-          type: string
-          example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+          $ref: '#/components/schemas/SolanaPublicKey'
         displayName:
           type: string
           nullable: true
@@ -88,85 +157,590 @@ components:
         avatar:
           type: string
           nullable: true
-    
-    UserVerify:
+
+    # ── Risk params ─────────────────────────────────────────────────────────
+
+    RiskParams:
       type: object
-      description: Verified returned data.
+      description: Per-vault risk guard parameters set by the copier.
+      required: [maxLossPct, maxTradeSizePct, maxDrawdownPct]
       properties:
-        id:
-          type: string
-          format: uuid
-        walletAddress:
-          type: string
-          example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
-        displayName:
-          type: string
-          nullable: true
-        bio:
-          type: string
-          nullable: true
-        avatar:
-          type: string
-          nullable: true
-    
-    Vault:
-      type: object
-      properties:
-        id:
-          type: string
-          format: cuid
-        vaultAddress:
-          type: string
-          format: On-chain PDA address
-        copierId:
-          type: string
-          format: cuid
-        balance:
-          type: string
-          description: Balance in lamports (bigint as string)
-        totalDeposited:
-          type: string
-          description: Total deposited in lamports
         maxLossPct:
           type: integer
           minimum: 1
           maximum: 100
+          description: Maximum cumulative loss as a % of total deposits.
         maxTradeSizePct:
           type: integer
           minimum: 1
           maximum: 100
-        maxDrawDownPct:
+          description: Maximum size of a single mirrored trade as a % of vault balance.
+        maxDrawdownPct:
           type: integer
           minimum: 1
           maximum: 100
-        isPaused:
+          description: Maximum peak-to-trough drawdown as a %.
+
+    # ── Position ────────────────────────────────────────────────────────────
+
+    PositionData:
+      type: object
+      description: Current on-chain position state embedded in a vault account.
+      properties:
+        positionId:
+          type: string
+          description: Monotonically incrementing position counter (u64 as string).
+        state:
+          type: string
+          enum: [closed, open, partialClosed]
+        entryPrice:
+          type: string
+          description: Weighted-average entry price in micro-USD (u64 as string).
+        size:
+          type: string
+          description: Current position size in base units (u64 as string).
+        realizedProfit:
+          type: string
+          description: Accumulated realised P&L in lamports (i64 as string).
+        profitTaken:
           type: boolean
-        copier:
-          $ref: '#/components/schemas/User'
-        master:
-          $ref: '#/components/schemas/User'
-        pnl:
-          type: object
-          properties:
-            pnl:
-              type: string
-            pnlPercentage:
-              type: number
-    
-    Error:
+        openedAt:
+          type: string
+          format: date-time
+        lastUpdated:
+          type: string
+          format: date-time
+
+    # ── Master Execution Vault ───────────────────────────────────────────────
+
+    MasterVault:
       type: object
       properties:
-        error:
+        id:
           type: string
+          format: cuid
+        vaultPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        masterWallet:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        programId:
+          type: string
+        bump:
+          type: integer
+        successFeeBps:
+          type: integer
+          description: Success fee in basis points (e.g. 2000 = 20%).
+        volumeFeeBps:
+          type: integer
+          description: Volume fee in basis points (e.g. 50 = 0.5%).
+        totalDeposits:
+          $ref: '#/components/schemas/LamportString'
+        totalVolume:
+          $ref: '#/components/schemas/LamportString'
+        totalFeesEarned:
+          $ref: '#/components/schemas/LamportString'
+        totalTrades:
+          type: integer
+        isPaused:
+          type: boolean
+        positionCounter:
+          type: string
+          description: Total positions opened since vault creation (u64 as string).
+        totalRealizedProfit:
+          type: string
+          description: Cumulative realised profit in lamports (i64 as string).
+        takeProfitTriggerBps:
+          $ref: '#/components/schemas/BpsInteger'
+        takeProfitSellBps:
+          $ref: '#/components/schemas/BpsInteger'
+        highWaterMark:
+          $ref: '#/components/schemas/LamportString'
+        # Tier fields
+        currentTier:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: "0 = Unranked, 1–5 = Community → Institutional."
+        pendingDowngradeTier:
+          type: integer
+          minimum: 0
+          maximum: 5
+          description: Staged downgrade tier awaiting admin approval. 0 = none.
+        verifiedFlags:
+          type: integer
+          description: 4-bit admin-attested bitmask (bit 0 = identity, 1 = risk-adj return, 2 = copier PnL, 3 = governance).
+        tierConfirmedSlot:
+          type: string
+          description: Solana slot of last tier write (u64 as string).
+        # Rolling analytics
+        rollingVolumeUsd:
+          type: string
+          description: 30-day trailing volume in USD (Decimal as string).
+        rollingAumUsd:
+          type: string
+          description: Assets-under-management at last analytics snapshot (Decimal as string).
+        daysActive:
+          type: integer
+        winRateBps:
+          $ref: '#/components/schemas/BpsInteger'
+        maxDrawdownBps:
+          $ref: '#/components/schemas/BpsInteger'
+        copierRetentionBps:
+          $ref: '#/components/schemas/BpsInteger'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    MasterVaultSummary:
+      description: Lightweight master vault listing entry used in the leaderboard.
+      allOf:
+        - $ref: '#/components/schemas/MasterVault'
+        - type: object
+          properties:
+            user:
+              type: object
+              properties:
+                walletAddress:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                displayName:
+                  type: string
+                  nullable: true
+                avatar:
+                  type: string
+                  nullable: true
+                isVerified:
+                  type: boolean
+            _count:
+              type: object
+              properties:
+                copierVaults:
+                  type: integer
+
+    # ── Copier Vault ─────────────────────────────────────────────────────────
+
+    CopierVault:
+      type: object
+      properties:
+        id:
+          type: string
+          format: cuid
+        vaultPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        copierWallet:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        customName:
+          type: string
+          nullable: true
+        masterExecutionVaultId:
+          type: string
+        masterExecutionVaultPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        programId:
+          type: string
+        bump:
+          type: integer
+        balance:
+          $ref: '#/components/schemas/LamportString'
+        peakBalance:
+          $ref: '#/components/schemas/LamportString'
+        totalDeposited:
+          $ref: '#/components/schemas/LamportString'
+        maxLossPct:
+          type: integer
+        maxTradeSizePct:
+          type: integer
+        maxDrawdownPct:
+          type: integer
+        winningTrades:
+          type: integer
+        feesOwed:
+          $ref: '#/components/schemas/LamportString'
+        allocationPercentage:
+          type: integer
+        totalTrades:
+          type: integer
+        copyCount:
+          type: integer
+        copyRatio:
+          type: string
+          description: Copy ratio as a Decimal string (1.0 = 100%).
+        copyActive:
+          type: boolean
+        allowReentryAfterFullExit:
+          type: boolean
+        isPaused:
+          type: boolean
+        lastSyncedPositionId:
+          type: string
+        takeProfitTriggerBps:
+          $ref: '#/components/schemas/BpsInteger'
+        takeProfitSellBps:
+          $ref: '#/components/schemas/BpsInteger'
+        totalRealizedProfit:
+          type: string
+        highWaterMark:
+          $ref: '#/components/schemas/LamportString'
+        # Stop-loss / daily-loss fields (Week 7)
+        dailyLossLimitBps:
+          $ref: '#/components/schemas/BpsInteger'
+        stopLossTriggerBps:
+          $ref: '#/components/schemas/BpsInteger'
+        stopLossSellBps:
+          $ref: '#/components/schemas/BpsInteger'
+        stopLossTriggered:
+          type: boolean
+        dailyLossStartBalance:
+          $ref: '#/components/schemas/LamportString'
+        lastDayReset:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ── Tier ─────────────────────────────────────────────────────────────────
+
+    TierState:
+      type: object
+      description: Full tier state for a master vault.
+      properties:
+        vaultPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        masterWallet:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        currentTier:
+          type: integer
+          minimum: 0
+          maximum: 5
+        currentTierLabel:
+          type: string
+          example: "Rising Trader"
+        pendingDowngradeTier:
+          type: integer
+          minimum: 0
+        pendingDowngradeTierLabel:
+          type: string
+          nullable: true
+        hasPendingDowngrade:
+          type: boolean
+        tierConfirmedSlot:
+          type: string
+        verifiedFlags:
+          type: integer
+        verifiedFlagsDecoded:
+          type: object
+          properties:
+            identityVerified:
+              type: boolean
+            riskAdjReturnPositive:
+              type: boolean
+            copierPnlNetPositive:
+              type: boolean
+            governanceApproved:
+              type: boolean
+        metrics:
+          type: object
+          properties:
+            daysActive:
+              type: integer
+            winRateBps:
+              type: integer
+            winRatePct:
+              type: string
+            rollingVolumeUsd:
+              type: string
+            rollingAumUsd:
+              type: string
+            maxDrawdownBps:
+              type: integer
+            maxDrawdownPct:
+              type: string
+            copierRetentionBps:
+              type: integer
+            copierRetentionPct:
+              type: string
+            activeCopiers:
+              type: integer
+        isPaused:
+          type: boolean
+        totalTrades:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TierHistoryEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        fromTier:
+          type: integer
+        toTier:
+          type: integer
+        changeType:
+          type: string
+          enum: [UPGRADE, DOWNGRADE_STAGED, DOWNGRADE_APPROVED, DOWNGRADE_REJECTED, ADMIN_SET]
+        confirmedSlot:
+          type: string
+        txSignature:
+          type: string
+          nullable: true
+        actorWallet:
+          type: string
+          nullable: true
+        criteriaSnapshot:
+          type: object
+          nullable: true
+          description: JSON snapshot of the metrics that triggered the change.
+        createdAt:
+          type: string
+          format: date-time
+
+    PerformanceSnapshot:
+      type: object
+      properties:
+        id:
+          type: string
+        snapshotDate:
+          type: string
+          format: date
+          description: UTC midnight of the snapshot date.
+        dailyVolumeUsd:
+          type: string
+        dailyTrades:
+          type: integer
+        dailyWinningTrades:
+          type: integer
+        dailyFeesEarnedRaw:
+          type: string
+        rolling30dVolumeUsd:
+          type: string
+        rolling30dAumUsd:
+          type: string
+        winRateBps:
+          type: integer
+        maxDrawdownBps:
+          type: integer
+        copierCount:
+          type: integer
+        copierRetentionBps:
+          type: integer
+        tierAtSnapshot:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    TierConfig:
+      type: object
+      properties:
+        authority:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        admin:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        tierConfigPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        tiers:
+          type: array
+          items:
+            type: object
+            properties:
+              tierIndex:
+                type: integer
+              label:
+                type: string
+              minVolumeUsd:
+                type: string
+              minAumUsd:
+                type: string
+              maxDrawdownBps:
+                type: integer
+              maxDrawdownPct:
+                type: string
+              minTrackRecordDays:
+                type: integer
+              minCopiers:
+                type: integer
+              requiredFlags:
+                type: integer
+              traderFeeBps:
+                type: integer
+              platformFeeBps:
+                type: integer
+              traderFeePct:
+                type: string
+
+    # ── Risk ─────────────────────────────────────────────────────────────────
+
+    RiskMetrics:
+      type: object
+      description: Real-time risk metrics for a copier vault.
+      properties:
+        vaultAddress:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        balance:
+          type: number
+        totalDeposited:
+          type: number
+        pnlPct:
+          type: number
+          description: P&L as a percentage of total deposits.
+        drawdownFromPeakPct:
+          type: number
+          description: Current drawdown from the all-time peak balance.
+        dailyLossRatePct:
+          type: number
+        openPositionPnl:
+          type: number
+          description: Unrealised P&L on the current open position.
+        isPaused:
+          type: boolean
+        riskParams:
+          type: object
+          properties:
+            stopLossTriggerBps:
+              type: integer
+            stopLossSellBps:
+              type: integer
+            dailyLossLimitBps:
+              type: integer
+            maxTradeSizePct:
+              type: integer
+            maxLossPct:
+              type: integer
+            maxDrawdownPct:
+              type: integer
+        breaches:
+          type: object
+          properties:
+            dailyLossLimitBreached:
+              type: boolean
+            stopLossTriggered:
+              type: boolean
+
+    ProtocolRiskConfig:
+      type: object
+      description: Protocol-level RiskConfig PDA values.
+      properties:
+        admin:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        maxTradeSizePctCap:
+          type: integer
+        maxDailyLossBpsCap:
+          type: integer
+        maxStopLossBpsCap:
+          type: integer
+        emergencyRiskOverride:
+          type: boolean
+        globalPause:
+          type: boolean
+        updatedAt:
+          type: string
+          format: date-time
+
+    # ── Profit Take ───────────────────────────────────────────────────────────
+
+    ProfitTakeStatus:
+      type: object
+      properties:
+        vaultPda:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        masterWallet:
+          $ref: '#/components/schemas/SolanaPublicKey'
+        isPaused:
+          type: boolean
+        takeProfitTriggerBps:
+          type: integer
+        takeProfitSellBps:
+          type: integer
+        totalRealizedProfit:
+          type: string
+        highWaterMark:
+          type: string
+        positionCounter:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        currentPriceDisplay:
+          type: string
+          nullable: true
+          example: "$152.34"
+        currentPriceMicroUsd:
+          type: string
+          nullable: true
+        trigggerThresholdPct:
+          type: string
+          example: "5.00%"
+        sellPct:
+          type: string
+          example: "10.00%"
+
+    Trade:
+      type: object
+      properties:
+        id:
+          type: string
+        signature:
+          type: string
+          description: Solana transaction signature.
+        tokenIn:
+          type: string
+        tokenOut:
+          type: string
+        amountInRaw:
+          type: string
+        amountOutRaw:
+          type: string
+          nullable: true
+        amountInDecimal:
+          type: string
+        amountOutDecimal:
+          type: string
+        slippage:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, FAILED]
+        executedAt:
+          type: string
+          format: date-time
+        confirmedAt:
+          type: string
+          nullable: true
+          format: date-time
+
+    # ── Unsigned Transaction ─────────────────────────────────────────────────
+
+    UnsignedTransaction:
+      type: object
+      description: >
+        A base64-encoded serialised Solana Transaction (without all signatures).
+        The caller must sign it client-side and broadcast via `sendRawTransaction`.
+      properties:
+        transaction:
+          type: string
+          format: byte
+          description: Base64-encoded unsigned transaction.
         message:
           type: string
 
+# ─── Paths ─────────────────────────────────────────────────────────────────────
 
 paths:
+
+  # ── System ──────────────────────────────────────────────────────────────────
+
   /health:
     get:
       summary: Health check
-      description: Check if the server and database are running
+      description: Returns database connectivity status and server uptime.
       tags: [System]
       responses:
         '200':
@@ -182,24 +756,20 @@ paths:
                   database:
                     type: string
                     example: connected
-                  indexer:
-                    type: string
-                    example: running
-                  timestamp:
+                  timeStamp:
                     type: string
                     format: date-time
-
         '500':
-          description: Server is unhealthy
+          description: Database unreachable
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  
 
   /api/v1:
     get:
-      summary: API information
+      summary: API metadata
+      description: Returns version information and a list of available endpoint groups.
       tags: [System]
       responses:
         '200':
@@ -211,18 +781,22 @@ paths:
                 properties:
                   message:
                     type: string
+                    example: Zephyr API v1
                   version:
                     type: string
+                    example: "1.0.0"
                   endpoints:
                     type: object
+                    description: Map of endpoint group names to their base paths.
 
+  # ── Auth ────────────────────────────────────────────────────────────────────
 
   /api/auth/nonce:
     post:
       summary: Generate authentication nonce
       description: |
-        Get a nonce and message for wallet signature authentication.
-        The user must sign this message with their Solana wallet.
+        Returns a message and nonce for the client to sign with their Solana wallet.
+        The nonce expires after **5 minutes**. Each nonce is single-use.
       tags: [Auth]
       requestBody:
         required: true
@@ -230,17 +804,15 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - walletAddress
+              required: [walletAddress]
               properties:
                 walletAddress:
-                  type: string
-                  description: The public key of the user's Solana wallet.
-              example:
-                walletAddress: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+                  $ref: '#/components/schemas/SolanaPublicKey'
+            example:
+              walletAddress: "7v54NWdBtkjuAFJrLGsS2SXnuk8nKam81mZJeeYxVFi9"
       responses:
         '200':
-          description: Nonce generated successfully
+          description: Nonce generated
           content:
             application/json:
               schema:
@@ -248,33 +820,25 @@ paths:
                 properties:
                   message:
                     type: string
-                    description: Message to be signed by the wallet
+                    description: Full message text the wallet must sign (contains the nonce).
                   nonce:
                     type: string
-                    description: Unique nonce for this authentication attempt
-
+                    description: Base58-encoded random nonce embedded in the message.
         '400':
-          description: Invalid wallet address
+          description: Missing or invalid wallet address
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-        '500':
-          description: Internal server error.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-
-  
   /api/auth/verify:
     post:
-      summary: Verify signature and issue a JWT
+      summary: Verify wallet signature and issue tokens
       description: |
-        Verify the wallet signature and receive a JWT token for authenticated requests.
-        Creates a new user if this is the first time authenticating.
+        Verifies the ed25519 signature produced by the wallet. On success:
+        - Returns a short-lived **access token** (1 hour) in the response body.
+        - Sets a long-lived **refresh token** (14 days) in an `httpOnly` cookie.
+        - Creates a new user record if this is the wallet's first authentication.
       tags: [Auth]
       requestBody:
         required: true
@@ -282,28 +846,109 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - walletAddress
-                - signature
-                - message
+              required: [walletAddress, signature, message]
               properties:
                 walletAddress:
-                  type: string
-                  example: "B4aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
+                  $ref: '#/components/schemas/SolanaPublicKey'
                 signature:
+                  description: >
+                    The signature returned by `wallet.signMessage()`. Can be a
+                    base58 string **or** a JSON-serialised `Uint8Array`
+                    (object with numeric keys as produced by `Array.from(sig)`).
                   oneOf:
                     - type: string
+                      description: Base58-encoded 64-byte signature.
                     - type: array
                       items:
-                        type: number
-                  description: The signature object from the wallet.
+                        type: integer
+                      description: Raw signature bytes as a number array.
                 message:
                   type: string
-                  description: The message that was signed (from /nonce)
-                  
+                  description: Exact message that was signed (from `POST /api/auth/nonce`).
       responses:
         '200':
           description: Authentication successful
+          headers:
+            Set-Cookie:
+              description: >
+                `refreshToken=<token>; HttpOnly; SameSite=None; Secure; Max-Age=1209600`
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  accessToken:
+                    type: string
+                    description: "JWT access token. Include in Authorization: Bearer <token>."
+                  user:
+                    $ref: '#/components/schemas/UserPublic'
+        '400':
+          description: Missing required fields or nonce not found in message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Invalid or expired signature / nonce
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/me:
+    get:
+      summary: Get current user
+      description: Returns the profile of the authenticated user derived from the JWT.
+      tags: [Auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/UserPublic'
+        '401':
+          description: Missing or invalid access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/refresh:
+    post:
+      summary: Rotate JWT tokens
+      description: |
+        Exchanges the refresh token stored in the `refreshToken` cookie for a new
+        access token and rotated refresh token (token rotation is enforced).
+        The old refresh token is invalidated immediately.
+      tags: [Auth]
+      parameters:
+        - in: cookie
+          name: refreshToken
+          required: true
+          schema:
+            type: string
+          description: HttpOnly refresh token cookie set by `/api/auth/verify`.
+      responses:
+        '200':
+          description: Tokens rotated
+          headers:
+            Set-Cookie:
+              description: New rotated `refreshToken` cookie.
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -313,65 +958,29 @@ paths:
                     type: boolean
                   accessToken:
                     type: string
-                    description: JWT token for authenticated requests
-                  user:
-                    $ref: '#/components/schemas/UserVerify'
-        '400':
-          description: Missing required fields
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
         '401':
-          description: Invalid signature
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Authentication failed
+          description: No cookie present, token invalid, or user not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/auth/me:
-    get:
-      summary: Get current user
-      description: Get the profile of the currently authenticated user
-      tags: [Auth]
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: User profile returned successfully.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                  user:
-                    $ref: '#/components/schemas/UserPublicProfile'
-        '401':
-          description: Authentication required.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-          
-
-
-  /api/auth/refresh:
+  /api/auth/logout:
     post:
-      summary: Refresh a JWT token
+      summary: Logout and invalidate refresh token
+      description: |
+        Clears the refresh token from the database and expires the `refreshToken`
+        cookie. Always returns 200 so the client can clean up regardless of state.
       tags: [Auth]
-      security:
-        - bearerAuth: []
+      parameters:
+        - in: cookie
+          name: refreshToken
+          required: false
+          schema:
+            type: string
       responses:
         '200':
-          description: User profile retrieved
+          description: Logged out (even if no session was active)
           content:
             application/json:
               schema:
@@ -379,32 +988,26 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  user:
-                    $ref: '#/components/schemas/User'
-        '401':
-          description: Authentication required
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  
+                  message:
+                    type: string
+                    example: Logged out successfully
 
+  # ── Users ───────────────────────────────────────────────────────────────────
 
   /api/users/{address}:
     get:
       summary: Get user profile
-      description: Get user profile by wallet address (public endpoint)
+      description: Returns a user's public profile by their Solana wallet address.
       tags: [Users]
       parameters:
         - name: address
           in: path
           required: true
           schema:
-            type: string
-          description: The user's Solana wallet address.
+            $ref: '#/components/schemas/SolanaPublicKey'
       responses:
         '200':
-          description: User profile retrieved
+          description: User profile
           content:
             application/json:
               schema:
@@ -422,12 +1025,6 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: User not found
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Internal server error
           content:
             application/json:
               schema:
@@ -435,7 +1032,9 @@ paths:
 
     put:
       summary: Update user profile
-      description: Update the authenticated user's profile (must own the wallet)
+      description: |
+        Updates the authenticated user's own profile fields.
+        The `address` path parameter must match the authenticated wallet.
       tags: [Users]
       security:
         - bearerAuth: []
@@ -444,31 +1043,33 @@ paths:
           in: path
           required: true
           schema:
-            type: string
-          description: The wallet address of the user to update. Must be the authenticated user.
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Must match the authenticated wallet.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
-              description: Must match the authenticated user's wallet address
               properties:
                 displayName:
                   type: string
+                  minLength: 1
                   maxLength: 50
                 bio:
                   type: string
-                  maxLength: 50
+                  minLength: 1
+                  maxLength: 500
                 avatar:
                   type: string
                   format: uri
             example:
-              displayName: "Patrick the builder"
-              bio: "Christ is Lord"
-              avatar: "https://example.com/new_avatar.png"
+              displayName: "ZephyrTrader"
+              bio: "Systematic on-chain strategies since 2023."
+              avatar: "https://example.com/avatar.png"
       responses:
         '200':
-          description: User updated successfully
+          description: Profile updated
           content:
             application/json:
               schema:
@@ -479,45 +1080,40 @@ paths:
                   user:
                     $ref: '#/components/schemas/User'
         '400':
-          description: Invalid input data
+          description: Invalid input
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Authentication required
+          description: Not authenticated
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '403':
-          description: Forbidden - not the owner
+          description: Authenticated wallet does not match address parameter
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
-          description: Failed to update user
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error' 
 
   /api/users/{address}/vaults:
     get:
-      summary: Get user's vault
-      description: Get all vaults where user is copier or master
+      summary: Get all vaults for a user
+      description: |
+        Returns the copier vaults the user follows and their master execution
+        vault (if they have one).
       tags: [Users]
       parameters:
         - name: address
           in: path
           required: true
           schema:
-            type: string
-          description: The user's Solana wallet address.
+            $ref: '#/components/schemas/SolanaPublicKey'
       responses:
         '200':
-          description: Vaults retrieved successfully
+          description: Vaults retrieved
           content:
             application/json:
               schema:
@@ -525,14 +1121,14 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  vaultsAsCopier:
+                  copierVaults:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Vault'
-                  vaultsAsMaster:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/Vault'
+                      $ref: '#/components/schemas/CopierVault'
+                  masterExecutionVault:
+                    nullable: true
+                    allOf:
+                      - $ref: '#/components/schemas/MasterVault'
         '400':
           description: Invalid wallet address
           content:
@@ -545,21 +1141,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
-          description: Internal server error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-  
 
-  /api/vaults/initialize:
+  # ── Master Vaults ────────────────────────────────────────────────────────────
+
+  /api/vaults/master_vault:
     post:
-      summary: Prepare vault initialization
+      summary: Create or update master vault (off-chain record)
       description: |
-        Prepare data for vault creation. Returns the vault PDA and parameters.
-        User must then sign the transaction on the frontend to actually create the vault.
-      tags: [Vaults]
+        Creates or upserts the off-chain database record for the authenticated
+        user's Master Execution Vault. The smart-contract vault must have already
+        been initialised on-chain via `initializeMasterVault` before calling this.
+      tags: [Master Vaults]
       security:
         - bearerAuth: []
       requestBody:
@@ -568,38 +1160,54 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - masterAddress
-                - maxLossPct
-                - maxTradeSizePct
-                - maxDrawdownPct
+              required: [masterWallet]
               properties:
-                masterAddress:
-                  type: string
-                  description: Master trader's wallet address
-                maxLossPct:
-                  type: integer
-                  minimum: 1
-                  maximum: 100
-                  description: Maximum loss percentage
-                maxTradeSizePct:
-                  type: integer
-                  minimum: 1
-                  maximum: 100
-                  description: Maximum trade size percentage
-                maxDrawdownPct:
-                  type: integer
-                  minimum: 1
-                  maximum: 100
-                  description: Maximum drawdown percentage
-            example:
-              masterAddress: "F8aH4qnZtG3zEj1E1k16Bax48a9GT4t3p3cXs2a1Z2rZ"
-              maxLossPct: 20
-              maxTradeSizePct: 10
-              maxDrawdownPct: 15
+                masterWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                  description: Must match the authenticated wallet.
+      responses:
+        '201':
+          description: Master vault created or updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/MasterVault'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: masterWallet does not match authenticated wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    get:
+      summary: List all active master vaults (leaderboard)
+      description: |
+        Returns all master execution vaults that are not paused, ordered by
+        descending total volume. Includes the user profile and copier count for
+        leaderboard display.
+      tags: [Master Vaults]
       responses:
         '200':
-          description: Vault initialization data prepared
+          description: Master vaults retrieved
           content:
             application/json:
               schema:
@@ -608,40 +1216,52 @@ paths:
                   success:
                     type: boolean
                   data:
-                    type: object
-                    properties:
-                      vaultAddress:
-                        type: string
-                      bump:
-                        type: integer
-                      copierAddress:
-                        type: string
-                      masterAddress:
-                        type: string
-                      riskParams:
-                        type: object
-                  message:
-                    type: string
-        '400':
-          description: Invalid input
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/MasterVaultSummary'
+
+  /api/vaults/master/{masterWallet}:
+    get:
+      summary: Get master vault by wallet address
+      description: Retrieves a single master vault record by the master trader's wallet.
+      tags: [Master Vaults]
+      parameters:
+        - name: masterWallet
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Master vault retrieved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '401':
-          description: Authentication required
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MasterVault'
+        '404':
+          description: Vault not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/vaults/confirm:
+  # ── Copier Vaults ────────────────────────────────────────────────────────────
+
+  /api/vaults/copier_vault:
     post:
-      summary: Confirm vault creation
+      summary: Create a copier vault
       description: |
-        Confirm vault creation after blockchain transaction.
-        Syncs vault data from blockchain to database.
-      tags: [Vaults]
+        Creates a new Copier Vault DB record for the authenticated user to follow a
+        master trader. The on-chain `initializeCopierVault` instruction must be sent
+        separately; this endpoint derives the PDA and persists the pending record.
+
+        A copier cannot follow their own master vault.
+      tags: [Copier Vaults]
       security:
         - bearerAuth: []
       requestBody:
@@ -650,23 +1270,27 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - vaultAddress
-                - signature
+              required: [masterWallet, riskParams]
               properties:
-                vaultAddress:
-                  type: string
-                  description: Vault PDA address
-                signature:
-                  type: string
-                  description: Transaction signature
+                masterWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                  description: Wallet address of the master trader to follow.
+                riskParams:
+                  $ref: '#/components/schemas/RiskParams'
                 customName:
                   type: string
-                  description: Optional custom name for the vault.
-                  nullable: true
+                  minLength: 1
+                  description: Optional human-readable vault label.
+            example:
+              masterWallet: "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf"
+              riskParams:
+                maxLossPct: 20
+                maxTradeSizePct: 10
+                maxDrawdownPct: 15
+              customName: "Conservative SOL strategy"
       responses:
-        '200':
-          description: Vault confirmed and synced
+        '201':
+          description: Copier vault created
           content:
             application/json:
               schema:
@@ -674,57 +1298,37 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  vault:
-                    $ref: '#/components/schemas/Vault'
-                  signature:
+                  message:
                     type: string
+                  data:
+                    $ref: '#/components/schemas/CopierVault'
         '400':
-          description: Invalid input
+          description: Invalid input or copier vault already exists for this pair
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
-          description: Failed to confirm vault
+        '404':
+          description: Master vault not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/vaults:
+  /api/vaults/copier/{copierWallet}:
     get:
-      summary: List vaults
-      description: List all vaults with optional filters
-      tags: [Vaults]
+      summary: List all copier vaults for a wallet
+      description: Returns every copier vault owned by the given wallet address.
+      tags: [Copier Vaults]
       parameters:
-        - name: copier
-          in: query
+        - name: copierWallet
+          in: path
+          required: true
           schema:
-            type: string
-          description: Filter by copier wallet address
-        - name: master
-          in: query
-          schema:
-            type: string
-          description: Filter by master wallet address
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            default: 20
-            minimum: 1
-            maximum: 100
-            description: Number of results per page
-        - name: offset
-          in: query
-          schema:
-            type: integer
-            default: 0
-            minimum: 0
-            description: Pagination offset
+            $ref: '#/components/schemas/SolanaPublicKey'
       responses:
         '200':
-          description: Vaults retrieved successfully
+          description: Copier vaults retrieved
           content:
             application/json:
               schema:
@@ -732,47 +1336,56 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  vaults:
+                  data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Vault'
-                  pagination:
-                    type: object
-                    properties:
-                      limit:
-                        type: integer
-                      offset:
-                        type: integer
-                  total:
-                    type: integer
-        '400':
-          description: Invalid parameters
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: Failed to fetch vaults
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+                      $ref: '#/components/schemas/CopierVault'
 
-  /api/vaults/{address}:
-    get:
-      summary: Get vault details
-      description: Get detailed information about a specific vault
-      tags: [Vaults]
+  /api/vaults/copier/{address}/risk-params:
+    put:
+      summary: Update copier vault risk parameters (off-chain)
+      description: |
+        Updates the risk parameter fields in the database. For changes to take
+        effect on-chain, use `PUT /api/risk/copier/{address}/risk-params` which
+        builds and returns an unsigned transaction.
+      tags: [Copier Vaults]
+      security:
+        - bearerAuth: []
       parameters:
         - name: address
           in: path
           required: true
           schema:
-            type: string
-          description: Vault PDA address
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Copier vault PDA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxLossPct:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                maxTradeSizePct:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                maxDrawdownPct:
+                  type: integer
+                  minimum: 1
+                  maximum: 100
+                stopLossTriggerBps:
+                  $ref: '#/components/schemas/BpsInteger'
+                stopLossSellBps:
+                  $ref: '#/components/schemas/BpsInteger'
+                dailyLossLimitBps:
+                  $ref: '#/components/schemas/BpsInteger'
       responses:
         '200':
-          description: Vault details retrieved
+          description: Risk parameters updated
           content:
             application/json:
               schema:
@@ -780,10 +1393,12 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  vault:
-                    $ref: '#/components/schemas/Vault'
-        '400':
-          description: Invalid vault address
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopierVault'
+        '403':
+          description: Caller does not own this vault
           content:
             application/json:
               schema:
@@ -795,21 +1410,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/vaults/{address}/sync:
+  /api/vaults/copier/{address}/pause:
     post:
-      summary: Sync vault from blockchain
-      description: Manually trigger vault data sync from blockchain
-      tags: [Vaults]
+      summary: Sync vault pause state from chain
+      description: |
+        Syncs the copier vault's `isPaused` status from the on-chain account.
+        To actually pause on-chain, use `POST /api/risk/copier/{address}/pause`
+        which returns an unsigned transaction.
+      tags: [Copier Vaults]
+      security:
+        - bearerAuth: []
       parameters:
         - name: address
           in: path
           required: true
           schema:
-            type: string
-          description: Vault PDA address
+            $ref: '#/components/schemas/SolanaPublicKey'
       responses:
         '200':
-          description: Vault synced successfully
+          description: Vault state synced from chain
           content:
             application/json:
               schema:
@@ -817,58 +1436,858 @@ paths:
                 properties:
                   success:
                     type: boolean
-                  vault:
-                    $ref: '#/components/schemas/Vault'
                   message:
                     type: string
+                  data:
+                    $ref: '#/components/schemas/CopierVault'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/copier/{address}/resume:
+    post:
+      summary: Sync vault resume state from chain
+      description: |
+        Syncs the copier vault's `isPaused` status from the on-chain account.
+        To actually resume on-chain, use `POST /api/risk/copier/{address}/resume`.
+      tags: [Copier Vaults]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Vault state synced from chain
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopierVault'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/{address}:
+    get:
+      summary: Get vault by PDA (auto-detect type)
+      description: |
+        Looks up the vault by its on-chain PDA address. Checks master vaults first;
+        falls back to copier vaults. The response includes a `vaultType` field
+        indicating which type was matched.
+      tags: [Master Vaults, Copier Vaults]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Vault PDA address.
+      responses:
+        '200':
+          description: Vault found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  vaultType:
+                    type: string
+                    enum: [master, copier]
+                  data:
+                    oneOf:
+                      - $ref: '#/components/schemas/MasterVault'
+                      - $ref: '#/components/schemas/CopierVault'
+        '400':
+          description: Invalid PDA address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No vault found at this address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Risk ─────────────────────────────────────────────────────────────────────
+
+  /api/risk/copier/{address}/risk-params:
+    put:
+      summary: Build update_risk_params transaction (on-chain)
+      description: |
+        Builds an **unsigned** `update_risk_params` Solana transaction.
+        The client must sign it with the copier's wallet and broadcast it
+        to apply the new stop-loss and daily-loss parameters on-chain.
+      tags: [Risk]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Copier vault PDA.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stopLossTriggerBps, stopLossSellBps, dailyLossLimitBps]
+              properties:
+                stopLossTriggerBps:
+                  $ref: '#/components/schemas/BpsInteger'
+                  description: Loss threshold that triggers automatic stop-loss.
+                stopLossSellBps:
+                  $ref: '#/components/schemas/BpsInteger'
+                  description: Fraction of the position to sell when stop-loss fires.
+                dailyLossLimitBps:
+                  $ref: '#/components/schemas/BpsInteger'
+                  description: Maximum daily loss as a fraction of total deposits. 0 = disabled.
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsignedTransaction'
+        '400':
+          description: stopLossSellBps must be > 0 when stopLossTriggerBps is set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/risk/copier/{address}/pause:
+    post:
+      summary: Build pause_copying transaction (on-chain)
+      description: |
+        Builds an **unsigned** `pause_copying` transaction. Sign and broadcast
+        client-side to pause copy execution for this vault.
+      tags: [Risk]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Unsigned pause transaction built
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsignedTransaction'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/risk/copier/{address}/resume:
+    post:
+      summary: Build resume_copying transaction (on-chain)
+      description: |
+        Builds an **unsigned** `resume_copying` transaction. Sign and broadcast
+        client-side to re-enable copy execution after a pause.
+      tags: [Risk]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Unsigned resume transaction built
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsignedTransaction'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/risk/copier/{address}/risk-metrics:
+    get:
+      summary: Get real-time risk metrics for a copier vault
+      description: |
+        Reads the latest on-chain account state and computes live risk figures:
+        current P&L, drawdown from peak, daily loss rate, unrealised open-position
+        P&L (via Pyth oracle), and whether any risk limits are currently breached.
+      tags: [Risk]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Risk metrics computed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/RiskMetrics'
+        '404':
+          description: Vault not found on-chain or in DB
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/risk/config/risk:
+    get:
+      summary: Get protocol-level RiskConfig
+      description: |
+        Returns the current on-chain `RiskConfig` PDA values: global caps on
+        trade size, daily loss, stop-loss thresholds, minimum deposit, and
+        emergency/global-pause flags.
+      tags: [Risk]
+      responses:
+        '200':
+          description: Protocol risk configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ProtocolRiskConfig'
+        '400':
+          description: RiskConfig PDA not yet initialised on-chain
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Tier ─────────────────────────────────────────────────────────────────────
+
+  /api/tier/masters/{address}/tier:
+    get:
+      summary: Get current tier state for a master vault
+      description: |
+        Returns the current tier index, label, pending downgrade state,
+        decoded `verified_flags` bitmask, and all six rolling metrics
+        (volume, AUM, win rate, drawdown, copier retention, days active).
+      tags: [Tier]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Master trader's wallet address.
+      responses:
+        '200':
+          description: Tier state retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/TierState'
+        '400':
+          description: Invalid wallet address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/masters/{address}/tier/history:
+    get:
+      summary: Get tier change audit log
+      description: |
+        Returns an append-only, newest-first list of tier change events for the
+        master vault. Each entry records the source transaction, actor wallet (for
+        admin operations), and a criteria snapshot captured at change time.
+      tags: [Tier]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 100
+          description: Maximum number of history entries to return.
+      responses:
+        '200':
+          description: Tier history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TierHistoryEntry'
+                  count:
+                    type: integer
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/masters/{address}/performance:
+    get:
+      summary: Get daily performance snapshots
+      description: |
+        Returns daily performance snapshots for the requested window (newest
+        first). Each row contains day-level activity, pre-computed 30-day rolling
+        aggregates, and the tier at end-of-day. Used by the frontend to render
+        AUM and tier-progression charts.
+      tags: [Tier]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 365
+          description: Number of calendar days of history to return.
+      responses:
+        '200':
+          description: Performance snapshots
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PerformanceSnapshot'
+                  count:
+                    type: integer
+                  days:
+                    type: integer
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/config:
+    get:
+      summary: Get on-chain TierConfig
+      description: |
+        Returns the five tier threshold arrays and revenue split parameters
+        as stored in the `TierConfig` PDA on-chain.
+      tags: [Tier]
+      responses:
+        '200':
+          description: Tier configuration
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/TierConfig'
+        '400':
+          description: TierConfig PDA not yet initialised on-chain
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/masters/{address}/refresh:
+    post:
+      summary: Force analytics re-computation for a vault
+      description: |
+        Triggers an immediate off-cycle run of `AnalyticsAggregationService`
+        for this vault. The response is returned before the computation finishes
+        (fire-and-forget). Re-fetch `GET /api/tier/masters/:address/tier` after
+        ~2–3 seconds to see updated metrics.
+
+        **Rate limit:** 10 requests per 15 minutes per wallet.
+      tags: [Tier]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Must be the authenticated master's wallet.
+      responses:
+        '200':
+          description: Analytics refresh triggered (async)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      masterWallet:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Authenticated wallet does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/admin/set-verified-flags:
+    post:
+      summary: "[Admin] Build set_verified_flags transaction"
+      description: |
+        Builds an **unsigned** `set_verified_flags` on-chain transaction.
+        The admin wallet must sign and broadcast it.
+
+        `newFlags` is a 4-bit OR bitmask:
+        | Bit | Constant | Tier required |
+        |-----|----------|---------------|
+        | 0 (0x01) | IDENTITY_VERIFIED | Institutional Alpha |
+        | 1 (0x02) | RISK_ADJ_RETURN_POSITIVE | Verified Alpha+ |
+        | 2 (0x04) | COPIER_PNL_NET_POSITIVE | Elite Alpha+ |
+        | 3 (0x08) | GOVERNANCE_APPROVED | Institutional Alpha |
+
+        **Requires:** `ADMIN_WALLET` environment variable set on the server.
+      tags: [Tier]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [masterVaultPda, newFlags]
+              properties:
+                masterVaultPda:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                  description: On-chain PDA of the master execution vault to update.
+                newFlags:
+                  type: integer
+                  minimum: 0
+                  maximum: 15
+                  description: 4-bit bitmask of verified criteria to set.
+            example:
+              masterVaultPda: "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf"
+              newFlags: 3
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  transaction:
+                    type: string
+                    format: byte
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      masterVaultPda:
+                        type: string
+                      newFlags:
+                        type: integer
+                      newFlagsBinary:
+                        type: string
+                        example: "0011"
+                      flagsDecoded:
+                        type: object
+                        properties:
+                          identityVerified:
+                            type: boolean
+                          riskAdjReturnPositive:
+                            type: boolean
+                          copierPnlNetPositive:
+                            type: boolean
+                          governanceApproved:
+                            type: boolean
+        '400':
+          description: newFlags out of range (must be 0–15)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not an admin wallet or ADMIN_WALLET not configured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tier/admin/approve-downgrade:
+    post:
+      summary: "[Admin] Build approve_tier_downgrade transaction"
+      description: |
+        Builds an **unsigned** `approve_tier_downgrade` transaction.
+
+        - `reject: false` — confirms the staged downgrade (tier drops to `pendingDowngradeTier`)
+        - `reject: true` — rejects the staged downgrade (tier stays at `currentTier`)
+
+        The vault must have `pendingDowngradeTier > 0` or a 400 is returned.
+      tags: [Tier]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [masterVaultPda, reject]
+              properties:
+                masterVaultPda:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                reject:
+                  type: boolean
+                  description: true = reject the downgrade, false = approve it.
+            example:
+              masterVaultPda: "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf"
+              reject: false
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  transaction:
+                    type: string
+                    format: byte
+                  message:
+                    type: string
+                  data:
+                    type: object
+                    properties:
+                      masterVaultPda:
+                        type: string
+                      masterWallet:
+                        type: string
+                      currentTier:
+                        type: integer
+                      pendingDowngradeTier:
+                        type: integer
+                      action:
+                        type: string
+                        enum: [approved, rejected]
+        '400':
+          description: No pending downgrade exists for this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Profit Take ──────────────────────────────────────────────────────────────
+
+  /api/profit-take/status/{vaultAddress}:
+    get:
+      summary: Get profit-take status for a master vault
+      description: |
+        Returns the vault's current profit-take configuration, position state,
+        and a live Pyth oracle price for the tracked asset.
+        The `trigggerThresholdPct` and `sellPct` fields are human-readable
+        conversions of the basis-point values stored on-chain.
+      tags: [Profit Take]
+      parameters:
+        - name: vaultAddress
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Master vault PDA.
+      responses:
+        '200':
+          description: Profit-take status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/ProfitTakeStatus'
         '400':
           description: Invalid vault address
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '500':
-          description: Failed to sync vault
+        '404':
+          description: Master vault not found
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/vaults/limits:
-    get:
-      summary: Get vault deposit limits
-      description: Returns minimum, maximum, and recommended deposit limits for vaults.
-      tags: [Vaults]
+  /api/profit-take/trigger:
+    post:
+      summary: Manually trigger profit-taking for a master vault
+      description: |
+        Acknowledges a manual profit-take request. The `ProfitTakeMonitorService`
+        will execute the actual `trigger_profit_take` instruction within the next
+        poll cycle (≤15 seconds).
+
+        An optional `oraclePriceOverride` (in micro-USD, 1 000 000 = $1.00) can be
+        supplied for testing or emergency use. If omitted, the live Pyth price is used.
+
+        Only the master trader who owns the vault may call this endpoint.
+      tags: [Profit Take]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vaultAddress]
+              properties:
+                vaultAddress:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                  description: Master vault PDA.
+                oraclePriceOverride:
+                  type: integer
+                  minimum: 1
+                  description: >
+                    Optional oracle price in micro-USD (u64). Overrides the live
+                    Pyth feed. Intended for testing only.
+            example:
+              vaultAddress: "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf"
       responses:
         '200':
-          description: Vault limits retrieved successfully
+          description: Trigger acknowledged
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  minDeposit:
-                    type: number
-                    format: float
-                    example: 0.01
-                    description: Minimum deposit amount in SOL.
-                  maxDeposit:
-                    type: number
-                    format: float
-                    example: 1000
-                    description: Maximum deposit amount in SOL.
-                  recommendedMin:
-                    type: number
-                    format: float
-                    example: 0.1
-                    description: Recommended minimum deposit amount in SOL.
-                  currency:
+                  success:
+                    type: boolean
+                  message:
                     type: string
-                    example: "SOL"
-                    description: The currency type for the limits.
-        '500':
-          description: Internal server error
+                  data:
+                    type: object
+                    properties:
+                      vaultAddress:
+                        type: string
+                      oraclePriceMicroUsd:
+                        type: string
+                      oraclePriceDisplay:
+                        type: string
+                        example: "$152.34"
+        '400':
+          description: Caller does not own vault or vault is paused
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/profit-take/history/{vaultAddress}:
+    get:
+      summary: Get confirmed profit-take trade history
+      description: |
+        Returns the 50 most recent confirmed trades for a master vault, ordered
+        newest first. Includes both profit-take and normal trade records.
+      tags: [Profit Take]
+      parameters:
+        - name: vaultAddress
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+          description: Master vault PDA.
+      responses:
+        '200':
+          description: Trade history retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+                  count:
+                    type: integer
+        '404':
+          description: Master vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/profit-take/monitor/stats:
+    get:
+      summary: Get ProfitTakeMonitorService runtime stats
+      description: |
+        Returns real-time statistics from the background polling service:
+        whether it is running, how many vaults it is monitoring, and how many
+        profit-take executions have been recorded.
+      tags: [Profit Take]
+      responses:
+        '200':
+          description: Monitor stats retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      isRunning:
+                        type: boolean
+                      activeVaults:
+                        type: integer
+                        description: Master vaults with take-profit configured.
+                      profitTakesExecuted:
+                        type: integer
+                        description: Total confirmed profit-take trades.

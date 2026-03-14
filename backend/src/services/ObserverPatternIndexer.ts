@@ -40,6 +40,8 @@ class ObserverPatternIndexer {
     );
     this.program = new Program<Zephyr>(IDL_JSON as any, provider);
   }
+
+  /**
    * Start listening for TradeExecutedEvent
    */
   public async start() {
