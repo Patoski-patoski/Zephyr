@@ -8,6 +8,7 @@ import { prisma } from "../database/client";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import bs58 from "bs58";
+import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
 
 const log = logger.child({ module: "ObserverPatternIndexer" });
 
@@ -20,11 +21,9 @@ class ObserverPatternIndexer {
   private program: Program<Zephyr>;
   private isRunning: boolean = false;
   private eventListenerId: number | null = null;
-  private executorKeypair: Keypair;
-
-  constructor(program: Program<Zephyr>) {
+  constructor() {
     this.connection = solanaService.getConnection();
-    this.program = program;
+    // this.program = program; // No longer passed as arg
 
     const privateKey = process.env.EXECUTOR_PRIVATE_KEY;
     if (!privateKey) {
@@ -34,11 +33,13 @@ class ObserverPatternIndexer {
 
     // Re-initialize program with executor wallet for signing
     const wallet = new Wallet(this.executorKeypair);
-    const provider = new AnchorProvider(this.connection, wallet, AnchorProvider.defaultOptions());
-    this.program = new Program<Zephyr>(program.idl as any, provider);
+    const provider = new AnchorProvider(
+      this.connection,
+      wallet,
+      AnchorProvider.defaultOptions(),
+    );
+    this.program = new Program<Zephyr>(IDL_JSON as any, provider);
   }
-
-  /**
    * Start listening for TradeExecutedEvent
    */
   public async start() {
@@ -272,9 +273,9 @@ class ObserverPatternIndexer {
 
 let observerPatternIndexer: ObserverPatternIndexer | null = null;
 
-export function initializeObserverPatternIndexer(program: Program<Zephyr>) {
+export function initializeObserverPatternIndexer() {
   if (!observerPatternIndexer) {
-    observerPatternIndexer = new ObserverPatternIndexer(program);
+    observerPatternIndexer = new ObserverPatternIndexer();
   }
   return observerPatternIndexer;
 }

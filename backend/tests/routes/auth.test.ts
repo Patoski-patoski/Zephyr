@@ -37,7 +37,12 @@ jest.mock("../../src/middleware/rateLimiter", () => ({
 }));
 
 jest.mock("../../src/utils/jwt");
-jest.mock("../../src/utils/auth");
+jest.mock("../../src/utils/auth", () => ({
+  isValidPublicKey: jest.fn().mockReturnValue(true),
+  generateAuthMessage: jest.fn(),
+  extractNonceFromMessage: jest.fn(),
+  verifySignature: jest.fn(),
+}));
 
 // ─── App setup ────────────────────────────────────────────────────────────────
 
