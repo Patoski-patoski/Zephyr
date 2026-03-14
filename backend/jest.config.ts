@@ -13,6 +13,9 @@ const config: Config = {
   // Reset all mock state between every test
   clearMocks: true,
 
+  // Global test setup (env vars, etc.)
+  setupFiles: ["<rootDir>/tests/setup.ts"],
+
   // Coverage is scoped to the three Week-9 modules only
   collectCoverageFrom: [
     "src/services/AnalyticsAggregationService.ts",
