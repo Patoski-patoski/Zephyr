@@ -7,6 +7,7 @@ import { prisma } from "../../src/database/client";
 import { fetchPythPrice } from "../../src/utils/orcale";
 import { jupiterService } from "../../src/services/JupiterService";
 import bs58 from "bs58";
+let mockProgram: any;
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -55,30 +56,6 @@ jest.mock("../../src/services/JupiterService", () => ({
     executeWithRetry: jest.fn(),
   },
 }));
-
-// Mock Anchor Program for the service's internal usage
-jest.mock("@coral-xyz/anchor", () => {
-  const actual = jest.requireActual("@coral-xyz/anchor");
-  return {
-    ...actual,
-    Program: jest.fn().mockImplementation(() => ({
-      account: {
-        masterExecutionVault: { fetch: jest.fn() },
-        copierVault: { fetch: jest.fn() },
-      },
-      methods: {
-        triggerProfitTake: jest.fn().mockReturnValue({
-          accountsPartial: jest.fn().mockReturnThis(),
-          rpc: jest.fn().mockResolvedValue("mock-tx-sig"),
-        }),
-        triggerStopLoss: jest.fn().mockReturnValue({
-          accountsPartial: jest.fn().mockReturnThis(),
-          rpc: jest.fn().mockResolvedValue("mock-tx-sig"),
-        }),
-      },
-    })),
-  };
-});
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
