@@ -206,10 +206,10 @@ router.post("/copier/:address/resume", authenticate, async (req, res, next) => {
 // ============================================
 
 /**
- * GET /api/vaults/:address
+ * GET /api/vaults/:vaultAddress
  * Get vault details by its PDA. Determines if it's a master or copier vault.
  */
-router.get("/:address", async (req, res, next) => {
+router.get("/:vaultAddress", async (req, res, next) => {
   try {
     const { vaultAddress } = vaultAddressSchema.parse(req.params);
 

@@ -278,7 +278,7 @@ class Server {
       logger.info("\n🎯 Starting Observer Pattern Indexer for copy trading...");
       try {
         const program = this.initializeAnchorProgram();
-        this.observerIndexer = initializeObserverPatternIndexer(program);
+        this.observerIndexer = initializeObserverPatternIndexer();
         await this.observerIndexer.start();
         profitTakeMonitorService.start();
         await riskService.startRiskEventListeners(program);

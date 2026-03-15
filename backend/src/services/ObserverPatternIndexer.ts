@@ -20,6 +20,7 @@ class ObserverPatternIndexer {
   private connection: Connection;
   private program: Program<Zephyr>;
   private isRunning: boolean = false;
+  private executorKeypair: Keypair;
   private eventListenerId: number | null = null;
   constructor() {
     this.connection = solanaService.getConnection();
@@ -33,11 +34,7 @@ class ObserverPatternIndexer {
 
     // Re-initialize program with executor wallet for signing
     const wallet = new Wallet(this.executorKeypair);
-    const provider = new AnchorProvider(
-      this.connection,
-      wallet,
-      AnchorProvider.defaultOptions(),
-    );
+    const provider = new AnchorProvider(this.connection, wallet, AnchorProvider.defaultOptions());
     this.program = new Program<Zephyr>(IDL_JSON as any, provider);
   }
 

@@ -67,9 +67,11 @@ jest.mock("@coral-xyz/anchor", () => {
         }),
       },
     })),
-    AnchorProvider: {
-      defaultOptions: jest.fn().mockReturnValue({ commitment: "confirmed" }),
-    },
+    AnchorProvider: jest.fn().mockImplementation((connection, wallet, options) => ({
+      connection,
+      wallet,
+      opts: options,
+    })),
     Wallet: jest.fn().mockImplementation((keypair) => ({
       publicKey: keypair.publicKey,
       signAllTransactions: jest.fn(),
@@ -77,6 +79,8 @@ jest.mock("@coral-xyz/anchor", () => {
     })),
   };
 });
+
+(require("@coral-xyz/anchor").AnchorProvider as any).defaultOptions = jest.fn().mockReturnValue({ commitment: "confirmed" });
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 

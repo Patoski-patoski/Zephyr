@@ -6,10 +6,10 @@
 node_modules/
 
 # Rust target build files
-target/
+# target/
 
 # Anchor build artifacts
-programs/**/target/
+# programs/**/target/
 
 # Anchor deployment artifacts
 deploy/
@@ -38,3 +38,6 @@ presentation.md
 *.pdf
 *.png
 index.js
+
+.gemini/
+gha-creds-*.json
