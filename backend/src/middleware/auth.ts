@@ -123,15 +123,19 @@ export async function optionalAuthenticate(
  */
 export function requireOwnership(walletAddressParam: string = "address") {
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (!req.user) {
-      throw new UnauthorizedError("Authentication required to access this resource");
-    }
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError("Authentication required to access this resource");
+      }
 
-    const targetWalletAddress = req.params[walletAddressParam];
+      const targetWalletAddress = req.params[walletAddressParam];
 
-    if (req.user.walletAddress !== targetWalletAddress) {
-      throw new ForbiddenError("You do not have permission to access this resource");
+      if (req.user.walletAddress !== targetWalletAddress) {
+        throw new ForbiddenError("You do not have permission to access this resource");
+      }
+      next();
+    } catch (error) {
+      next(error);
     }
-    next();
   };
 }

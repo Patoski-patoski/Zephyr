@@ -49,6 +49,12 @@ jest.mock("../../src/utils/auth", () => ({
   verifySignature: jest.fn(),
 }));
 
+jest.mock("bcryptjs", () => ({
+  genSalt: jest.fn().mockResolvedValue("salt"),
+  hash: jest.fn().mockResolvedValue("hashed"),
+  compare: jest.fn().mockResolvedValue(true),
+}));
+
 // ─── App setup ────────────────────────────────────────────────────────────────
 
 function buildApp(): Application {
@@ -292,13 +298,6 @@ describe("Auth Routes", () => {
       (jwtUtils.generateAccessToken as jest.Mock).mockReturnValue("new-access-token");
       (jwtUtils.generateRefreshToken as jest.Mock).mockReturnValue("new-refresh-token");
       (prisma.user.update as jest.Mock).mockResolvedValue({});
-
-      // bcrypt.compare is called internally — mock at module level
-      jest.mock("bcryptjs", () => ({
-        genSalt: jest.fn().mockResolvedValue("salt"),
-        hash: jest.fn().mockResolvedValue("hashed"),
-        compare: jest.fn().mockResolvedValue(true),
-      }));
 
       const res = await request(app)
         .post("/api/auth/refresh")

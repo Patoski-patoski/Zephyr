@@ -5,10 +5,11 @@
 // Private buildVaultTierUpdate() is tested indirectly via recordTierChange(),
 // by asserting the data argument passed to prisma.masterExecutionVault.update.
 
-import { Keypair, PublicKey, TransactionInstruction } from "@solana/web3.js";
+import { Keypair } from "@solana/web3.js";
+// import jest from "jest";
+
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
-
 jest.mock("../../src/config/logger", () => ({
   __esModule: true,
   default: {
@@ -74,7 +75,7 @@ jest.mock("../../src/services/SolanaService", () => {
 
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
-import { tierService, TIER_LABELS, VERIFIED_FLAGS } from "../../src/services/TierService";
+import { tierService, TIER_LABELS } from "../../src/services/TierService";
 import { prisma } from "../../src/database/client";
 import { TierChangeType } from "../../src/generated/prisma/enums";
 import { NotFoundError, BadRequestError } from "../../src/utils/errors/ApiError";
@@ -115,7 +116,6 @@ function makeVault(overrides: Record<string, unknown> = {}) {
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
-
 describe("TierService", () => {
   // ── getTierState ────────────────────────────────────────────────────────────
 

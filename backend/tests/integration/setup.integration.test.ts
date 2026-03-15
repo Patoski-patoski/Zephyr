@@ -116,15 +116,13 @@ async function initializeGlobalState(): Promise<void> {
   try {
     await program.methods
       .initializeConfig(
-        5000, // platform_fee_bps (50%)
-        5000, // trader_fee_bps (50%)
-        5000, // max_success_fee_bps (50%)
-        5000, // max_volume_fee_bps (50%)
+        5000, // platform_fee_bps
+        5000, // trader_fee_bps
+        5000, // max_success_fee_bps
+        5000, // max_volume_fee_bps
+        100, // max_risk_pct (u8)
         authority.publicKey, // fee_wallet
-        authority.publicKey, // admin
-        10, // atomic_threshold
-        5, // slot_grace_window
-        1, // protocol_version
+        authority.publicKey, // authority
       )
       .accountsPartial({
         authority: authority.publicKey,

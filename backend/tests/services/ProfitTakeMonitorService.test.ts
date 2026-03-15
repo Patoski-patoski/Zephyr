@@ -2,12 +2,10 @@
 
 import { PublicKey, Keypair } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
-import { profitTakeMonitorService } from "../../src/services/ProfitTakenMonitorService";
 import { prisma } from "../../src/database/client";
 import { fetchPythPrice } from "../../src/utils/orcale";
 import { jupiterService } from "../../src/services/JupiterService";
 import bs58 from "bs58";
-let mockProgram: any;
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -57,13 +55,60 @@ jest.mock("../../src/services/JupiterService", () => ({
   },
 }));
 
+// ─── Anchor mock ──────────────────────────────────────────────────────────────
+
+const mockFetch = jest.fn();
+const mockTriggerProfitTakeRpc = jest.fn().mockResolvedValue("mock-tx-sig");
+
+jest.mock("@coral-xyz/anchor", () => {
+  const actual = jest.requireActual("@coral-xyz/anchor");
+  
+  return {
+    ...actual,
+    Program: jest.fn().mockImplementation(() => ({
+      programId: new (jest.requireActual("@solana/web3.js").PublicKey)(
+        "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+      ),
+      account: {
+        masterExecutionVault: {
+          fetch: mockFetch,
+        },
+        copierVault: {
+          fetch: jest.fn(),
+        }
+      },
+      methods: {
+        triggerProfitTake: jest.fn().mockReturnValue({
+          accountsPartial: jest.fn().mockReturnThis(),
+          signers: jest.fn().mockReturnThis(),
+          rpc: mockTriggerProfitTakeRpc,
+        }),
+      },
+    })),
+    AnchorProvider: jest.fn().mockImplementation((connection, wallet, options) => ({
+      connection,
+      wallet,
+      opts: options,
+    })),
+    Wallet: jest.fn().mockImplementation((keypair) => ({
+      publicKey: keypair.publicKey,
+      signAllTransactions: jest.fn(),
+      signTransaction: jest.fn(),
+    })),
+  };
+});
+
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe("ProfitTakeMonitorService", () => {
   const MOCK_VAULT_PDA = "5Z6Ay5NEcbg3xhopc522sBCRXQujkTiuDRnHGfQdcnSf";
+  let service: any;
 
   beforeAll(() => {
     process.env.EXECUTOR_PRIVATE_KEY = bs58.encode(Keypair.generate().secretKey);
+    // require after mocks are set up
+    const { profitTakeMonitorService } = require("../../src/services/ProfitTakenMonitorService");
+    service = profitTakeMonitorService;
   });
 
   describe("poll logic (internal checkMasterVault)", () => {
@@ -77,6 +122,7 @@ describe("ProfitTakeMonitorService", () => {
           takeProfitSellBps: 1000,
         },
       ]);
+      (prisma.copierVault.findMany as jest.Mock).mockResolvedValue([]);
 
       // 2. Mock On-chain data
       const mockOnChain = {
@@ -88,8 +134,7 @@ describe("ProfitTakeMonitorService", () => {
         tokenMint: new PublicKey("So11111111111111111111111111111111111111112"),
       };
       
-      const serviceProgram = (profitTakeMonitorService as any).program;
-      serviceProgram.account.masterExecutionVault.fetch.mockResolvedValue(mockOnChain);
+      mockFetch.mockResolvedValue(mockOnChain);
 
       // 3. Mock Price
       (fetchPythPrice as jest.Mock).mockResolvedValue({ microUsd: BigInt(110000000) }); // $110 (+10%)
@@ -106,9 +151,10 @@ describe("ProfitTakeMonitorService", () => {
       });
 
       // Trigger the private poll method
-      await (profitTakeMonitorService as any).poll();
+      (service as any).isRunning = true;
+      await (service as any).poll();
 
-      expect(serviceProgram.methods.triggerProfitTake).toHaveBeenCalled();
+      expect(service.program.methods.triggerProfitTake).toHaveBeenCalled();
       expect(jupiterService.executeWithRetry).toHaveBeenCalled();
     });
   });

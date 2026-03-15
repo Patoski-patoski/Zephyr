@@ -153,6 +153,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
     });
   } catch (error) {
     handleZodError(error, next);
+    next(error as Error);
   }
 });
 
