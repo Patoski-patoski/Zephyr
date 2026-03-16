@@ -41,7 +41,7 @@ export default function Sidebar ({ open, setOpen }: Props) {
       <aside
         className={`
         fixed lg:static
-        z-50
+        z-[100]
         top-0 left-0
         h-full w-64
         bg-panel

@@ -307,7 +307,7 @@ const Leaderboard: React.FC = () => {
   })
 
   return (
-    <div className='min-h-screen bg-[#031b1f] text-white p-6 lg:p-10'>
+    <div className='min-h-screen bg-[#031b1f] text-white p-6 lg:p-10 mb-32 lg:mb-0 '>
       {/* TITLE */}
       <div className='mb-8'>
         <h1 className='text-xl font-bold flex items-center gap-2'>
@@ -469,7 +469,7 @@ const Leaderboard: React.FC = () => {
                     <td className='pdd text-[11px]'>{trader.rank}</td>
                     <td className='pdd trader'>
                       <span
-                        className='bg-center bg-cover h-[32px] w-[32px] rounded-full relative'
+                        className='bg-center  bg-cover h-[32px] w-[32px] rounded-full relative'
                         style={{ backgroundImage: `url(${trader.image})` }}
                       >
                         <span className='absolute bottom-[1px] right-[1px] flex justify-center items-center h-[9.5px] w-[9.5px] border-[1.3px] rounded-full border-[#6A7282] bg-primary'>

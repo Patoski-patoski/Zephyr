@@ -308,7 +308,7 @@ const DashboardView = () => {
     .sort((a, b) => (sortDir === 'desc' ? b.num - a.num : a.num - b.num))
 
   return (
-    <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5  '>
+    <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5 mb-10 lg:mb-0  '>
       <div className=' w-full  lg:w-[60%] '>
         {/* Market overview */}
         <section className='w-full'>
@@ -598,7 +598,7 @@ const DashboardView = () => {
           </div>
 
           {/* Social Feeds */}
-          <div className='mt-10'>
+          <div className='mt-10 mb-[5.5rem] lg:mb-0'>
             <div className='flex gap-2 items-center px-4'>
               <h4 className='text-[15px] font-[700] text-white '>
                 Social Feed

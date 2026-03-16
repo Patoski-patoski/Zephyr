@@ -14,6 +14,7 @@ import { useGeneralContext } from '../../Context/GeneralContext'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
+  const { setOpenNotifications, setOpenMenu } = useGeneralContext()
 
   const { publicKey, connected } = useWallet()
   const { setWallet } = useWalletStore()
@@ -68,10 +69,10 @@ const Navbar = () => {
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { setWalletModal } = useGeneralContext()
   return (
-    <div className='w-full '>
-      {/* Top bar */}
-      <div className='w-full hidden md:block'>
-        <div className='sticky top-0 w-full flex items-center justify-between bg-[#101B22] p-2 z-40 '>
+    <div className='w-full sticky top-0 z-[90] bg-[#101B22] pb-3 lg:pb-0'>
+      {/* Top bar  LargeScreen*/}
+      <div className='w-full hidden lg:block'>
+        <div className='sticky top-0 w-full flex items-center justify-between  px-5 py-3  '>
           <input
             placeholder='Search traders, tokens, or addresses'
             className='w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
@@ -196,6 +197,7 @@ const Navbar = () => {
             {connected && (
               <>
                 <span
+                  onClick={() => setOpenNotifications(true)}
                   style={{
                     backgroundImage: `url("/images/bell.svg")`
                   }}
@@ -206,6 +208,147 @@ const Navbar = () => {
               </>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Mobile */}
+      <div className='lg:hidden  block'>
+        <div className='flex justify-between  px-5  '>
+          <div className='flex flex-col '>
+            <span
+              className='inline-block bg-center bg-cover w-[50px] h-[50px]'
+              style={{
+                backgroundImage: `url("/images/zeflogo.png")`
+              }}
+            ></span>
+
+            <div className='text-[12px] font-[700] text-teal-400'>Zephyr</div>
+          </div>
+
+          <div
+            className={` flex ${
+              !connected ? 'justify-end' : 'justify-between'
+            }  items-center gap-2  w-[80%]`}
+          >
+            {connected && balance !== null && (
+              <p className='text-[8px] bg-[#0f1a18] px-1 md:px-4 py-2 rounded-lg border-[1px] border-[#0A3F46]  flex items-center gap-1 text-white'>
+                <span
+                  style={{
+                    backgroundImage: `url("/images/solana.png")`
+                  }}
+                  className='inline-block bg-enter  bg-cover h-[14px] w-[14px] md:h-[16px] md:w-[16px]'
+                ></span>
+                {balance.toFixed(2)} SOL
+              </p>
+            )}
+
+            {!connected ? (
+              // NOT CONNECTED
+              <button
+                onClick={() => setWalletModal(true)}
+                className='bg-teal-500  shadow-[0_0_25px_0px_rgba(20,184,166,0.3)]  px-3 py-1 rounded-lg text-[10px] font-[700] text-white hover:bg-teal-600 transition flex justify-between gap-2'
+              >
+                <span> Connect Wallet</span>
+                <span
+                  className='h-[12px] w-[12px]'
+                  style={{ backgroundImage: `url("/images/connect.svg")` }}
+                ></span>
+              </button>
+            ) : (
+              // CONNECTED
+              <div className='relative'>
+                <div className='relative'>
+                  <button className='flex items-center cursor-pointer  bg-[#0f1a18] border border-[#23483B] px-1 md:px-4 py-1 rounded-lg text-[10px] font-[700] text-[#00A991] gap-2'>
+                    {/* ADDRESS */}
+                    <div className='flex items-center gap-1'>
+                      <span>
+                        {publicKey?.toBase58().slice(0, 4)}…
+                        {publicKey?.toBase58().slice(-4)}
+                      </span>
+                      {/* COPY ICON */}
+                      {copied ? (
+                        <>
+                          <span className=' text-[9px] md:text-[12px] text-[#00A991] flex items-center gap-1 '>
+                            <span className='absolute top-[1px]'>Copied</span>{' '}
+                            <span>✓</span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            onClick={handleCopy}
+                            style={{
+                              backgroundImage: 'url("/images/copy.svg")'
+                            }}
+                            className='inline-block  h-[12px] w-[12px] md:h-[16px] md:w-[16px] bg-center bg-cover cursor-pointer opacity-80 hover:opacity-100'
+                            title={copied ? 'Copied!' : 'Copy address'}
+                          ></span>
+                        </>
+                      )}
+                    </div>
+
+                    {/* DROPDOWN ARROW */}
+                    <span
+                      onClick={e => {
+                        e.stopPropagation()
+                        setWalletMenuOpen(prev => !prev)
+                      }}
+                      className='cursor-pointer text-xl'
+                    >
+                      ▾
+                    </span>
+                  </button>
+
+                  <WalletMenu
+                    open={walletMenuOpen}
+                    onClose={() => setWalletMenuOpen(false)}
+                  />
+                </div>
+              </div>
+            )}
+            {connected && (
+              <>
+                <div className='h-[26px] w-[26px] rounded-full p-[1px]  border-[1.5px] border-[#f5e2d9] flex justify-center items-center'>
+                  <span
+                    style={{
+                      backgroundImage: `url("/images/mode.png")`
+                    }}
+                    className='inline-block bg-center bg-cover h-[19px] w-[19px] rounded-full '
+                  ></span>
+                </div>
+              </>
+            )}
+
+            {connected && (
+              <>
+                <span
+                  onClick={() => setOpenNotifications(true)}
+                  style={{
+                    backgroundImage: `url("/images/bell.svg")`
+                  }}
+                  className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
+                >
+                  <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className='w-full flex lg:hidden justify-between items-center px-5 py-2 mt-2 md:mt-4 '>
+          <div
+            onClick={() => setOpenMenu(true)}
+            className='w-[40px] h-[40px] flex justify-center items-center border-[2px] border-[#23483B] bg-[#102221] rounded-md'
+          >
+            <span
+              className='bg-cover bg-center h-[32px] w-[32px]'
+              style={{ backgroundImage: `url("/images/hamburger.svg")` }}
+            ></span>
+          </div>
+          <input
+            placeholder='Search traders, tokens, or addresses'
+            className='w-[85%] bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
+          />
         </div>
       </div>
     </div>

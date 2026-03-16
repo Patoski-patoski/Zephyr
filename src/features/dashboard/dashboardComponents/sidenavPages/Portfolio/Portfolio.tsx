@@ -126,7 +126,7 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
   ]
 
   return (
-    <div className='fixed inset-0 bg-black/80 flex items-center justify-center z-50'>
+    <div className='fixed inset-0 bg-black/80 flex items-center justify-center z-50 '>
       <div className='bg-[#0e1821] border border-[#1e2d3d] rounded-2xl p-8 w-[560px] max-h-[90vh] overflow-y-auto shadow-2xl'>
         <div className='flex justify-between items-center mb-7'>
           <span className='text-[13px] font-extrabold tracking-[0.15em] text-white'>
@@ -599,13 +599,13 @@ export default function Portfolio () {
 
         <div className='flex justify-center items-center gap-3 mt-10'>
           <span
-            className='h-[14px] w-[14px] inline-block bg-center bg-cover'
+            className='h-[14px] w-[14px] inline-block bg-center bg-cover bg-red-700'
             style={{
               backgroundImage: `url("/images/badgechek.svg")`
             }}
           ></span>
 
-          <p className='text-[#46514f] font-[900] text-[10px] leading-[15px] tracking-[3px] uppercase'>
+          <p className='text-[#46514f] font-[900] text-[8px] leading-[15px] tracking-[3px] uppercase mb-40 lg:mb-0'>
             All assets remain in your control via Vault PDAs • No counterparty
             risk • Verify on Solscan
           </p>

@@ -50,6 +50,12 @@ type GeneralContextType = {
   // 🔥 Selected Trader
   selectedTrader: Trader | null
   setSelectedTrader: (trader: Trader | null) => void
+  //Notification
+  openNotifications: boolean
+  setOpenNotifications: (val: boolean) => void
+  //Mobile sidenav
+  openMenu: boolean
+  setOpenMenu: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -70,6 +76,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [depositConfirmed, setDepositConfirm] = useState(false)
   //Withdrawal Modal
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [openNotifications, setOpenNotifications] = useState(false)
 
   // 🔥 Vault Flow State
   const [vaultFlowOpen, setVaultFlowOpen] = useState(false)
@@ -89,8 +96,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   }
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null)
   const [category, setCategory] = useState<Category>('All')
-
   const [difficulty, setDifficulty] = useState<Difficulty>('All')
+  const [openMenu, setOpenMenu] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -113,7 +120,11 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         category,
         setCategory,
         difficulty,
-        setDifficulty
+        setDifficulty,
+        openNotifications,
+        setOpenNotifications,
+        openMenu,
+        setOpenMenu
       }}
     >
       {children}

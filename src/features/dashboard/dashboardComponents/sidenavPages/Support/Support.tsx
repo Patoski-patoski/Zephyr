@@ -73,6 +73,7 @@ const faqData: FAQ[] = [
 
 export default function Support () {
   const [open, setOpen] = useState<number | null>(null)
+  
 
   return (
     <div className='bg-supportBg min-h-screen text-supportText font-inter px-6 py-12'>

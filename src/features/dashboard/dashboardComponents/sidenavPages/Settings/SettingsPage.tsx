@@ -7,6 +7,8 @@ import AccountSettings from './Account'
 import WalletSettings from './WalletSettings'
 import Trading from './Trading'
 import Privacy from './Privacy'
+import Integrations from './Integrations'
+import Notifications from './Notifications'
 
 export default function SettingsPage () {
   const activeTab = useSettingsStore(state => state.activeTab)
@@ -28,10 +30,10 @@ export default function SettingsPage () {
         return <Privacy />
 
       case 'Notifications':
-        return <div>Notification Settings</div>
+        return <Notifications />
 
       case 'Integrations':
-        return <div>Integration Settings</div>
+        return <Integrations />
 
       default:
         return <AccountSettings />
