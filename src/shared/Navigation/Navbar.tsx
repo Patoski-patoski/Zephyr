@@ -69,7 +69,7 @@ const Navbar = () => {
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { setWalletModal } = useGeneralContext()
   return (
-    <div className='w-full sticky top-0 z-[90] bg-[#101B22] pb-3 lg:pb-0'>
+    <div className='w-full sticky top-0 z-[80] bg-[#101B22] pb-3 lg:pb-0'>
       {/* Top bar  LargeScreen*/}
       <div className='w-full hidden lg:block'>
         <div className='sticky top-0 w-full flex items-center justify-between  px-5 py-3  '>
