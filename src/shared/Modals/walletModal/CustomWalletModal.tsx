@@ -174,7 +174,8 @@ type Props = {
 }
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
-  const { wallets, select, connect } = useWallet()
+  const { wallets, select, connect, wallet } = useWallet()
+
   // ← removed connect, wallet, ref
 
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
@@ -248,10 +249,13 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                   <button
                     key={w.adapter.name}
                     onClick={async () => {
-                      select(w.adapter.name)
-                      await new Promise(r => setTimeout(r, 50))
+                      // if already selected, skip select() and go straight to connect()
+                      if (wallet?.adapter.name !== w.adapter.name) {
+                        select(w.adapter.name)
+                        await new Promise(r => setTimeout(r, 50))
+                      }
                       try {
-                        await connect()
+                        await connect() // ← reopens the MWA sheet ✅
                       } catch (err) {
                         console.error(err)
                       }
