@@ -102,7 +102,13 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                       select(wallet.adapter.name) // select wallet
                       onClose() // close modal
                     }}
-                    disabled={wallet.readyState !== 'Installed'}
+                    // Before
+                    // disabled={wallet.readyState !== 'Installed'}
+                    // After
+                    disabled={
+                      wallet.readyState !== 'Installed' &&
+                      wallet.readyState !== 'Loadable'
+                    }
                     className='
                       flex items-center justify-between
                       rounded-lg
