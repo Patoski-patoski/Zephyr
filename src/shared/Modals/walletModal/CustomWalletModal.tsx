@@ -11,11 +11,16 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   const { wallets, wallet, select, connect } = useWallet()
 
   // Watch for wallet changes and connect automatically
-  useEffect(() => {
-    if (wallet) {
-      connect().catch(err => console.error(err))
-    }
-  }, [wallet, connect])
+useEffect(() => {
+  if (wallet) {
+    connect()
+      .then(() => onClose()) // ✅ close AFTER connect fires
+      .catch(err => {
+        console.error(err)
+        onClose() // still close on error
+      })
+  }
+}, [wallet, connect, onClose])
 
   return (
     <AnimatePresence>
