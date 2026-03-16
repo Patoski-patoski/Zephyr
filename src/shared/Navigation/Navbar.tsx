@@ -241,6 +241,31 @@ const Navbar = () => {
                 {balance.toFixed(2)} SOL
               </p>
             )}
+            {connected && (
+              <>
+                {masterMode ? (
+                  <div
+                    onClick={toggleMasterMode}
+                    className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex justify-between items-center gap-2 cursor-pointer '
+                  >
+                    <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
+                    <p className='text-[9px] font-[900] leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
+                      Master Mode
+                    </p>
+                  </div>
+                ) : (
+                  <div
+                    onClick={toggleMasterMode}
+                    className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] p-2 flex justify-between items-center gap-2 cursor-pointer '
+                  >
+                    <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
+                    <p className='text-[9px] font-[900] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
+                      COPIER Mode
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
 
             {!connected ? (
               // NOT CONNECTED
