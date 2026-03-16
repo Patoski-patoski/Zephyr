@@ -23,6 +23,9 @@ import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
 import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
 import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
+import NotificationPanel from './shared/components/NotificationPanel'
+import MobileBottomNav from './shared/Navigation/MobileBottomNav'
+import MobileSideNav from './shared/Navigation/MobileSideNav'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -42,6 +45,9 @@ function App () {
   const authReady = useAuthReady()
   const mismatch = useWalletMismatch()
   const { accessToken } = useAuthStore()
+
+  const { openNotifications, setOpenNotifications, openMenu, setOpenMenu } =
+    useGeneralContext()
 
   const handleSignIn = () => {
     if (!publicKey || !signMessage) return
@@ -202,6 +208,7 @@ function App () {
 
   return (
     <div className='bg-primary relative'>
+      <MobileBottomNav />
       {masterMode && (
         <div className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed bottom-[5.5rem] z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2'>
           <div
@@ -269,7 +276,7 @@ function App () {
               </nav>
             </div>
           </aside>
-          <div className=' w-full lg:w-[84%]'>
+          <div className=' w-full lg:w-[84%] '>
             <Layout>
               <ScrollToTop />
 
@@ -285,11 +292,16 @@ function App () {
           open={depositOpen}
           onClose={() => setDepositOpen(false)}
         />
-
         <WithdrawModal
           open={withdrawOpen}
           onClose={() => setWithdrawOpen(false)}
         />
+        {/* GLOBAL OVERLAY */}
+        <NotificationPanel
+          isOpen={openNotifications}
+          onClose={() => setOpenNotifications(false)}
+        />
+        <MobileSideNav isOpen={openMenu} onClose={() => setOpenMenu(false)} />
         <VaultFlowModal />
       </ErrorBoundary>
     </div>
