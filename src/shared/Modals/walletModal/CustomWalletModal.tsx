@@ -174,7 +174,8 @@ type Props = {
 }
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
-  const { wallets, select } = useWallet() // ← removed connect, wallet, ref
+  const { wallets, select, connect } = useWallet()
+  // ← removed connect, wallet, ref
 
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
@@ -246,8 +247,14 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                 {visibleWallets.map(w => (
                   <button
                     key={w.adapter.name}
-                    onClick={() => {
-                      select(w.adapter.name) // ← just select, autoConnect does the rest
+                    onClick={async () => {
+                      select(w.adapter.name)
+                      await new Promise(r => setTimeout(r, 50))
+                      try {
+                        await connect()
+                      } catch (err) {
+                        console.error(err)
+                      }
                       onClose()
                     }}
                     disabled={
