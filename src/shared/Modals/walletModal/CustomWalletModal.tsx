@@ -105,7 +105,7 @@ useEffect(() => {
                     // }}
                     onClick={() => {
                       select(wallet.adapter.name) // select wallet
-                      onClose() // close modal
+                      // onClose() // close modal
                     }}
                     // Before
                     // disabled={wallet.readyState !== 'Installed'}
