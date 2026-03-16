@@ -1,6 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 
 type Props = {
   open: boolean
@@ -9,18 +9,20 @@ type Props = {
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
   const { wallets, wallet, select, connect } = useWallet()
+  const justSelected = useRef(false)
 
   // Watch for wallet changes and connect automatically
-useEffect(() => {
-  if (wallet) {
-    connect()
-      .then(() => onClose()) // ✅ close AFTER connect fires
-      .catch(err => {
-        console.error(err)
-        onClose() // still close on error
-      })
-  }
-}, [wallet, connect, onClose])
+  useEffect(() => {
+    if (wallet && justSelected.current) {
+      justSelected.current = false // reset immediately
+      connect()
+        .then(() => onClose())
+        .catch(err => {
+          console.error(err)
+          onClose()
+        })
+    }
+  }, [wallet, connect, onClose])
 
   return (
     <AnimatePresence>
@@ -96,23 +98,23 @@ useEffect(() => {
               </div>
               {/* WALLET LIST */}
               <div className='flex flex-col gap-2'>
-                {wallets.map(wallet => (
+                {wallets.map(w => (
                   <button
-                    key={wallet.adapter.name}
+                    key={w.adapter.name}
                     // onClick={() => {
                     //   select(wallet.adapter.name)
                     //   onClose()
                     // }}
                     onClick={() => {
-                      select(wallet.adapter.name) // select wallet
-                      // onClose() // close modal
+                      justSelected.current = true // ✅ mark as intentional
+                      select(w.adapter.name) // (rename map variable to 'w' — see below)
                     }}
                     // Before
                     // disabled={wallet.readyState !== 'Installed'}
                     // After
                     disabled={
-                      wallet.readyState !== 'Installed' &&
-                      wallet.readyState !== 'Loadable'
+                      w.readyState !== 'Installed' &&
+                      w.readyState !== 'Loadable'
                     }
                     className='
                       flex items-center justify-between
@@ -126,17 +128,17 @@ useEffect(() => {
                     {/* LEFT */}
                     <div className='flex items-center gap-3'>
                       <img
-                        src={wallet.adapter.icon}
-                        alt={wallet.adapter.name}
+                        src={w.adapter.icon}
+                        alt={w.adapter.name}
                         className='h-5 w-5'
                       />
 
                       <div className='flex flex-col items-start'>
                         <span className='text-[11px] font-semibold text-white'>
-                          {wallet.adapter.name}
+                          {w.adapter.name}
                         </span>
 
-                        {wallet.adapter.name === 'Phantom' && (
+                        {w.adapter.name === 'Phantom' && (
                           <span className='text-[9px] text-[#00f5c4]'>
                             Recommended
                           </span>
