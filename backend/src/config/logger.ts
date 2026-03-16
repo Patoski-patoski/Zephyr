@@ -51,7 +51,13 @@ const devFormat = winston.format.printf((info) => {
   return `${timestamp} [${level}]: ${message}${metaString}`;
 });
 
-const transports: winston.transport[] = [new winston.transports.Console()];
+const transports: winston.transport[] = [];
+
+if (process.env.NODE_ENV === "test") {
+  transports.push(new winston.transports.Console({ silent: true }));
+} else {
+  transports.push(new winston.transports.Console());
+}
 
 // Add file logging in production for local debugging
 if (process.env.NODE_ENV === "production") {
@@ -104,9 +110,9 @@ const logger = winston.createLogger({
   /**
    * Capture fatal errors
    */
-  exceptionHandlers: [new winston.transports.Console()],
+  exceptionHandlers: transports,
 
-  rejectionHandlers: [new winston.transports.Console()],
+  rejectionHandlers: transports,
 });
 
 export function createChildLogger(module: string) {
