@@ -8,7 +8,7 @@ skip-lint = false
 zephyr = "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"
 
 [programs.localnet]
-zephyr = "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv"
+zephyr = "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"
 
 [registry]
 url = "https://api.apr.dev"

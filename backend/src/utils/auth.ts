@@ -1,6 +1,9 @@
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
+import logger from "../config/logger";
+
+const log = logger.child({ module: "auth Utils" });
 
 // tweetnacl: Cryptographic library for signature verification
 // bs58: Base58 encoding (Solana uses this)
@@ -26,7 +29,7 @@ export function verifySignature(publicKey: string, signature: any, message: stri
       // A Uint8Array from the client comes as an object with numeric keys after JSON.stringify
       signatureBytes = Uint8Array.from(Object.values(signature));
     } else {
-      console.error(
+      log.error(
         "Unsupported signature format received. Expected a base58 string or a JSON-stringified Uint8Array object.",
       );
       return false;
@@ -38,7 +41,7 @@ export function verifySignature(publicKey: string, signature: any, message: stri
     // verify signature
     return nacl.sign.detached.verify(messageBytes, signatureBytes, publicKeyBytes);
   } catch (error) {
-    console.error("Error verifying signature:", (error as Error).message);
+    log.error(`Error verifying signature: ${(error as Error).message}`);
     return false;
   }
 }

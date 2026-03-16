@@ -175,8 +175,8 @@ router.get("/me", authenticate, authLimiter, async (req, res) => {
  */
 router.post("/refresh", authLimiter, async (req, res, next) => {
   try {
-    console.log("Cookies received:", req.headers.cookie);
-    console.log("Parsed cookies:", req.cookies);
+    log.debug(`Cookies received: ${req.headers.cookie}`);
+    log.debug(`Parsed cookies: ${JSON.stringify(req.cookies)}`);
 
     const { refreshToken } = req.cookies;
     if (!refreshToken) {

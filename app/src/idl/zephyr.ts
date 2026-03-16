@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/zephyr.json`.
  */
 export type Zephyr = {
-  "address": "FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv",
+  "address": "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",
@@ -13,6 +13,90 @@ export type Zephyr = {
     "description": "Created with Anchor"
   },
   "instructions": [
+    {
+      "name": "approveTierDowngrade",
+      "docs": [
+        "Admin confirms or rejects a staged tier downgrade."
+      ],
+      "discriminator": [
+        193,
+        23,
+        219,
+        111,
+        254,
+        136,
+        30,
+        116
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Must be TierConfig.admin."
+          ],
+          "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "masterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "reject",
+          "type": "bool"
+        }
+      ]
+    },
     {
       "name": "callTrade",
       "docs": [
@@ -42,6 +126,7 @@ export type Zephyr = {
           "name": "config",
           "docs": [
             "1. THE GLOBAL CONFIG (Singleton)",
+            "",
             "We use b\"config\" to find the ONE global settings file."
           ],
           "pda": {
@@ -94,6 +179,39 @@ export type Zephyr = {
           }
         },
         {
+          "name": "masterTrade",
+          "docs": [
+            "MasterTrade storage for Slot-based execution.",
+            "Initialized only when active_copier_count > atomic_threshold."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
           "name": "platformFeeWallet",
           "docs": [
             "Platform fee wallet (where platform fees go)"
@@ -101,11 +219,43 @@ export type Zephyr = {
           "writable": true
         },
         {
+          "name": "tierConfig",
+          "docs": [
+            "Singleton tier configuration. Used to resolve master's revenue split."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "systemProgram",
           "docs": [
             "System program for fee transfers"
           ],
           "address": "11111111111111111111111111111111"
+        },
+        {
+          "name": "jupiterProgram",
+          "docs": [
+            "Jupiter program for actual trading (CPI)"
+          ]
         }
       ],
       "args": [
@@ -118,6 +268,68 @@ export type Zephyr = {
           }
         }
       ]
+    },
+    {
+      "name": "closeCopierVault",
+      "docs": [
+        "Close copier vault and decrement master's active_copier_count.",
+        "Requires balance 0 and position closed (withdraw first, then close)."
+      ],
+      "discriminator": [
+        192,
+        57,
+        112,
+        228,
+        165,
+        191,
+        30,
+        198
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "Copier vault to close. Rent is sent to copier. Must have balance 0 and position closed."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "Master vault to decrement active_copier_count (must match copier_vault.master_vault)"
+          ],
+          "writable": true
+        }
+      ],
+      "args": []
     },
     {
       "name": "deposit",
@@ -150,6 +362,32 @@ export type Zephyr = {
               {
                 "kind": "const",
                 "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Week 7: Min deposit enforced for first deposit"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
                   99,
                   111,
                   110,
@@ -205,6 +443,161 @@ export type Zephyr = {
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "emergencyOverride",
+      "docs": [
+        "Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag"
+      ],
+      "discriminator": [
+        75,
+        190,
+        183,
+        78,
+        212,
+        137,
+        146,
+        59
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Protocol admin (must match RiskConfig.admin)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Protocol risk config to update."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "enable",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "emergencyWithdraw",
+      "docs": [
+        "Admin-only emergency withdrawal.",
+        "Requires RiskConfig.emergency_risk_override == true."
+      ],
+      "discriminator": [
+        239,
+        45,
+        203,
+        64,
+        150,
+        73,
+        218,
+        92
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Protocol admin (must match RiskConfig.admin)"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns the vault — receives their balance back."
+          ],
+          "writable": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault to drain."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "copierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Protocol risk config — must have emergency_risk_override == true"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "initializeConfig",
@@ -269,16 +662,24 @@ export type Zephyr = {
           "type": "u16"
         },
         {
-          "name": "maxRiskPct",
-          "type": "u8"
-        },
-        {
           "name": "feeWallet",
           "type": "pubkey"
         },
         {
-          "name": "authority",
+          "name": "admin",
           "type": "pubkey"
+        },
+        {
+          "name": "atomicThreshold",
+          "type": "u16"
+        },
+        {
+          "name": "slotGraceWindow",
+          "type": "u8"
+        },
+        {
+          "name": "protocolVersion",
+          "type": "u8"
         }
       ]
     },
@@ -301,7 +702,7 @@ export type Zephyr = {
         {
           "name": "copier",
           "docs": [
-            "The copier creating the vault"
+            "Copier wallet - pays rent and owns the vault."
           ],
           "writable": true,
           "signer": true
@@ -310,42 +711,10 @@ export type Zephyr = {
           "name": "masterWallet"
         },
         {
-          "name": "masterVault",
+          "name": "vault",
           "docs": [
-            "The Master Execution Vault to copy from",
-            "CRITICAL: We link to the vault PDA, NOT the master wallet"
-          ],
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  115,
-                  116,
-                  101,
-                  114,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "masterWallet"
-              }
-            ]
-          }
-        },
-        {
-          "name": "copierVault",
-          "docs": [
-            "The copier vault PDA account to create",
-            "Derived from: [\"copier_vault\", master_vault]"
+            "The copier vault PDA being initialized",
+            "Derived from: [\"vault\", master_vault]"
           ],
           "writable": true,
           "pda": {
@@ -390,6 +759,64 @@ export type Zephyr = {
           }
         },
         {
+          "name": "masterVault",
+          "docs": [
+            "The master execution vault this copier is following."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterWallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Week 7: Protocol-level risk caps (must be initialized before copier vaults)"
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
           "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
@@ -402,6 +829,18 @@ export type Zephyr = {
               "name": "riskParams"
             }
           }
+        },
+        {
+          "name": "stopLossTriggerBps",
+          "type": "u16"
+        },
+        {
+          "name": "stopLossSellBps",
+          "type": "u16"
+        },
+        {
+          "name": "dailyLossLimitBps",
+          "type": "u16"
         }
       ]
     },
@@ -506,6 +945,145 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "initializeRiskConfig",
+      "docs": [
+        "Week 7: Initialize RiskConfig PDA (protocol-level risk caps)"
+      ],
+      "discriminator": [
+        202,
+        112,
+        23,
+        137,
+        223,
+        10,
+        79,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "riskConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "maxDrawdownCapPct",
+          "type": "u8"
+        },
+        {
+          "name": "maxTradeSizeCapPct",
+          "type": "u8"
+        },
+        {
+          "name": "maxDailyLossBpsCap",
+          "type": "u16"
+        },
+        {
+          "name": "maxStopLossBpsCap",
+          "type": "u16"
+        },
+        {
+          "name": "minStopLossPct",
+          "type": "u8"
+        },
+        {
+          "name": "minVaultDepositLamports",
+          "type": "u64"
+        },
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
+      "name": "initializeTierConfig",
+      "docs": [
+        "Initialize the protocol-wide TierConfig PDA.",
+        "Canonical seeds: [\"tier_config\"]. Admin-only."
+      ],
+      "discriminator": [
+        155,
+        239,
+        39,
+        192,
+        223,
+        254,
+        117,
+        117
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "admin",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "mirrorTrade",
       "docs": [
         "Mirror a master vault trade - called by the indexer service",
@@ -526,12 +1104,6 @@ export type Zephyr = {
           "name": "copierVault",
           "docs": [
             "The copier vault that will mirror the trade"
-          ]
-        },
-        {
-          "name": "masterVault",
-          "docs": [
-            "The master vault being copied (read-only for validation)"
           ],
           "writable": true,
           "pda": {
@@ -560,12 +1132,10 @@ export type Zephyr = {
           }
         },
         {
-          "name": "authority",
+          "name": "masterVault",
           "docs": [
-            "Authority that can trigger mirror trades (indexer service)",
-            "todo: In production, we'll use a PDA or multisig for better security"
+            "The master vault being copied (read-only for validation)"
           ],
-          "signer": true,
           "pda": {
             "seeds": [
               {
@@ -592,6 +1162,63 @@ export type Zephyr = {
               }
             ]
           }
+        },
+        {
+          "name": "masterTrade",
+          "docs": [
+            "Slot-Level Deterministic Execution: The recorded master trade execution."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority",
+          "docs": [
+            "Authority that can trigger mirror trades (indexer service)",
+            "todo: In production, we'll use a PDA or multisig for better security"
+          ],
+          "signer": true
         }
       ],
       "args": [
@@ -640,6 +1267,63 @@ export type Zephyr = {
               {
                 "kind": "account",
                 "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "pauseCopying",
+      "docs": [
+        "Pause copy-execution for a vault (copier-owned)."
+      ],
+      "discriminator": [
+        56,
+        159,
+        165,
+        178,
+        76,
+        221,
+        191,
+        240
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns this vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault to pause or resume."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "copierVault"
               },
               {
                 "kind": "account",
@@ -749,6 +1433,63 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "resumeCopying",
+      "docs": [
+        "Resume copy-execution after a manual or auto pause (copier-owned)."
+      ],
+      "discriminator": [
+        28,
+        60,
+        103,
+        72,
+        0,
+        233,
+        66,
+        79
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns this vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault to pause or resume."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "copierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "resumeMasterVault",
       "discriminator": [
         139,
@@ -798,43 +1539,55 @@ export type Zephyr = {
       "args": []
     },
     {
-      "name": "triggerProfitTake",
+      "name": "setVerifiedFlags",
       "docs": [
-        "Week 6: Trigger automated profit-taking for a master vault position.",
-        "",
-        "Can be called by anyone (permissionless) — the program enforces all rules:",
-        "- Position must be open",
-        "- profit_taken must be false",
-        "- oracle_price must cross the take_profit_trigger_bps threshold",
-        "",
-        "After this fires, the backend ProfitTakeMonitorService executes the",
-        "Jupiter swap and calls record_profit_take to settle the position."
+        "Admin attests to off-chain criteria (KYC, risk-adjusted returns, etc)."
       ],
       "discriminator": [
-        150,
-        255,
-        48,
-        48,
-        3,
+        78,
+        160,
+        52,
+        169,
+        210,
+        237,
         89,
-        177,
-        160
+        168
       ],
       "accounts": [
         {
-          "name": "executor",
+          "name": "admin",
           "docs": [
-            "The account paying for the transaction (backend executor keypair).",
-            "No ownership check - this is permissionless; the program validates the logic."
+            "Must be TierConfig.admin."
           ],
-          "writable": true,
           "signer": true
+        },
+        {
+          "name": "tierConfig",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "masterVault",
           "docs": [
-            "The master vault whose position we are taking profit on.",
-            "Validated by PDA seeds and mutable because we update position state."
+            "The MasterExecutionVault whose flags are being updated."
           ],
           "writable": true,
           "pda": {
@@ -860,6 +1613,239 @@ export type Zephyr = {
                 "kind": "account",
                 "path": "master_vault.master_wallet",
                 "account": "masterExecutionVault"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "newFlags",
+          "type": "u8"
+        }
+      ]
+    },
+    {
+      "name": "triggerProfitTake",
+      "docs": [
+        "Week 6: Trigger automated profit-taking for a master vault position.",
+        "",
+        "Can be called by anyone (permissionless) — the program enforces all rules:",
+        "- Position must be open",
+        "- profit_taken must be false",
+        "- oracle_price must cross the take_profit_trigger_bps threshold",
+        "",
+        "After this fires, the backend ProfitTakeMonitorService executes the",
+        "Jupiter swap and calls record_profit_take to settle the position."
+      ],
+      "discriminator": [
+        150,
+        255,
+        48,
+        48,
+        3,
+        89,
+        177,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master_vault.master_wallet",
+                "account": "masterExecutionVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterTrade",
+          "docs": [
+            "Week 7: MasterTrade storage for Slot-based execution."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "docs": [
+            "← ADD THIS: Read fee configuration"
+          ]
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "oraclePrice",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "triggerStopLoss",
+      "docs": [
+        "Permissionless stop-loss trigger.",
+        "Any caller can submit oracle price; program enforces all rules on-chain."
+      ],
+      "discriminator": [
+        17,
+        202,
+        42,
+        253,
+        27,
+        138,
+        151,
+        12
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "docs": [
+            "Account paying transaction fees (backend executor / keeper / copier).",
+            "Permissionless — program enforces rules via account constraints."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault whose position we are stop-lossing out of."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.copier",
+                "account": "copierVault"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterTrade",
+          "docs": [
+            "Week 7: MasterTrade storage for Slot-based execution."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Protocol risk config — read to verify emergency override status."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
               }
             ]
           }
@@ -943,21 +1929,39 @@ export type Zephyr = {
           }
         },
         {
-          "name": "maxRiskPct",
-          "type": {
-            "option": "u8"
-          }
-        },
-        {
           "name": "feeWallet",
           "type": {
             "option": "pubkey"
           }
         },
         {
-          "name": "authority",
+          "name": "newAuthority",
           "type": {
             "option": "pubkey"
+          }
+        },
+        {
+          "name": "admin",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "atomicThreshold",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "slotGraceWindow",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "protocolVersion",
+          "type": {
+            "option": "u8"
           }
         }
       ]
@@ -1020,6 +2024,497 @@ export type Zephyr = {
         }
       ],
       "args": []
+    },
+    {
+      "name": "updateRiskConfig",
+      "docs": [
+        "Week 7: Update RiskConfig (authority-only)"
+      ],
+      "discriminator": [
+        163,
+        37,
+        159,
+        76,
+        228,
+        223,
+        170,
+        167
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "riskConfig"
+          ]
+        },
+        {
+          "name": "riskConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "maxDrawdownCapPct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "maxTradeSizeCapPct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "maxDailyLossBpsCap",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "maxStopLossBpsCap",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "minStopLossPct",
+          "type": {
+            "option": "u8"
+          }
+        },
+        {
+          "name": "minVaultDepositLamports",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "emergencyRiskOverride",
+          "type": {
+            "option": "bool"
+          }
+        },
+        {
+          "name": "globalPause",
+          "type": {
+            "option": "bool"
+          }
+        },
+        {
+          "name": "newAuthority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "newAdmin",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
+    },
+    {
+      "name": "updateRiskParams",
+      "docs": [
+        "Week 7: Update vault-level risk parameters (copier-only)"
+      ],
+      "discriminator": [
+        106,
+        101,
+        226,
+        66,
+        22,
+        113,
+        174,
+        212
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns the vault."
+          ],
+          "signer": true
+        },
+        {
+          "name": "copierVault",
+          "docs": [
+            "The copier vault to update."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "copier"
+              },
+              {
+                "kind": "account",
+                "path": "copier_vault.master_vault",
+                "account": "copierVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "docs": [
+            "Protocol risk config — new params must not exceed these caps."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "newRiskParams",
+          "type": {
+            "option": {
+              "defined": {
+                "name": "riskParams"
+              }
+            }
+          }
+        },
+        {
+          "name": "newStopLossTriggerBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "newStopLossSellBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "newDailyLossLimitBps",
+          "type": {
+            "option": "u16"
+          }
+        }
+      ]
+    },
+    {
+      "name": "updateTierConfig",
+      "docs": [
+        "Update TierConfig thresholds or revenue splits (authority-only)."
+      ],
+      "discriminator": [
+        125,
+        187,
+        7,
+        205,
+        23,
+        68,
+        225,
+        184
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "tierConfig"
+          ]
+        },
+        {
+          "name": "tierConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "communityMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "communityMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "communityMinActivityDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "communityMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "communityTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "risingMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "risingMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "risingMinCopierRetentionBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "risingTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinTrades",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verifiedMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verifiedMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinWinRateBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "verifiedMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "verifiedMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "verifiedTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "eliteMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "eliteMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "eliteMinCopiers",
+          "type": {
+            "option": "u32"
+          }
+        },
+        {
+          "name": "eliteTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalMinVolumeUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutionalMinAumUsd",
+          "type": {
+            "option": "u64"
+          }
+        },
+        {
+          "name": "institutionalMinTrackRecordDays",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalMaxDrawdownBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "institutionalTraderFeeBps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "newAuthority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "newAdmin",
+          "type": {
+            "option": "pubkey"
+          }
+        }
+      ]
     },
     {
       "name": "withdraw",
@@ -1130,6 +2625,45 @@ export type Zephyr = {
         31,
         2
       ]
+    },
+    {
+      "name": "masterTrade",
+      "discriminator": [
+        238,
+        249,
+        207,
+        174,
+        66,
+        50,
+        71,
+        31
+      ]
+    },
+    {
+      "name": "riskConfig",
+      "discriminator": [
+        201,
+        119,
+        245,
+        244,
+        40,
+        27,
+        0,
+        31
+      ]
+    },
+    {
+      "name": "tierConfig",
+      "discriminator": [
+        142,
+        18,
+        118,
+        115,
+        76,
+        33,
+        208,
+        58
+      ]
     }
   ],
   "events": [
@@ -1160,6 +2694,19 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "emergencyWithdrawEvent",
+      "discriminator": [
+        177,
+        61,
+        254,
+        20,
+        145,
+        18,
+        188,
+        237
+      ]
+    },
+    {
       "name": "feeCollectedEvent",
       "discriminator": [
         142,
@@ -1183,6 +2730,19 @@ export type Zephyr = {
         63,
         3,
         248
+      ]
+    },
+    {
+      "name": "jupiterSwapEvent",
+      "discriminator": [
+        71,
+        37,
+        34,
+        221,
+        98,
+        167,
+        26,
+        156
       ]
     },
     {
@@ -1238,6 +2798,97 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "riskParamsUpdatedEvent",
+      "discriminator": [
+        87,
+        26,
+        74,
+        136,
+        125,
+        168,
+        107,
+        23
+      ]
+    },
+    {
+      "name": "stopLossSettledEvent",
+      "discriminator": [
+        61,
+        2,
+        130,
+        235,
+        112,
+        90,
+        57,
+        47
+      ]
+    },
+    {
+      "name": "stopLossTriggeredEvent",
+      "discriminator": [
+        70,
+        113,
+        65,
+        104,
+        72,
+        7,
+        217,
+        219
+      ]
+    },
+    {
+      "name": "tierDowngradeApprovedEvent",
+      "discriminator": [
+        236,
+        128,
+        201,
+        211,
+        92,
+        30,
+        212,
+        198
+      ]
+    },
+    {
+      "name": "tierDowngradeRejectedEvent",
+      "discriminator": [
+        235,
+        53,
+        56,
+        41,
+        168,
+        27,
+        144,
+        44
+      ]
+    },
+    {
+      "name": "tierDowngradeStagedEvent",
+      "discriminator": [
+        206,
+        254,
+        107,
+        178,
+        93,
+        137,
+        141,
+        157
+      ]
+    },
+    {
+      "name": "tierUpgradedEvent",
+      "discriminator": [
+        110,
+        162,
+        186,
+        192,
+        67,
+        172,
+        70,
+        140
+      ]
+    },
+    {
       "name": "tradeExecutedEvent",
       "discriminator": [
         177,
@@ -1274,6 +2925,45 @@ export type Zephyr = {
         54,
         236,
         111
+      ]
+    },
+    {
+      "name": "vaultPausedEvent",
+      "discriminator": [
+        75,
+        189,
+        120,
+        167,
+        117,
+        229,
+        155,
+        60
+      ]
+    },
+    {
+      "name": "vaultResumedEvent",
+      "discriminator": [
+        237,
+        150,
+        38,
+        144,
+        227,
+        71,
+        26,
+        192
+      ]
+    },
+    {
+      "name": "verifiedFlagsChangedEvent",
+      "discriminator": [
+        146,
+        145,
+        70,
+        177,
+        86,
+        21,
+        166,
+        190
       ]
     }
   ],
@@ -1407,6 +3097,76 @@ export type Zephyr = {
       "code": 6025,
       "name": "sellQuantityZero",
       "msg": "Sell quantity is zero - position size too small for partial sell"
+    },
+    {
+      "code": 6026,
+      "name": "invalidOraclePrice",
+      "msg": "Invalid oracle price provided"
+    },
+    {
+      "code": 6027,
+      "name": "oracleDisagreement",
+      "msg": "Oracle prices diverge beyond maximum allowed threshold"
+    },
+    {
+      "code": 6028,
+      "name": "atomicCopierCountMismatch",
+      "msg": "Atomic path requires exactly active_copier_count copier vault accounts"
+    },
+    {
+      "code": 6029,
+      "name": "copierVaultMasterMismatch",
+      "msg": "Copier vault does not belong to this master vault"
+    },
+    {
+      "code": 6030,
+      "name": "slotGraceWindowExceeded",
+      "msg": "Slot grace window exceeded - copier execution too late"
+    },
+    {
+      "code": 6031,
+      "name": "vaultMustBeEmptyToClose",
+      "msg": "Vault must have zero balance and closed position before close"
+    },
+    {
+      "code": 6032,
+      "name": "riskParamExceedsCap",
+      "msg": "Requested risk parameter exceeds the protocol-level cap."
+    },
+    {
+      "code": 6033,
+      "name": "depositBelowMinimum",
+      "msg": "Deposit below minimum required by RiskConfig"
+    },
+    {
+      "code": 6034,
+      "name": "stopLossConditionNotMet",
+      "msg": "Stop-loss conditions are not yet met - no risk limit has been breached"
+    },
+    {
+      "code": 6035,
+      "name": "dailyLossLimitExceeded",
+      "msg": "Daily loss limit exceeded - vault has lost more than the configured daily maximum"
+    },
+    {
+      "code": 6036,
+      "name": "emergencyWithdrawZeroBalance",
+      "msg": "No balance available for emergency withdrawal"
+    },
+    {
+      "code": 6037,
+      "name": "invalidDailyLossBps",
+      "msg": "Invalid daily loss limit basis points - must be between 1 and 10000"
+    },
+    {
+      "code": 6038,
+      "name": "globalPause",
+      "msg": "Protocol is globally paused — no new operations allowed."
+    },
+    {
+      "code": 6039,
+      "name": "noPendingDowngrade",
+      "msg": "No pending tier downgrade to approve or reject"
     }
   ],
   "types": [
@@ -1447,13 +3207,6 @@ export type Zephyr = {
             "type": "u16"
           },
           {
-            "name": "maxRiskPct",
-            "docs": [
-              "Maximum percentage for risk parameters (loss, trade size, drawdown)"
-            ],
-            "type": "u8"
-          },
-          {
             "name": "feeWallet",
             "docs": [
               "Wallet address where platform fees are collected",
@@ -1482,6 +3235,27 @@ export type Zephyr = {
               "Admin public key, who can update the config"
             ],
             "type": "pubkey"
+          },
+          {
+            "name": "atomicThreshold",
+            "docs": [
+              "Max copiers for atomic execution path (e.g. 20–30); above this use slot path"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "slotGraceWindow",
+            "docs": [
+              "Max slots allowed for copier execution after master (slot path)"
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "protocolVersion",
+            "docs": [
+              "Protocol version for upgrades"
+            ],
+            "type": "u8"
           }
         ]
       }
@@ -1617,6 +3391,73 @@ export type Zephyr = {
           {
             "name": "highWaterMark",
             "type": "u64"
+          },
+          {
+            "name": "dailyLossLamports",
+            "docs": [
+              "Accumulated loss in the current 24-hour window (in lamports).",
+              "Reset to 0 when the current unis timestamp exceeds",
+              "`daily_loss_reset_timestamp + 86400`."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "dailyLossResetTimestamp",
+            "docs": [
+              "Unix timestamp marking the start of the current loss window.",
+              "Initialised to `created_at`; advanced by 86400 seconds each day"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "dailyLossLimitBps",
+            "docs": [
+              "Maximum daily loss as basis points of `total_deposited`",
+              "(e.g. 500 = 5 %). 0 = feature disabled.",
+              "Set by the copier; validated against `RiskConfig` caps on creation."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stopLossTriggerBps",
+            "docs": [
+              "Custom stop-loss threshold as basis point of `total_deposited`",
+              "(e.g 1500 = 15 %). 0 = feature disabled",
+              "When the vault's cumulative loss exceeds this the stop-loss",
+              "instruction will pause the vault automatically"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stopLossSellBps",
+            "docs": [
+              "Percentage of position to sell when stop-loss trigger fires (basis points).",
+              "e.g. 10000 = 100% (full exit)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stopLossTriggered",
+            "docs": [
+              "Guard flag: set to true after stop-loss fires, reset on new position.",
+              "Mirrors profit_taken pattern so both triggers are mutually exclusive."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "dailyLossStartBalance",
+            "docs": [
+              "Vault balance captured at the start of the current trading day.",
+              "Reset each time `last_day_reset` is more than 86 400 seconds old."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lastDayReset",
+            "docs": [
+              "Unix timestamp of the last daily-reset check."
+            ],
+            "type": "i64"
           }
         ]
       }
@@ -1674,6 +3515,44 @@ export type Zephyr = {
       }
     },
     {
+      "name": "emergencyWithdrawEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "amountWithdrawn",
+            "docs": [
+              "Amount of lamports returned to copier"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "hadOpenPosition",
+            "docs": [
+              "Whether an open position existed at time of withdrawal"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "feeCollectedEvent",
       "docs": [
         "Event emitted when fees are collected"
@@ -1691,9 +3570,6 @@ export type Zephyr = {
           },
           {
             "name": "totalFee",
-            "docs": [
-              "Will be populated in M2 week 6 with real trade"
-            ],
             "type": "u64"
           },
           {
@@ -1711,6 +3587,14 @@ export type Zephyr = {
           {
             "name": "timestamp",
             "type": "i64"
+          },
+          {
+            "name": "tier",
+            "type": "u8"
+          },
+          {
+            "name": "traderFeeBps",
+            "type": "u16"
           }
         ]
       }
@@ -1735,6 +3619,41 @@ export type Zephyr = {
           {
             "name": "updatedBy",
             "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "jupiterSwapEvent",
+      "docs": [
+        "Event emitted when a Jupiter swap is triggered via CPI (Week 10)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "inputMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "outputMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amountIn",
+            "type": "u64"
+          },
+          {
+            "name": "minAmountOut",
+            "type": "u64"
           },
           {
             "name": "timestamp",
@@ -1843,6 +3762,93 @@ export type Zephyr = {
               "High-water mark for fee calculation"
             ],
             "type": "u64"
+          },
+          {
+            "name": "activeCopierCount",
+            "docs": [
+              "Number of active copier vaults (for execution path: atomic vs slot)",
+              "Incremented on initialize_copier_vault; decremented when copier vault is closed"
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "verifiedFlags",
+            "docs": [
+              "Bitmask of off-chain criteria verified by the admin.",
+              "Use the constants in `verified_flags` module to read/write.",
+              "Only the TierConfig admin can modify via `set_verified_flags`."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "currentTier",
+            "docs": [
+              "Master's currently active tier (0 = Unranked, 1–5).",
+              "Updated immediately on upgrade; only updated after admin approval on downgrade."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pendingDowngradeTier",
+            "docs": [
+              "When a downgrade is detected, the new lower tier is staged here.",
+              "Zero = no downgrade pending.",
+              "The current tier (and its fee split) remains active until admin",
+              "calls approve_tier_downgrade."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "tierConfirmedSlot",
+            "docs": [
+              "Slot at which current_tier was last confirmed (upgrade or approved downgrade).",
+              "Used by the leaderboard to display how long a master has held their tier."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "masterTrade",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "positionId",
+            "type": "u64"
+          },
+          {
+            "name": "assetMint",
+            "type": "pubkey"
+          },
+          {
+            "name": "tradeType",
+            "type": "u8"
+          },
+          {
+            "name": "masterAmount",
+            "type": "u64"
+          },
+          {
+            "name": "executionSlot",
+            "type": "u64"
+          },
+          {
+            "name": "executionPrice",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2044,53 +4050,31 @@ export type Zephyr = {
     },
     {
       "name": "profitTakeSettledEvent",
-      "docs": [
-        "Emitted after the backend confirms the jupiter swap settled.",
-        "Call `record_profit_take` (Week 6 Part 2) to emit this and clear the guard."
-      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "masterVault",
-            "docs": [
-              "The master vault whose position was taken profit on"
-            ],
             "type": "pubkey"
           },
           {
             "name": "positionId",
-            "docs": [
-              "Unique ID of the position being taken profit on"
-            ],
             "type": "u64"
           },
           {
             "name": "sellQuantity",
-            "docs": [
-              "Sell quantity that was executed on Jupiter (in position size units)"
-            ],
             "type": "u64"
           },
           {
             "name": "receivedAmount",
-            "docs": [
-              "Received amount from Jupiter swap (in quote token units, e.g. USDC with 6 decimals)"
-            ],
             "type": "u64"
           },
           {
             "name": "realizedProfit",
-            "docs": [
-              "Realized profit in micro-USD (1_000_000 = $1.00)"
-            ],
             "type": "i64"
           },
           {
             "name": "timestamp",
-            "docs": [
-              "Timestamp of when the profit take was settled"
-            ],
             "type": "i64"
           }
         ]
@@ -2098,69 +4082,146 @@ export type Zephyr = {
     },
     {
       "name": "profitTakeTriggeredEvent",
-      "docs": [
-        "Emitted when profit-taken is successfully triggered for a master vault position.",
-        "The backend listens for this event to know when to execute the jupiter swap."
-      ],
       "type": {
         "kind": "struct",
         "fields": [
           {
             "name": "masterVault",
-            "docs": [
-              "The master vault whose position was partially sold"
-            ],
             "type": "pubkey"
           },
           {
             "name": "positionId",
-            "docs": [
-              "Unique ID of the position being taken profit on"
-            ],
             "type": "u64"
           },
           {
             "name": "oraclePrice",
-            "docs": [
-              "Oracle price that crossed the threshold (micro-USD, 1_000_000 = $1.00)"
-            ],
             "type": "u64"
           },
           {
             "name": "entryPrice",
-            "docs": [
-              "Entry price of the position (micro-USD, 1_000_000 = $1.00)"
-            ],
             "type": "u64"
           },
           {
             "name": "profitBps",
-            "docs": [
-              "How much profit was realised in basis points (bps) above entry price (1% = 100 bps)",
-              "e.g. 10500 bps means the position(oracle price) is 5%(10000 = entry, 105000 = +5%) above the entry price, which triggered the profit take."
-            ],
             "type": "u64"
           },
           {
             "name": "sellQuantity",
-            "docs": [
-              "Quantity to sell (in position size units)"
-            ],
             "type": "u64"
           },
           {
             "name": "remainingSize",
-            "docs": [
-              "Remaining position size after the sell"
-            ],
+            "type": "u64"
+          },
+          {
+            "name": "realizedProfitUsd",
+            "type": "u64"
+          },
+          {
+            "name": "feesEarnedUsd",
             "type": "u64"
           },
           {
             "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "riskConfig",
+      "docs": [
+        "Protocol-wide risk configuration.",
+        "PDA seed: b\"risk_config\""
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
             "docs": [
-              "Timestamp of when the profit take was triggered"
+              "Protocol admin — only this key may update RiskConfig or trigger emergency ops."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "maxDrawdownCapPct",
+            "docs": [
+              "Global max drawdown cap (e.g., 80 = 80%). User cannot set higher."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "maxTradeSizeCapPct",
+            "docs": [
+              "Maximum allowed single-trade allocation as % of vault balance.",
+              "e.g. 20 = copiers cannot set max_trade_size_pct above 20%.",
+              "Global max trade size cap (e.g., 30 = 30%). User cannot set higher."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "maxDailyLossBpsCap",
+            "docs": [
+              "Absolute maximum daily loss % cap across all vaults (basis points).",
+              "e.g. 2000 = no vault may sustain more than 20% loss in one day."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxStopLossBpsCap",
+            "docs": [
+              "Maximum stop-loss trigger threshold (basis points).",
+              "e.g. 3000 = stop-loss triggers cannot be set looser than 30%."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "minStopLossPct",
+            "docs": [
+              "Minimum required stop-loss (e.g., 5 = 5%). User cannot set lower."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "minVaultDepositLamports",
+            "docs": [
+              "Minimum deposit (e.g., 0.1 SOL = 100_000_000 lamports)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "emergencyRiskOverride",
+            "docs": [
+              "When true, admin may call emergency_withdraw on any copier vault.",
+              "When true, admin can pause risky trades via emergency_override"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "globalPause",
+            "docs": [
+              "When true, all new copy-trade opens are blocked protocol-wide."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "updatedAt",
+            "docs": [
+              "Unix timestamp of last update."
             ],
             "type": "i64"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Who can update risk caps (update_risk_config)"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -2193,6 +4254,447 @@ export type Zephyr = {
               "Maximum drawdown percentage"
             ],
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "riskParamsUpdatedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "oldParams",
+            "type": {
+              "defined": {
+                "name": "riskParams"
+              }
+            }
+          },
+          {
+            "name": "newParams",
+            "type": {
+              "defined": {
+                "name": "riskParams"
+              }
+            }
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stopLossSettledEvent",
+      "docs": [
+        "Emitted after the backend confirms the Jupiter swap settled."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "positionId",
+            "type": "u64"
+          },
+          {
+            "name": "sellQuantity",
+            "type": "u64"
+          },
+          {
+            "name": "receivedAmount",
+            "type": "u64"
+          },
+          {
+            "name": "realizedLoss",
+            "type": "i64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stopLossTriggeredEvent",
+      "docs": [
+        "Emitted when a copier vault's stop-loss is triggered.",
+        "Backend listens for this to execute the Jupiter swap."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "positionId",
+            "type": "u64"
+          },
+          {
+            "name": "oraclePrice",
+            "docs": [
+              "Oracle price that crossed the stop-loss threshold (micro-USD)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "entryPrice",
+            "docs": [
+              "Entry price of the position (micro-USD)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "lossBps",
+            "docs": [
+              "How far below entry the price has fallen (bps)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "sellQuantity",
+            "docs": [
+              "Quantity to sell (in position size units)"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "remainingSize",
+            "docs": [
+              "Remaining position size after the sell"
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "unrealizedLoss",
+            "docs": [
+              "Unrealized loss for the sold portion (negative, micro-USD)"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tierConfig",
+      "docs": [
+        "Protocol-wide tier configuration.",
+        "PDA seed: b\"tier_config\""
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "communityMinTrades",
+            "type": "u32"
+          },
+          {
+            "name": "communityMinVolumeUsd",
+            "type": "u64"
+          },
+          {
+            "name": "communityMinActivityDays",
+            "type": "u16"
+          },
+          {
+            "name": "communityMinWinRateBps",
+            "type": "u16"
+          },
+          {
+            "name": "communityMaxDrawdownBps",
+            "type": "u16"
+          },
+          {
+            "name": "communityMinCopiers",
+            "type": "u32"
+          },
+          {
+            "name": "communityTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "risingMinTrades",
+            "type": "u32"
+          },
+          {
+            "name": "risingMinVolumeUsd",
+            "type": "u64"
+          },
+          {
+            "name": "risingMinTrackRecordDays",
+            "type": "u16"
+          },
+          {
+            "name": "risingMinWinRateBps",
+            "type": "u16"
+          },
+          {
+            "name": "risingMaxDrawdownBps",
+            "type": "u16"
+          },
+          {
+            "name": "risingMinAumUsd",
+            "type": "u64"
+          },
+          {
+            "name": "risingMinCopierRetentionBps",
+            "type": "u16"
+          },
+          {
+            "name": "risingTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "verifiedMinTrades",
+            "type": "u32"
+          },
+          {
+            "name": "verifiedMinVolumeUsd",
+            "type": "u64"
+          },
+          {
+            "name": "verifiedMinTrackRecordDays",
+            "type": "u16"
+          },
+          {
+            "name": "verifiedMinWinRateBps",
+            "type": "u16"
+          },
+          {
+            "name": "verifiedMaxDrawdownBps",
+            "type": "u16"
+          },
+          {
+            "name": "verifiedMinAumUsd",
+            "type": "u64"
+          },
+          {
+            "name": "verifiedMinCopiers",
+            "type": "u32"
+          },
+          {
+            "name": "verifiedTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "eliteMinVolumeUsd",
+            "type": "u64"
+          },
+          {
+            "name": "eliteMinAumUsd",
+            "type": "u64"
+          },
+          {
+            "name": "eliteMinTrackRecordDays",
+            "type": "u16"
+          },
+          {
+            "name": "eliteMaxDrawdownBps",
+            "type": "u16"
+          },
+          {
+            "name": "eliteMinCopiers",
+            "type": "u32"
+          },
+          {
+            "name": "eliteTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "institutionalMinVolumeUsd",
+            "type": "u64"
+          },
+          {
+            "name": "institutionalMinAumUsd",
+            "type": "u64"
+          },
+          {
+            "name": "institutionalMinTrackRecordDays",
+            "type": "u16"
+          },
+          {
+            "name": "institutionalMaxDrawdownBps",
+            "type": "u16"
+          },
+          {
+            "name": "institutionalTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "admin",
+            "docs": [
+              "Protocol admin — only this key may call update_tier_config or",
+              "set_verified_flags / approve_tier_downgrade."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "docs": [
+              "Who can update tier thresholds (update_tier_config)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "updatedAt",
+            "docs": [
+              "Unix timestamp of last update."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tierDowngradeApprovedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "fromTier",
+            "type": "u8"
+          },
+          {
+            "name": "toTier",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tierDowngradeRejectedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "keptTier",
+            "type": "u8"
+          },
+          {
+            "name": "rejectedTier",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tierDowngradeStagedEvent",
+      "docs": [
+        "Emitted when a tier downgrade is detected and staged for admin approval.",
+        "The master's current (higher) split remains active until approve_tier_downgrade is called."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "currentTier",
+            "type": "u8"
+          },
+          {
+            "name": "pendingTier",
+            "type": "u8"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "tierUpgradedEvent",
+      "docs": [
+        "Emitted when a master's tier upgrades immediately during a trade."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "fromTier",
+            "type": "u8"
+          },
+          {
+            "name": "toTier",
+            "type": "u8"
+          },
+          {
+            "name": "newTraderFeeBps",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
@@ -2388,6 +4890,41 @@ export type Zephyr = {
                 "name": "tradeType"
               }
             }
+          },
+          {
+            "name": "daysActive",
+            "docs": [
+              "Days since this master vault was created (clock.unix_timestamp - created_at) / 86400."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "winRateBps",
+            "docs": [
+              "Win rate in bps (profitable closed trades / total closed trades × 10000)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "maxDrawdownBps",
+            "docs": [
+              "Max drawdown in bps since vault inception (off-chain computed from snapshot history)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "rollingAumUsd",
+            "docs": [
+              "Rolling average AUM in USD (×1e6) over the relevant window."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "copierRetentionBps",
+            "docs": [
+              "Copier retention rate in bps (backend-computed)."
+            ],
+            "type": "u16"
           }
         ]
       }
@@ -2464,6 +5001,46 @@ export type Zephyr = {
       }
     },
     {
+      "name": "vaultPausedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "vaultResumedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copierVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "vaultStats",
       "docs": [
         "Vault performance statistics"
@@ -2512,6 +5089,38 @@ export type Zephyr = {
               "Allocation percentage"
             ],
             "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "verifiedFlagsChangedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "masterWallet",
+            "type": "pubkey"
+          },
+          {
+            "name": "oldFlags",
+            "type": "u8"
+          },
+          {
+            "name": "newFlags",
+            "type": "u8"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
