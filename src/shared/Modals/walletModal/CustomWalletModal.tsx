@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWallet } from '@solana/wallet-adapter-react'
+import { useEffect } from 'react'
 
 type Props = {
   open: boolean
@@ -7,7 +8,11 @@ type Props = {
 }
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
-  const { wallets, select } = useWallet()
+  const { wallets, select, wallet, connect } = useWallet()
+
+  useEffect(() => {
+    if (wallet) connect()
+  }, [wallet, connect])
 
   return (
     <AnimatePresence>
@@ -87,8 +92,8 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                   <button
                     key={wallet.adapter.name}
                     onClick={() => {
-                      select(wallet.adapter.name)
-                      onClose()
+                      select(wallet.adapter.name) // select the wallet adapter
+                      onClose() // close modal immediately
                     }}
                     disabled={wallet.readyState !== 'Installed'}
                     className='
