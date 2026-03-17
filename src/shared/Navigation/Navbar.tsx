@@ -68,8 +68,10 @@ const Navbar = () => {
   }, [publicKey, connection])
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { setWalletModal } = useGeneralContext()
+
+  // bg-[#101B22]
   return (
-    <div className='w-full sticky top-0 z-[80] bg-[#101B22] pb-3 lg:pb-0'>
+    <div className='w-full sticky top-0 z-[80] bg-[#0c1414]  pb-3 lg:pb-0'>
       {/* Top bar  LargeScreen*/}
       <div className='w-full hidden lg:block'>
         <div className='sticky top-0 w-full flex items-center justify-between  px-5 py-3  '>
@@ -213,22 +215,22 @@ const Navbar = () => {
 
       {/* Mobile */}
       <div className='lg:hidden  block'>
-        <div className='flex justify-between  px-5  '>
-          <div className='flex flex-col '>
+        <div className='flex justify-between gap-5  px-1 b'>
+          <div className=' '>
             <span
-              className='inline-block bg-center bg-cover w-[50px] h-[50px]'
+              className='inline-block bg-center bg-cover w-[40px] h-[40px]'
               style={{
                 backgroundImage: `url("/images/zeflogo.png")`
               }}
             ></span>
 
-            <div className='text-[12px] font-[700] text-teal-400'>Zephyr</div>
+            <div className='text-[12px] font-[700] text-teal-400 -mt-4'>Zephyr</div>
           </div>
 
           <div
             className={` flex ${
               !connected ? 'justify-end' : 'justify-between'
-            }  items-center gap-2  w-[80%]`}
+            }  items-center gap-2  w-[90%]`}
           >
             {connected && balance !== null && (
               <p className='text-[8px] bg-[#0f1a18] px-1 md:px-4 py-2 rounded-lg border-[1px] border-[#0A3F46]  flex items-center gap-1 text-white'>
@@ -249,17 +251,17 @@ const Navbar = () => {
                     className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex justify-between items-center gap-2 cursor-pointer '
                   >
                     <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
-                    <p className='text-[9px] font-[900] leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
+                    <p className='text-[6px] font-[400]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
                       Master Mode
                     </p>
                   </div>
                 ) : (
                   <div
                     onClick={toggleMasterMode}
-                    className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] p-2 flex justify-between items-center gap-2 cursor-pointer '
+                    className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-1 py-2 flex justify-between items-center gap-2 cursor-pointer '
                   >
                     <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
-                    <p className='text-[9px] font-[900] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
+                    <p className='call_trade text-[6px] font-[400] md:text-[12px] md:font-[700] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
                       COPIER Mode
                     </p>
                   </div>
@@ -271,7 +273,7 @@ const Navbar = () => {
               // NOT CONNECTED
               <button
                 onClick={() => setWalletModal(true)}
-                className='bg-teal-500  shadow-[0_0_25px_0px_rgba(20,184,166,0.3)]  px-3 py-1 rounded-lg text-[10px] font-[700] text-white hover:bg-teal-600 transition flex justify-between gap-2'
+                className='bg-teal-500  shadow-[0_0_25px_0px_rgba(20,184,166,0.3)]  px-3 py-1 rounded-lg text-[10px] font-[700] text-white hover:bg-teal-600 transition flex justify-between gap-4'
               >
                 <span> Connect Wallet</span>
                 <span
@@ -287,8 +289,8 @@ const Navbar = () => {
                     {/* ADDRESS */}
                     <div className='flex items-center gap-1'>
                       <span>
-                        {publicKey?.toBase58().slice(0, 4)}…
-                        {publicKey?.toBase58().slice(-4)}
+                        {publicKey?.toBase58().slice(0, 2)}…
+                        {publicKey?.toBase58().slice(-2)}
                       </span>
                       {/* COPY ICON */}
                       {copied ? (
@@ -351,7 +353,7 @@ const Navbar = () => {
                   style={{
                     backgroundImage: `url("/images/bell.svg")`
                   }}
-                  className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
+                  className='inline-block cursor-pointer relative bg-center bg-cover w-[20px] h-[20px]'
                 >
                   <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
                 </span>
@@ -360,7 +362,7 @@ const Navbar = () => {
           </div>
         </div>
 
-        <div className='w-full flex lg:hidden justify-between items-center px-5 py-2 mt-2 md:mt-4 '>
+        <div className='w-full flex lg:hidden justify-between items-center px-5 py-2  md:mt-4 '>
           <div
             onClick={() => setOpenMenu(true)}
             className='w-[40px] h-[40px] flex justify-center items-center border-[2px] border-[#23483B] bg-[#102221] rounded-md'
