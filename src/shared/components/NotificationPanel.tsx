@@ -8,6 +8,7 @@ import { TbRefresh } from 'react-icons/tb'
 import { HiOutlineWallet } from 'react-icons/hi2'
 import { useNavigate } from 'react-router-dom'
 import { useGeneralContext } from '../../Context/GeneralContext'
+import { useSettingsStore } from '../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
 
 interface Props {
   isOpen: boolean
@@ -64,7 +65,7 @@ const allNotifications = [
 
 const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
   const { setShowRiskModal } = useGeneralContext()
-
+  const setActiveTab = useSettingsStore(s => s.setActiveTab)
   const navigate = useNavigate()
   // ✅ Track which notification IDs are unread
   const [unreadIds, setUnreadIds] = useState<Set<number>>(new Set([0, 1, 2]))
@@ -211,6 +212,8 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
         <div className='p-4 border-t border-[#0D3B37] bg-[#061F1C]'>
           <button
             onClick={() => {
+              setActiveTab('Notifications')
+
               navigate('/settings')
               onClose()
             }}

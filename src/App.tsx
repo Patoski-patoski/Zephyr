@@ -219,7 +219,7 @@ function App () {
     <div className='bg-primary relative'>
       <MobileBottomNav />
       {masterMode && (
-        <div className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed bottom-[5.5rem] z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2'>
+        <div className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed lg:bottom-[5.5rem] bottom-[8rem]  z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2'>
           <div
             className='
   bg-[#fe9a00]

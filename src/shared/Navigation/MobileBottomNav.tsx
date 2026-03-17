@@ -34,7 +34,7 @@ export default function MobileBottomNav () {
   const [active, setActive] = useState('Dashboard')
 
   return (
-    <div className='lg:hidden w-full  fixed  bottom-4 left-0 z-[60] flex justify-center items-center' >
+    <div className='lg:hidden w-full  fixed  bottom-4 left-0 z-[60] flex justify-center items-center'>
       <div className=' w-[92%] '>
         {/* container */}
         <div
@@ -53,7 +53,6 @@ export default function MobileBottomNav () {
             const isActive = active === item.name
 
             return (
-              
               <NavLink
                 to={item.path}
                 key={item.name}
@@ -66,7 +65,7 @@ export default function MobileBottomNav () {
                     size={22}
                     className={`
                 transition-colors
-                ${isActive ? 'text-gray-200' : 'text-[#9CA3AF]'}
+                ${isActive ? 'text-gray-200' : 'text-gray-500'}
                 `}
                   />
                 </div>
@@ -77,7 +76,7 @@ export default function MobileBottomNav () {
                 text-[11px]
                 font-medium
                 leading-none
-               ${isActive ? 'text-gray-200' : 'text-[#9CA3AF]'}
+                  ${isActive ? 'text-gray-200' : 'text-gray-500'}
                 `}
                 >
                   {item.name}
