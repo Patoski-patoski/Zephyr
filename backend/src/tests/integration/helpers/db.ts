@@ -9,7 +9,7 @@
 // by the RUN_ID prefix on their wallet addresses / IDs.
 
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../../generated/prisma/client";
+import { PrismaClient } from "@zephyr/db";
 import pg from "pg";
 import { master, copier, masterVaultPda, copierVaultPda } from "../setup.integration.test";
 
@@ -31,7 +31,7 @@ const testPool = new pg.Pool({
 });
 
 export const testPrisma = new PrismaClient({
-  adapter: new PrismaPg(testPool),
+  adapter: new PrismaPg(testPool as any),
 });
 
 // ─── Seed helpers

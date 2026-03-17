@@ -1,0 +1,32 @@
+// ── Client
+export { prisma } from "./client";
+export { PrismaClient } from "./generated/prisma/client";
+
+// ── Runtime utilities
+// Re-exported so services never need to reach into @prisma internals directly
+export { Decimal } from "@prisma/client/runtime/client";
+
+// ── Enums (runtime values — must use export, not export type)
+export {
+  VaultEventType,
+  VaultStatus,
+  VaultType,
+  TradeStatus,
+  TierChangeType,
+} from "./generated/prisma/enums";
+
+// ── Model types and input types
+export type {
+  UserModel,
+  MasterExecutionVaultModel,
+  MasterExecutionVaultCreateInput,
+  MasterExecutionVaultUpdateInput,
+  CopierVaultModel,
+  CopierVaultCreateInput,
+  CopierVaultUpdateInput,
+  TradeModel,
+  VaultEventModel,
+  NonceModel,
+  PerformanceSnapshotModel,
+  TierHistoryEntryModel,
+} from "./generated/prisma/models";

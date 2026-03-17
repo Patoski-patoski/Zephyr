@@ -2,13 +2,10 @@
 import { PublicKey } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor"; // Import BN
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
-import {
-  MasterExecutionVaultUpdateInput,
-  MasterExecutionVaultCreateInput,
-} from "../generated/prisma/models";
+import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
 
 // Define expected structure from on-chain data (after IDL regeneration)
 interface MasterExecutionVaultAccount {
@@ -22,11 +19,11 @@ interface MasterExecutionVaultAccount {
   isPaused: boolean;
   createdAt: BN;
   bump: number;
-  positionCounter: BN; // New
-  totalRealizedProfit: BN; // New
-  takeProfitTriggerBps: number; // New
-  takeProfitSellBps: number; // New
-  highWaterMark: BN; // New
+  positionCounter: BN;
+  totalRealizedProfit: BN;
+  takeProfitTriggerBps: number;
+  takeProfitSellBps: number;
+  highWaterMark: BN;
 }
 
 const log = logger.child({ module: "MasterVaultService" });

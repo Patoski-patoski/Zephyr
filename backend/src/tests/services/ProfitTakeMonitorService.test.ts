@@ -5,7 +5,7 @@ const mockTriggerProfitTakeRpc = jest.fn();
 
 import { PublicKey, Keypair } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "../../utils/orcale";
 import { jupiterService } from "../../services/JupiterService";
 import bs58 from "bs58";

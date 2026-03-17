@@ -1,5 +1,5 @@
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
-import { VaultEventType } from "../../generated/prisma/enums";
+import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../EventListenerService";
 import { Logger } from "winston"; // Assuming winston for logger
 

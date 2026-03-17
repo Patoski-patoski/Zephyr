@@ -1,7 +1,7 @@
 import { Connection, PublicKey, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
-import { Zephyr } from "../target/types/zephyr";
-import idl from "../target/idl/zephyr.json";
+import { IDL, Zephyr } from "@zephyr/program";
+
 import logger from "../config/logger";
 
 const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
@@ -40,7 +40,7 @@ class SolanaService {
     const wallet = new Wallet(dummyKeypair);
     const provider = new AnchorProvider(this.connection, wallet, AnchorProvider.defaultOptions());
 
-    return new Program<Zephyr>(idl as Zephyr, provider);
+    return new Program<Zephyr>(IDL as Zephyr, provider);
   }
 
   /**

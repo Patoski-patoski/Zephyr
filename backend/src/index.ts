@@ -12,7 +12,7 @@ import yaml from "js-yaml";
 import fs from "fs";
 import path from "path";
 
-import { prisma } from "./database/client";
+import { prisma } from "@zephyr/db";
 import AuthRoutes from "./routes/auth";
 import UserRoutes from "./routes/users";
 import profitTakeRoutes from "./routes/profitTake";
@@ -28,8 +28,7 @@ import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "./utils/errors/ApiError";
-import { Zephyr } from "./target/types/zephyr";
-import IDL from "./target/idl/zephyr.json";
+import { IDL, Zephyr } from "@zephyr/program";
 
 dotenv.config();
 
@@ -135,13 +134,7 @@ class Server {
 
     // Serve Solana IDL
     this.app.get("/idl/zephyr.json", (req, res) => {
-      const idlPath = path.resolve(__dirname, "./target/idl/zephyr.json");
-      res.sendFile(idlPath, (err) => {
-        if (err) {
-          logger.error("Error serving IDL file:", err);
-          res.status(404).json({ error: "IDL file not found" });
-        }
-      });
+      res.json(IDL);
     });
 
     this.app.get("/test-auth.html", (req, res) => {

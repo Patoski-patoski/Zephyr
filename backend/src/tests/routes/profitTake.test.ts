@@ -3,7 +3,7 @@
 import express, { Application } from "express";
 import request from "supertest";
 import profitTakeRouter from "../../routes/profitTake";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice, microUsdToDisplay } from "../../utils/orcale";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────

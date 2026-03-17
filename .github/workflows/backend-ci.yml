@@ -39,7 +39,7 @@ jobs:
       run: npm run lint
 
     - name: Generate Prisma Client
-      working-directory: backend
+      working-directory: packages/zephyr-db
       run: npx prisma generate
       env:
         DATABASE_URL: postgresql://postgres:postgres@localhost:5432/unused
@@ -53,3 +53,4 @@ jobs:
       run: npm run build
       env:
         DATABASE_URL: postgresql://postgres:postgres@localhost:5432/unused
+        

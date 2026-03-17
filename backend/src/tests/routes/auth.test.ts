@@ -5,7 +5,7 @@ import request from "supertest";
 import cookieParser from "cookie-parser";
 import authRouter from "../../routes/auth";
 import { authenticate } from "../../middleware/auth";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import * as jwtUtils from "../../utils/jwt";
 import * as authUtils from "../../utils/auth";
 

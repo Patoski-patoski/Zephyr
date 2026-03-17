@@ -2,7 +2,7 @@
 
 import { Request, Response, NextFunction } from "express";
 import { authenticate, optionalAuthenticate, requireOwnership } from "../../middleware/auth";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import * as jwtUtils from "../../utils/jwt";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────

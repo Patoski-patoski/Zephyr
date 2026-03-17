@@ -1,7 +1,7 @@
 import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { profileUpdateLimiter } from "../middleware/rateLimiter";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import { NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 

@@ -1,11 +1,11 @@
 // backend/services/repository/MasterVaultRepository
 
-import { prisma } from "../../database/client";
 import {
+  prisma,
   MasterExecutionVaultModel,
   MasterExecutionVaultCreateInput,
   MasterExecutionVaultUpdateInput,
-} from "../../generated/prisma/models";
+} from "@zephyr/db";
 
 /**
  * MasterVaultRepository encapsulates database operations for master

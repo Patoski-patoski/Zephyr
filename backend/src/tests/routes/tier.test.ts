@@ -81,7 +81,7 @@ jest.mock("../../database/client", () => ({
 import tierRouter from "../../routes/tier";
 import { tierService } from "../../services/TierService";
 import { analyticsAggregationService } from "../../services/AnnalyticsAggregationService";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import { authenticate } from "../../middleware/auth";
 
 // ─── App setup ────────────────────────────────────────────────────────────────
