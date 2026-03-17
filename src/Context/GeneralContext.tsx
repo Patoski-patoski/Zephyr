@@ -95,7 +95,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   //Stop Confirmation
   const [stopCopyConfirm, setStopCopyConfirm] = useState(false)
 
-  /* Open modal and optionally jump to a step */
+  /* Open modal and optionally jump to a step jj*/
   const openVaultFlow = (step: VaultStep = 1, trader: Trader | null = null) => {
     setVaultStep(step)
     setSelectedTrader(trader)
