@@ -33,7 +33,7 @@ const allNotifications = [
   },
   {
     id: 2,
-    icon: <AiOutlineWarning />,
+    icon: <AiOutlineWarning className='text-[#FA6938]' />,
     title: 'Stop Loss Triggered',
     desc: 'Your $JUP position hit stop loss at -5%. Loss limited to configured maximum.',
     time: '1h ago'
