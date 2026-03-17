@@ -27,6 +27,7 @@ import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
 import RiskAlertModal from './shared/Modals/AlertModal/RiskAlertModal'
+import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -53,7 +54,15 @@ function App () {
     openMenu,
     setOpenMenu,
     showRiskModal,
-    setShowRiskModal
+    setShowRiskModal,
+    openStopModal,
+    setOpenStopModal,
+    walletModal,
+    setWalletModal,
+    depositOpen,
+    setDepositOpen,
+    withdrawOpen,
+    setWithdrawOpen
   } = useGeneralContext()
 
   const handleSignIn = () => {
@@ -151,14 +160,7 @@ function App () {
 
   const { masterMode } = useTradingModeStore()
   // const [walletModal, setWalletModal] = useState(false)
-  const {
-    walletModal,
-    setWalletModal,
-    depositOpen,
-    setDepositOpen,
-    withdrawOpen,
-    setWithdrawOpen
-  } = useGeneralContext()
+
   if (!authReady) {
     return (
       <StateScreen
@@ -313,6 +315,15 @@ function App () {
         <RiskAlertModal
           showRiskModal={showRiskModal}
           setShowRiskModal={() => setShowRiskModal(false)}
+        />
+
+        <StopCopyModal
+          open={openStopModal}
+          onClose={() => setOpenStopModal(false)}
+          onConfirm={() => {
+            console.log('Stopped copying')
+            setOpenStopModal(false)
+          }}
         />
       </ErrorBoundary>
     </div>
