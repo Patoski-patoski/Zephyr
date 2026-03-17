@@ -4,8 +4,8 @@ import { PublicKey } from "@solana/web3.js";
 import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
 import { BN } from "@coral-xyz/anchor"; // Import BN
 
-import { CopierVaultUpdateInput, CopierVaultCreateInput } from "../generated/prisma/models";
-import { prisma } from "../database/client";
+import type { CopierVaultUpdateInput, CopierVaultCreateInput } from "@zephyr/db";
+import { prisma } from "@zephyr/db";
 
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";

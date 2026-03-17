@@ -8,8 +8,9 @@ import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Added Idl import
-import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
-import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
+import { IDL, Zephyr } from "@zephyr/program";
+// import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
+// import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
 import { handleTradeExecutedEvent } from "./events/handleTradeExecutedEvent";
 import { handleVaultCreatedEvent } from "./events/handleVaultCreatedEvent";
@@ -54,7 +55,7 @@ class SolanaIndexer {
       AnchorProvider.defaultOptions(),
     );
     // Temporarily cast IDL_JSON to any to bypass type inference issue with Program constructor
-    this.anchorProgram = new Program<Zephyr>(IDL_JSON as Idl, provider);
+    this.anchorProgram = new Program<Zephyr>(IDL as Idl, provider);
 
     // this.anchorProgram = new Program<Zephyr>(IDL_JSON as any, this.programId, provider);
   }

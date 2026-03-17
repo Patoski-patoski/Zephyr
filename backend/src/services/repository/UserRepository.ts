@@ -1,5 +1,4 @@
-import { prisma } from "../../database/client";
-import { UserModel } from "../../generated/prisma/models";
+import { prisma, UserModel } from "@zephyr/db";
 
 /**
  * UserRepository manages persistence and retrieval of user records.

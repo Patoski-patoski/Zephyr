@@ -1,6 +1,6 @@
 // backend/src/services/UserService.ts
 
-import { UserModel } from "../generated/prisma/models";
+import type { UserModel } from "@zephyr/db";
 import { UserRepository, userRepository } from "./repository/UserRepository";
 import logger from "../config/logger";
 

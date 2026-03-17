@@ -3,12 +3,12 @@
 
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
-import { Zephyr } from "../target/types/zephyr";
-import { prisma } from "../database/client";
+import { Zephyr, IDL } from "@zephyr/program";
+import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import bs58 from "bs58";
-import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
+const IDL_JSON = IDL; // Use IDL from package
 
 const log = logger.child({ module: "ObserverPatternIndexer" });
 

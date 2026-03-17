@@ -10,8 +10,7 @@
 
 import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet, BN } from "@coral-xyz/anchor";
-import { Zephyr } from "../../target/types/zephyr";
-import IDL from "../../target/idl/zephyr.json";
+import { IDL, Zephyr } from "@zephyr/program";
 import logger from "../../config/logger";
 
 const log = logger.child({ module: "Integration Setup" });

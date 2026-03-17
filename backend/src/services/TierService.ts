@@ -11,11 +11,11 @@
 //   - Build unsigned admin transactions: set_verified_flags, approve_tier_downgrade
 
 import { PublicKey, Transaction } from "@solana/web3.js";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
 import { NotFoundError, BadRequestError } from "../utils/errors/ApiError";
-import { TierChangeType } from "../generated/prisma/enums";
+import { TierChangeType } from "@zephyr/db";
 
 const log = logger.child({ module: "TierService" });
 

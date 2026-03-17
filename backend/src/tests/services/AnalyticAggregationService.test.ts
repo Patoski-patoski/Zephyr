@@ -57,7 +57,7 @@ jest.mock("../../utils/orcale", () => ({
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
 import { analyticsAggregationService } from "../../services/AnnalyticsAggregationService";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "../../utils/orcale";
 
 // ─── Shared fixtures ──────────────────────────────────────────────────────────

@@ -1,8 +1,8 @@
 // backend/src/services/EventListenerService.ts
 
 import { Connection, PublicKey } from "@solana/web3.js";
-import { prisma } from "../database/client";
-import { VaultEventType, VaultType } from "../generated/prisma/enums";
+import { prisma } from "@zephyr/db";
+import { VaultEventType, VaultType } from "@zephyr/db";
 import logger from "../config/logger";
 import { Decimal } from "@prisma/client/runtime/client";
 

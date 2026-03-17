@@ -1,0 +1,18 @@
+{
+    "name": "@zephyr/program",
+    "version": "1.0.0",
+    "private": true,
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+      "build": "tsc"
+    },
+    "dependencies": {
+      "@coral-xyz/anchor": "^0.32.1",
+      "@solana/web3.js": "^1.98.4"
+    },
+    "devDependencies": {
+      "@types/node": "^25.5.0",
+      "typescript": "^5.9.3"
+    }
+  }

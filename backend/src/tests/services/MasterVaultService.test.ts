@@ -3,7 +3,7 @@
 import { PublicKey } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
 import { masterVaultService } from "../../services/MasterVaultService";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 import { masterVaultRepository } from "../../services/repository/MasterVaultRepository";
 import solanaService from "../../services/SolanaService";
 

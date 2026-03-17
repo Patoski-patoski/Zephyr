@@ -26,7 +26,7 @@ import { analyticsAggregationService } from "../services/AnnalyticsAggregationSe
 import { ForbiddenError, NotFoundError, BadRequestError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt } from "../utils/serialization";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import {
   approveDowngradeSchema,
   publicKeySchema,
