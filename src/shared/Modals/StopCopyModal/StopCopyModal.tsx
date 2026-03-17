@@ -1,6 +1,7 @@
 import type { FC } from 'react'
 import { FiAlertTriangle } from 'react-icons/fi'
 import { BsCheckCircleFill } from 'react-icons/bs'
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 type StopCopyModalProps = {
   open: boolean
@@ -13,6 +14,8 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
   onClose,
   onConfirm
 }) => {
+  const { setStopCopyConfirm } = useGeneralContext()
+
   if (!open) return null
 
   return (
@@ -125,7 +128,10 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
           </button>
 
           <button
-            onClick={onConfirm}
+            onClick={() => {
+              setStopCopyConfirm(true)
+              onConfirm()
+            }}
             className='
               flex-1 
               py-3 
