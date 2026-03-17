@@ -1,5 +1,7 @@
+
 import { useState } from 'react'
 import { IoNotificationsOutline } from 'react-icons/io5'
+
 
 type NotificationSetting = {
   title: string
@@ -8,6 +10,7 @@ type NotificationSetting = {
 }
 
 export default function Notifications () {
+
   const [settings, setSettings] = useState<NotificationSetting[]>([
     {
       title: 'Trade Execution Alerts',
