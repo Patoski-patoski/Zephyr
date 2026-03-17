@@ -15,7 +15,7 @@
 // catching TierUpgradedEvent / TierDowngradeStagedEvent / TierDowngradeApprovedEvent.
 
 import { Decimal } from "@prisma/client/runtime/client";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "../utils/orcale";
 import logger from "../config/logger";
 

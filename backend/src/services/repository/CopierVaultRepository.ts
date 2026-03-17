@@ -1,11 +1,11 @@
 // backend/services/repository/CoperVaultRepository
 
-import { prisma } from "../../database/client";
 import {
+  prisma,
   CopierVaultModel,
   CopierVaultCreateInput,
   CopierVaultUpdateInput,
-} from "../../generated/prisma/models";
+} from "@zephyr/db";
 
 /**
  * CopierVaultRepository encapsulates all persistence operations for

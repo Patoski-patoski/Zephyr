@@ -3,7 +3,7 @@
 import express, { Application } from "express";
 import request from "supertest";
 import usersRouter from "../../routes/users";
-import { prisma } from "../../database/client";
+import { prisma } from "@zephyr/db";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 

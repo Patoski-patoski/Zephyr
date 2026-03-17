@@ -87,7 +87,7 @@ model MasterExecutionVault {
   bump      Int
 
   // Fee Configuration
-  successFeeBps Int @default(2000) @map("success_fee_bbs")
+  successFeeBps Int @default(2000) @map("success_fee_bps")
   volumeFeeBps  Int @default(50) @map("volume_fee_bps")
 
   // Performance Tracking

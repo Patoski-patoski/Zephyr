@@ -1,7 +1,7 @@
 import { UnauthorizedError, ForbiddenError } from "../utils/errors/ApiError";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import logger from "../config/logger";
 
 // Extend Express Request interface to include user

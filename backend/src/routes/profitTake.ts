@@ -8,7 +8,7 @@ import { authenticate } from "../middleware/auth";
 import { BadRequestError, NotFoundError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import { vaultAddressSchema, manualTriggerSchema } from "./schema";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice, microUsdToDisplay } from "../utils/orcale";
 import { serializeBigInt } from "../utils/serialization";
 import logger from "../config/logger";

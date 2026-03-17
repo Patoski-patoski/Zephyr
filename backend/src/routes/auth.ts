@@ -11,7 +11,7 @@ import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
 import { authLimiter } from "../middleware/rateLimiter";
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import logger from "../config/logger";
 
 const log = logger.child({ module: "auth Router" });

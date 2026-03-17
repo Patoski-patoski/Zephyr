@@ -8,12 +8,12 @@ import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { Program, BN, AnchorProvider, Wallet } from "@coral-xyz/anchor";
 import * as bs58 from "bs58";
 
-import { prisma } from "../database/client";
+import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "../utils/orcale";
 import { jupiterService } from "./JupiterService";
 import solanaService from "./SolanaService";
-import { Zephyr } from "../target/types/zephyr";
-import IDL from "../target/idl/zephyr.json";
+import { IDL, Zephyr } from "@zephyr/program";
+
 import logger from "../config/logger";
 
 const log = logger.child({ module: "ProfitTakenMonitorService" });

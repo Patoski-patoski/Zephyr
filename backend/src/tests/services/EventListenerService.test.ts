@@ -2,8 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import EventListenerService, { VaultEvent } from "../../services/EventListenerService";
-import { prisma } from "../../database/client";
-import { VaultEventType } from "../../generated/prisma/enums";
+import { prisma, VaultEventType } from "@zephyr/db";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 

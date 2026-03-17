@@ -75,10 +75,8 @@ jest.mock("../../services/SolanaService", () => {
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
 import { tierService, TIER_LABELS } from "../../services/TierService";
-import { prisma } from "../../database/client";
-import { TierChangeType } from "../../generated/prisma/enums";
+import { prisma, TierChangeType, Decimal } from "@zephyr/db";
 import { NotFoundError, BadRequestError } from "../../utils/errors/ApiError";
-import { Decimal } from "@prisma/client/runtime/client";
 
 // ─── Deterministic test addresses ────────────────────────────────────────────
 
