@@ -62,6 +62,9 @@ type GeneralContextType = {
   //StopCopyModal
   openStopModal: boolean
   setOpenStopModal: (val: boolean) => void
+  //Stop Copy Confirm
+  stopCopyConfirm: boolean
+  setStopCopyConfirm: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -89,6 +92,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [vaultStep, setVaultStep] = useState<VaultStep>(1)
   //RISK Alert
   const [showRiskModal, setShowRiskModal] = useState(false)
+  //Stop Confirmation
+  const [stopCopyConfirm, setStopCopyConfirm] = useState(false)
 
   /* Open modal and optionally jump to a step */
   const openVaultFlow = (step: VaultStep = 1, trader: Trader | null = null) => {
@@ -137,7 +142,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         showRiskModal,
         setShowRiskModal,
         openStopModal,
-        setOpenStopModal
+        setOpenStopModal,
+        stopCopyConfirm,
+        setStopCopyConfirm
       }}
     >
       {children}

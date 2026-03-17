@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { PinnedVault, Strategy } from './portfolio.types'
@@ -15,8 +16,16 @@ const MasterMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, setOpenStopModal } =
+  const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm
+ } =
     useGeneralContext()
+  const [id, setId] = useState<string>('')
+
+  useEffect(() => {
+    if (stopCopyConfirm) {
+      removeStrategy(id)
+    }
+  }, [stopCopyConfirm, id, removeStrategy])
   return (
     <div className=''>
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
@@ -355,7 +364,11 @@ const MasterMode = ({
                       </span>
                     </button>
                     <button
-                      onClick={() => removeStrategy(strategy.id)}
+                      onClick={() => {
+                        // removeStrategy(strategy.id)
+                        setId(strategy.id)
+                        setOpenStopModal(true)
+                      }}
                       className='border bg-pad border-padborder  rounded-lg px-2 py-[5px]  cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5   tracking-[0.1em]'
                     >
                       <span
@@ -364,10 +377,7 @@ const MasterMode = ({
                           backgroundImage: `url("/images/pad.svg")`
                         }}
                       ></span>
-                      <span
-                        onClick={() => setOpenStopModal(true)}
-                        className='text-[8px] font-[900]  tracking-[0.1em] text-[#FA6938]'
-                      >
+                      <span className='text-[8px] font-[900]  tracking-[0.1em] text-[#FA6938]'>
                         STOP COPY
                       </span>
                     </button>
