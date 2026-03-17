@@ -59,6 +59,9 @@ type GeneralContextType = {
   //RISK Alert
   showRiskModal: boolean
   setShowRiskModal: (val: boolean) => void
+  //StopCopyModal
+  openStopModal: boolean
+  setOpenStopModal: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -103,6 +106,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [category, setCategory] = useState<Category>('All')
   const [difficulty, setDifficulty] = useState<Difficulty>('All')
   const [openMenu, setOpenMenu] = useState(false)
+  const [openStopModal, setOpenStopModal] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -131,7 +135,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         openMenu,
         setOpenMenu,
         showRiskModal,
-        setShowRiskModal
+        setShowRiskModal,
+        openStopModal,
+        setOpenStopModal
       }}
     >
       {children}
