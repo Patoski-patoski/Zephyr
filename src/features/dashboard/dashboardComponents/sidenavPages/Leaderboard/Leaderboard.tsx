@@ -446,7 +446,7 @@ const Leaderboard: React.FC = () => {
               <tr className='text-[8px] text-[#5f7d84] uppercase'>
                 <th className=' thh  '>Rank</th>
                 <th className=' thh'>Trader</th>
-                <th className=' thh'>Type</th>
+                <th className=' thh'>Tire</th>
                 <th className=' thh'>PnL</th>
                 <th className=' thh'>AUM</th>
                 <th className=' thh'>Win Rate</th>

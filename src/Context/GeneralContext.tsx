@@ -56,6 +56,9 @@ type GeneralContextType = {
   //Mobile sidenav
   openMenu: boolean
   setOpenMenu: (val: boolean) => void
+  //RISK Alert
+  showRiskModal: boolean
+  setShowRiskModal: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -81,6 +84,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   // 🔥 Vault Flow State
   const [vaultFlowOpen, setVaultFlowOpen] = useState(false)
   const [vaultStep, setVaultStep] = useState<VaultStep>(1)
+  //RISK Alert
+  const [showRiskModal, setShowRiskModal] = useState(false)
 
   /* Open modal and optionally jump to a step */
   const openVaultFlow = (step: VaultStep = 1, trader: Trader | null = null) => {
@@ -124,7 +129,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         openNotifications,
         setOpenNotifications,
         openMenu,
-        setOpenMenu
+        setOpenMenu,
+        showRiskModal,
+        setShowRiskModal
       }}
     >
       {children}

@@ -26,6 +26,7 @@ import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
 import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
+import RiskAlertModal from './shared/Modals/AlertModal/RiskAlertModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -46,8 +47,14 @@ function App () {
   const mismatch = useWalletMismatch()
   const { accessToken } = useAuthStore()
 
-  const { openNotifications, setOpenNotifications, openMenu, setOpenMenu } =
-    useGeneralContext()
+  const {
+    openNotifications,
+    setOpenNotifications,
+    openMenu,
+    setOpenMenu,
+    showRiskModal,
+    setShowRiskModal
+  } = useGeneralContext()
 
   const handleSignIn = () => {
     if (!publicKey || !signMessage) return
@@ -303,6 +310,10 @@ function App () {
         />
         <MobileSideNav isOpen={openMenu} onClose={() => setOpenMenu(false)} />
         <VaultFlowModal />
+        <RiskAlertModal
+          showRiskModal={showRiskModal}
+          setShowRiskModal={() => setShowRiskModal(false)}
+        />
       </ErrorBoundary>
     </div>
   )
