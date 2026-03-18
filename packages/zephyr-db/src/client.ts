@@ -1,6 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client"; // ← path changed
-import pg from "pg";
 import dotenv from "dotenv";
 
 dotenv.config();
