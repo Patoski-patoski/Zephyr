@@ -4,6 +4,11 @@
     "module": "CommonJS",
     "lib": ["ES2020"],
     "outDir": "./dist",
+    "rootDir": "./src",
+    "paths": {
+      "@zephyr/db": ["../packages/zephyr-db/dist/index.d.ts"],
+      "@zephyr/program": ["../packages/zephyr-program/dist/index.d.ts"]
+    },
     "strict": false,
     "types": ["node", "jest", "mocha"],
     "noImplicitAny": false,

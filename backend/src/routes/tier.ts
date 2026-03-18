@@ -220,14 +220,15 @@ router.post(
         requestedBy: req.user?.walletAddress,
       });
 
-      // Run asynchronously — don't block the HTTP response.
-      // The client should poll GET /tier after ~2-3 seconds.
-      analyticsAggregationService.runForVault(vault.id).catch((err) =>
-        log.error("Manual analytics refresh failed", {
-          vaultId: vault.id,
-          message: err.message,
-        }),
-      );
+      const analyticsUrl = process.env.ANALYTICS_SERVICE_URL;
+      if (analyticsUrl) {
+        fetch(`${analyticsUrl}/internal/refresh/${vault.id}`, {
+          method: "POST",
+          headers: {
+            "x-internal-key": process.env.INTERNAL_API_KEY ?? "",
+          },
+        }).catch((err) => log.error("Analytics refresh call failed", { message: err.message }));
+      }
 
       res.json({
         success: true,
