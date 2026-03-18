@@ -19,11 +19,6 @@ import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
 import RiskRoutes from "./routes/risk";
 import TierRoutes from "./routes/tier";
-import { indexer } from "./services/IndexerService";
-import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
-import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
-import { riskService } from "./services/RiskService";
-import { analyticsAggregationService } from "./services/AnnalyticsAggregationService";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
@@ -257,50 +252,11 @@ class Server {
       logger.info(`🎨 UI: http://localhost:${this.port}/vault-test.html`);
 
       // Start existing blockchain indexer (vault syncing)
-      logger.info("\n Starting blockchain indexer...");
-      await indexer.start();
-
-      logger.info("\n🔄 Syncing existing vaults...");
-
-      try {
-        await indexer.syncAllVaults();
-      } catch (err) {
-        logger.error("Indexer failed, continuing startup", err);
-      }
-
-      logger.info("\n🎯 Starting Observer Pattern Indexer for copy trading...");
-      try {
-        const program = this.initializeAnchorProgram();
-        this.observerIndexer = initializeObserverPatternIndexer();
-        await this.observerIndexer.start();
-        profitTakeMonitorService.start();
-        await riskService.startRiskEventListeners(program);
-        logger.info("\n📈 Starting Analytics Aggregation Service...");
-        analyticsAggregationService.start();
-
-        const stats = await this.observerIndexer.getStats();
-        logger.info("📊 Observer Pattern Indexer stats:", stats);
-      } catch (error) {
-        logger.error("Failed to initialize Observer Pattern Indexer:", error);
-      }
-      logger.info("\n✅ Server fully initialized\n");
-    });
-
-    // Graceful shutdown
-    process.on("SIGINT", async () => {
-      logger.info("\n🛑 Shutting down gracefully...");
-      indexer.stop();
-      if (this.observerIndexer) {
-        await this.observerIndexer.stop();
-        analyticsAggregationService.stop();
-      }
-      profitTakeMonitorService.stop();
       process.exit(0);
     });
 
     process.on("SIGTERM", () => {
       logger.info("\n🛑 Shutting down aggressively...");
-      profitTakeMonitorService.stop();
       process.exit(0);
     });
   }
