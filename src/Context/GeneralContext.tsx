@@ -107,6 +107,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
     setVaultFlowOpen(false)
     setVaultStep(1)
   }
+  
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null)
   const [category, setCategory] = useState<Category>('All')
   const [difficulty, setDifficulty] = useState<Difficulty>('All')

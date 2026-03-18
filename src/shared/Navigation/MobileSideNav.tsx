@@ -1,6 +1,8 @@
+import { useWallet } from '@solana/wallet-adapter-react'
 import type { FC } from 'react'
 import { FiHeadphones, FiSettings, FiFileText, FiX } from 'react-icons/fi'
 import { NavLink } from 'react-router-dom'
+import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
 
 interface Props {
   isOpen: boolean
@@ -8,6 +10,8 @@ interface Props {
 }
 
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
+    const {  connected } = useWallet()
+      const { masterMode, toggleMasterMode } = useTradingModeStore()
   const navs = [
     {
       title: 'Support',
@@ -69,6 +73,37 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
               {item.title}
             </NavLink>
           ))}
+
+          {connected && (
+            <>
+              {masterMode ? (
+                <div
+                  onClick={toggleMasterMode}
+                  className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex justify-between items-center gap-2 cursor-pointer '
+                >
+                  <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
+                  <p className='text-[6px] font-[400]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
+                    Master Mode
+                  </p>
+                </div>
+              ) : (
+                <div
+                  onClick={toggleMasterMode}
+                  className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-1 py-2 flex justify-between items-center gap-2 cursor-pointer '
+                >
+                  <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
+                  <p className='call_trade text-[6px] font-[400] md:text-[12px] md:font-[700] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
+                    COPIER Mode
+                  </p>
+                </div>
+              )}
+            </>
+
+
+          )}
+
+
+          
         </div>
 
         {/* FOOTER */}
