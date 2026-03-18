@@ -10,8 +10,8 @@ interface Props {
 }
 
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
-    const {  connected } = useWallet()
-      const { masterMode, toggleMasterMode } = useTradingModeStore()
+  const { connected } = useWallet()
+  const { masterMode, toggleMasterMode } = useTradingModeStore()
   const navs = [
     {
       title: 'Support',
@@ -59,19 +59,21 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         {/* MENU */}
         <div className='flex flex-col gap-6 px-5 mt-6 text-[#7FAAA2] text-[13px]'>
           {navs.map((item, i) => (
-            <NavLink
-              onClick={onClose}
-              key={i}
-              to={item.path}
-              className={({ isActive }) =>
-                `${
-                  isActive ? 'bg-[#009883]' : ''
-                }  text-left text-white p-2 rounded-lg flex justify-start items-center gap-4 w-full hover:bg-[#009883]/30 transition ease-in-out duration-300 
+            <div className='flex items-center gap-2' key={i}>
+              <NavLink
+                onClick={onClose}
+                to={item.path}
+                className={({ isActive }) =>
+                  `${
+                    isActive ? 'bg-[#009883]' : ''
+                  }  text-left text-white p-2 rounded-lg flex justify-start items-center gap-4  hover:bg-[#009883]/30 transition ease-in-out duration-300 
           `
-              }
-            >
-              {item.title}
-            </NavLink>
+                }
+              >
+                {item.title}
+              </NavLink>
+              <span className=''>{item.icon}</span>
+            </div>
           ))}
 
           {connected && (
@@ -81,29 +83,24 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
                   onClick={toggleMasterMode}
                   className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex justify-between items-center gap-2 cursor-pointer '
                 >
-                  <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
-                  <p className='text-[6px] font-[400]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
+                  <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
+                  <p className='text-[12px] font-[600]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
                     Master Mode
                   </p>
                 </div>
               ) : (
                 <div
                   onClick={toggleMasterMode}
-                  className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-1 py-2 flex justify-between items-center gap-2 cursor-pointer '
+                  className='rounded-md w-[60%] border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-1 py-2 flex justify-center items-center gap-2 cursor-pointer '
                 >
-                  <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
-                  <p className='call_trade text-[6px] font-[400] md:text-[12px] md:font-[700] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
+                  <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
+                  <p className='call_trade text-[12px] font-[600] md:text-[12px] md:font-[700] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
                     COPIER Mode
                   </p>
                 </div>
               )}
             </>
-
-
           )}
-
-
-          
         </div>
 
         {/* FOOTER */}
