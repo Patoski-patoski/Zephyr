@@ -72,7 +72,7 @@ export const WalletMenu = ({ open, onClose }: Props) => {
                 {masterMode ? (
                   <div
                     onClick={toggleMasterMode}
-                    className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex  justify-between items-center gap-2 cursor-pointer '
+                    className='rounded-md border-[1.5px] bg-master border-masterb shadow-[0_0_25px_0px_rgba(245,158,11,0.2)] p-2 flex  justify-center items-center gap-2 cursor-pointer '
                   >
                     <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
                     <p className='text-[12px] font-[600]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
