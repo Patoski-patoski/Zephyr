@@ -1,2 +1,2 @@
-# zephyr-program
-Core Solana Anchor smart contracts for Zephyr: Vaults, Fees, Risk, Profit-taking logic, PDA logic, and Master execution vault.
+# zephyr-program-tests
+Integration, simulation, and fuzzing tests for the Zephyr Anchor programs.
