@@ -1,0 +1,37 @@
+.anchor
+**/*.rs.bk
+.yarn
+
+# Node modules
+node_modules/
+
+# Rust target build files
+target/
+
+# Anchor build artifacts
+programs/**/target/
+
+# Anchor deployment artifacts
+deploy/
+
+# Local ledger / validator data
+test-ledger/
+*.db
+*.log
+
+# OS-specific files
+.DS_Store
+
+# VSCode settings
+.vscode/
+
+
+# Editor backups
+*~
+
+
+zephy_tracker.md
+concepts.md
+reports.md
+zephyr_tracker.md
+commit.txt
