@@ -16,8 +16,7 @@ const MasterMode = ({
   removeStrategy,
   setShowModal
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm
- } =
+  const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm } =
     useGeneralContext()
   const [id, setId] = useState<string>('')
 
@@ -42,16 +41,14 @@ const MasterMode = ({
           Locked Index
         </span>
       </div>
-      {pinnedVaults.map(vault => (
+      {pinnedVaults.map((vault, i) => (
         <div
+          key={i}
           className='flex flex-col gap-8 overflow-x-auto
 '
         >
           {/* Connected Copiers */}
-          <div
-            key={vault.id}
-            className='bg-[#102221] border-2 border-[#009883] rounded-2xl p-6 '
-          >
+          <div className='bg-[#102221] border-2 border-[#009883] rounded-2xl p-6 '>
             {/* <span className='text-[10px] bg-[#0e1c28] border border-[#162030] px-2 py-0.5 rounded text-[#7a9ab0]'>
   {vault.walletSnippet}
 </span> */}
