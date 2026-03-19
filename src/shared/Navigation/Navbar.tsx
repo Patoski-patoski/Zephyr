@@ -15,7 +15,7 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
-  const { setOpenNotifications, setOpenMenu } = useGeneralContext()
+  const { setOpenNotifications, setOpenMenu, visible } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
   const { setWallet } = useWalletStore()
@@ -76,12 +76,17 @@ const Navbar = () => {
       <div className='w-full sticky top-0 z-[80] bg-[#0c1414]  p-3 lg:pb-0 '>
         {/* Top bar  LargeScreen*/}
         <div className='w-full hidden lg:block'>
-          <div className='sticky top-0 w-full flex items-center justify-between  px-5 py-3  '>
+          <div
+            className={`  sticky top-0 w-full flex items-center justify-between  px-5 py-3  `}
+          >
             <input
-              placeholder='Search traders, tokens, or addresses'
-              className='w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
+              placeholder='Search tradersw, tokens, orr addresses'
+              className={` ${
+                visible ? '' : 'hidden'
+              }  w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
             />
-            <div className='flex items-center gap-3'>
+
+            <div className={` flex items-center gap-5`}>
               {connected && balance !== null && (
                 <p className='text-sm bg-[#0f1a18] px-3 py-1 rounded-lg border-[1px] border-[#0A3F46]  flex items-center gap-2 text-white'>
                   <span
@@ -184,34 +189,30 @@ const Navbar = () => {
                   </div>
                 </div>
               )}
-
-              {connected && (
-                <>
-                  <div className='h-[36px] w-[36px] rounded-full p-[1px]  border-[1.5px] border-[#f5e2d9] flex justify-center items-center'>
-                    <span
-                      style={{
-                        backgroundImage: `url("/images/mode.png")`
-                      }}
-                      className='inline-block bg-center bg-cover h-[30px] w-[30px] rounded-full '
-                    ></span>
-                  </div>
-                </>
-              )}
-
-              {connected && (
-                <>
-                  <span
-                    onClick={() => setOpenNotifications(true)}
-                    style={{
-                      backgroundImage: `url("/images/bell.svg")`
-                    }}
-                    className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
-                  >
-                    <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
-                  </span>
-                </>
-              )}
             </div>
+
+            {connected && (
+              <div className='flex justify-between items-center gap-3 '>
+                <div className='h-[36px] w-[36px] rounded-full p-[1px]  border-[1.5px] border-[#f5e2d9] flex justify-center items-center'>
+                  <span
+                    style={{
+                      backgroundImage: `url("/images/mode.png")`
+                    }}
+                    className='inline-block bg-center bg-cover h-[30px] w-[30px] rounded-full '
+                  ></span>
+                </div>
+
+                <span
+                  onClick={() => setOpenNotifications(true)}
+                  style={{
+                    backgroundImage: `url("/images/bell.svg")`
+                  }}
+                  className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
+                >
+                  <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -247,11 +248,13 @@ const Navbar = () => {
                 !connected ? 'justify-end' : 'justify-between'
               }  items-center gap-2  w-[90%] `}
             >
-              <div className='w-[50%] hidden md:flex lg:hidden justify-between items-center px-5 py-2   '>
-                <input
-                  placeholder='Search traders, tokens, or addresses'
-                  className='w-full bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
-                />
+              <div className='w-[50%]  hidden md:flex lg:hidden justify-between items-center px-5 py-2   '>
+                {/* <input
+                  placeholder={`Search traders, tokens, org addresses'
+                  className='${
+                    visible ? '' : 'hidden'
+                  } w-full bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
+                /> */}
               </div>
               {connected && balance !== null && (
                 <p className='inline-flex text-[8px] bg-[#0f1a18] px-2 py-2 rounded-lg border-[1px] border-[#0A3F46] items-center gap-1 text-white'>
@@ -361,8 +364,10 @@ const Navbar = () => {
 
       <div className='w-full   flex lg:hidden justify-between items-center px-5 py-2  md:mt-4 bg-[#000000] '>
         <input
-          placeholder='Search traders, tokens, or addresses'
-          className='w-[85%] bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs'
+          placeholder='Searchh traders, tokens, or addresses'
+          className={` ${
+            visible ? '' : 'hidden'
+          } w-[85%] md:w-1/3 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
         />
       </div>
     </div>

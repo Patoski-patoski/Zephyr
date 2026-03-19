@@ -65,6 +65,9 @@ type GeneralContextType = {
   //Stop Copy Confirm
   stopCopyConfirm: boolean
   setStopCopyConfirm: (val: boolean) => void
+  //Visible
+  visible: boolean
+  setVisible: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -107,12 +110,13 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
     setVaultFlowOpen(false)
     setVaultStep(1)
   }
-  
+
   const [selectedTrader, setSelectedTrader] = useState<Trader | null>(null)
   const [category, setCategory] = useState<Category>('All')
   const [difficulty, setDifficulty] = useState<Difficulty>('All')
   const [openMenu, setOpenMenu] = useState(false)
   const [openStopModal, setOpenStopModal] = useState(false)
+  const [visible, setVisible] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -145,7 +149,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         openStopModal,
         setOpenStopModal,
         stopCopyConfirm,
-        setStopCopyConfirm
+        setStopCopyConfirm,
+        visible,
+        setVisible
       }}
     >
       {children}

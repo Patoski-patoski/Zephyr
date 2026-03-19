@@ -5,7 +5,7 @@ import { useAuthStore } from './features/auth/auth.store'
 import { useWalletAuthSync } from './core/hooks/useWalletAuthSync'
 import { useAuthRefresh } from './features/auth/useAuthRefresh' // ← NEW
 import ErrorBoundary from './shared/components/ErrorBoundary'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useWalletPersistSync } from './features/wallet/useWalletPersistSync'
 import { useTradingModeStore } from './features/dashboard/useTradingModeStore'
 
@@ -62,8 +62,21 @@ function App () {
     depositOpen,
     setDepositOpen,
     withdrawOpen,
-    setWithdrawOpen
+    setWithdrawOpen,
+    setVisible
   } = useGeneralContext()
+
+
+  const location = useLocation()
+
+useEffect(() => {
+  if (location.pathname === '/') {
+    setVisible(true)
+  } else {
+    setVisible(false)
+  }
+}, [location.pathname, setVisible])
+
 
   const handleSignIn = () => {
     if (!publicKey || !signMessage) return
