@@ -1,5 +1,7 @@
 node_modules
 dist
-src/idl
+idl
+src
+./src/idl
 src/types
 tsconfig.json
