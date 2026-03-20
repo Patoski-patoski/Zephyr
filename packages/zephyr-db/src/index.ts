@@ -1,6 +1,6 @@
 // ── Client
 export { prisma } from "./client";
-export { PrismaClient } from "./generated/prisma/client";
+export { PrismaClient, Prisma } from "./generated/prisma/client";
 
 // ── Runtime utilities
 // Re-exported so services never need to reach into @prisma internals directly
@@ -13,6 +13,7 @@ export {
   VaultType,
   TradeStatus,
   TierChangeType,
+  NotificationType,
 } from "./generated/prisma/enums";
 
 // ── Model types and input types
@@ -29,4 +30,10 @@ export type {
   NonceModel,
   PerformanceSnapshotModel,
   TierHistoryEntryModel,
+  FollowModel,
+  FollowCreateInput,
+  FollowUpdateInput,
+  NotificationModel,
+  NotificationCreateInput,
+  NotificationUpdateInput,
 } from "./generated/prisma/models";
