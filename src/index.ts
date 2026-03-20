@@ -19,6 +19,7 @@ import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
 import RiskRoutes from "./routes/risk";
 import TierRoutes from "./routes/tier";
+import leaderboardRoutes from "./routes/leaderboard";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
@@ -115,6 +116,7 @@ class Server {
           tier: "/api/tier",
           docs: "/api-docs",
           idl: "/idl/zephyr.json",
+          leaderboard: "/api/leaderboard",
         },
       });
     });
@@ -156,7 +158,8 @@ class Server {
     this.app.use("/api/users", UserRoutes);
     this.app.use("/api/vaults", VaultRoutes);
     this.app.use("/api/risk", RiskRoutes);
-    this.app.use("api/tier", TierRoutes);
+    this.app.use("/api/leaderboard", leaderboardRoutes);
+    this.app.use("/api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
   }
 
