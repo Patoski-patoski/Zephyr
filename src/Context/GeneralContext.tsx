@@ -68,6 +68,9 @@ type GeneralContextType = {
   //Visible
   visible: boolean
   setVisible: (val: boolean) => void
+  //CllTrade Modal
+  openCallTrade: boolean
+  setOpenCallTrade: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -117,6 +120,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [openMenu, setOpenMenu] = useState(false)
   const [openStopModal, setOpenStopModal] = useState(false)
   const [visible, setVisible] = useState(false)
+  const [openCallTrade, setOpenCallTrade] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -151,7 +155,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         stopCopyConfirm,
         setStopCopyConfirm,
         visible,
-        setVisible
+        setVisible,
+        openCallTrade,
+        setOpenCallTrade
       }}
     >
       {children}

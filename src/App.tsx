@@ -28,6 +28,7 @@ import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
 import RiskAlertModal from './shared/Modals/AlertModal/RiskAlertModal'
 import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
+import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -63,20 +64,20 @@ function App () {
     setDepositOpen,
     withdrawOpen,
     setWithdrawOpen,
-    setVisible
+    setVisible,
+    openCallTrade,
+    setOpenCallTrade
   } = useGeneralContext()
-
 
   const location = useLocation()
 
-useEffect(() => {
-  if (location.pathname === '/') {
-    setVisible(true)
-  } else {
-    setVisible(false)
-  }
-}, [location.pathname, setVisible])
-
+  useEffect(() => {
+    if (location.pathname === '/') {
+      setVisible(true)
+    } else {
+      setVisible(false)
+    }
+  }, [location.pathname, setVisible])
 
   const handleSignIn = () => {
     if (!publicKey || !signMessage) return
@@ -232,7 +233,10 @@ useEffect(() => {
     <div className='bg-primary relative'>
       <MobileBottomNav />
       {masterMode && (
-        <div className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed lg:bottom-[5.5rem] bottom-[8rem]  z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2'>
+        <div
+          onClick={() => setOpenCallTrade(true)}
+          className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed lg:bottom-[5.5rem] bottom-[8rem]  z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2 cursor-pointer'
+        >
           <div
             className='
   bg-[#fe9a00]
@@ -330,6 +334,10 @@ useEffect(() => {
           setShowRiskModal={() => setShowRiskModal(false)}
         />
 
+        <CallTradeModal
+          open={openCallTrade}
+          onClose={() => setOpenCallTrade(false)}
+        />
         <StopCopyModal
           open={openStopModal}
           onClose={() => setOpenStopModal(false)}
