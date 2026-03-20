@@ -9,6 +9,7 @@
     },
     "dependencies": {
       "@zephyr/db": "*",
+      "@zephyr/core": "*",
       "dotenv": "^17.2.3",
       "winston": "^3.19.0"
     },

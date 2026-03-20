@@ -4,7 +4,7 @@
   "description": "Zephyr Copy trading Platform Backend",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "nodemon --exec ts-node src/index.ts",
+    "dev": "nodemon",
     "build": "tsc",
     "start": "node dist/index.js",
     "lint": "eslint 'src/**/*.ts'",
@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@zephyr/db": "*",
+    "@zephyr/core": "*",
     "@zephyr/program": "*",
     "@coral-xyz/anchor": "^0.32.1",
     "@solana/spl-token": "^0.4.14",

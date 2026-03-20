@@ -1,18 +1,9 @@
-// backend/src/services/AnalyticsAggregationService.ts
+// AnalyticsAggregationService.ts
 //
-// Week 9 — M3 Analytics
+// Apply this file to BOTH:
+//   zephyr-backend/src/services/AnnalyticsAggregationService.ts
+//   zephyr-analytics/src/services/AnnalyticsAggregationService.ts
 //
-// Runs once per day (and on-demand) for every active master vault.
-// Computes six rolling metrics that the smart contract needs as TradeParams
-// so it can run calculate_trader_tier() inside call_trade without touching
-// any off-chain history directly.
-//
-// Writes:
-//   1. PerformanceSnapshot — one row per vault per calendar day (idempotent upsert)
-//   2. MasterExecutionVault — six rolling metric columns updated atomically
-//
-// Does NOT write TierHistoryEntry — those come from the on-chain indexer
-// catching TierUpgradedEvent / TierDowngradeStagedEvent / TierDowngradeApprovedEvent.
 
 import { Decimal } from "@prisma/client/runtime/client";
 import { prisma } from "@zephyr/db";
@@ -21,18 +12,17 @@ import logger from "../config/logger";
 
 const log = logger.child({ module: "AnalyticsAggregationService" });
 
-const POLL_INTERVAL_MS = 24 * 60 * 60 * 1_000; // 24 hours
-const ROLLING_DAYS = 30; // 30 days
-const BPS_MULTIPLIER = 10_000; // 1% = 10000 bps
+const POLL_INTERVAL_MS = 24 * 60 * 60 * 1_000;
+const ROLLING_DAYS = 30;
+const BPS_MULTIPLIER = 10_000;
 
-// Pyth SOL/USD feed (devnet + mainnet share the same feed ID)
 const SOL_FEED_ID = "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 
 interface DailyTradeStats {
   dailyTrades: number;
   dailyWinningTrades: number;
-  dailyVolumeUsd: number; // sum(amountInDecimal) today * SOL price
-  dailyFeesEarnedRaw: bigint; // sum(amountInRaw) today (lamports, platform portion)
+  dailyVolumeUsd: number;
+  dailyFeesEarnedRaw: bigint;
 }
 
 interface VaultMetrics {
@@ -45,28 +35,21 @@ interface VaultMetrics {
   copierCount: number;
 }
 
-// Prisma $queryRaw returns bigint for ::bigint casts
 interface WinRateRaw {
   winning: bigint;
   total: bigint;
 }
 
-// Decimal columns come back as strings from raw queries
 interface VolumeSumRaw {
   vol: string | null;
 }
 
-// interface FeeSumRaw {
-//   fees: string | null;
-// }
-
 class AnalyticsAggregationService {
   private isRunning: boolean = false;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
-
-  // Cached SOL price for the current run cycle so every vault uses
-  // the same price and we don't hammer Pyth with one request per vault.
   private cachedSolPriceUsd: number = 0;
+
+  // ── Public: Lifecycle
 
   public start(): void {
     if (this.isRunning) {
@@ -78,7 +61,6 @@ class AnalyticsAggregationService {
       `📊 AnalyticsAggregationService starting (poll every ${POLL_INTERVAL_MS / 3_600_000}h)`,
     );
 
-    // Run once immediately so the first batch isn't deffered 24 hours
     this.runDailyAggregation().catch((err) =>
       log.error("Initial analytics aggregation failed", { message: err.message }),
     );
@@ -99,17 +81,24 @@ class AnalyticsAggregationService {
     log.info("🛑 AnalyticsAggregationService stopped");
   }
 
-  /**
-   * Aggregate every active master vault.
-   * Called by the daily cron and exposed for health/debug routes.
-   */
+  // ── Public: SOL price getter
+  //
+  // Exposed so other services (e.g. LeaderboardService) can obtain the
+  // cached oracle price without triggering a new Pyth HTTP request.
+  // Returns 0 if the service has not yet completed its first price fetch.
+
+  public getSolPriceUsd(): number {
+    return this.cachedSolPriceUsd;
+  }
+
+  // ── Public: On-demand aggregation
+
   public async runDailyAggregation(): Promise<void> {
     if (!this.isRunning) return;
 
     log.info("🔄 Starting daily analytics aggregation run…");
     const started = Date.now();
 
-    // Fetch oracle price once - reused across all vaults this cycle
     this.cachedSolPriceUsd = await this.fetchSolPrice();
     log.info("Oracle price fetched", { solPriceUsd: this.cachedSolPriceUsd });
 
@@ -122,7 +111,7 @@ class AnalyticsAggregationService {
         createdAt: true,
         currentTier: true,
         highWaterMark: true,
-        totalRealizedProfit: true,
+        totalRealizedProfit: true, // BigInt, micro-USD — snapshotted per day
       },
     });
 
@@ -150,11 +139,6 @@ class AnalyticsAggregationService {
     );
   }
 
-  /**
-   * Aggregate a single vault by its database id.
-   * Exposed for on-demand calls from the tier API endpoint so callers can
-   * force a metric refresh before reading tier state.
-   */
   public async runForVault(masterExecutionVaultId: string): Promise<void> {
     const vault = await prisma.masterExecutionVault.findUnique({
       where: { id: masterExecutionVaultId },
@@ -174,13 +158,14 @@ class AnalyticsAggregationService {
       return;
     }
 
-    // Use cached price if avaialable (called during a cron cycle), else fetch fresh
     if (this.cachedSolPriceUsd === 0) {
       this.cachedSolPriceUsd = await this.fetchSolPrice();
     }
 
     await this.aggregateVault(vault);
   }
+
+  // ── Private: Core aggregation
 
   private async aggregateVault(vault: {
     id: string;
@@ -228,7 +213,6 @@ class AnalyticsAggregationService {
 
     log.debug("Metrics computed", { vaultPda: vault.vaultPda, metrics });
 
-    // Write both recors atomically (independent - one failure kept local)
     await Promise.all([
       this.writeDailySnapShot({
         masterExecutionVaultId: vault.id,
@@ -236,6 +220,7 @@ class AnalyticsAggregationService {
         metrics,
         dailyStats,
         tierAtSnapshot: vault.currentTier,
+        totalRealizedProfit: vault.totalRealizedProfit, // ← NEW: pass through for snapshot
       }),
       this.updateVaultMetrics(vault.id, metrics),
     ]);
@@ -243,30 +228,22 @@ class AnalyticsAggregationService {
     log.info("✅ Vault aggregated", { vaultPda: vault.vaultPda, tier: vault.currentTier });
   }
 
-  // Metric Computations
-  /***
-   * Win rate across all-time confirmed master trades.
-   * "Winning" = amountOut > amountIn (the swap returned more than it cost).
-   * Uses raw SQL because Prisma doesn't support column-to-column comparisons.
-   *
-   * Returns basis points: 10_000 = 100%.
-   */
+  // ── Private: Metric computations
+
   private async computerWinRate(masterExecutionVaultId: string): Promise<number> {
     try {
       const rows = await prisma.$queryRaw<WinRateRaw[]>`
-        SELECT 
+        SELECT
           COUNT(*) FILTER (WHERE amount_out_decimal > amount_in_decimal)::bigint AS winning,
           COUNT(*)::bigint AS total
-          FROM trades
-          WHERE master_execution_vault_id = ${masterExecutionVaultId}
+        FROM trades
+        WHERE master_execution_vault_id = ${masterExecutionVaultId}
           AND status = 'CONFIRMED'
           AND vault_type = 'MASTER'
-          
       `;
 
       const row = rows[0];
       if (!row || row.total === 0n) return 0;
-
       return Math.round((Number(row.winning) / Number(row.total)) * BPS_MULTIPLIER);
     } catch (err: any) {
       log.warn("computeWinRate failed, returning 0", { message: err.message });
@@ -274,11 +251,6 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * 30-day rolling volume in USD
-   * amountInDecimal is stored in SOL (already divided by 1e9 at event-handler time)
-   * Multiply by the cached SOL/USD oracle price to get USD.
-   */
   private async computeRollingVolume(
     masterExecutionVaultId: string,
     sinceDate: Date,
@@ -289,9 +261,9 @@ class AnalyticsAggregationService {
         SELECT SUM(amount_in_decimal)::text AS vol
         FROM trades
         WHERE master_execution_vault_id = ${masterExecutionVaultId}
-        AND status = 'CONFIRMED'
-        AND vault_type = 'MASTER'
-        AND executed_at >= ${sinceDate}
+          AND status = 'CONFIRMED'
+          AND vault_type = 'MASTER'
+          AND executed_at >= ${sinceDate}
       `;
 
       const volSol = parseFloat(rows[0]?.vol ?? "0") || 0;
@@ -302,12 +274,6 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Current AUM in USD.
-   * AUM = total balance accross all non-paused copier vaults following this master.
-   * Balance is stored in lamports (u64), so divide by 1e9 to get SOL,
-   * then multiply by the cached SOL/USD oracle price to get USD.
-   */
   private async computeRollingAum(
     masterExecutionVaultId: string,
     solPriceUsd: number,
@@ -327,15 +293,6 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Maximum peak-to-through drawdown across all historical snapshots.
-   * Algotithm: walk snapshots in chronological order, track running peak,
-   * compute through relative to that peak, keep the worst(highest) value.
-   *
-   * First run (no snapshot yet): returns 0 so the vaul can still qualify.
-   *
-   * Returns basis point: 10_000 = 100% drawdown
-   */
   public async computeMaxDrawdown(masterExecutionVaultId: string): Promise<number> {
     try {
       const snapshots = await prisma.performanceSnapshot.findMany({
@@ -355,11 +312,10 @@ class AnalyticsAggregationService {
           peak = aum;
         } else if (peak > 0) {
           const drawdownBps = Math.round(((peak - aum) / peak) * BPS_MULTIPLIER);
-          if (drawdownBps > maxDrawdownBps) {
-            maxDrawdownBps = drawdownBps;
-          }
+          if (drawdownBps > maxDrawdownBps) maxDrawdownBps = drawdownBps;
         }
       }
+
       return maxDrawdownBps;
     } catch (err: any) {
       log.warn("computeMaxDrawdown failed, returning 0", { message: err.message });
@@ -367,21 +323,10 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Copier retention in basis points.
-   * Measures what fraction of all copiers who ever followed this master
-   * are still actively copying (not paused, copyActive = true).
-   *
-   * If no copiers have ever joined: returns 0 (treated as no data).
-   * If all remaining copiers are active: returns 10_000.
-   */
-
   private async computeCopierRetention(masterExecutionVaultId: string): Promise<number> {
     try {
       const [everJoined, stillActive] = await Promise.all([
-        prisma.copierVault.count({
-          where: { masterExecutionVaultId },
-        }),
+        prisma.copierVault.count({ where: { masterExecutionVaultId } }),
         prisma.copierVault.count({
           where: { masterExecutionVaultId, isPaused: false, copyActive: true },
         }),
@@ -395,13 +340,9 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Current active copier count (not paused, copyActive = true).
-   * Stored in the snapshot for leaderboard disply.
-   */
   private async countActiveCopiers(masterExecutionVaultId: string): Promise<number> {
     try {
-      return await prisma.copierVault.count({
+      return prisma.copierVault.count({
         where: { masterExecutionVaultId, isPaused: false, copyActive: true },
       });
     } catch (err: any) {
@@ -410,18 +351,12 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Stats for the current calender day - written into the snapshot row.
-   * "Today" starts at UTC midnight so comparisons are deterministically
-   * regardless of when in the day the cron fires.
-   */
   private async computeDailyTradeStats(
     masterExecutionVaultId: string,
     todayUtc: Date,
     solPriceUsd: number,
   ): Promise<DailyTradeStats> {
     try {
-      // fetch today's confirmed master trdes (minimal columns)
       const todayTrades = await prisma.trade.findMany({
         where: {
           masterExecutionVaultId,
@@ -443,13 +378,8 @@ class AnalyticsAggregationService {
       for (const trade of todayTrades) {
         const inDec = parseFloat(trade.amountInDecimal.toString());
         const outDec = parseFloat((trade.amountOutDecimal ?? 0).toString());
-
         if (outDec > inDec) dailyWinningTrades++;
-
         dailyVolSol += inDec;
-
-        // Use amountInRaw (lamports) as a fee Proxy - in M4 this will be the
-        // actual platform fee extracted from the FeeCollectedEvent.
         dailyFeesLamports += BigInt(trade.amountInRaw ?? 0n);
       }
 
@@ -460,7 +390,9 @@ class AnalyticsAggregationService {
         dailyFeesEarnedRaw: dailyFeesLamports,
       };
     } catch (err: any) {
-      log.warn("computeDailyTradeStats failed, returning zeros", { message: err.message });
+      log.warn("computeDailyTradeStats failed, returning zeros", {
+        message: err.message,
+      });
       return {
         dailyTrades: 0,
         dailyWinningTrades: 0,
@@ -470,28 +402,33 @@ class AnalyticsAggregationService {
     }
   }
 
-  /**
-   * Number of whole calender days since the vault was created on-chain.
-   * Used directly as Tradeparams.days_active in call_trade.
-   */
   private computeDaysActive(vaultCreatedAt: Date): number {
-    const msPerDay = 24 * 60 * 60 * 1_000;
-    return Math.floor((Date.now() - vaultCreatedAt.getTime()) / msPerDay);
+    return Math.floor((Date.now() - vaultCreatedAt.getTime()) / (24 * 60 * 60 * 1_000));
   }
 
-  // Database writes
-  /**
-   * Upsert today's PerformanceSnapshot.
-   * Safe to call multiple times a day - Second call overwrites with latest figures
-   */
+  // ── Private: Database writes
+
   private async writeDailySnapShot(params: {
     masterExecutionVaultId: string;
     today: Date;
     metrics: VaultMetrics;
     dailyStats: DailyTradeStats;
     tierAtSnapshot: number;
+    totalRealizedProfit: bigint; // ← NEW: from vault, in micro-USD
   }): Promise<void> {
-    const { masterExecutionVaultId, today, metrics, dailyStats, tierAtSnapshot } = params;
+    const {
+      masterExecutionVaultId,
+      today,
+      metrics,
+      dailyStats,
+      tierAtSnapshot,
+      totalRealizedProfit,
+    } = params;
+
+    // Convert micro-USD BigInt → USD Decimal for storage
+    const cumulativeRealizedProfitUsd = new Decimal(
+      (Number(totalRealizedProfit) / 1_000_000).toFixed(2),
+    );
 
     const data = {
       masterExecutionVaultId,
@@ -502,12 +439,13 @@ class AnalyticsAggregationService {
       dailyFeesEarnedRaw: dailyStats.dailyFeesEarnedRaw,
       rolling30dVolumeUsd: new Decimal(metrics.rolling30dVolumeUsd.toFixed(2)),
       rolling30dAumUsd: new Decimal(metrics.rollingAumUsd.toFixed(2)),
-      totalTradesLifetime: 0, // filled from vault.totalTrades in extended version
+      totalTradesLifetime: 0,
       winRateBps: metrics.winRateBps,
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
       copierRetentionBps: metrics.copierRetentionBps,
       tierAtSnapshot,
+      cumulativeRealizedProfitUsd, // ← NEW
     };
 
     await prisma.performanceSnapshot.upsert({
@@ -519,7 +457,6 @@ class AnalyticsAggregationService {
       },
       create: data,
       update: {
-        // On re-run for the sme day: update all fields with latest figures
         dailyVolumeUsd: data.dailyVolumeUsd,
         dailyTrades: data.dailyTrades,
         dailyWinningTrades: data.dailyWinningTrades,
@@ -531,14 +468,11 @@ class AnalyticsAggregationService {
         copierCount: data.copierCount,
         copierRetentionBps: data.copierRetentionBps,
         tierAtSnapshot: data.tierAtSnapshot,
+        cumulativeRealizedProfitUsd: data.cumulativeRealizedProfitUsd, // ← NEW
       },
     });
   }
 
-  /**
-   * Overwrite the six rolling metric columns on MasterExecutionVault.
-   * These are the value the backend passes verbatim into call_trade as TradeParams.
-   */
   private async updateVaultMetrics(
     masterExecutionVaultId: string,
     metrics: VaultMetrics,
@@ -556,17 +490,11 @@ class AnalyticsAggregationService {
     });
   }
 
-  // Oracle
+  // ── Public: Oracle
 
-  /**
-   * Fetch SOL/USD price from Pyth via Hermes REST API.
-   * On failure: returns the last cached price (Or 0 on first-ever failure).
-   * Callers should treat 0 as "oracle unavailable" and log a warning.
-   */
   public async fetchSolPrice(): Promise<number> {
     try {
       const { microUsd } = await fetchPythPrice(SOL_FEED_ID);
-      // microUsd: 1_000_000 = $1.00 -> divide by 1e6 to get dollars
       const priceUsd = Number(microUsd) / 1_000_000;
       this.cachedSolPriceUsd = priceUsd;
       return priceUsd;
@@ -579,23 +507,21 @@ class AnalyticsAggregationService {
     }
   }
 
-  // ── Date helpers ───────────────────────────────────────────────────────────
+  // ── Private: Date helpers
 
-  /** UTC midnight of today — used as the upsert key for PerformanceSnapshot. */
   private todayUtcMidnight(): Date {
     const d = new Date();
     d.setUTCHours(0, 0, 0, 0);
     return d;
   }
 
-  /** UTC midnight N days ago — used as the lower bound for rolling windows. */
   private daysAgoUtcMidnight(days: number): Date {
     const d = this.todayUtcMidnight();
     d.setUTCDate(d.getUTCDate() - days);
     return d;
   }
 
-  // ── Stats ──────────────────────────────────────────────────────────────────
+  // ── Public: Stats
 
   public async getStats(): Promise<{
     isRunning: boolean;
