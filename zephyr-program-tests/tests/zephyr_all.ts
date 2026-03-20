@@ -1,6 +1,5 @@
 // smart_contract/tests/test-fee-config.ts
 
-
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { Zephyr } from "../target/types/zephyr";
@@ -146,13 +145,11 @@ describe("general test", () => {
     // Note: feeWallet is camelCase in TypeScript IDL (even though it's fee_wallet in Rust)
     let expectedFeeWallet = newFeeWallet.publicKey;
     if (configExists) {
-        // If config existed, its feeWallet might have been updated by another test
-        // Use the fetched feeWallet for comparison
-        expectedFeeWallet = config.feeWallet;
+      // If config existed, its feeWallet might have been updated by another test
+      // Use the fetched feeWallet for comparison
+      expectedFeeWallet = config.feeWallet;
     }
-    expect(config.feeWallet.toString()).to.equal(
-      expectedFeeWallet.toString(),
-    );
+    expect(config.feeWallet.toString()).to.equal(expectedFeeWallet.toString());
     expect(config.authority.toString()).to.equal(
       authority.publicKey.toString(),
     );
@@ -333,52 +330,54 @@ describe("general test", () => {
     try {
       await program.account.riskConfig.fetch(riskConfigPda);
       riskConfigExists = true;
-      console.log("⏭️  RiskConfig already exists, updating to ensure consistent state");
+      console.log(
+        "⏭️  RiskConfig already exists, updating to ensure consistent state",
+      );
     } catch {
       // RiskConfig doesn't exist
     }
 
-        if (!riskConfigExists) {
-          await program.methods
-            .initializeRiskConfig(
-              80, // max_drawdown_cap_pct
-              100, // max_trade_size_cap_pct
-              2000, // max_daily_loss_bps_cap
-              3000, // max_stop_loss_bps_cap
-              5, // min_stop_loss_pct
-              new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
-              authority.publicKey, // admin
-            )
-            .accountsPartial({
-              authority: authority.publicKey,
-              riskConfig: riskConfigPda,
-              systemProgram: anchor.web3.SystemProgram.programId,
-            })
-            .rpc();
-    
-          console.log("✅ RiskConfig initialized");
-        } else {
-          // Force update to known values
-          await program.methods
-            .updateRiskConfig(
-              80, // max_drawdown_cap_pct
-              100, // max_trade_size_cap_pct
-              2000, // max_daily_loss_bps_cap
-              3000, // max_stop_loss_bps_cap
-              5, // min_stop_loss_pct
-              new anchor.BN(100_000_000),
-              null, // emergency_risk_override
-              null, // global_pause
-              null, // new_authority
-              null, // new_admin
-            )
-            .accountsPartial({
-              authority: authority.publicKey,
-              riskConfig: riskConfigPda,
-            })
-            .rpc();
-          console.log("✅ RiskConfig updated to consistent state");
-        }
+    if (!riskConfigExists) {
+      await program.methods
+        .initializeRiskConfig(
+          80, // max_drawdown_cap_pct
+          100, // max_trade_size_cap_pct
+          2000, // max_daily_loss_bps_cap
+          3000, // max_stop_loss_bps_cap
+          5, // min_stop_loss_pct
+          new anchor.BN(100_000_000), // min_vault_deposit_lamports (0.1 SOL)
+          authority.publicKey, // admin
+        )
+        .accountsPartial({
+          authority: authority.publicKey,
+          riskConfig: riskConfigPda,
+          systemProgram: anchor.web3.SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log("✅ RiskConfig initialized");
+    } else {
+      // Force update to known values
+      await program.methods
+        .updateRiskConfig(
+          80, // max_drawdown_cap_pct
+          100, // max_trade_size_cap_pct
+          2000, // max_daily_loss_bps_cap
+          3000, // max_stop_loss_bps_cap
+          5, // min_stop_loss_pct
+          new anchor.BN(100_000_000),
+          null, // emergency_risk_override
+          null, // global_pause
+          null, // new_authority
+          null, // new_admin
+        )
+        .accountsPartial({
+          authority: authority.publicKey,
+          riskConfig: riskConfigPda,
+        })
+        .rpc();
+      console.log("✅ RiskConfig updated to consistent state");
+    }
   });
 
   it("Initializes TierConfig (Week 9)", async () => {
@@ -405,9 +404,9 @@ describe("general test", () => {
     await program.methods
       .initializeMasterVault(
         2000, // success_fee_percent
-        50,   // volume_fee_percent
+        50, // volume_fee_percent
         10000, // take_profit_trigger_bps (100%)
-        5000,  // take_profit_sell_bps (50%)
+        5000, // take_profit_sell_bps (50%)
       )
       .accounts({
         master: master.publicKey,
@@ -418,8 +417,9 @@ describe("general test", () => {
       })
       .signers([master])
       .rpc();
-  
-    const vault = await program.account.masterExecutionVault.fetch(masterVaultPda);
+
+    const vault =
+      await program.account.masterExecutionVault.fetch(masterVaultPda);
     expect(vault.positionCounter.toNumber()).to.equal(0);
     expect(vault.currentPosition.state).to.deep.equal({ closed: {} });
   });
@@ -507,9 +507,8 @@ describe("general test", () => {
   });
 
   it("Fails to withdraw more than balance", async () => {
-    const vaultAccount = await program.account.copierVault.fetch(
-      copierVaultPda,
-    );
+    const vaultAccount =
+      await program.account.copierVault.fetch(copierVaultPda);
     const tooMuch = vaultAccount.balance.add(new anchor.BN(1_000_000_000));
 
     try {
@@ -731,9 +730,8 @@ describe("general test", () => {
 
   it("Verifies fee math is deterministic", async () => {
     const config = await program.account.config.fetch(configPda);
-    const vault = await program.account.masterExecutionVault.fetch(
-      masterVaultPda,
-    );
+    const vault =
+      await program.account.masterExecutionVault.fetch(masterVaultPda);
 
     const amounts = [1, 5, 10].map((n) => n * LAMPORTS_PER_SOL);
 
@@ -749,15 +747,23 @@ describe("general test", () => {
   });
 
   it("Can execute multiple trades", async () => {
-    const masterBalanceBeforeTest = await provider.connection.getBalance(master.publicKey);
-    console.log(`Master balance before 'Can execute multiple trades': ${masterBalanceBeforeTest / LAMPORTS_PER_SOL} SOL`);
+    const masterBalanceBeforeTest = await provider.connection.getBalance(
+      master.publicKey,
+    );
+    console.log(
+      `Master balance before 'Can execute multiple trades': ${masterBalanceBeforeTest / LAMPORTS_PER_SOL} SOL`,
+    );
 
     const before = await provider.connection.getBalance(platformFeeWallet);
 
     for (let i = 0; i < 3; i++) {
       // Add balance check before each callTrade as well
-      const masterBalanceBeforeCall = await provider.connection.getBalance(master.publicKey);
-      console.log(`Master balance before trade ${i + 1}: ${masterBalanceBeforeCall / LAMPORTS_PER_SOL} SOL`);
+      const masterBalanceBeforeCall = await provider.connection.getBalance(
+        master.publicKey,
+      );
+      console.log(
+        `Master balance before trade ${i + 1}: ${masterBalanceBeforeCall / LAMPORTS_PER_SOL} SOL`,
+      );
 
       await program.methods
         .callTrade({
@@ -781,31 +787,37 @@ describe("general test", () => {
           jupiterProgram: SystemProgram.programId,
         })
         .remainingAccounts([
-          { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+          { pubkey: copierVaultPda, isSigner: false, isWritable: true },
         ])
         .signers([master])
         .rpc();
 
-      const masterBalanceAfterCall = await provider.connection.getBalance(master.publicKey);
-      console.log(`Master balance after trade ${i + 1}: ${masterBalanceAfterCall / LAMPORTS_PER_SOL} SOL`);
+      const masterBalanceAfterCall = await provider.connection.getBalance(
+        master.publicKey,
+      );
+      console.log(
+        `Master balance after trade ${i + 1}: ${masterBalanceAfterCall / LAMPORTS_PER_SOL} SOL`,
+      );
     }
 
     const after = await provider.connection.getBalance(platformFeeWallet);
     expect(after - before).to.be.greaterThan(0);
 
-    const vault = await program.account.masterExecutionVault.fetch(
-      masterVaultPda,
-    );
+    const vault =
+      await program.account.masterExecutionVault.fetch(masterVaultPda);
     expect(vault.totalTrades).to.be.gte(3);
 
-    const masterBalanceAfterTest = await provider.connection.getBalance(master.publicKey);
-    console.log(`Master balance after 'Can execute multiple trades': ${masterBalanceAfterTest / LAMPORTS_PER_SOL} SOL`);
+    const masterBalanceAfterTest = await provider.connection.getBalance(
+      master.publicKey,
+    );
+    console.log(
+      `Master balance after 'Can execute multiple trades': ${masterBalanceAfterTest / LAMPORTS_PER_SOL} SOL`,
+    );
   });
 
   it("Executes a trade and collects platform fee", async () => {
-    const platformBefore = await provider.connection.getBalance(
-      platformFeeWallet,
-    );
+    const platformBefore =
+      await provider.connection.getBalance(platformFeeWallet);
 
     const tradeParams = {
       tokenIn: new PublicKey("So11111111111111111111111111111111111111112"),
@@ -829,23 +841,21 @@ describe("general test", () => {
         jupiterProgram: SystemProgram.programId,
       })
       .remainingAccounts([
-        { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+        { pubkey: copierVaultPda, isSigner: false, isWritable: true },
       ])
       .signers([master])
       .rpc();
 
-    const platformAfter = await provider.connection.getBalance(
-      platformFeeWallet,
-    );
+    const platformAfter =
+      await provider.connection.getBalance(platformFeeWallet);
     const delta = platformAfter - platformBefore;
 
     console.log(`Platform fee collected: ${delta} lamports`);
 
     expect(delta).to.be.greaterThan(0);
 
-    const vault = await program.account.masterExecutionVault.fetch(
-      masterVaultPda,
-    );
+    const vault =
+      await program.account.masterExecutionVault.fetch(masterVaultPda);
     expect(vault.totalTrades).to.be.gte(1);
     expect(vault.totalVolume.toNumber()).to.be.gte(0.5 * LAMPORTS_PER_SOL);
   });
@@ -864,7 +874,7 @@ describe("general test", () => {
         config: configPda,
       })
       .rpc();
-    
+
     console.log("  ✅ Config updated: atomic_threshold = 1");
 
     // 2. ATOMIC FAN-OUT: Use 1 copier (<= threshold)
@@ -893,25 +903,34 @@ describe("general test", () => {
         jupiterProgram: SystemProgram.programId,
       })
       .remainingAccounts([
-        { pubkey: copierVaultPda, isSigner: false, isWritable: true }
+        { pubkey: copierVaultPda, isSigner: false, isWritable: true },
       ])
       .signers([master])
       .rpc();
-    
+
     console.log("  ⚡ [ATOMIC FAN-OUT] Transaction successful");
 
     // 3. DETERMINISTIC SLOT: Add a second copier (> threshold)
     console.log("\n  🚀 Scenario 2: Deterministic Slot (2 copiers)");
     const copier2 = Keypair.generate();
     await ensureFunded(copier2);
-    
+
     const [copier2VaultPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from("vault"), copier2.publicKey.toBuffer(), masterVaultPda.toBuffer()],
+      [
+        Buffer.from("vault"),
+        copier2.publicKey.toBuffer(),
+        masterVaultPda.toBuffer(),
+      ],
       program.programId,
     );
 
     await program.methods
-      .initializeCopierVault({ maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 }, 0, 0, 0)
+      .initializeCopierVault(
+        { maxLossPct: 80, maxTradeSizePct: 100, maxDrawdownPct: 80 },
+        0,
+        0,
+        0,
+      )
       .accounts({
         copier: copier2.publicKey,
         masterWallet: master.publicKey,
@@ -923,9 +942,10 @@ describe("general test", () => {
       })
       .signers([copier2])
       .rpc();
-    
+
     // Deposit to activate it
-    await program.methods.deposit(new anchor.BN(1 * LAMPORTS_PER_SOL))
+    await program.methods
+      .deposit(new anchor.BN(1 * LAMPORTS_PER_SOL))
       .accounts({
         copier: copier2.publicKey,
         vault: copier2VaultPda,
@@ -935,7 +955,7 @@ describe("general test", () => {
       })
       .signers([copier2])
       .rpc();
-    
+
     console.log("  ✅ Second copier added. Total copiers: 2");
 
     // Execute trade without remaining accounts (deterministic path)
@@ -968,12 +988,16 @@ describe("general test", () => {
     // Verify MasterTrade PDA exists
     const [masterTradePda] = PublicKey.findProgramAddressSync(
       [Buffer.from("master_trade"), masterVaultPda.toBuffer()],
-      program.programId
+      program.programId,
     );
-    
+
     const masterTrade = await program.account.masterTrade.fetch(masterTradePda);
-    expect(masterTrade.masterVault.toString()).to.equal(masterVaultPda.toString());
-    console.log("  🕒 [DETERMINISTIC SLOT] SUCCESS: MasterTrade PDA verified for slot mirroring.");
+    expect(masterTrade.masterVault.toString()).to.equal(
+      masterVaultPda.toString(),
+    );
+    console.log(
+      "  🕒 [DETERMINISTIC SLOT] SUCCESS: MasterTrade PDA verified for slot mirroring.",
+    );
 
     // 4. Cleanup: Revert atomic_threshold to 25
     await program.methods
