@@ -47,6 +47,15 @@ enum TierChangeType {
   ADMIN_SET // Manual override via set_verified_flags or direct admin action
 }
 
+enum NotificationType {
+  NEW_FOLLOWER          // Someone started copying a master
+  TRADE_EXECUTED        // Master executed a trade
+  PROFIT_TAKE           // Profit-take trigger fired
+  STOP_LOSS             // Stop-loss trigger fired
+  TIER_UPGRADE          // Master achieved a higher tier
+  TIER_DOWNGRADE_STAGED // Tier downgrade is pending admin approval
+}
+
 // ============================================
 // USER MODEL
 // ============================================
@@ -67,6 +76,10 @@ model User {
 
   masterExecutionVault MasterExecutionVault?
   copierVaults         CopierVault[]
+
+  following Follow[] @relation("UserFollowing")
+  followers Follow[] @relation("UserFollowers")
+  notifications Notification[]
 
   @@map("users")
 }
@@ -348,11 +361,12 @@ model PerformanceSnapshot {
   rolling30dAumUsd    Decimal @default(0) @map("rolling_30d_aum_usd") @db.Decimal(20, 2)
 
   // ── Cumulative metrics as of this date ──────────────────────────────────────
-  totalTradesLifetime Int @default(0) @map("total_trades_lifetime")
-  winRateBps          Int @default(0) @map("win_rate_bps") // (wins/total)*10_000
-  maxDrawdownBps      Int @default(0) @map("max_drawdown_bps") // worst peak-trough*10_000
-  copierCount         Int @default(0) @map("copier_count") // active copiers at EOD
-  copierRetentionBps  Int @default(0) @map("copier_retention_bps") // (still_active/ever_joined)*10_000
+  totalTradesLifetime         Int     @default(0) @map("total_trades_lifetime")
+  winRateBps                  Int     @default(0) @map("win_rate_bps") // (wins/total)*10_000
+  maxDrawdownBps              Int     @default(0) @map("max_drawdown_bps") // worst peak-trough*10_000
+  copierCount                 Int     @default(0) @map("copier_count") // active copiers at EOD
+  copierRetentionBps          Int     @default(0) @map("copier_retention_bps") // (still_active/ever_joined)*10_000
+  cumulativeRealizedProfitUsd Decimal @default(0) @map("cumulative_realized_profit_usd") @db.Decimal(20, 2)
 
   // ── Tier state captured at this snapshot ────────────────────────────────────
   tierAtSnapshot Int @default(0) @map("tier_at_snapshot") // 0-5 at EOD
@@ -411,4 +425,58 @@ model TierHistoryEntry {
   @@index([createdAt])
   @@index([changeType])
   @@map("tier_history_entries")
+}
+
+
+// ── Follow ────────────────────────────────────────────────────────────────────
+//
+// Records when a user (follower) decides to follow/copy a master trader.
+// One row per unique (follower, master) pair — unique constraint prevents duplicates.
+// Used to drive:
+//   • Follow/unfollow UI toggle
+//   • Follower count on master profiles
+//   • NEW_FOLLOWER notifications
+//   • Leaderboard "copier retention" supplementary data
+
+model Follow {
+  id           String   @id @default(cuid())
+  followerId   String   @map("follower_id")
+  masterWallet String   @map("master_wallet")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  follower User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  master   User @relation("UserFollowers", fields: [masterWallet], references: [walletAddress], onDelete: Cascade)
+
+  @@unique([followerId, masterWallet], name: "unique_follow")
+  @@index([followerId])
+  @@index([masterWallet])
+  @@map("follows")
+}
+
+// ── Notification ──────────────────────────────────────────────────────────────
+//
+// Append-only notification log per user.
+// Written by NotificationService; read via GET /api/notifications.
+// The `data` JSON column carries event-specific context (e.g. trader name,
+// trade amount, new tier) so the frontend can render rich cards without
+// secondary API calls.
+//
+// Retention: consider archiving rows older than 90 days in a background job.
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String           @map("user_id")
+  type      NotificationType
+  title     String
+  message   String
+  /// Optional event-specific context. Shape varies by NotificationType.
+  data      Json?
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead]) // primary query: unread for a user
+  @@index([userId, createdAt(sort: Desc)]) // ordered feed
+  @@map("notifications")
 }

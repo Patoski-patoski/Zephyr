@@ -7,6 +7,7 @@
       "rootDir": "./src",
       "paths": {
         "@zephyr/db": ["../packages/zephyr-db/src/index.ts"],
+        "@zephyr/core": ["../packages/zephyr-core/src/index.ts"],
         "@zephyr/program": ["../packages/zephyr-program/src/index.ts"]
       },
       "strict": false,
