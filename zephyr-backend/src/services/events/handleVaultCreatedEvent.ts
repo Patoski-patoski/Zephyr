@@ -1,0 +1,46 @@
+import { ParsedTransactionWithMeta } from "@solana/web3.js";
+import { VaultEventType } from "@zephyr/db";
+import EventListenerService from "../EventListenerService";
+import { Logger } from "winston"; // Assuming winston for logger
+
+interface VaultCreatedEventData {
+  masterVault: { toBase58: () => string } | null;
+  copierVault: { toBase58: () => string } | null;
+  masterWallet: { toBase58: () => string } | null;
+  copierWallet: { toBase58: () => string } | null;
+  timestamp: { toNumber: () => number };
+}
+
+export async function handleVaultCreatedEvent(
+  event: { name: string; data: any },
+  tx: ParsedTransactionWithMeta,
+  eventListener: EventListenerService,
+  log: Logger,
+): Promise<void> {
+  const data = event.data as VaultCreatedEventData;
+
+  // Determine type based on which field is "Some" (not null)
+  // In Anchor TS, Option<T> is usually null or the value
+  const isMaster = data.masterVault !== null;
+  const vaultAddress = isMaster ? data.masterVault : data.copierVault;
+
+  // Check which field exists in the event to determine type
+  if (vaultAddress) {
+    await eventListener.handleVaultCreated({
+      type: VaultEventType.VAULT_CREATED,
+      vaultAddress: vaultAddress.toBase58(),
+      timestamp: new Date(data.timestamp.toNumber() * 1000),
+      signature: tx.transaction.signatures[0],
+      data: {
+        vaultType: isMaster ? "MASTER" : "COPIER",
+        masterWallet: data.masterWallet?.toBase58(),
+        copierWallet: data.copierWallet?.toBase58(),
+        // Linkage
+        masterVaultLink: data.masterVault?.toBase58(),
+      },
+    });
+    log.info("Vault Created Event Handled", { signature: tx.transaction.signatures[0] });
+  } else {
+    log.warn("VaultCreatedEvent received with no vault address", { data: event.data });
+  }
+}
