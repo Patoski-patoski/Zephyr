@@ -250,9 +250,6 @@ class Server {
       logger.info(`👤 Users: http://localhost:${this.port}/api/users`);
       logger.info(`🏦 Vaults: http://localhost:${this.port}/api/vaults`);
       logger.info(`🎨 UI: http://localhost:${this.port}/vault-test.html`);
-
-      // Start existing blockchain indexer (vault syncing)
-      process.exit(0);
     });
 
     process.on("SIGTERM", () => {

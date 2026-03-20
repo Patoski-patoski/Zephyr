@@ -22,7 +22,6 @@ import { z } from "zod";
 import { authenticate } from "../middleware/auth";
 import { globalLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
 import { tierService } from "../services/TierService";
-import { analyticsAggregationService } from "../services/AnnalyticsAggregationService";
 import { ForbiddenError, NotFoundError, BadRequestError } from "../utils/errors/ApiError";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt } from "../utils/serialization";
