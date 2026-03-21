@@ -1,34 +1,45 @@
 import { useEffect, useRef } from 'react'
-import { createChart, ColorType, AreaSeries, type UTCTimestamp } from 'lightweight-charts'
+import {
+  createChart,
+  ColorType,
+  CandlestickSeries,
+  LineSeries,
+  type UTCTimestamp
+} from 'lightweight-charts'
+
+// ✅ Point these at your actual indexer URLs when ready
+const INDEXER_API = 'https://your-indexer.zephyr.xyz'
+const INDEXER_WS = 'wss://your-indexer.zephyr.xyz/ws'
 
 const intervalMap: Record<string, string> = {
-  '1M':  '1m',
-  '5M':  '5m',
+  '1M': '1m',
+  '5M': '5m',
   '15M': '15m',
-  '1H':  '1h',
-  '4H':  '4h',
+  '1H': '1h',
+  '4H': '4h'
 }
 
 type Props = {
   interval?: string
+  pair?: string
 }
 
-const SolanaChart = ({ interval = '15M' }: Props) => {
+const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
   const chartContainerRef = useRef<HTMLDivElement>(null)
   const loadingRef = useRef<HTMLDivElement>(null)
   const errorRef = useRef<HTMLDivElement>(null)
 
   const showLoading = () => {
     if (loadingRef.current) loadingRef.current.style.display = 'flex'
-    if (errorRef.current)   errorRef.current.style.display   = 'none'
+    if (errorRef.current) errorRef.current.style.display = 'none'
   }
   const showError = () => {
     if (loadingRef.current) loadingRef.current.style.display = 'none'
-    if (errorRef.current)   errorRef.current.style.display   = 'flex'
+    if (errorRef.current) errorRef.current.style.display = 'flex'
   }
   const hideOverlays = () => {
     if (loadingRef.current) loadingRef.current.style.display = 'none'
-    if (errorRef.current)   errorRef.current.style.display   = 'none'
+    if (errorRef.current) errorRef.current.style.display = 'none'
   }
 
   useEffect(() => {
@@ -36,39 +47,54 @@ const SolanaChart = ({ interval = '15M' }: Props) => {
 
     showLoading()
 
-    // ✅ FIX: flag that flips to true when cleanup runs
-    // The .then() callback checks this before opening the WebSocket
     let cancelled = false
     let ws: WebSocket | null = null
+    let oraclePoll: ReturnType<typeof setInterval> | null = null
     const controller = new AbortController()
 
     const chart = createChart(chartContainerRef.current, {
       layout: {
         background: { type: ColorType.Solid, color: 'transparent' },
-        textColor: '#7DAAA4',
+        textColor: '#7DAAA4'
       },
       grid: {
         vertLines: { color: '#0f3a33' },
-        horzLines: { color: '#0f3a33' },
+        horzLines: { color: '#0f3a33' }
       },
       crosshair: { mode: 1 },
       rightPriceScale: { borderColor: '#0f3a33' },
       timeScale: { borderColor: '#0f3a33', timeVisible: true },
       width: chartContainerRef.current.clientWidth,
-      height: 160,
+      height: 160
     })
 
-    const areaSeries = chart.addSeries(AreaSeries, {
-      lineColor: '#00C896',
-      topColor: 'rgba(0, 200, 150, 0.3)',
-      bottomColor: 'rgba(0, 200, 150, 0.0)',
-      lineWidth: 2,
+    // ✅ Candlestick series — indexer gives full OHLC so use candles not area
+    const candleSeries = chart.addSeries(CandlestickSeries, {
+      upColor: '#00C896',
+      downColor: '#EF4444',
+      borderUpColor: '#00C896',
+      borderDownColor: '#EF4444',
+      wickUpColor: '#00C896',
+      wickDownColor: '#EF4444'
     })
 
-    const binanceInterval = intervalMap[interval] ?? '15m'
+    // ✅ Oracle price line — separate series, overlays on top of candles
+    const oracleLine = chart.addSeries(LineSeries, {
+      color: '#F59E0B',
+      lineWidth: 1,
+      lineStyle: 2, // dashed
+      priceLineVisible: false,
+      lastValueVisible: true,
+      title: 'Oracle'
+    })
 
+    const cgInterval = intervalMap[interval] ?? '15m'
+
+    // ─── STEP 1: Load historical OHLC candles from your indexer ───
     fetch(
-      `https://api.binance.com/api/v3/klines?symbol=SOLUSDT&interval=${binanceInterval}&limit=100`,
+      `${INDEXER_API}/chart?pair=${encodeURIComponent(
+        pair
+      )}&interval=${cgInterval}`,
       { signal: controller.signal }
     )
       .then(res => {
@@ -76,31 +102,67 @@ const SolanaChart = ({ interval = '15M' }: Props) => {
         return res.json()
       })
       .then(data => {
-        // ✅ FIX: if cleanup already ran, don't open the WebSocket
         if (cancelled) return
 
-        const historical = data.map((k: number[]) => ({
-          time: Math.floor(k[0] / 1000) as UTCTimestamp,
-          value: parseFloat(String(k[4])),
-        }))
-        areaSeries.setData(historical)
+        // Your indexer returns: [{ timestamp, open, high, low, close, volume }]
+        const candles = data.map(
+          (c: {
+            timestamp: number
+            open: number
+            high: number
+            low: number
+            close: number
+          }) => ({
+            time: Math.floor(c.timestamp / 1000) as UTCTimestamp,
+            open: c.open,
+            high: c.high,
+            low: c.low,
+            close: c.close
+          })
+        )
+
+        candleSeries.setData(candles)
         chart.timeScale().fitContent()
         hideOverlays()
 
+        // ─── STEP 2: Open WebSocket for live candle updates ───
         ws = new WebSocket(
-          `wss://stream.binance.com:9443/ws/solusdt@kline_${binanceInterval}`
+          `${INDEXER_WS}?pair=${encodeURIComponent(
+            pair
+          )}&interval=${cgInterval}`
         )
 
-        ws.onmessage = (event) => {
+        ws.onmessage = event => {
           const msg = JSON.parse(event.data)
-          const candle = msg.k
-          areaSeries.update({
-            time: Math.floor(candle.t / 1000) as UTCTimestamp,
-            value: parseFloat(candle.c),
+          // Your indexer pushes: { timestamp, open, high, low, close }
+          candleSeries.update({
+            time: Math.floor(msg.timestamp / 1000) as UTCTimestamp,
+            open: msg.open,
+            high: msg.high,
+            low: msg.low,
+            close: msg.close
           })
         }
 
         ws.onerror = () => showError()
+
+        // ─── STEP 3: Poll oracle price every 500ms (doc says 400ms–1s) ───
+        // This is the yellow dashed line — fills gaps when no trades occur
+        const fetchOraclePrice = () => {
+          fetch(`${INDEXER_API}/price?pair=${encodeURIComponent(pair)}`)
+            .then(res => res.json())
+            .then(data => {
+              if (cancelled) return
+              oracleLine.update({
+                time: Math.floor(Date.now() / 1000) as UTCTimestamp,
+                value: data.price
+              })
+            })
+            .catch(() => {}) // silently fail — oracle is a fallback, not critical
+        }
+
+        fetchOraclePrice()
+        oraclePoll = setInterval(fetchOraclePrice, 500)
       })
       .catch(err => {
         if (err.name === 'AbortError') return
@@ -115,13 +177,14 @@ const SolanaChart = ({ interval = '15M' }: Props) => {
     window.addEventListener('resize', handleResize)
 
     return () => {
-      cancelled = true       // ✅ tells .then() not to open a WebSocket
-      controller.abort()     // ✅ cancels the fetch if still in flight
-      ws?.close()            // ✅ closes WebSocket if it was already opened
+      cancelled = true
+      controller.abort()
+      ws?.close()
+      if (oraclePoll) clearInterval(oraclePoll)
       window.removeEventListener('resize', handleResize)
       chart.remove()
     }
-  }, [interval])
+  }, [interval, pair])
 
   return (
     <div className='relative w-full'>
@@ -143,7 +206,7 @@ const SolanaChart = ({ interval = '15M' }: Props) => {
         className='absolute inset-0 items-center justify-center bg-[#0A2B27] rounded-lg z-10'
       >
         <span className='text-red-400 text-[12px]'>
-          Failed to load — check network connection
+          Failed to load — indexer unavailable
         </span>
       </div>
     </div>

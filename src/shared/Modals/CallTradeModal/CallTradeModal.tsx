@@ -64,9 +64,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             {/* CHART + TOGGLER */}
             <div className='bg-[#0A2B27] rounded-xl p-4 mb-4'>
               <div className='flex justify-between items-center mb-3'>
-                <span className='text-[13px]'>
+                <span className='text-[12px] text-white font-[900]'>
                   USDC → SOL{' '}
-                  <span className='text-[#00C896]'>142.50 (+5.2%)</span>
+                  <span className='text-[#22C55E] font-[700]'>
+                    142.50 (+5.2%)
+                  </span>
                 </span>
 
                 <div className='flex bg-[#062421] rounded-lg p-1'>
@@ -77,7 +79,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                       className={`px-2 py-1 text-[11px] rounded-md transition ${
                         timeframe === t
                           ? 'bg-[#11C5A3] text-black font-semibold'
-                          : 'text-[#6B8F88]'
+                          : 'text-[#607572]'
                       }`}
                     >
                       {t}
@@ -97,7 +99,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
                 <input
                   placeholder='Solana (SOL)'
-                  className='w-full bg-[#062421] border border-[#123F3A] pl-10 pr-3 py-3 rounded-2xl mb-3 text-[13px] outline-none text-[#E8F6F3] placeholder:text-[#6B8F88]'
+                  className='w-full bg-[#0a1414] border border-[#123F3A] pl-10 pr-3 py-3 rounded-2xl mb-3 text-[13px] outline-none text-[#E8F6F3] placeholder:text-[#222b2b] placeholder:font-[700] placeholder:text-[14px]'
                 />
               </div>
               {/* DIRECTION */}
@@ -191,6 +193,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   Copier Impact
                 </span>
 
+                <span className='text-[#607572] text-[10px] font-[900]'>
+                  152 COPIERS
+                </span>
+                <span className='text-[#607572] text-[10px] font-[700]'>
+                  $4.8M AUM
+                </span>
                 <BsChevronDown
                   className={`transition ${showImpact ? 'rotate-180' : ''}`}
                   size={16}
@@ -207,16 +215,28 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   >
                     <div className='bg-[#062421] p-3 mt-2 rounded-lg text-[11px] space-y-2'>
                       <div className='flex justify-between'>
-                        <span>Liquidity Depth</span>
-                        <span className='text-[#00C896]'>EXCELLENT</span>
+                        <span className='text-[#546462] text-[11px] font-[700]'>
+                          Liquidity Depth
+                        </span>
+                        <span className='text-[#22C55E] text-[11px] font-[900]'>
+                          EXCELLENT
+                        </span>
                       </div>
                       <div className='flex justify-between'>
-                        <span>Estimated Impact</span>
-                        <span>&lt;0.01%</span>
+                        <span className='text-[#546462] text-[11px] font-[700]'>
+                          Estimated Impact
+                        </span>
+                        <span className='text-white text-[11px] font-[900]'>
+                          &lt;0.01%
+                        </span>
                       </div>
                       <div className='flex justify-between'>
-                        <span>Execution Priority</span>
-                        <span>HIGH</span>
+                        <span className='text-[#546462] text-[11px] font-[700]'>
+                          Execution Priority
+                        </span>
+                        <span className='text-white text-[11px] font-[900]'>
+                          HIGH
+                        </span>
                       </div>
                     </div>
                   </motion.div>
@@ -232,9 +252,18 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </span>
             </button>
 
-            <p className='text-[10px] text-[#6B8F88] mt-2 text-center'>
-              Estimated Gas: 0.0004 SOL · Execution: Immediate
-            </p>
+            <div className='text-[10px] text-[#6B8F88] mt-3 text-center font-[900] flex justify-center items-center'>
+              <div className='w-[60%] flex justify-between gap-4'>
+                <div className='flex items-center gap-2'>
+                  <span className='text-[#2f4441] '>Estimated Gas: </span>
+                  <span className='text-[#808080]'>0.0004 SOL</span>
+                </div>
+                <div className='flex items-center gap-2'>
+                  <span className='text-[#2f4441]'>Execution:</span>
+                  <span className='text-[#808080]'>Immediate</span>
+                </div>
+              </div>
+            </div>
           </motion.div>
         </div>
       )}
