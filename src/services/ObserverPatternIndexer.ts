@@ -6,7 +6,7 @@ import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
 import { Zephyr, IDL } from "@zephyr/program";
 import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 import bs58 from "bs58";
 const IDL_JSON = IDL; // Use IDL from package
 
