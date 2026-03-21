@@ -1,12 +1,15 @@
-import { Connection, PublicKey, ParsedTransactionWithMeta } from "@solana/web3.js";
-import { masterVaultRepository } from "./repository/MasterVaultRepository";
-import { copierVaultRepository } from "./repository/CopierVaultRepository";
-import { masterVaultService } from "./MasterVaultService";
-import { copierVaultService } from "./CopierVaultService";
+import {
+  Connection,
+  PublicKey,
+  ParsedTransactionWithMeta,
+} from "@solana/web3.js";
+
 
 import EventListenerService from "./EventListenerService";
 import solanaService from "./SolanaService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
+import { prisma } from "@zephyr/db";
+
 import { Program, AnchorProvider, Wallet, Idl } from "@coral-xyz/anchor"; // Added Idl import
 import { IDL, Zephyr } from "@zephyr/program";
 // import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
@@ -19,6 +22,8 @@ import { handleWithdrawalEvent } from "../events/handleWithdrawalEvent";
 import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
 
 const log = logger.child({ module: "IndexerService" });
+const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
+const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
 
 /**
  * SolanaIndexer streams on-chain program activity and keeps vault data
@@ -41,7 +46,10 @@ class SolanaIndexer {
   constructor() {
     this.connection = solanaService.getConnection();
     this.programId = solanaService.getProgramId();
-    this.eventListener = new EventListenerService(this.connection, this.programId);
+    this.eventListener = new EventListenerService(
+      this.connection,
+      this.programId,
+    );
 
     // Create a dummy wallet for read-only operations
     const dummyWallet = {
@@ -149,7 +157,9 @@ class SolanaIndexer {
               // Decode the base64 encoded event data
               const eventDataBuffer = Buffer.from(eventDataB64, "base64");
 
-              const event = this.anchorProgram.coder.events.decode(eventDataBuffer as any);
+              const event = this.anchorProgram.coder.events.decode(
+                eventDataBuffer as any,
+              );
 
               if (!event) continue;
 
@@ -162,20 +172,45 @@ class SolanaIndexer {
                 // Dispatch event to appropriate handler
                 switch (event.name) {
                   case "TradeExecutedEvent":
-                    await handleTradeExecutedEvent(event, tx, this.eventListener, log);
+                    await handleTradeExecutedEvent(
+                      event,
+                      tx,
+                      this.eventListener,
+                      log,
+                    );
                     break;
                   case "VaultCreatedEvent":
-                    await handleVaultCreatedEvent(event, tx, this.eventListener, log);
+                    await handleVaultCreatedEvent(
+                      event,
+                      tx,
+                      this.eventListener,
+                      log,
+                    );
                     break;
                   case "DepositEvent":
-                    await handleDepositEvent(event, tx, this.eventListener, log);
+                    await handleDepositEvent(
+                      event,
+                      tx,
+                      this.eventListener,
+                      log,
+                    );
                     break;
                   case "WithdrawalEvent":
-                    await handleWithdrawalEvent(event, tx, this.eventListener, log);
+                    await handleWithdrawalEvent(
+                      event,
+                      tx,
+                      this.eventListener,
+                      log,
+                    );
                     break;
                   case "StatusChanged":
                   case "VaultResumedEvent": // Both handled by the same function
-                    await handleStatusChangedEvent(event, tx, this.eventListener, log);
+                    await handleStatusChangedEvent(
+                      event,
+                      tx,
+                      this.eventListener,
+                      log,
+                    );
                     break;
                   default:
                     log.warn(`Unhandled event type: ${event.name}`, {
@@ -202,39 +237,25 @@ class SolanaIndexer {
    * This method reads the on-chain account, infers the vault type, and
    * updates the corresponding domain model.
    */
-  async syncVault(vaultAddress: string) {
-    log.info("Syncing vault", { vaultAddress });
-    try {
-      const accountInfo = await solanaService.getVaultAccount(vaultAddress);
-      if (!accountInfo) {
-        log.warn("Vault account not found on-chain during sync.", {
-          vaultAddress,
-        });
-        // Optionally mark as inactive in both tables if not found
-        return;
-      }
 
-      // Determine vault type based on on-chain data structure.
-      // This assumes master and copier vaults have a distinguishing feature,
-      // e.g., the presence of a `copier` field vs a `master` field.
-      if (Reflect.has(accountInfo, "master")) {
-        log.info("Vault identified as Master Execution Vault. Syncing...", {
+  // Replace syncVault() calls to use internal API
+  async syncVault(vaultAddress: string): Promise<void> {
+    try {
+      const response = await fetch(
+        `${BACKEND_URL}/internal/vaults/sync/${vaultAddress}`,
+        {
+          method: "POST",
+          headers: { "x-internal-key": INTERNAL_KEY },
+        },
+      );
+      if (!response.ok) {
+        log.warn("Backend vault sync failed", {
           vaultAddress,
-        });
-        await masterVaultService.syncMasterVaultFromChain(vaultAddress);
-      } else if (Reflect.has(accountInfo, "copier")) {
-        log.info("Vault identified as Copier Vault. Syncing...", {
-          vaultAddress,
-        });
-        await copierVaultService.syncCopierVaultFromChain(vaultAddress);
-      } else {
-        log.warn("Could not determine vault type for account.", {
-          vaultAddress,
+          status: response.status,
         });
       }
-    } catch (error) {
-      log.error("Error syncing vault", { err: error, vaultAddress });
-      throw error;
+    } catch (err: any) {
+      log.error("Could not reach backend for vault sync", { err: err.message });
     }
   }
 
@@ -246,9 +267,13 @@ class SolanaIndexer {
   async syncAllVaults() {
     try {
       log.info("Syncing all known vaults from the database...");
+      const masterVaults = await prisma.masterExecutionVault.findMany({
+        select: { vaultPda: true },
+      });
+      const copierVaults = await prisma.copierVault.findMany({
+        select: { vaultPda: true },
+      });
 
-      const masterVaults = await masterVaultRepository.getAllMasterVaults();
-      const copierVaults = await copierVaultRepository.getAllCopierVaults();
       const allVaultPdas = [
         ...masterVaults.map((v) => v.vaultPda),
         ...copierVaults.map((v) => v.vaultPda),

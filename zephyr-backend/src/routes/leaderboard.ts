@@ -17,9 +17,8 @@ import { leaderboardService, Period, SortField } from "../services/LeaderboardSe
 
 import { globalLimiter } from "../middleware/rateLimiter";
 import { handleZodError } from "../utils/errors/zodError";
-import { serializeBigInt } from "@zephyr/core";
+import { serializeBigInt, logger } from "@zephyr/core";
 import { publicKeySchema } from "./schema";
-import logger from "../config/logger";
 
 const log = logger.child({ module: "leaderboardRoutes" });
 const router = Router();

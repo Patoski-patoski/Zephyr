@@ -2,7 +2,7 @@
 
 import type { UserModel } from "@zephyr/db";
 import { UserRepository, userRepository } from "./repository/UserRepository";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "UserService" });
 

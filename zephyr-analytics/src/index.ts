@@ -1,6 +1,6 @@
 import dotenv from "dotenv";
 import { analyticsAggregationService } from "./services/AnnalyticsAggregationService";
-import logger from "./config/logger";
+import { logger } from "@zephyr/core";
 
 dotenv.config();
 
