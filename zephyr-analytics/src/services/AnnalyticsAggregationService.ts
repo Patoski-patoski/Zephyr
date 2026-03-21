@@ -26,7 +26,8 @@ const ROLLING_DAYS = 30; // 30 days
 const BPS_MULTIPLIER = 10_000; // 1% = 10000 bps
 
 // Pyth SOL/USD feed (devnet + mainnet share the same feed ID)
-const SOL_FEED_ID = "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
+const SOL_FEED_ID =
+  "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 
 interface DailyTradeStats {
   dailyTrades: number;
@@ -80,12 +81,16 @@ class AnalyticsAggregationService {
 
     // Run once immediately so the first batch isn't deffered 24 hours
     this.runDailyAggregation().catch((err) =>
-      log.error("Initial analytics aggregation failed", { message: err.message }),
+      log.error("Initial analytics aggregation failed", {
+        message: err.message,
+      }),
     );
 
     this.pollTimer = setInterval(() => {
       this.runDailyAggregation().catch((err) =>
-        log.error("Scheduled analytics aggregation failed", { message: err.message }),
+        log.error("Scheduled analytics aggregation failed", {
+          message: err.message,
+        }),
       );
     }, POLL_INTERVAL_MS);
   }
@@ -194,7 +199,11 @@ class AnalyticsAggregationService {
     const today = this.todayUtcMidnight();
     const sinceDate = this.daysAgoUtcMidnight(ROLLING_DAYS);
 
-    log.debug("Aggregating vault", { vaultPda: vault.vaultPda, today, sinceDate });
+    log.debug("Aggregating vault", {
+      vaultPda: vault.vaultPda,
+      today,
+      sinceDate,
+    });
 
     const [
       winRateBps,
@@ -240,7 +249,10 @@ class AnalyticsAggregationService {
       this.updateVaultMetrics(vault.id, metrics),
     ]);
 
-    log.info("✅ Vault aggregated", { vaultPda: vault.vaultPda, tier: vault.currentTier });
+    log.info("✅ Vault aggregated", {
+      vaultPda: vault.vaultPda,
+      tier: vault.currentTier,
+    });
   }
 
   // Metric Computations
@@ -251,7 +263,9 @@ class AnalyticsAggregationService {
    *
    * Returns basis points: 10_000 = 100%.
    */
-  private async computerWinRate(masterExecutionVaultId: string): Promise<number> {
+  private async computerWinRate(
+    masterExecutionVaultId: string,
+  ): Promise<number> {
     try {
       const rows = await prisma.$queryRaw<WinRateRaw[]>`
         SELECT 
@@ -267,7 +281,9 @@ class AnalyticsAggregationService {
       const row = rows[0];
       if (!row || row.total === 0n) return 0;
 
-      return Math.round((Number(row.winning) / Number(row.total)) * BPS_MULTIPLIER);
+      return Math.round(
+        (Number(row.winning) / Number(row.total)) * BPS_MULTIPLIER,
+      );
     } catch (err: any) {
       log.warn("computeWinRate failed, returning 0", { message: err.message });
       return 0;
@@ -297,7 +313,9 @@ class AnalyticsAggregationService {
       const volSol = parseFloat(rows[0]?.vol ?? "0") || 0;
       return parseFloat((volSol * solPriceUsd).toFixed(2));
     } catch (err: any) {
-      log.warn("computeRollingVolume failed, returning 0", { message: err.message });
+      log.warn("computeRollingVolume failed, returning 0", {
+        message: err.message,
+      });
       return 0;
     }
   }
@@ -318,11 +336,16 @@ class AnalyticsAggregationService {
         select: { balance: true },
       });
 
-      const totalLamports = copierVaults.reduce((sum, cv) => sum + BigInt(cv.balance), 0n);
+      const totalLamports = copierVaults.reduce(
+        (sum, cv) => sum + BigInt(cv.balance),
+        0n,
+      );
       const aumSol = Number(totalLamports) / 1e9;
       return parseFloat((aumSol * solPriceUsd).toFixed(2));
     } catch (err: any) {
-      log.warn("computeRollingAum failed, returning 0", { message: err.message });
+      log.warn("computeRollingAum failed, returning 0", {
+        message: err.message,
+      });
       return 0;
     }
   }
@@ -336,7 +359,9 @@ class AnalyticsAggregationService {
    *
    * Returns basis point: 10_000 = 100% drawdown
    */
-  public async computeMaxDrawdown(masterExecutionVaultId: string): Promise<number> {
+  public async computeMaxDrawdown(
+    masterExecutionVaultId: string,
+  ): Promise<number> {
     try {
       const snapshots = await prisma.performanceSnapshot.findMany({
         where: { masterExecutionVaultId },
@@ -354,7 +379,9 @@ class AnalyticsAggregationService {
         if (aum > peak) {
           peak = aum;
         } else if (peak > 0) {
-          const drawdownBps = Math.round(((peak - aum) / peak) * BPS_MULTIPLIER);
+          const drawdownBps = Math.round(
+            ((peak - aum) / peak) * BPS_MULTIPLIER,
+          );
           if (drawdownBps > maxDrawdownBps) {
             maxDrawdownBps = drawdownBps;
           }
@@ -362,7 +389,9 @@ class AnalyticsAggregationService {
       }
       return maxDrawdownBps;
     } catch (err: any) {
-      log.warn("computeMaxDrawdown failed, returning 0", { message: err.message });
+      log.warn("computeMaxDrawdown failed, returning 0", {
+        message: err.message,
+      });
       return 0;
     }
   }
@@ -376,7 +405,9 @@ class AnalyticsAggregationService {
    * If all remaining copiers are active: returns 10_000.
    */
 
-  private async computeCopierRetention(masterExecutionVaultId: string): Promise<number> {
+  private async computeCopierRetention(
+    masterExecutionVaultId: string,
+  ): Promise<number> {
     try {
       const [everJoined, stillActive] = await Promise.all([
         prisma.copierVault.count({
@@ -390,7 +421,9 @@ class AnalyticsAggregationService {
       if (everJoined === 0) return 0;
       return Math.round((stillActive / everJoined) * BPS_MULTIPLIER);
     } catch (err: any) {
-      log.warn("computeCopierRetention failed, returning 0", { message: err.message });
+      log.warn("computeCopierRetention failed, returning 0", {
+        message: err.message,
+      });
       return 0;
     }
   }
@@ -399,13 +432,17 @@ class AnalyticsAggregationService {
    * Current active copier count (not paused, copyActive = true).
    * Stored in the snapshot for leaderboard disply.
    */
-  private async countActiveCopiers(masterExecutionVaultId: string): Promise<number> {
+  private async countActiveCopiers(
+    masterExecutionVaultId: string,
+  ): Promise<number> {
     try {
       return await prisma.copierVault.count({
         where: { masterExecutionVaultId, isPaused: false, copyActive: true },
       });
     } catch (err: any) {
-      log.warn("countActiveCopiers failed, returning 0", { message: err.message });
+      log.warn("countActiveCopiers failed, returning 0", {
+        message: err.message,
+      });
       return 0;
     }
   }
@@ -460,7 +497,9 @@ class AnalyticsAggregationService {
         dailyFeesEarnedRaw: dailyFeesLamports,
       };
     } catch (err: any) {
-      log.warn("computeDailyTradeStats failed, returning zeros", { message: err.message });
+      log.warn("computeDailyTradeStats failed, returning zeros", {
+        message: err.message,
+      });
       return {
         dailyTrades: 0,
         dailyWinningTrades: 0,
@@ -491,7 +530,13 @@ class AnalyticsAggregationService {
     dailyStats: DailyTradeStats;
     tierAtSnapshot: number;
   }): Promise<void> {
-    const { masterExecutionVaultId, today, metrics, dailyStats, tierAtSnapshot } = params;
+    const {
+      masterExecutionVaultId,
+      today,
+      metrics,
+      dailyStats,
+      tierAtSnapshot,
+    } = params;
 
     const data = {
       masterExecutionVaultId,
@@ -579,7 +624,7 @@ class AnalyticsAggregationService {
     }
   }
 
-  // ── Date helpers ───────────────────────────────────────────────────────────
+  // ── Date helpers
 
   /** UTC midnight of today — used as the upsert key for PerformanceSnapshot. */
   private todayUtcMidnight(): Date {
@@ -595,7 +640,7 @@ class AnalyticsAggregationService {
     return d;
   }
 
-  // ── Stats ──────────────────────────────────────────────────────────────────
+  // ── Stats
 
   public async getStats(): Promise<{
     isRunning: boolean;
