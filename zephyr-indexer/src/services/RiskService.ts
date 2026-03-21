@@ -12,8 +12,8 @@ import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js"
 import solanaService from "./SolanaService";
 import { copierVaultService } from "./CopierVaultService";
 import logger from "../config/logger";
-import { NotFoundError, BadRequestError } from "../utils/errors/ApiError";
-import { fetchPythPrice } from "../utils/orcale";
+import { NotFoundError, BadRequestError } from "@zephyr/core";
+import { fetchPythPrice } from "@zephyr/core";
 
 const log = logger.child({ module: "RiskService" });
 

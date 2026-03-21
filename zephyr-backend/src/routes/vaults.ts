@@ -2,10 +2,10 @@ import express from "express";
 import { authenticate } from "../middleware/auth";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
-import { ForbiddenError, NotFoundError } from "../utils/errors/ApiError";
+import { ForbiddenError, NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { masterVaultCreateSchema, copierVaultCreateSchema, vaultAddressSchema } from "./schema";
-import { serializeBigInt } from "../utils/serialization";
+import { serializeBigInt } from "@zephyr/core";
 
 const router = express.Router();
 

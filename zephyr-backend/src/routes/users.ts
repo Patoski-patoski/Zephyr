@@ -2,7 +2,7 @@ import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
-import { NotFoundError } from "../utils/errors/ApiError";
+import { NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 
 import { userAddressSchema, updateUserBodySchema } from "./schema";
