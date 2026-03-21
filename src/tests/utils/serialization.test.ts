@@ -1,6 +1,6 @@
 // backend/tests/utils/serialization.test.ts
 
-import { serializeBigInt } from "../../utils/serialization";
+import { serializeBigInt } from "@zephyr/core";
 
 describe("serializeBigInt", () => {
   // ── Primitive passthrough ────────────────────────────────────────────────────

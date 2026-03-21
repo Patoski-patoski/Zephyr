@@ -7,7 +7,7 @@ import { prisma } from "@zephyr/db";
 import { copierVaultRepository } from "../../services/repository/CopierVaultRepository";
 import { masterVaultService } from "../../services/MasterVaultService";
 import solanaService from "../../services/SolanaService";
-import { NotFoundError, BadRequestError } from "../../utils/errors/ApiError";
+import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 

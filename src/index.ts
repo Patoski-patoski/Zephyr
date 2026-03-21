@@ -23,7 +23,7 @@ import leaderboardRoutes from "./routes/leaderboard";
 import logger from "./config/logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
-import { ApiError, InternalServerError, NotFoundError } from "./utils/errors/ApiError";
+import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
 import { IDL, Zephyr } from "@zephyr/program";
 
 dotenv.config();
@@ -180,7 +180,7 @@ class Server {
 
     // Error handling middleware
     this.app.use(
-      (err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+      (err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
         if (err instanceof NotFoundError) {
           logger.warn({
             message: err.message,
