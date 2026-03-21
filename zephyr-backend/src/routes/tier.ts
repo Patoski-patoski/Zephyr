@@ -24,7 +24,8 @@ import { globalLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
 import { tierService } from "../services/TierService";
 import { ForbiddenError, NotFoundError, BadRequestError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
-import { serializeBigInt } from "@zephyr/core";
+import { serializeBigInt, logger } from "@zephyr/core";
+
 import { prisma } from "@zephyr/db";
 import {
   approveDowngradeSchema,
@@ -33,7 +34,6 @@ import {
   tierHistoryQuerySchema,
   performanceQuerySchema,
 } from "./schema";
-import logger from "../config/logger";
 
 const log = logger.child({ module: "tierRoutes" });
 const router = Router();

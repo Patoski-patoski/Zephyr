@@ -21,7 +21,7 @@
 
 import { prisma } from "@zephyr/db";
 import { NotificationService } from "./NotificationService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "FollowService" });
 
