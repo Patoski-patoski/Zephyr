@@ -7,7 +7,7 @@
 
 import { Decimal } from "@prisma/client/runtime/client";
 import { prisma } from "@zephyr/db";
-import { fetchPythPrice } from "../utils/orcale";
+import { fetchPythPrice } from "@zephyr/core";
 import logger from "../config/logger";
 
 const log = logger.child({ module: "AnalyticsAggregationService" });

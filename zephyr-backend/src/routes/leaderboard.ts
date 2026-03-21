@@ -17,7 +17,7 @@ import { leaderboardService, Period, SortField } from "../services/LeaderboardSe
 
 import { globalLimiter } from "../middleware/rateLimiter";
 import { handleZodError } from "../utils/errors/zodError";
-import { serializeBigInt } from "../utils/serialization";
+import { serializeBigInt } from "@zephyr/core";
 import { publicKeySchema } from "./schema";
 import logger from "../config/logger";
 
@@ -45,7 +45,7 @@ const leaderboardQuerySchema = z.object({
 
 const roiAddressSchema = z.object({ address: publicKeySchema });
 
-// ── GET /api/leaderboard ──────────────────────────────────────────────────────
+// ── GET /api/leaderboard
 //
 // Returns a ranked, paginated list of active master traders.
 //
@@ -85,7 +85,7 @@ router.get("/", globalLimiter, async (req: Request, res: Response, next: NextFun
   }
 });
 
-// ── GET /api/leaderboard/spotlight ───────────────────────────────────────────
+// ── GET /api/leaderboard/spotlight
 //
 // Returns the Trader of the Week — the highest composite-scoring vault over
 // the past 7 days — together with the three Figma highlight cards:
@@ -118,7 +118,7 @@ router.get(
   },
 );
 
-// ── GET /api/leaderboard/alpha-signals ───────────────────────────────────────
+// ── GET /api/leaderboard/alpha-signals
 //
 // Returns the four protocol-wide "ALPHA SIGNALS" grid cards shown in Figma:
 //   • Risk-Adjusted Ratio    (e.g. 4.8  OPTIMAL)
@@ -152,7 +152,7 @@ router.get(
   },
 );
 
-// ── GET /api/leaderboard/traders/:address/roi ────────────────────────────────
+// ── GET /api/leaderboard/traders/:address/roi
 //
 // Returns cumulative ROI chart data for a master trader at fixed day checkpoints:
 //   [3, 7, 14, 22, 30]  (days elapsed since 30 days ago)

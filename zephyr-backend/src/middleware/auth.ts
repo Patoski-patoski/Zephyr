@@ -1,4 +1,4 @@
-import { UnauthorizedError, ForbiddenError } from "../utils/errors/ApiError";
+import { UnauthorizedError, ForbiddenError } from "@zephyr/core";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "@zephyr/db";
