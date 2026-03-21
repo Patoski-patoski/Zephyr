@@ -13,7 +13,7 @@
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 import { NotFoundError, BadRequestError } from "@zephyr/core";
 import { TierChangeType } from "@zephyr/db";
 

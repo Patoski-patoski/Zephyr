@@ -15,12 +15,13 @@ import path from "path";
 import { prisma } from "@zephyr/db";
 import AuthRoutes from "./routes/auth";
 import UserRoutes from "./routes/users";
+import internalRoutes from "./routes/internal";
 import profitTakeRoutes from "./routes/profitTake";
 import VaultRoutes from "./routes/vaults";
 import RiskRoutes from "./routes/risk";
 import TierRoutes from "./routes/tier";
 import leaderboardRoutes from "./routes/leaderboard";
-import logger from "./config/logger";
+import { logger } from "@zephyr/core";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
@@ -55,7 +56,6 @@ class Server {
       cors({
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
-          // "https://e621-102-90-98-17.ngrok-free.app", // ✅ Add ngrok backend? No — add your FRONTEND origin
           "http://127.0.0.1:5500",
           "http://127.0.0.1:5173",
           "http://127.0.0.1:3000",
@@ -156,6 +156,7 @@ class Server {
     // API routes
     this.app.use("/api/auth", AuthRoutes);
     this.app.use("/api/users", UserRoutes);
+    this.app.use("/internal", internalRoutes);
     this.app.use("/api/vaults", VaultRoutes);
     this.app.use("/api/risk", RiskRoutes);
     this.app.use("/api/leaderboard", leaderboardRoutes);

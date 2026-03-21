@@ -10,8 +10,7 @@ import { handleZodError } from "../utils/errors/zodError";
 import { vaultAddressSchema, manualTriggerSchema } from "./schema";
 import { prisma } from "@zephyr/db";
 import { fetchPythPrice, microUsdToDisplay } from "@zephyr/core";
-import { serializeBigInt } from "@zephyr/core";
-import logger from "../config/logger";
+import { serializeBigInt, logger } from "@zephyr/core";
 
 const log = logger.child({ module: "profitTakenRoutes" });
 const router = express.Router();

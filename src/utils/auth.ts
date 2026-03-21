@@ -1,7 +1,7 @@
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { PublicKey } from "@solana/web3.js";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "auth Utils" });
 

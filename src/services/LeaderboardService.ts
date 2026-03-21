@@ -14,7 +14,7 @@
 //   column to PerformanceSnapshot in a future migration would improve accuracy.
 
 import { prisma } from "@zephyr/db";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "LeaderboardService" });
 

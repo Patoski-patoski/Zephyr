@@ -1,6 +1,6 @@
 // backend/src/utils/performanceLogger.ts
 
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 export async function logPerformance<T>(operation: string, fn: () => Promise<T>): Promise<T> {
   const start = Date.now();
