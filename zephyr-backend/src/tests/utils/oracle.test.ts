@@ -1,6 +1,6 @@
 // backend/tests/utils/oracle.test.ts
 
-import { hermesToMicroUsd, microUsdToDisplay, fetchPythPrice } from "../../utils/orcale";
+import { hermesToMicroUsd, microUsdToDisplay, fetchPythPrice } from "@zephyr/core";
 
 // ─── Mock fetch globally ──────────────────────────────────────────────────────
 

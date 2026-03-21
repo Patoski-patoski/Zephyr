@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { verifySignature, generateAuthMessage, extractNonceFromMessage } from "../utils/auth";
 import { authenticate } from "../middleware/auth";
-import { BadRequestError, UnauthorizedError } from "../utils/errors/ApiError";
+import { BadRequestError, UnauthorizedError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
 import { authLimiter } from "../middleware/rateLimiter";

@@ -12,11 +12,11 @@ import { IDL, Zephyr } from "@zephyr/program";
 // import IDL_JSON from "../target/idl/zephyr.json"; // Import the JSON directly
 // import { Zephyr } from "../target/types/zephyr"; // Assuming Zephyr type is generated here
 import { Buffer } from "buffer"; // Added Buffer import
-import { handleTradeExecutedEvent } from "./events/handleTradeExecutedEvent";
-import { handleVaultCreatedEvent } from "./events/handleVaultCreatedEvent";
-import { handleDepositEvent } from "./events/handleDepositEvent";
-import { handleWithdrawalEvent } from "./events/handleWithdrawalEvent";
-import { handleStatusChangedEvent } from "./events/handleStatusChangedEvents";
+import { handleTradeExecutedEvent } from "../events/handleTradeExecutedEvent";
+import { handleVaultCreatedEvent } from "../events/handleVaultCreatedEvent";
+import { handleDepositEvent } from "../events/handleDepositEvent";
+import { handleWithdrawalEvent } from "../events/handleWithdrawalEvent";
+import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
 
 const log = logger.child({ module: "IndexerService" });
 
