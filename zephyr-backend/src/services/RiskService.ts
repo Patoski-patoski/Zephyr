@@ -11,7 +11,7 @@
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
 import solanaService from "./SolanaService";
 import { copierVaultService } from "./CopierVaultService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 import { NotFoundError, BadRequestError } from "@zephyr/core";
 import { fetchPythPrice } from "@zephyr/core";
 

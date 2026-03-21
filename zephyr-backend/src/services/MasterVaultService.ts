@@ -4,7 +4,7 @@ import { BN } from "@coral-xyz/anchor"; // Import BN
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
 
 // Define expected structure from on-chain data (after IDL regeneration)
