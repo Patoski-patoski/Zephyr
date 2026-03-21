@@ -10,7 +10,7 @@ import {
   PublicKey,
   TransactionConfirmationStrategy,
 } from "@solana/web3.js";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "JupiterService" });
 

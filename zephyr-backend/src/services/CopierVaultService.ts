@@ -11,7 +11,8 @@ import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 
 import solanaService from "./SolanaService";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
+
 import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // Define expected structure from on-chain data (after IDL regeneration)

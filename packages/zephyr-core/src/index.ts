@@ -1,7 +1,25 @@
 // Utils
-export * from "./utils/errors/ApiError";
-export * from "./utils/orcale";
-export * from "./utils/serialization";
+// export * from "./utils/errors/ApiError";
+// export * from "./utils/orcale";
+// export * from "./utils/serialization";
 
-// Config (optional, if we want to share the base logger)
-export { default as logger } from "./config/logger";
+// // Config (optional, if we want to share the base logger)
+// // export { default as logger } from "./config/logger";
+
+// packages/zephyr-core/src/index.ts
+export { default as logger, createChildLogger } from "./config/logger";
+export {
+  ApiError,
+  BadRequestError,
+  UnauthorizedError,
+  ForbiddenError,
+  NotFoundError,
+  InternalServerError,
+} from "./utils/errors/ApiError";
+export {
+  fetchPythPrice,
+  fetchPythPriceBatch,
+  hermesToMicroUsd,
+  microUsdToDisplay,
+} from "./utils/orcale";
+export { serializeBigInt } from "./utils/serialization";

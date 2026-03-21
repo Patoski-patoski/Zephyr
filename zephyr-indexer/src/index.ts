@@ -5,8 +5,8 @@ import dotenv from "dotenv";
 
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
-import { riskService } from "./services/RiskService";
-import logger from "./config/logger";
+import { logger } from "@zephyr/core";
+
 
 dotenv.config();
 
@@ -42,7 +42,7 @@ async function start() {
   await observerIndexer.start();
 
   const program = initializeAnchorProgram();
-  await riskService.startRiskEventListeners(program);
+  // await riskService.startRiskEventListeners(program);
 
   logger.info("✅ Zephyr Indexer fully started");
 

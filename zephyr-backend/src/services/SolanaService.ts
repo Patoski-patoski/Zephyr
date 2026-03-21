@@ -2,7 +2,7 @@ import { Connection, PublicKey, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { IDL, Zephyr } from "@zephyr/program";
 
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 
