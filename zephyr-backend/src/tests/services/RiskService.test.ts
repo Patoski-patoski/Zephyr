@@ -4,7 +4,7 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import { riskService } from "../../services/RiskService";
 import solanaService from "../../services/SolanaService";
 import { copierVaultService } from "../../services/CopierVaultService";
-import { NotFoundError } from "../../utils/errors/ApiError";
+import { NotFoundError } from "@zephyr/core";
 import { BN } from "@coral-xyz/anchor";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────

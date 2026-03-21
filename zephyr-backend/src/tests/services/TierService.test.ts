@@ -76,7 +76,7 @@ jest.mock("../../services/SolanaService", () => {
 
 import { tierService, TIER_LABELS } from "../../services/TierService";
 import { prisma, TierChangeType, Decimal } from "@zephyr/db";
-import { NotFoundError, BadRequestError } from "../../utils/errors/ApiError";
+import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // ─── Deterministic test addresses ────────────────────────────────────────────
 

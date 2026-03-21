@@ -6,9 +6,9 @@
       "outDir": "./dist",
       "rootDir": "./src",
       "paths": {
-        "@zephyr/db": ["../packages/zephyr-db/src/index.ts"],
-        "@zephyr/core": ["../packages/zephyr-core/src/index.ts"],
-        "@zephyr/program": ["../packages/zephyr-program/src/index.ts"]
+        "@zephyr/db": ["../packages/zephyr-db/dist/index.js"],
+        "@zephyr/core": ["../packages/zephyr-core/dist/index.js"],
+        "@zephyr/program": ["../packages/zephyr-program/dist/index.js"]
       },
       "strict": false,
       "esModuleInterop": true,
