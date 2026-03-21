@@ -1,7 +1,10 @@
 import { useState, type FC } from 'react'
+import { BsChevronDown } from 'react-icons/bs'
+import { HiLightningBolt, HiOutlineLightningBolt } from 'react-icons/hi'
+import { HiOutlineUsers } from 'react-icons/hi2'
 import { AnimatePresence, motion } from 'framer-motion'
-import { FiX } from 'react-icons/fi'
-import { IoFlash } from 'react-icons/io5'
+import { CiSearch } from 'react-icons/ci'
+import SolanaChart from './components/SolanaChart'
 
 type Props = {
   open: boolean
@@ -9,165 +12,229 @@ type Props = {
 }
 
 const CallTradeModal: FC<Props> = ({ open, onClose }) => {
+  const [timeframe, setTimeframe] = useState('15M')
+  const [amountType, setAmountType] = useState('percent')
   const [slippage, setSlippage] = useState('0.5%')
-  const [size, setSize] = useState(10)
+  const [showImpact, setShowImpact] = useState(false)
+
+  const timeframes = ['1M', '5M', '15M', '1H', '4H']
+  const slippageOptions = ['0.3%', '0.5%', '1%']
 
   return (
     <AnimatePresence>
       {open && (
-        <div className='fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-sm p-3'>
+        <div className='fixed inset-0 z-50 flex items-center justify-center p-4'>
           {/* BACKDROP */}
           <motion.div
-            className='absolute inset-0'
+            onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            onClick={onClose}
+            className='absolute inset-0 bg-black/60 backdrop-blur-sm'
           />
 
           {/* MODAL */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 30 }}
+            initial={{ opacity: 0, scale: 0.95, y: 30 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 20 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.25 }}
-            className='
-              relative z-[90]
-              w-full max-w-[480px]
-              max-h-[90vh]
-              overflow-y-auto
-              side
-              rounded-2xl
-              border border-[#123F3A]
-              bg-[#061F1C]
-              text-white
-              shadow-2xl
-            '
+            className='relative z-10 w-full max-w-[540px] max-h-[90vh] overflow-y-auto bg-[#071E1B] text-[#E8F6F3] rounded-2xl p-6 shadow-2xl border border-[#0D3B37] side'
           >
             {/* HEADER */}
-            <div className='flex justify-between items-start p-5 border-b border-[#0D3B37]'>
-              <div className='flex gap-3'>
-                <IoFlash className='text-[#FACC15] mt-1' />
+            <div className='flex justify-between items-center mb-1'>
+              <h2 className='text-[16px] font-[900] tracking-wide flex items-center gap-2'>
+                <HiLightningBolt className='text-[#FE9A00]' size={18} />
+                Call Trade
+              </h2>
 
-                <div>
-                  <h2 className='font-semibold text-[16px]'>Call Trade</h2>
-                  <p className='text-[12px] text-[#6B8F88] mt-1'>
-                    Execute a trade from your Master Vault. Connected copiers
-                    will mirror this position automatically.
-                  </p>
-                </div>
-              </div>
-
-              <button onClick={onClose}>
-                <FiX className='text-[#7FAAA2]' />
+              <button
+                onClick={onClose}
+                className='text-[#7DAAA4] hover:text-white'
+              >
+                ✕
               </button>
             </div>
 
-            {/* BODY */}
-            <div className='p-5 space-y-5'>
-              {/* CHART */}
-              <div className='bg-[#0B2A27] rounded-xl p-4 border border-[#123F3A]'>
-                <div className='flex justify-between text-xs mb-3'>
-                  <span>USDC → SOL</span>
-                  <span className='text-[#1ED2AF]'>142.50 (+5.2%)</span>
-                </div>
+            <p className='text-[13px] font-[500] text-[#7DAAA4] mb-4'>
+              Execute a trade from your Master Vault. Connected copiers will
+              mirror this position automatically.
+            </p>
 
-                {/* Fake chart */}
-                <div className='h-[120px] w-full bg-gradient-to-t from-[#0B2A27] to-[#0e3a35] rounded-lg flex items-end'>
-                  <div className='w-full h-[2px] bg-gradient-to-r from-transparent via-[#1ED2AF] to-transparent opacity-50' />
-                </div>
-              </div>
+            {/* CHART + TOGGLER */}
+            <div className='bg-[#0A2B27] rounded-xl p-4 mb-4'>
+              <div className='flex justify-between items-center mb-3'>
+                <span className='text-[13px]'>
+                  USDC → SOL{' '}
+                  <span className='text-[#00C896]'>142.50 (+5.2%)</span>
+                </span>
 
-              {/* TARGET + DIRECTION */}
-              <div className='grid grid-cols-1 sm:grid-cols-2 gap-3'>
-                <input
-                  className='bg-[#0B2A27] border border-[#123F3A] rounded-lg p-3 text-sm outline-none'
-                  placeholder='Solana (SOL)'
-                />
-
-                <button className='bg-[#0f3a2f] border border-[#1ED2AF]/30 rounded-lg p-3 text-[#1ED2AF] font-semibold text-sm flex justify-center gap-2 items-center'>
-                  <IoFlash /> BUY
-                </button>
-              </div>
-
-              {/* TRADE SIZE */}
-              <div>
-                <p className='text-[11px] text-[#6B8F88] mb-2'>TRADE SIZE</p>
-
-                <div className='bg-[#0B2A27] border border-[#123F3A] rounded-lg p-4 flex justify-between items-center'>
-                  <input
-                    value={size}
-                    onChange={e => setSize(Number(e.target.value))}
-                    className='bg-transparent outline-none text-lg font-semibold w-full'
-                  />
-                  <span className='text-[#6B8F88] text-sm'>PERCENT</span>
-                </div>
-              </div>
-
-              {/* SLIPPAGE */}
-              <div>
-                <p className='text-[11px] text-[#6B8F88] mb-2'>
-                  SLIPPAGE TOLERANCE
-                </p>
-
-                <div className='flex gap-2'>
-                  {['0.3%', '0.5%', '1%', 'Custom'].map(s => (
+                <div className='flex bg-[#062421] rounded-lg p-1'>
+                  {timeframes.map(t => (
                     <button
-                      key={s}
-                      onClick={() => setSlippage(s)}
-                      className={`
-                        px-4 py-2 rounded-lg text-sm border
-                        ${
-                          slippage === s
-                            ? 'bg-[#1ED2AF]/20 border-[#1ED2AF] text-white'
-                            : 'bg-[#0B2A27] border-[#123F3A] text-[#6B8F88]'
-                        }
-                      `}
+                      key={t}
+                      onClick={() => setTimeframe(t)}
+                      className={`px-2 py-1 text-[11px] rounded-md transition ${
+                        timeframe === t
+                          ? 'bg-[#11C5A3] text-black font-semibold'
+                          : 'text-[#6B8F88]'
+                      }`}
                     >
-                      {s}
+                      {t}
                     </button>
                   ))}
                 </div>
               </div>
 
-              {/* IMPACT BOX */}
-              <div className='bg-[#0B2A27] border border-[#123F3A] rounded-xl p-4 text-sm'>
-                <div className='flex justify-between text-[#6B8F88]'>
-                  <span>Liquidity Depth</span>
-                  <span className='text-[#1ED2AF]'>EXCELLENT</span>
-                </div>
+              {/* ✅ BIGGER CHART */}
+              <SolanaChart />
+            </div>
 
-                <div className='flex justify-between mt-2 text-[#6B8F88]'>
-                  <span>Estimated Impact</span>
-                  <span>&lt;0.01%</span>
-                </div>
+            <div className='flex justify-between items-center gap-5'>
+              {/* TARGET TOKEN */}
+              <div className='relative w-full '>
+                <CiSearch className='absolute top-[40%] left-3 -translate-y-1/2 text-[#6B8F88] text-sm' />
 
-                <div className='flex justify-between mt-2 text-[#6B8F88]'>
-                  <span>Execution Priority</span>
-                  <span>HIGH</span>
+                <input
+                  placeholder='Solana (SOL)'
+                  className='w-full bg-[#062421] border border-[#123F3A] pl-10 pr-3 py-3 rounded-2xl mb-3 text-[13px] outline-none text-[#E8F6F3] placeholder:text-[#6B8F88]'
+                />
+              </div>
+              {/* DIRECTION */}
+              <button className='w-full bg-dir text-[#00C896] border border-dirborder py-3 rounded-2xl mb-4 font-medium'>
+                <span className='text-[13px] font-[900] flex items-center justify-center gap-2 text-[#22C55E]'>
+                  <HiLightningBolt className='text-[#22C55E]' size={16} />
+                  BUY
+                </span>
+              </button>
+            </div>
+
+            {/* TRADE SIZE */}
+            <div className='mb-4 flex flex-col gap-1'>
+              <div className='w-full flex justify-between items-center'>
+                <span className='font-[900] text-[10px] text-[#50706c]'>
+                  Trade Size
+                </span>
+
+                <div className='flex bg-[#062421] p-1 rounded-lg w-fit mb-2'>
+                  <button
+                    onClick={() => setAmountType('percent')}
+                    className={`px-3 py-1 text-[9px] font-[900] rounded-md ${
+                      amountType === 'percent'
+                        ? 'bg-[#11C5A3] text-white'
+                        : 'text-[#50706c]'
+                    }`}
+                  >
+                    % OF VAULT
+                  </button>
+                  <button
+                    onClick={() => setAmountType('fixed')}
+                    className={`px-3 py-1 text-[9px] font-[900]  rounded-md ${
+                      amountType === 'fixed'
+                        ? 'bg-[#11C5A3] text-white'
+                        : 'text-[#50706c]'
+                    }`}
+                  >
+                    FIXED AMOUNT
+                  </button>
                 </div>
               </div>
 
-              {/* INFO BOX */}
-              <div className='bg-[#0e2f2b] border border-[#123F3A] rounded-lg p-4 text-xs text-[#6B8F88] text-center'>
-                You are about to execute this trade from your Master Vault. This
-                will replicate across connected copiers who meet risk
-                parameters.
+              <div className='w-full relative'>
+                <span className='absolute top-[38%] right-2 text-[14px] font-[900] text-[#3b4343]'>
+                  PERCENT
+                </span>
+                <input
+                  type='text'
+                  defaultValue={10}
+                  className='w-full bg-[#062421] font-[900] border border-[#123F3A] p-3 rounded-lg text-[20px] outline-none'
+                />
               </div>
             </div>
 
-            {/* FOOTER */}
-            <div className='p-5 border-t border-[#0D3B37]'>
-              <button className='w-full py-4 rounded-xl bg-[#F59E0B] text-black font-bold tracking-widest flex justify-center items-center gap-2 shadow-lg'>
-                <IoFlash />
-                EXECUTE CALL TRADE
+            {/* SLIPPAGE */}
+            <div className='mb-4'>
+              <p className='text-[11px] text-[#7DAAA4] mb-2'>
+                Slippage Tolerance
+              </p>
+
+              <div className='flex gap-2 '>
+                {slippageOptions.map(s => (
+                  <button
+                    key={s}
+                    onClick={() => setSlippage(s)}
+                    className={`px-3 py-4 rounded-2xl text-[11px] w-[23%] border border-sliborder ${
+                      slippage === s
+                        ? 'bg-sli text-white '
+                        : 'bg-[#102221] text-[#6B8F88]'
+                    }`}
+                  >
+                    {s}
+                  </button>
+                ))}
+
+                <input
+                  placeholder='Custom'
+                  className='bg-[#0a1414] border border-[#123F3A] px-3 py-4 rounded-2xl text-[11px] w-[40%] outline-none'
+                />
+              </div>
+            </div>
+
+            {/* COPIER IMPACT */}
+            <div className='mt-8'>
+              <button
+                onClick={() => setShowImpact(!showImpact)}
+                className='w-full flex justify-between items-center bg-[#0A2B27] p-3 rounded-lg text-[13px]'
+              >
+                <span className='flex items-center gap-2'>
+                  <HiOutlineUsers className='text-[#00C896]' />
+                  Copier Impact
+                </span>
+
+                <BsChevronDown
+                  className={`transition ${showImpact ? 'rotate-180' : ''}`}
+                  size={16}
+                />
               </button>
 
-              <div className='flex justify-between text-[10px] text-[#6B8F88] mt-3'>
-                <span>ESTIMATED GAS: 0.0004 SOL</span>
-                <span>EXECUTION: IMMEDIATE</span>
-              </div>
+              <AnimatePresence>
+                {showImpact && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className='overflow-hidden'
+                  >
+                    <div className='bg-[#062421] p-3 mt-2 rounded-lg text-[11px] space-y-2'>
+                      <div className='flex justify-between'>
+                        <span>Liquidity Depth</span>
+                        <span className='text-[#00C896]'>EXCELLENT</span>
+                      </div>
+                      <div className='flex justify-between'>
+                        <span>Estimated Impact</span>
+                        <span>&lt;0.01%</span>
+                      </div>
+                      <div className='flex justify-between'>
+                        <span>Execution Priority</span>
+                        <span>HIGH</span>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
+
+            {/* BUTTON */}
+            <button className=' mt-4 w-full bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black font-semibold py-3 rounded-xl  shadow-[0_0_20px_rgba(249,115,22,0.35)]'>
+              <span className='flex items-center justify-center gap-2'>
+                <HiOutlineLightningBolt size={16} />
+                EXECUTE CALL TRADE
+              </span>
+            </button>
+
+            <p className='text-[10px] text-[#6B8F88] mt-2 text-center'>
+              Estimated Gas: 0.0004 SOL · Execution: Immediate
+            </p>
           </motion.div>
         </div>
       )}
