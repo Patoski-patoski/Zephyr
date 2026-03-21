@@ -1,0 +1,18 @@
+{
+  "name": "@zephyr/core",
+  "version": "1.0.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@zephyr/db": "*",
+    "@solana/web3.js": "^1.98.4",
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
