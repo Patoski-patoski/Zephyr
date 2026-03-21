@@ -12,7 +12,7 @@ import { handleZodError } from "../utils/errors/zodError";
 import { nonceRequestSchema, verifyRequestSchema } from "./schema";
 import { authLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "auth Router" });
 

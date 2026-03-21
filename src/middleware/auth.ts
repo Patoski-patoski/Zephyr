@@ -2,7 +2,7 @@ import { UnauthorizedError, ForbiddenError } from "@zephyr/core";
 import { Request, Response, NextFunction } from "express";
 import { verifyAccessToken, extractTokenFromHeader } from "../utils/jwt";
 import { prisma } from "@zephyr/db";
-import logger from "../config/logger";
+import { logger } from "@zephyr/core";
 
 // Extend Express Request interface to include user
 declare global {
