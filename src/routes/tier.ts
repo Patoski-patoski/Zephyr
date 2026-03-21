@@ -22,9 +22,9 @@ import { z } from "zod";
 import { authenticate } from "../middleware/auth";
 import { globalLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
 import { tierService } from "../services/TierService";
-import { ForbiddenError, NotFoundError, BadRequestError } from "../utils/errors/ApiError";
+import { ForbiddenError, NotFoundError, BadRequestError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
-import { serializeBigInt } from "../utils/serialization";
+import { serializeBigInt } from "@zephyr/core";
 import { prisma } from "@zephyr/db";
 import {
   approveDowngradeSchema,

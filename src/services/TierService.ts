@@ -14,7 +14,7 @@ import { PublicKey, Transaction } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
 import solanaService from "./SolanaService";
 import logger from "../config/logger";
-import { NotFoundError, BadRequestError } from "../utils/errors/ApiError";
+import { NotFoundError, BadRequestError } from "@zephyr/core";
 import { TierChangeType } from "@zephyr/db";
 
 const log = logger.child({ module: "TierService" });

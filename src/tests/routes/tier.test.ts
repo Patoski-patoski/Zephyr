@@ -8,7 +8,7 @@
 import express, { Application } from "express";
 import request from "supertest";
 import { Keypair } from "@solana/web3.js";
-import { BadRequestError, NotFoundError } from "../../utils/errors/ApiError";
+import { BadRequestError, NotFoundError } from "@zephyr/core";
 
 // ─── Deterministic test wallets ───────────────────────────────────────────────
 

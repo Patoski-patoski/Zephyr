@@ -9,7 +9,7 @@ import { Program, BN, AnchorProvider, Wallet } from "@coral-xyz/anchor";
 import * as bs58 from "bs58";
 
 import { prisma } from "@zephyr/db";
-import { fetchPythPrice } from "../utils/orcale";
+import { fetchPythPrice } from "@zephyr/core";
 import { jupiterService } from "./JupiterService";
 import solanaService from "./SolanaService";
 import { IDL, Zephyr } from "@zephyr/program";

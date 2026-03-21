@@ -14,9 +14,9 @@ import { z } from "zod";
 import { riskService } from "../services/RiskService";
 import { authenticate } from "../middleware/auth";
 import { copierVaultService } from "../services/CopierVaultService";
-import { ForbiddenError, NotFoundError } from "../utils/errors/ApiError";
+import { ForbiddenError, NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
-import { serializeBigInt } from "../utils/serialization";
+import { serializeBigInt } from "@zephyr/core";
 
 const router = Router();
 
