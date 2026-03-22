@@ -37,8 +37,7 @@ const BackButton = ({ onClick }: { onClick: () => void }) => (
     whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-1 py-[14px] bg-transparent border border-[#1a3530] rounded-[10px] text-[#8ba8a2] font-bold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
   >
     BACK
   </motion.button>
@@ -97,7 +96,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
     {
       label: 'STATUS',
       value: deploying ? 'Deploying vault on-chain...' : 'Ready to deploy',
-      valueClass: deploying ? 'text-[#00d4a8]' : 'text-white',
+      valueClass: 'text-[#6f9691]',
       icon: deploying ? <Spinner size={14} /> : null
     }
   ]
@@ -111,16 +110,10 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
     >
       <StepIndicator />
 
-      <h1
-        className='font-extrabold text-[clamp(20px,4vw,26px)] text-white mb-1.5 leading-tight'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <h1 className='font-[900] text-[16px] md:text-[20px] leading-[38px] text-white mb-2.5 '>
         Create Your Master Execution Vault
       </h1>
-      <p
-        className='text-[13px] text-[#8ba8a2] mb-[26px]'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <p className='text-[13px] font-[500] text-[#a3d2cb] mb-6'>
         Your vault will be deployed on-chain and used to execute all trading
         activity.
       </p>
@@ -134,10 +127,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
               i < vaultRows.length - 1 ? 'border-b border-[#1a3530]' : ''
             }`}
           >
-            <span
-              className='text-[11px] font-semibold tracking-[0.1em] text-[#8ba8a2]'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+            <span className='text-[13px] font-[700] leading-[19px] tracking-[0.5px] text-[#6e8885] uppercase'>
               {row.label}
             </span>
             <div className='flex items-center gap-2'>
@@ -147,8 +137,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.3 }}
-                className={`text-[13px] font-semibold ${row.valueClass}`}
-                style={{ fontFamily: "'DM Sans', sans-serif" }}
+                className={`text-[14px] font-[700] ${row.valueClass}`}
               >
                 {row.value}
               </motion.span>
@@ -168,10 +157,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
             className='bg-[#0d2420] border border-[#1a3d34] rounded-[10px] px-4 py-3.5 flex gap-3 items-start mb-7 overflow-hidden'
           >
             <FiShield className='text-[#00d4a8] text-[16px] mt-[1px] shrink-0' />
-            <p
-              className='text-[12.5px] text-[#a8c4be] leading-[1.6] m-0'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+            <p className='text-[12.5px] text-[#a8c4be] leading-[1.6] m-0'>
               Your vault will be deployed as a non-custodial smart contract.
               Only you have control over your funds and trading actions.
             </p>
@@ -204,8 +190,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
               whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
               whileTap={{ scale: 0.97 }}
               onClick={() => setDeploying(true)}
-              className='flex-[1.8] py-[14px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] border-none rounded-[10px] text-[#071a16] font-extrabold text-[13px] tracking-[0.1em] cursor-pointer'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
+              className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
             >
               CREATE VAULT
             </motion.button>
