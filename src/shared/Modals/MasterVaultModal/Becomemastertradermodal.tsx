@@ -61,7 +61,7 @@ const BecomeMasterTraderModal: React.FC = () => {
             exit={{ scale: 0.92, opacity: 0, y: 20 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             onClick={e => e.stopPropagation()}
-            className='bg-[#0f2320] border border-[#1a3530] rounded-[18px] p-6 w-full max-w-[440px] max-h-[90vh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6),0_0_0_1px_rgba(0,212,168,0.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+            className='bg-[#0f2320] border border-[#1a3530] rounded-[18px] p-6 w-full max-w-[440px] max-h-[90vh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6),0_0_0_1px_rgba(0,212,168,0.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden side'
           >
             {/* Heading */}
             <h2
