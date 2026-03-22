@@ -1,4 +1,4 @@
-// backend/src/services/TierService.ts
+// zephyr-analytics/src/services/TierService.ts
 //
 // Week 9 — M3 Tier System
 //
