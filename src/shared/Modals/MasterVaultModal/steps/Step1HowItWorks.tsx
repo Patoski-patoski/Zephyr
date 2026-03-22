@@ -1,7 +1,5 @@
 import React from 'react'
 import { motion } from 'framer-motion'
-import { FiPlay, FiUsers, FiAlertTriangle } from 'react-icons/fi'
-import { RiExchangeDollarLine } from 'react-icons/ri'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -14,17 +12,17 @@ interface Props {
 
 const FEATURES = [
   {
-    icon: <FiPlay />,
+    icon: '/images/master_play.svg',
     title: 'Execute Trades',
     desc: 'All trades are executed through your Master Execution Vault. Every transaction is recorded on-chain for full transparency.'
   },
   {
-    icon: <FiUsers />,
+    icon: '/images/master_ppl.svg',
     title: 'Copiers Follow Automatically',
     desc: 'Copier vaults automatically replicate trades based on their risk parameters. They control their own position sizing and stop-loss settings.'
   },
   {
-    icon: <RiExchangeDollarLine />,
+    icon: '/images/master_one.svg',
     title: 'Earn Performance Fees',
     desc: 'Traders earn a share of profits generated for copiers. Fees are automatically calculated and distributed through smart contracts.'
   }
@@ -53,19 +51,12 @@ const StepIndicator = () => (
   </div>
 )
 
-const IconBox = ({ children }: { children: React.ReactNode }) => (
-  <div className='w-11 h-11 rounded-[10px] bg-[#0d2620] border border-[#1a3d36] flex items-center justify-center shrink-0 text-[#00d4a8] text-[18px]'>
-    {children}
-  </div>
-)
-
 const BackButton = ({ onClick }: { onClick: () => void }) => (
   <motion.button
     whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-1 py-[14px] bg-transparent border border-[#1a3530] rounded-[10px] text-[#8ba8a2] font-bold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
   >
     BACK
   </motion.button>
@@ -82,8 +73,7 @@ const PrimaryButton = ({
     whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-[1.8] py-[14px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] border-none rounded-[10px] text-[#071a16] font-extrabold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
   >
     {label}
   </motion.button>
@@ -100,10 +90,7 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
   >
     <StepIndicator />
 
-    <h1
-      className='font-extrabold text-[clamp(20px,4vw,26px)] text-white mb-6 leading-tight'
-      style={{ fontFamily: "'DM Sans', sans-serif" }}
-    >
+    <h1 className='font-[900] text-[22px] md:text-[28px] leading-[38px] text-white mb-2.5 '>
       How Master Trading Works
     </h1>
 
@@ -117,18 +104,17 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
           transition={{ delay: 0.1 + i * 0.1, duration: 0.35 }}
           className='flex gap-3.5 items-start'
         >
-          <IconBox>{f.icon}</IconBox>
+          <div className='bg-[#00af99] h-[30px] md:h-[40px] w-[30p] md:w-[40px] flex justify-center items-center rounded-lg p-2'>
+            <span
+              className='bg-center bg-cover h-[10px] md:h-[20px] w-[10px] md:w-[20px] text-[#00C0A8] drop-shadow-[4px_2px_20px_20px_rgba(255,255,255)]'
+              style={{ backgroundImage: `url(${f.icon})` }}
+            ></span>
+          </div>
           <div>
-            <p
-              className='font-bold text-[14px] text-white mb-[5px]'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+            <p className='font-[700] text-[14px] text-white mb-[3px]'>
               {f.title}
             </p>
-            <p
-              className='text-[13px] text-[#a8c4be] leading-[1.55] m-0'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+            <p className='text-[13px] text-[#7c9b97] leading-[19.5px] m-0'>
               {f.desc}
             </p>
           </div>
@@ -143,12 +129,12 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
       transition={{ delay: 0.45 }}
       className='bg-[#1c160a] border border-[#5c3a08] rounded-[10px] px-3.5 py-3 flex gap-2.5 items-start mb-6'
     >
-      <FiAlertTriangle className='text-[#e07b20] text-[14px] mt-[2px] shrink-0' />
-      <p
-        className='text-[12px] leading-[1.5] text-[#b06818] m-0'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
-        <span className='font-bold text-[#e07b20]'>Risk Disclaimer: </span>
+      <span
+        style={{ backgroundImage: `url("/images/master_warn.svg")` }}
+        className='bg-center bg-cover h[20px] h-[20px]'
+      ></span>
+      <p className='text-[13px]  text-[#e56337] m-0 font-[300] leading-[19px]'>
+        <span className=' text-[#e56337] font-[700]'>Risk Disclaimer: </span>
         Trading involves risk. Performance is not guaranteed. Past results do
         not indicate future returns.
       </p>

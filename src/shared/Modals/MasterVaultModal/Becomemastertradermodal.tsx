@@ -87,8 +87,8 @@ const BecomeMasterTraderModal: React.FC = () => {
                   </div>
                   <div>
                     <p
-                      className='font-bold text-[13px] text-white mb-[3px]'
-                      style={{ fontFamily: "'DM Sans', sans-serif" }}
+                      className='font-[700] text-[14px] text-white mb-[3px]'
+                   
                     >
                       {f.title}
                     </p>
@@ -115,7 +115,7 @@ const BecomeMasterTraderModal: React.FC = () => {
                 whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
                 whileTap={{ scale: 0.97 }}
                 onClick={handleContinue}
-                className='flex-[1.8] py-[13px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
+                className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
               
               >
                 CONTINUE
