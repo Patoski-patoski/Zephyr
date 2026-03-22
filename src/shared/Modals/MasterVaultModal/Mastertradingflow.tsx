@@ -1,14 +1,12 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 
-
 import Step1HowItWorks from './steps/Step1HowItWorks'
 import Step2ConfigureVault from './steps/Step2ConfigureVault'
 import Step3CreateVault from './steps/Step3CreateVault'
-import { useGeneralContext } from '../../../Context/GeneralContext'
 import Step4FundVault from './steps/Step4fundvault'
 import Step5VaultLive from './steps/Step5vaultlive'
-
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
@@ -44,17 +42,7 @@ const MasterTradingFlow: React.FC = () => {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={handleClose}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(6px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px'
-          }}
+          className='fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center z-[1000] p-4'
         >
           <motion.div
             key='master-flow-card'
@@ -63,19 +51,7 @@ const MasterTradingFlow: React.FC = () => {
             exit={{ scale: 0.92, opacity: 0, y: 20 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             onClick={e => e.stopPropagation()}
-            style={{
-              background: '#0f2320',
-              border: '1px solid #1a3530',
-              borderRadius: '18px',
-              padding: 'clamp(20px, 5vw, 32px)',
-              width: '100%',
-              maxWidth: '480px',
-              maxHeight: '90vh',
-              overflowY: 'auto',
-              boxShadow:
-                '0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,212,168,0.06)',
-              scrollbarWidth: 'none'
-            }}
+            className='bg-[#0f2320] border border-[#1a3530] rounded-[18px] p-[clamp(20px,5vw,32px)] w-full max-w-[480px] max-h-[90vh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6),0_0_0_1px_rgba(0,212,168,0.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
           >
             <AnimatePresence mode='wait'>
               {step === 1 && <Step1HowItWorks key='step-1' {...stepProps} />}
