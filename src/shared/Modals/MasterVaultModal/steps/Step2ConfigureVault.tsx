@@ -132,7 +132,7 @@ const Step2ConfigureVault: React.FC<Props> = ({ onNext, onBack }) => {
     >
       <StepIndicator />
 
-      <h1 className='font-[900] text-[18px] md:text-[24px] leading-[38px] text-white mb-2.5 '>
+      <h1 className='font-[900] text-[16px] md:text-[20px] leading-[38px] text-white mb-2.5 '>
         Configure Master Vault Settings
       </h1>
       <p className='text-[15px] font-[500] text-[#89ada8] mb-6'>
