@@ -43,8 +43,7 @@ const BackButton = ({ onClick }: { onClick: () => void }) => (
     whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-1 py-[14px] bg-transparent border border-[#1a3530] rounded-[10px] text-[#8ba8a2] font-bold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
   >
     BACK
   </motion.button>
@@ -61,8 +60,7 @@ const PrimaryButton = ({
     whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-[1.8] py-[14px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] border-none rounded-[10px] text-[#071a16] font-extrabold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
   >
     {label}
   </motion.button>
@@ -82,14 +80,14 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
   showTopBorder
 }) => (
   <div
-    className={`flex justify-between items-center pb-[14px] ${
+    className={`flex  text-white justify-between items-center pb-[14px]  ${
       showTopBorder ? 'border-t border-[#1a3530] pt-[14px]' : 'pt-0'
     }`}
   >
     <div className='flex items-center'>
       <span
-        className='text-[13px] text-[#a8c4be]'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
+        className='text-[14px] text-white font-[600]
+'
       >
         {label}
       </span>
@@ -134,25 +132,16 @@ const Step2ConfigureVault: React.FC<Props> = ({ onNext, onBack }) => {
     >
       <StepIndicator />
 
-      <h1
-        className='font-extrabold text-[clamp(20px,4vw,26px)] text-white mb-1.5 leading-tight'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <h1 className='font-[900] text-[18px] md:text-[24px] leading-[38px] text-white mb-2.5 '>
         Configure Master Vault Settings
       </h1>
-      <p
-        className='text-[13px] text-[#8ba8a2] mb-6'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <p className='text-[15px] font-[500] text-[#89ada8] mb-6'>
         Set default execution parameters for your trading strategy
       </p>
 
       {/* Slippage Tolerance */}
       <div className='mb-5'>
-        <label
-          className='flex items-center text-[13px] font-semibold text-white mb-2'
-          style={{ fontFamily: "'DM Sans', sans-serif" }}
-        >
+        <label className='flex items-center text-[14px] leading-[21px] font-[700] text-white mb-2'>
           Slippage Tolerance <InfoIcon />
         </label>
         <div className='relative'>
@@ -160,8 +149,7 @@ const Step2ConfigureVault: React.FC<Props> = ({ onNext, onBack }) => {
             type='number'
             value={slippage}
             onChange={e => setSlippage(e.target.value)}
-            className='w-full bg-[#0c1f1c] border border-[#1e3530] rounded-[10px] py-3 pl-3.5 pr-11 text-white text-[14px] outline-none box-border'
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
+            className='w-full bg-[#0c1f1c] border border-[#1e3530] rounded-[10px] py-3 pl-3.5 pr-11 text-[#969696] text-[15px] outline-none box-border font-[700]'
           />
           <span
             className='absolute right-3.5 top-1/2 -translate-y-1/2 text-[#8ba8a2] text-[13px] pointer-events-none'
@@ -174,24 +162,20 @@ const Step2ConfigureVault: React.FC<Props> = ({ onNext, onBack }) => {
 
       {/* Trade Size Behavior */}
       <div className='mb-5'>
-        <label
-          className='flex items-center text-[13px] font-semibold text-white mb-2'
-          style={{ fontFamily: "'DM Sans', sans-serif" }}
-        >
+        <label className='flex items-center text-[14px] font-[700] leading-[21px] text-white mb-2'>
           Default Trade Size Behavior <InfoIcon />
         </label>
-        <div className='grid grid-cols-2 bg-[#0c1f1c] border border-[#1e3530] rounded-[10px] overflow-hidden p-[3px] gap-[3px]'>
+        <div className='grid grid-cols-2 bg-[#0c1f1c] border border-[#1e3530] rounded-[10px] overflow-hidden p-[3px] gap-[8px]'>
           {(['fixed', 'percent'] as const).map(mode => (
             <motion.button
               key={mode}
               onClick={() => setTradeSize(mode)}
               whileTap={{ scale: 0.98 }}
-              className={`py-[11px] text-[13px] font-semibold cursor-pointer border-none rounded-lg transition-all duration-200 ${
+              className={`py-[11px] text-[13px] font-semibold cursor-pointer border-[1px]  rounded-lg transition-all duration-200 ${
                 tradeSize === mode
-                  ? 'bg-gradient-to-br from-[#00d4a8] to-[#00c49a] text-[#071a16]'
-                  : 'bg-transparent text-[#8ba8a2]'
+                  ? 'bg-trade_size text-white  border-[#009883]'
+                  : 'bg-trade_sized text-[#7c9b97] border-[#283a34]'
               }`}
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
             >
               {mode === 'fixed' ? 'Fixed Trade Size' : '% of Vault Balance'}
             </motion.button>
@@ -201,10 +185,7 @@ const Step2ConfigureVault: React.FC<Props> = ({ onNext, onBack }) => {
 
       {/* Visibility Settings */}
       <div className='mb-6'>
-        <p
-          className='text-[13px] font-semibold text-white mb-3'
-          style={{ fontFamily: "'DM Sans', sans-serif" }}
-        >
+        <p className='text-[14px] font-[700] leading-[21px] text-white mb-3'>
           Visibility Settings
         </p>
         <div className='bg-[#0c1f1c] border border-[#1e3530] rounded-[10px] px-4'>

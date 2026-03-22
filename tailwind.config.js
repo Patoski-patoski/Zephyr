@@ -95,6 +95,8 @@ export default {
         dirborder:"rgba(34, 197, 94, 0.30)",
         sli:'rgba(255, 255, 255, 0.1)',
         sliborder:'rgba(255, 255, 255, 0.1)',
+        trade_size:'rgba(0, 152, 131, 0.15)',
+        trade_sized:'rgba(16, 34, 33, 0.6)',
       }
     }
   },

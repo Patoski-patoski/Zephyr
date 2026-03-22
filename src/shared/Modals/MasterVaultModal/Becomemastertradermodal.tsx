@@ -56,7 +56,7 @@ const BecomeMasterTraderModal: React.FC = () => {
             className='bg-[#0f2320] border border-[#1a3530] rounded-[18px] p-6 w-full max-w-[460px] max-h-[90vh] overflow-y-auto shadow-[0_24px_80px_rgba(0,0,0,0.6),0_0_0_1px_rgba(0,212,168,0.06)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden side'
           >
             {/* Heading */}
-            <h2 className='font-[900] text-[24px] md:text-[32px] leading-[38px] text-white mb-2.5 '>
+            <h2 className='font-[900] text-[18px] md:text-[24px] leading-[38px] text-white mb-2.5 '>
               Become a Master Trader
             </h2>
 
@@ -86,10 +86,7 @@ const BecomeMasterTraderModal: React.FC = () => {
                     ></span>
                   </div>
                   <div>
-                    <p
-                      className='font-[700] text-[14px] text-white mb-[3px]'
-                   
-                    >
+                    <p className='font-[700] text-[14px] text-white mb-[3px]'>
                       {f.title}
                     </p>
                     <p className='text-[13px] text-[#7c9b97] leading-[19.5px] m-0'>
@@ -116,7 +113,6 @@ const BecomeMasterTraderModal: React.FC = () => {
                 whileTap={{ scale: 0.97 }}
                 onClick={handleContinue}
                 className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
-              
               >
                 CONTINUE
               </motion.button>

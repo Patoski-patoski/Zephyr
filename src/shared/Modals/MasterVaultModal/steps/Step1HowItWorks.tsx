@@ -90,7 +90,7 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
   >
     <StepIndicator />
 
-    <h1 className='font-[900] text-[22px] md:text-[28px] leading-[38px] text-white mb-2.5 '>
+    <h1 className='font-[900] text-[18px] md:text-[24px] leading-[38px] text-white mb-2.5 '>
       How Master Trading Works
     </h1>
 
