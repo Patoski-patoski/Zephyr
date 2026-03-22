@@ -3,6 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.SolanaService = void 0;
 const web3_js_1 = require("@solana/web3.js");
 const anchor_1 = require("@coral-xyz/anchor");
 const program_1 = require("@zephyr/program");
@@ -91,7 +92,6 @@ class SolanaService {
      * public key. This uses a fixed seed so each master wallet maps to
      * a single predictable vault address.
      */
-    // Add this method to your SolanaService class
     getMasterVaultPDA(masterPubkey) {
         return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("master_vault"), masterPubkey.toBuffer()], PROGRAM_ID);
     }
@@ -134,16 +134,17 @@ class SolanaService {
     /**
      * Derive the global Config PDA.
      */
-    async getConfigPDA() {
+    getConfigPDA() {
         return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
     }
     /**
      * Derive the global RiskConfig PDA.
      */
-    async getRiskConfigPDA() {
+    getRiskConfigPDA() {
         return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("risk_config")], PROGRAM_ID);
     }
 }
-// Example usage
+exports.SolanaService = SolanaService;
+// Default instance
 const solanaService = new SolanaService();
 exports.default = solanaService;

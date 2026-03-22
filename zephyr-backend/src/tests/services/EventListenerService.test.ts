@@ -6,14 +6,17 @@ import { prisma, VaultEventType } from "@zephyr/db";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+  };
+});
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     vaultEvent: {
       findUnique: jest.fn(),
@@ -28,6 +31,13 @@ jest.mock("../../database/client", () => ({
     trade: {
       create: jest.fn(),
     },
+  },
+  VaultEventType: {
+    VAULT_CREATED: "VAULT_CREATED",
+    DEPOSIT: "DEPOSIT",
+    WITHDRAW: "WITHDRAW",
+    TRADE_OPENED: "TRADE_OPENED",
+    TRADE_CLOSED: "TRADE_CLOSED",
   },
 }));
 

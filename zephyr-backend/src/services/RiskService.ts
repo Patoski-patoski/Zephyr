@@ -9,7 +9,7 @@
 //   - Listen for StopLossTriggeredEvent and EmergencyWithdrawEvent
 
 import { PublicKey, Transaction, TransactionInstruction } from "@solana/web3.js";
-import solanaService from "./SolanaService";
+import { solanaService } from "@zephyr/core";
 import { copierVaultService } from "./CopierVaultService";
 import { logger } from "@zephyr/core";
 import { NotFoundError, BadRequestError } from "@zephyr/core";

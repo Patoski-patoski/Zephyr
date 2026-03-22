@@ -1,6 +1,6 @@
 // Utils
 // export * from "./utils/errors/ApiError";
-// export * from "./utils/orcale";
+// export * from "./utils/oracle";
 // export * from "./utils/serialization";
 
 // // Config (optional, if we want to share the base logger)
@@ -16,10 +16,10 @@ export {
   NotFoundError,
   InternalServerError,
 } from "./utils/errors/ApiError";
+export { default as solanaService, SolanaService } from "./services/SolanaService";
 export {
   fetchPythPrice,
   fetchPythPriceBatch,
   hermesToMicroUsd,
   microUsdToDisplay,
-} from "./utils/orcale";
-export { serializeBigInt } from "./utils/serialization";
+} from "./utils/oracle";export { serializeBigInt } from "./utils/serialization";

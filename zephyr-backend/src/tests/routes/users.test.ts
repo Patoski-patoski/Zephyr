@@ -7,12 +7,15 @@ import { prisma } from "@zephyr/db";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+  };
+});
 
 jest.mock("../../middleware/auth", () => ({
   authenticate: jest.fn((req: any, _res: any, next: any) => {
@@ -29,7 +32,7 @@ jest.mock("../../middleware/rateLimiter", () => ({
   profileUpdateLimiter: (req: any, res: any, next: any) => next(),
 }));
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     user: {
       findUnique: jest.fn(),
