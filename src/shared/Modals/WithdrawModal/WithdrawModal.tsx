@@ -30,12 +30,12 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
             animate='visible'
             exit='hidden'
             onClick={onClose}
-            className='fixed inset-0 bg-black/70 backdrop-blur-sm z-50'
+            className='fixed inset-0 bg-black/70 backdrop-blur-sm z-[90]'
           />
 
           {/* WRAPPER */}
           <motion.div
-            className='fixed inset-0 z-[60] flex items-center justify-center px-4'
+            className='fixed inset-0 z-[100] flex items-center justify-center px-4'
             initial='hidden'
             animate='visible'
             exit='hidden'
