@@ -11,7 +11,7 @@ import * as bs58 from "bs58";
 import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "@zephyr/core";
 import { jupiterService } from "./JupiterService";
-import solanaService from "./SolanaService";
+import { solanaService } from "@zephyr/core";
 import { IDL, Zephyr } from "@zephyr/program";
 
 import { logger } from "@zephyr/core";

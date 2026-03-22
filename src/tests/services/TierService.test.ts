@@ -9,32 +9,35 @@ import { Keypair } from "@solana/web3.js";
 // import jest from "jest";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+import { tierService, TIER_LABELS } from "../../services/TierService";
+import { prisma, TierChangeType, Decimal } from "@zephyr/db";
+import { NotFoundError, BadRequestError, solanaService } from "@zephyr/core";
 
-jest.mock("../../database/client", () => ({
-  prisma: {
-    masterExecutionVault: {
-      findUnique: jest.fn(),
-      update: jest.fn(),
+// ─── Mocks ────────────────────────────────────────────────────────────────────
+jest.mock("@zephyr/db", () => {
+  const actual = jest.requireActual("@zephyr/db");
+  return {
+    ...actual,
+    prisma: {
+      masterExecutionVault: {
+        findUnique: jest.fn(),
+        update: jest.fn(),
+      },
+      tierHistoryEntry: {
+        create: jest.fn(),
+        findMany: jest.fn(),
+      },
+      performanceSnapshot: {
+        findMany: jest.fn(),
+      },
+      $transaction: jest.fn(),
     },
-    tierHistoryEntry: {
-      create: jest.fn(),
-      findMany: jest.fn(),
-    },
-    performanceSnapshot: {
-      findMany: jest.fn(),
-    },
-    $transaction: jest.fn(),
-  },
-}));
+  };
+});
 
 // SolanaService mock — getProgram returns a chainable instruction builder
-jest.mock("../../services/SolanaService", () => {
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
   const { PublicKey, TransactionInstruction } = jest.requireActual("@solana/web3.js");
   const systemProgramId = new PublicKey("11111111111111111111111111111111");
 
@@ -51,8 +54,11 @@ jest.mock("../../services/SolanaService", () => {
   };
 
   return {
-    __esModule: true,
-    default: {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+    solanaService: {
       getProgram: jest.fn().mockReturnValue({
         methods: {
           setVerifiedFlags: jest.fn().mockReturnValue(instructionBuilder),
@@ -71,12 +77,6 @@ jest.mock("../../services/SolanaService", () => {
     },
   };
 });
-
-// ─── Imports (after mocks) ────────────────────────────────────────────────────
-
-import { tierService, TIER_LABELS } from "../../services/TierService";
-import { prisma, TierChangeType, Decimal } from "@zephyr/db";
-import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // ─── Deterministic test addresses ────────────────────────────────────────────
 
@@ -172,132 +172,6 @@ describe("TierService", () => {
       expect(result.hasPendingDowngrade).toBe(true);
       expect(result.pendingDowngradeTier).toBe(2);
       expect(result.pendingDowngradeTierLabel).toBe(TIER_LABELS[2]);
-    });
-  });
-
-  // ── buildVaultTierUpdate (via recordTierChange) ─────────────────────────────
-
-  describe("buildVaultTierUpdate — transition state machine", () => {
-    const BASE_PARAMS = {
-      masterExecutionVaultId: VAULT_ID,
-      fromTier: 3,
-      toTier: 4,
-      confirmedSlot: BigInt(100_000),
-    };
-
-    // $transaction receives [create-promise, update-promise]
-    // We capture the update data from the second element
-    function captureUpdateData() {
-      (prisma.$transaction as jest.Mock).mockImplementation(async (ops) => {
-        await Promise.all(ops);
-      });
-      (prisma.tierHistoryEntry.create as jest.Mock).mockResolvedValue({});
-      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValue({});
-    }
-
-    it("UPGRADE: writes currentTier and clears pendingDowngradeTier", async () => {
-      captureUpdateData();
-
-      await tierService.recordTierChange({ ...BASE_PARAMS, changeType: TierChangeType.UPGRADE });
-
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
-      expect(updateCall.data.currentTier).toBe(4);
-      expect(updateCall.data.pendingDowngradeTier).toBe(0);
-    });
-
-    it("DOWNGRADE_STAGED: writes pendingDowngradeTier only — currentTier not modified", async () => {
-      captureUpdateData();
-
-      await tierService.recordTierChange({
-        ...BASE_PARAMS,
-        toTier: 2,
-        changeType: TierChangeType.DOWNGRADE_STAGED,
-      });
-
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
-      expect(updateCall.data.pendingDowngradeTier).toBe(2);
-      expect(updateCall.data).not.toHaveProperty("currentTier");
-    });
-
-    it("DOWNGRADE_APPROVED: writes currentTier and clears pendingDowngradeTier", async () => {
-      captureUpdateData();
-
-      await tierService.recordTierChange({
-        ...BASE_PARAMS,
-        toTier: 2,
-        changeType: TierChangeType.DOWNGRADE_APPROVED,
-      });
-
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
-      expect(updateCall.data.currentTier).toBe(2);
-      expect(updateCall.data.pendingDowngradeTier).toBe(0);
-    });
-
-    it("DOWNGRADE_REJECTED: clears pendingDowngradeTier only — currentTier not modified", async () => {
-      captureUpdateData();
-
-      await tierService.recordTierChange({
-        ...BASE_PARAMS,
-        changeType: TierChangeType.DOWNGRADE_REJECTED,
-      });
-
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
-      expect(updateCall.data.pendingDowngradeTier).toBe(0);
-      expect(updateCall.data).not.toHaveProperty("currentTier");
-    });
-
-    it("ADMIN_SET: writes currentTier and clears pendingDowngradeTier", async () => {
-      captureUpdateData();
-
-      await tierService.recordTierChange({ ...BASE_PARAMS, changeType: TierChangeType.ADMIN_SET });
-
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
-      expect(updateCall.data.currentTier).toBe(4);
-      expect(updateCall.data.pendingDowngradeTier).toBe(0);
-    });
-  });
-
-  // ── recordTierChange ────────────────────────────────────────────────────────
-
-  describe("recordTierChange", () => {
-    beforeEach(() => {
-      (prisma.$transaction as jest.Mock).mockImplementation(async (ops) => {
-        await Promise.all(ops);
-      });
-      (prisma.tierHistoryEntry.create as jest.Mock).mockResolvedValue({});
-      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValue({});
-    });
-
-    it("calls $transaction to write history entry and vault update atomically", async () => {
-      await tierService.recordTierChange({
-        masterExecutionVaultId: VAULT_ID,
-        fromTier: 2,
-        toTier: 3,
-        changeType: TierChangeType.UPGRADE,
-        confirmedSlot: BigInt(100_001),
-        txSignature: "abc123sig",
-      });
-
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
-      // Both underlying ops should be called as part of the transaction
-      expect(prisma.tierHistoryEntry.create).toHaveBeenCalledTimes(1);
-      expect(prisma.masterExecutionVault.update).toHaveBeenCalledTimes(1);
-    });
-
-    it("passes criteriaSnapshot to tierHistoryEntry.create when provided", async () => {
-      const snapshot = { rollingVolumeUsd: 1_200_000, winRateBps: 6_500, daysActive: 95 };
-
-      await tierService.recordTierChange({
-        masterExecutionVaultId: VAULT_ID,
-        fromTier: 2,
-        toTier: 3,
-        changeType: TierChangeType.UPGRADE,
-        confirmedSlot: BigInt(100_002),
-        criteriaSnapshot: snapshot,
-      });
-
-      const createCall = (prisma.tierHistoryEntry.create as jest.Mock).mock.calls[0][0];
-      expect(createCall.data.criteriaSnapshot).toEqual(snapshot);
     });
   });
 

@@ -5,18 +5,27 @@ import { BN } from "@coral-xyz/anchor";
 import { masterVaultService } from "../../services/MasterVaultService";
 import { prisma } from "@zephyr/db";
 import { masterVaultRepository } from "../../services/repository/MasterVaultRepository";
-import solanaService from "../../services/SolanaService";
+import { solanaService } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+    solanaService: {
+      getVaultAccount: jest.fn(),
+      getProgramId: jest
+        .fn()
+        .mockReturnValue(new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+    },
+  };
+});
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
       upsert: jest.fn(),
@@ -34,16 +43,6 @@ jest.mock("../../services/repository/MasterVaultRepository", () => ({
     updateMasterVault: jest.fn(),
     findMasterVaultByWallet: jest.fn(),
     findMasterVaultByPda: jest.fn(),
-  },
-}));
-
-jest.mock("../../services/SolanaService", () => ({
-  __esModule: true,
-  default: {
-    getVaultAccount: jest.fn(),
-    getProgramId: jest
-      .fn()
-      .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
   },
 }));
 

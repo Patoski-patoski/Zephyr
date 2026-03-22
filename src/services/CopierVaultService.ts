@@ -10,7 +10,7 @@ import { prisma } from "@zephyr/db";
 import { copierVaultRepository } from "./repository/CopierVaultRepository";
 import { masterVaultService } from "./MasterVaultService";
 
-import solanaService from "./SolanaService";
+import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 
 import { NotFoundError, BadRequestError } from "@zephyr/core";
