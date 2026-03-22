@@ -3,7 +3,7 @@ import { PublicKey } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor"; // Import BN
 import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "@zephyr/db";
-import solanaService from "./SolanaService";
+import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
 

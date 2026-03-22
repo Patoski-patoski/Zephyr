@@ -6,19 +6,32 @@ import { copierVaultService } from "../../services/CopierVaultService";
 import { prisma } from "@zephyr/db";
 import { copierVaultRepository } from "../../services/repository/CopierVaultRepository";
 import { masterVaultService } from "../../services/MasterVaultService";
-import solanaService from "../../services/SolanaService";
+import { solanaService } from "@zephyr/core";
 import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+        debug: jest.fn(),
+      }),
+    },
+    solanaService: {
+      getConnection: jest.fn().mockReturnValue({}),
+      getProgramId: jest.fn().mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+      getVaultPDA: jest.fn().mockReturnValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+    },
+  };
+});
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     copierVault: {
       upsert: jest.fn(),
@@ -47,9 +60,9 @@ jest.mock("../../services/MasterVaultService", () => ({
   },
 }));
 
-jest.mock("../../services/SolanaService", () => ({
-  __esModule: true,
-  default: {
+jest.mock("@zephyr/core", () => ({
+  ...jest.requireActual("@zephyr/core"),
+  solanaService: {
     getCopierVaultAccount: jest.fn(),
     getProgramId: jest
       .fn()

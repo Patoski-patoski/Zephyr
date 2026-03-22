@@ -8,8 +8,10 @@
     "build": "tsc"
   },
   "dependencies": {
-    "@zephyr/db": "*",
+    "@coral-xyz/anchor": "^0.32.1",
     "@solana/web3.js": "^1.98.4",
+    "@zephyr/db": "*",
+    "@zephyr/program": "^1.0.0",
     "winston": "^3.19.0"
   },
   "devDependencies": {
