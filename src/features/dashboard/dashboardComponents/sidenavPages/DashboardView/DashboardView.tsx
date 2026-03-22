@@ -865,7 +865,7 @@ const DashboardView = () => {
           <>
             {/* BACKDROP */}
             <motion.div
-              className='fixed inset-0 z-40 bg-black/60'
+              className='fixed inset-0 z-[90] bg-black/60'
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -874,7 +874,7 @@ const DashboardView = () => {
 
             {/* MODAL */}
             <motion.div
-              className='fixed inset-0 z-50 flex items-center justify-center px-4'
+              className='fixed inset-0 z-[100] flex items-center justify-center px-4'
               initial={{ opacity: 0, y: 40, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 40, scale: 0.95 }}
