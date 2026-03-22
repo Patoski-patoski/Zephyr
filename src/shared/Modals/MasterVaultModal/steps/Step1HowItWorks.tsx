@@ -12,19 +12,6 @@ interface Props {
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
 
-const COLORS = {
-  teal: '#00d4a8',
-  tealDim: '#00c49a',
-  white: '#ffffff',
-  bodyText: '#a8c4be',
-  labelGray: '#8ba8a2',
-  cardBorder: '#1a3530',
-  stepActive: '#00d4a8',
-  stepInactive: '#1e3530',
-  iconBg: '#0d2620',
-  iconBorder: '#1a3d36'
-} as const
-
 const FEATURES = [
   {
     icon: <FiPlay />,
@@ -46,36 +33,20 @@ const FEATURES = [
 // ─── INNER COMPONENTS ─────────────────────────────────────────────────────────
 
 const StepIndicator = () => (
-  <div
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      marginBottom: '20px'
-    }}
-  >
-    <div style={{ display: 'flex', gap: '6px' }}>
+  <div className='flex items-center gap-2 mb-5'>
+    <div className='flex gap-1.5'>
       {[true, false, false, false, false].map((active, i) => (
         <div
           key={i}
-          style={{
-            height: '3px',
-            width: active ? '28px' : '20px',
-            background: active ? COLORS.stepActive : COLORS.stepInactive,
-            borderRadius: '2px'
-          }}
+          className={`h-[3px] rounded-sm ${
+            active ? 'w-7 bg-[#00d4a8]' : 'w-5 bg-[#1e3530]'
+          }`}
         />
       ))}
     </div>
     <span
-      style={{
-        fontSize: '11px',
-        color: COLORS.labelGray,
-        letterSpacing: '0.08em',
-        fontFamily: "'DM Sans', sans-serif",
-        fontWeight: 500,
-        marginLeft: '6px'
-      }}
+      className='text-[11px] text-[#8ba8a2] tracking-[0.08em] font-medium ml-1.5'
+      style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
       STEP 1 OF 5
     </span>
@@ -83,21 +54,7 @@ const StepIndicator = () => (
 )
 
 const IconBox = ({ children }: { children: React.ReactNode }) => (
-  <div
-    style={{
-      width: '44px',
-      height: '44px',
-      borderRadius: '10px',
-      background: COLORS.iconBg,
-      border: `1px solid ${COLORS.iconBorder}`,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      flexShrink: 0,
-      color: COLORS.teal,
-      fontSize: '18px'
-    }}
-  >
+  <div className='w-11 h-11 rounded-[10px] bg-[#0d2620] border border-[#1a3d36] flex items-center justify-center shrink-0 text-[#00d4a8] text-[18px]'>
     {children}
   </div>
 )
@@ -107,19 +64,8 @@ const BackButton = ({ onClick }: { onClick: () => void }) => (
     whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    style={{
-      flex: 1,
-      padding: '14px 0',
-      background: 'transparent',
-      border: `1px solid ${COLORS.cardBorder}`,
-      borderRadius: '10px',
-      color: COLORS.labelGray,
-      fontFamily: "'DM Sans', sans-serif",
-      fontWeight: 700,
-      fontSize: '13px',
-      letterSpacing: '0.1em',
-      cursor: 'pointer'
-    }}
+    className='flex-1 py-[14px] bg-transparent border border-[#1a3530] rounded-[10px] text-[#8ba8a2] font-bold text-[13px] tracking-[0.1em] cursor-pointer'
+    style={{ fontFamily: "'DM Sans', sans-serif" }}
   >
     BACK
   </motion.button>
@@ -136,19 +82,8 @@ const PrimaryButton = ({
     whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    style={{
-      flex: 1.8,
-      padding: '14px 0',
-      background: `linear-gradient(135deg, ${COLORS.teal}, ${COLORS.tealDim})`,
-      border: 'none',
-      borderRadius: '10px',
-      color: '#071a16',
-      fontFamily: "'DM Sans', sans-serif",
-      fontWeight: 800,
-      fontSize: '13px',
-      letterSpacing: '0.1em',
-      cursor: 'pointer'
-    }}
+    className='flex-[1.8] py-[14px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] border-none rounded-[10px] text-[#071a16] font-extrabold text-[13px] tracking-[0.1em] cursor-pointer'
+    style={{ fontFamily: "'DM Sans', sans-serif" }}
   >
     {label}
   </motion.button>
@@ -166,55 +101,33 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
     <StepIndicator />
 
     <h1
-      style={{
-        fontFamily: "'DM Sans', sans-serif",
-        fontWeight: 800,
-        fontSize: 'clamp(20px, 4vw, 26px)',
-        color: COLORS.white,
-        margin: '0 0 24px',
-        lineHeight: 1.2
-      }}
+      className='font-extrabold text-[clamp(20px,4vw,26px)] text-white mb-6 leading-tight'
+      style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
       How Master Trading Works
     </h1>
 
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '20px',
-        marginBottom: '20px'
-      }}
-    >
+    {/* Feature list */}
+    <div className='flex flex-col gap-5 mb-5'>
       {FEATURES.map((f, i) => (
         <motion.div
           key={f.title}
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 + i * 0.1, duration: 0.35 }}
-          style={{ display: 'flex', gap: '14px', alignItems: 'flex-start' }}
+          className='flex gap-3.5 items-start'
         >
           <IconBox>{f.icon}</IconBox>
           <div>
             <p
-              style={{
-                fontFamily: "'DM Sans', sans-serif",
-                fontWeight: 700,
-                fontSize: '14px',
-                color: COLORS.white,
-                margin: '0 0 5px'
-              }}
+              className='font-bold text-[14px] text-white mb-[5px]'
+              style={{ fontFamily: "'DM Sans', sans-serif" }}
             >
               {f.title}
             </p>
             <p
-              style={{
-                fontFamily: "'DM Sans', sans-serif",
-                fontSize: '13px',
-                color: COLORS.bodyText,
-                lineHeight: 1.55,
-                margin: 0
-              }}
+              className='text-[13px] text-[#a8c4be] leading-[1.55] m-0'
+              style={{ fontFamily: "'DM Sans', sans-serif" }}
             >
               {f.desc}
             </p>
@@ -223,47 +136,26 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
       ))}
     </div>
 
+    {/* Risk disclaimer */}
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ delay: 0.45 }}
-      style={{
-        background: '#1c160a',
-        border: '1px solid #5c3a08',
-        borderRadius: '10px',
-        padding: '12px 14px',
-        display: 'flex',
-        gap: '10px',
-        alignItems: 'flex-start',
-        marginBottom: '24px'
-      }}
+      className='bg-[#1c160a] border border-[#5c3a08] rounded-[10px] px-3.5 py-3 flex gap-2.5 items-start mb-6'
     >
-      <FiAlertTriangle
-        style={{
-          color: '#e07b20',
-          fontSize: '14px',
-          marginTop: '2px',
-          flexShrink: 0
-        }}
-      />
+      <FiAlertTriangle className='text-[#e07b20] text-[14px] mt-[2px] shrink-0' />
       <p
-        style={{
-          fontFamily: "'DM Sans', sans-serif",
-          fontSize: '12px',
-          lineHeight: 1.5,
-          color: '#b06818',
-          margin: 0
-        }}
+        className='text-[12px] leading-[1.5] text-[#b06818] m-0'
+        style={{ fontFamily: "'DM Sans', sans-serif" }}
       >
-        <span style={{ fontWeight: 700, color: '#e07b20' }}>
-          Risk Disclaimer:{' '}
-        </span>
+        <span className='font-bold text-[#e07b20]'>Risk Disclaimer: </span>
         Trading involves risk. Performance is not guaranteed. Past results do
         not indicate future returns.
       </p>
     </motion.div>
 
-    <div style={{ display: 'flex', gap: '12px' }}>
+    {/* Actions */}
+    <div className='flex gap-3'>
       <BackButton onClick={onBack} />
       <PrimaryButton onClick={onNext} label='CONTINUE' />
     </div>
