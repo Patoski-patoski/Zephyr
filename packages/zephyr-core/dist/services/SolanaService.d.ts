@@ -6,7 +6,7 @@ import { Zephyr } from "@zephyr/program";
  * Zephyr Solana program. It exposes convenience helpers for PDAs,
  * account lookups, balances, and access to the underlying connection.
  */
-declare class SolanaService {
+export declare class SolanaService {
     private connection;
     private program;
     /**
@@ -143,11 +143,11 @@ declare class SolanaService {
     /**
      * Derive the global Config PDA.
      */
-    getConfigPDA(): Promise<[PublicKey, number]>;
+    getConfigPDA(): [PublicKey, number];
     /**
      * Derive the global RiskConfig PDA.
      */
-    getRiskConfigPDA(): Promise<[PublicKey, number]>;
+    getRiskConfigPDA(): [PublicKey, number];
 }
 declare const solanaService: SolanaService;
 export default solanaService;

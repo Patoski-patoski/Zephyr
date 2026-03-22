@@ -16,7 +16,7 @@
         "backend:build": "npm run build --workspace=zephyr-backend",
         "indexer:dev": "npm run dev --workspace=zephyr-indexer",
         "analytics:dev": "npm run dev --workspace=zephyr-analytics",
-        "build": "npm run build --workspace=packages/zephyr-db && npm run build --workspace=packages/zephyr-program && npm run build --workspace=zephyr-backend && npm run build --workspace=zephyr-indexer && npm run build --workspace=zephyr-analytics",
+        "build": "npm run build --workspace=packages/zephyr-core && npm run build --workspace=packages/zephyr-db && npm run build --workspace=packages/zephyr-program && npm run build --workspace=zephyr-backend && npm run build --workspace=zephyr-indexer && npm run build --workspace=zephyr-analytics",
         "dev:all": "concurrently \"npm run backend:dev\" \"npm run indexer:dev\" \"npm run analytics:dev\""
     },
     "devDependencies": {

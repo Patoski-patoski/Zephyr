@@ -6,37 +6,37 @@ const mockTriggerProfitTakeRpc = jest.fn();
 import { PublicKey, Keypair } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
 import { prisma } from "@zephyr/db";
-import { fetchPythPrice } from "@zephyr/core";
+import { fetchPythPrice, solanaService } from "@zephyr/core";
 import { jupiterService } from "../../services/JupiterService";
 import bs58 from "bs58";
 import { profitTakeMonitorService } from "../../services/ProfitTakenMonitorService";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+    solanaService: {
+      getConnection: jest.fn().mockReturnValue({}),
+      getProgramId: jest
+        .fn()
+        .mockReturnValue(new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+      getConfigPDA: jest
+        .fn()
+        .mockResolvedValue([new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+      getRiskConfigPDA: jest
+        .fn()
+        .mockResolvedValue([new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+    },
+    fetchPythPrice: jest.fn(),
+  };
+});
 
-jest.mock("../../services/SolanaService", () => ({
-  __esModule: true,
-  default: {
-    getConnection: jest.fn().mockReturnValue({}),
-    getProgramId: jest
-      .fn()
-      .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
-    getConfigPDA: jest
-      .fn()
-      .mockResolvedValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
-    getRiskConfigPDA: jest
-      .fn()
-      .mockResolvedValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
-  },
-}));
-
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
       findMany: jest.fn(),
@@ -55,9 +55,7 @@ jest.mock("../../database/client", () => ({
   },
 }));
 
-jest.mock("../../utils/orcale", () => ({
-  fetchPythPrice: jest.fn(),
-}));
+// ─── Jupiter mock ──────────────────────────────────────────────────────────────
 
 jest.mock("../../services/JupiterService", () => ({
   jupiterService: {
@@ -92,11 +90,16 @@ jest.mock("@coral-xyz/anchor", () => {
         }),
       },
     })),
-    AnchorProvider: jest.fn().mockImplementation((connection, wallet, options) => ({
-      connection,
-      wallet,
-      opts: options,
-    })),
+    AnchorProvider: Object.assign(
+      jest.fn().mockImplementation((connection, wallet, options) => ({
+        connection,
+        wallet,
+        opts: options,
+      })),
+      {
+        defaultOptions: jest.fn().mockReturnValue({}),
+      },
+    ),
     Wallet: jest.fn().mockImplementation((keypair) => ({
       publicKey: keypair.publicKey,
       signAllTransactions: jest.fn(),

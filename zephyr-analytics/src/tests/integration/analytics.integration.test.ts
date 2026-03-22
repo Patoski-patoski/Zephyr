@@ -38,7 +38,7 @@ import {
   disconnectTestDb,
 } from "./helpers/db";
 
-import { analyticsAggregationService } from "../../services/AnnalyticsAggregationService";
+import { analyticsAggregationService } from "../services/AnalyticsAggregationService";
 
 // ─── Suite
 describe("AnalyticsAggregationService — integration (localnet + test DB)", () => {

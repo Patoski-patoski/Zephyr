@@ -5,41 +5,20 @@ import { BN, AnchorProvider } from "@coral-xyz/anchor";
 import { prisma } from "@zephyr/db";
 import bs58 from "bs58";
 import { initializeObserverPatternIndexer } from "../../services/ObserverPatternIndexer";
+import { solanaService } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
-
-jest.mock("../../database/client", () => ({
-  prisma: {
-    copierVault: {
-      findMany: jest.fn(),
-      count: jest.fn(),
-    },
-    masterExecutionVault: {
-      count: jest.fn(),
-    },
-    trade: {
-      create: jest.fn(),
-      count: jest.fn(),
-    },
-  },
-}));
-
-jest.mock("../../services/SolanaService", () => ({
-  __esModule: true,
-  default: {
+jest.mock("@zephyr/core", () => ({
+  ...jest.requireActual("@zephyr/core"),
+  solanaService: {
     getConnection: jest.fn().mockReturnValue({}),
     getProgramId: jest
       .fn()
       .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
   },
 }));
+
 
 // ─── Anchor mock ──────────────────────────────────────────────────────────────
 //

@@ -8,12 +8,17 @@ import { fetchPythPrice, microUsdToDisplay } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+    fetchPythPrice: jest.fn(),
+    microUsdToDisplay: jest.fn(),
+  };
+});
 
 jest.mock("../../middleware/auth", () => ({
   authenticate: jest.fn((req: any, _res: any, next: any) => {
@@ -29,7 +34,7 @@ jest.mock("../../middleware/rateLimiter", () => ({
   globalLimiter: (req: any, res: any, next: any) => next(),
 }));
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
       findUnique: jest.fn(),
@@ -38,11 +43,6 @@ jest.mock("../../database/client", () => ({
       findMany: jest.fn(),
     },
   },
-}));
-
-jest.mock("../../utils/orcale", () => ({
-  fetchPythPrice: jest.fn(),
-  microUsdToDisplay: jest.fn(),
 }));
 
 // ─── App setup ────────────────────────────────────────────────────────────────

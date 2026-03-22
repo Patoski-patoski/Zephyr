@@ -2,63 +2,60 @@
 
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { riskService } from "../../services/RiskService";
-import solanaService from "../../services/SolanaService";
+import { solanaService } from "@zephyr/core";
 import { copierVaultService } from "../../services/CopierVaultService";
 import { NotFoundError } from "@zephyr/core";
 import { BN } from "@coral-xyz/anchor";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
-
-jest.mock("../../services/SolanaService", () => ({
-  __esModule: true,
-  default: {
-    getConnection: jest.fn().mockReturnValue({
-      getLatestBlockhash: jest.fn().mockResolvedValue({ blockhash: "mock-blockhash" }),
-    }),
-    getProgram: jest.fn().mockReturnValue({
-      methods: {
-        updateRiskParams: jest.fn().mockReturnValue({
-          accountsPartial: jest.fn().mockReturnThis(),
-          instruction: jest.fn().mockResolvedValue({}),
-        }),
-        pauseCopying: jest.fn().mockReturnValue({
-          accountsPartial: jest.fn().mockReturnThis(),
-          instruction: jest.fn().mockResolvedValue({}),
-        }),
-        resumeCopying: jest.fn().mockReturnValue({
-          accountsPartial: jest.fn().mockReturnThis(),
-          instruction: jest.fn().mockResolvedValue({}),
-        }),
-      },
-      account: {
-        riskConfig: {
-          fetch: jest.fn(),
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  const { PublicKey } = jest.requireActual("@solana/web3.js");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+    solanaService: {
+      getConnection: jest.fn().mockReturnValue({
+        getLatestBlockhash: jest.fn().mockResolvedValue({ blockhash: "mock-blockhash" }),
+      }),
+      getProgram: jest.fn().mockReturnValue({
+        methods: {
+          updateRiskParams: jest.fn().mockReturnValue({
+            accountsPartial: jest.fn().mockReturnThis(),
+            instruction: jest.fn().mockResolvedValue({}),
+          }),
+          pauseCopying: jest.fn().mockReturnValue({
+            accountsPartial: jest.fn().mockReturnThis(),
+            instruction: jest.fn().mockResolvedValue({}),
+          }),
+          resumeCopying: jest.fn().mockReturnValue({
+            accountsPartial: jest.fn().mockReturnThis(),
+            instruction: jest.fn().mockResolvedValue({}),
+          }),
         },
-      },
-    }),
-    getRiskConfigPDA: jest
-      .fn()
-      .mockResolvedValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
-    getCopierVaultAccount: jest.fn(),
-  },
-}));
+        account: {
+          riskConfig: {
+            fetch: jest.fn(),
+          },
+        },
+      }),
+      getRiskConfigPDA: jest
+        .fn()
+        .mockResolvedValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+      getCopierVaultAccount: jest.fn(),
+    },
+    fetchPythPrice: jest.fn(),
+  };
+});
 
 jest.mock("../../services/CopierVaultService", () => ({
   copierVaultService: {
     getCopierVaultByPDA: jest.fn(),
     syncCopierVaultFromChain: jest.fn(),
   },
-}));
-
-jest.mock("../../utils/orcale", () => ({
-  fetchPythPrice: jest.fn(),
 }));
 
 // ─── Tests ────────────────────────────────────────────────────────────────────

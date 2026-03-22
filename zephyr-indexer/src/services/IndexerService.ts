@@ -6,7 +6,7 @@ import {
 
 
 import EventListenerService from "./EventListenerService";
-import solanaService from "./SolanaService";
+import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 import { prisma } from "@zephyr/db";
 
