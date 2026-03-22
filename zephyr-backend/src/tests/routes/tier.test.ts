@@ -24,12 +24,15 @@ const VAULT_PDA = vaultKp.publicKey.toBase58();
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+    },
+  };
+});
 
 // Authenticate: mutable so per-test overrides work via mockImplementationOnce
 jest.mock("../../middleware/auth", () => ({
@@ -62,13 +65,10 @@ jest.mock("../../services/TierService", () => ({
   },
 }));
 
-jest.mock("../../services/AnnalyticsAggregationService", () => ({
-  analyticsAggregationService: {
-    runForVault: jest.fn().mockResolvedValue(undefined),
-  },
-}));
+// Mock fetch globally
+(global as any).fetch = jest.fn();
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
       findUnique: jest.fn(),
@@ -80,7 +80,6 @@ jest.mock("../../database/client", () => ({
 
 import tierRouter from "../../routes/tier";
 import { tierService } from "../../services/TierService";
-import { analyticsAggregationService } from "../../services/AnnalyticsAggregationService";
 import { prisma } from "@zephyr/db";
 import { authenticate } from "../../middleware/auth";
 
@@ -291,6 +290,12 @@ describe("POST /api/tier/masters/:address/refresh", () => {
   let app: Application;
   beforeAll(() => {
     app = buildApp();
+    process.env.ANALYTICS_SERVICE_URL = "http://analytics-service";
+    process.env.INTERNAL_API_KEY = "test-key";
+  });
+  afterAll(() => {
+    delete process.env.ANALYTICS_SERVICE_URL;
+    delete process.env.INTERNAL_API_KEY;
   });
 
   it("returns 401 when the request is unauthenticated", async () => {
@@ -316,13 +321,14 @@ describe("POST /api/tier/masters/:address/refresh", () => {
 
   it("returns 200 and fires async refresh when called by the vault owner", async () => {
     (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(MOCK_VAULT_DB);
+    (global as any).fetch.mockResolvedValue({ ok: true });
 
     const res = await request(app).post(`/api/tier/masters/${MASTER_WALLET}/refresh`);
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     // runForVault should be called (fire-and-forget, so we just check it was invoked)
-    expect(analyticsAggregationService.runForVault).toHaveBeenCalledWith(MOCK_VAULT_DB.id);
+    expect(global.fetch).toHaveBeenCalled();
   });
 });
 

@@ -15,16 +15,20 @@ import { Decimal } from "@prisma/client/runtime/client";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
-jest.mock("../../config/logger", () => ({
-  __esModule: true,
-  default: {
-    child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-    debug: jest.fn(),
-  },
-}));
+jest.mock("@zephyr/core", () => {
+  const actual = jest.requireActual("@zephyr/core");
+  return {
+    ...actual,
+    logger: {
+      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+      info: jest.fn(),
+      warn: jest.fn(),
+      error: jest.fn(),
+      debug: jest.fn(),
+    },
+    fetchPythPrice: jest.fn(),
+  };
+});
 
 jest.mock("../../database/client", () => ({
   prisma: {
@@ -50,13 +54,9 @@ jest.mock("../../database/client", () => ({
   },
 }));
 
-jest.mock("../../utils/orcale", () => ({
-  fetchPythPrice: jest.fn(),
-}));
-
 // ─── Imports (after mocks) ────────────────────────────────────────────────────
 
-import { analyticsAggregationService } from "../../services/AnnalyticsAggregationService";
+import { analyticsAggregationService } from "../../services/AnalyticsAggregationService";
 import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "@zephyr/core";
 

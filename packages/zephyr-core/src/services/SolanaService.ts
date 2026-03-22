@@ -2,7 +2,7 @@ import { Connection, PublicKey, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { IDL, Zephyr } from "@zephyr/program";
 
-import { logger } from "@zephyr/core";
+import logger from "../config/logger";
 
 const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
 
@@ -15,7 +15,7 @@ const PROGRAM_ID = new PublicKey(
  * Zephyr Solana program. It exposes convenience helpers for PDAs,
  * account lookups, balances, and access to the underlying connection.
  */
-class SolanaService {
+export class SolanaService {
   private connection: Connection;
   private program: Program<Zephyr>;
 
@@ -100,7 +100,6 @@ class SolanaService {
    * public key. This uses a fixed seed so each master wallet maps to
    * a single predictable vault address.
    */
-  // Add this method to your SolanaService class
   public getMasterVaultPDA(masterPubkey: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("master_vault"), masterPubkey.toBuffer()],
@@ -150,18 +149,18 @@ class SolanaService {
   /**
    * Derive the global Config PDA.
    */
-  public async getConfigPDA(): Promise<[PublicKey, number]> {
+  public getConfigPDA(): [PublicKey, number] {
     return PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
   }
 
   /**
    * Derive the global RiskConfig PDA.
    */
-  public async getRiskConfigPDA(): Promise<[PublicKey, number]> {
+  public getRiskConfigPDA(): [PublicKey, number] {
     return PublicKey.findProgramAddressSync([Buffer.from("risk_config")], PROGRAM_ID);
   }
 }
 
-// Example usage
+// Default instance
 const solanaService = new SolanaService();
 export default solanaService;
