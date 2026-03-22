@@ -91,12 +91,13 @@ export default {
         accent: '#1dd4c9',
         textMain: '#e6f6f6',
         textMuted: '#7aa6a6',
-        dir:'rgba(34, 197, 94, 0.1)',
-        dirborder:"rgba(34, 197, 94, 0.30)",
-        sli:'rgba(255, 255, 255, 0.1)',
-        sliborder:'rgba(255, 255, 255, 0.1)',
-        trade_size:'rgba(0, 152, 131, 0.15)',
-        trade_sized:'rgba(16, 34, 33, 0.6)',
+        dir: 'rgba(34, 197, 94, 0.1)',
+        dirborder: 'rgba(34, 197, 94, 0.30)',
+        sli: 'rgba(255, 255, 255, 0.1)',
+        sliborder: 'rgba(255, 255, 255, 0.1)',
+        trade_size: 'rgba(0, 152, 131, 0.15)',
+        trade_sized: 'rgba(16, 34, 33, 0.6)',
+        mwallet: 'rgba(176, 228, 221, 0.1)'
       }
     }
   },

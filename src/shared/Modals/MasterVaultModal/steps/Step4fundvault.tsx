@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { FiArrowRight } from 'react-icons/fi'
-import { BsWallet2 } from 'react-icons/bs'
+
 import { MdOutlineAccountBalanceWallet } from 'react-icons/md'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
@@ -44,8 +44,7 @@ const BackButton = ({ onClick }: { onClick: () => void }) => (
     whileHover={{ scale: 1.02 }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-1 py-[14px] bg-transparent border border-[#1a3530] rounded-[10px] text-[#8ba8a2] font-bold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
   >
     BACK
   </motion.button>
@@ -62,8 +61,7 @@ const PrimaryButton = ({
     whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
     whileTap={{ scale: 0.97 }}
     onClick={onClick}
-    className='flex-[1.8] py-[14px] bg-gradient-to-br from-[#00d4a8] to-[#00c49a] border-none rounded-[10px] text-[#071a16] font-extrabold text-[13px] tracking-[0.1em] cursor-pointer'
-    style={{ fontFamily: "'DM Sans', sans-serif" }}
+    className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
   >
     {label}
   </motion.button>
@@ -71,12 +69,7 @@ const PrimaryButton = ({
 
 const SolIcon = () => (
   <div className='w-9 h-9 rounded-full bg-[#0d3028] border-[1.5px] border-[#1a4a3a] flex items-center justify-center shrink-0'>
-    <span
-      className='text-[15px] text-[#00d4a8] font-bold'
-      style={{ fontFamily: 'system-ui' }}
-    >
-      ◎
-    </span>
+    <span className='text-[15px] text-[#00d4a8] font-[900]'>◎</span>
   </div>
 )
 
@@ -84,13 +77,14 @@ const TransferDiagram = () => (
   <div className='flex items-center justify-center gap-3 py-4'>
     {/* Wallet node */}
     <div className='flex flex-col items-center gap-1.5'>
-      <div className='w-11 h-11 rounded-full bg-[#0c1f1c] border-[1.5px] border-[#1e3530] flex items-center justify-center'>
-        <BsWallet2 className='text-[#8ba8a2] text-[18px]' />
+      <div className='bg-mwallet h-[30px] md:h-[40px] w-[30p] md:w-[40px] flex justify-center items-center  p-2 rounded-full'>
+        <span
+          className='bg-center bg-cover h-[10px] md:h-[20px] w-[10px] md:w-[20px] text-[#00C0A8] '
+          style={{ backgroundImage: `url("/images/wallet.svg")` }}
+        ></span>
       </div>
-      <span
-        className='text-[10px] font-semibold tracking-[0.08em] text-[#8ba8a2]'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+
+      <span className='text-[10px] font-[700] tracking-[0.08em] leading-[15px] text-[#607572]'>
         WALLET
       </span>
     </div>
@@ -100,13 +94,13 @@ const TransferDiagram = () => (
 
     {/* Vault node */}
     <div className='flex flex-col items-center gap-1.5'>
-      <div className='w-11 h-11 rounded-full bg-[#0d2e28] border-[1.5px] border-[#00d4a8]/30 flex items-center justify-center'>
-        <MdOutlineAccountBalanceWallet className='text-[#00d4a8] text-[20px]' />
+      <div className='bg-[#00C0A8] h-[30px] md:h-[40px] w-[30p] md:w-[40px] flex justify-center items-center  p-2 rounded-full shadow-[0_4px_10px_0px_rgba(256,256,256,0.3)]'>
+        <span
+          className='bg-center bg-cover h-[10px] md:h-[20px] w-[10px] md:w-[20px] '
+          style={{ backgroundImage: `url("/images/wallet_white.svg")` }}
+        ></span>
       </div>
-      <span
-        className='text-[10px] font-semibold tracking-[0.08em] text-[#8ba8a2]'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <span className='text-[10px] font-[700] tracking-[0.08em] leading-[15px] text-[#607572]'>
         VAULT
       </span>
     </div>
@@ -137,16 +131,10 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
     >
       <StepIndicator />
 
-      <h1
-        className='font-extrabold text-[clamp(20px,4vw,26px)] text-white mb-1.5 leading-tight'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <h1 className='font-[900] text-[16px] md:text-[20px] leading-[38px] text-white mb-2.5 '>
         Fund Your Trading Vault
       </h1>
-      <p
-        className='text-[13px] text-[#8ba8a2] mb-[22px]'
-        style={{ fontFamily: "'DM Sans', sans-serif" }}
-      >
+      <p className='text-[13px] font-[500] text-[#a3d2cb] mb-6'>
         Deposit funds to start executing trades from your vault.
       </p>
 
@@ -155,19 +143,18 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
         {/* Wallet Balance */}
         <div className='bg-[#0d2420] border border-[#1a3d34] rounded-xl px-4 py-3.5'>
           <div className='flex items-center gap-1.5 mb-2'>
-            <BsWallet2 className='text-[#8ba8a2] text-[12px]' />
             <span
-              className='text-[10px] font-semibold tracking-[0.08em] text-[#8ba8a2]'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+              style={{ backgroundImage: `url("/images/wallet.svg")` }}
+              className='bg-center bg-cover w-[16px] h-[16px]'
+            ></span>
+            <span className='text-[11px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'>
               WALLET BALANCE
             </span>
           </div>
-          <p
-            className='text-[20px] font-extrabold text-white m-0 leading-none'
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
-          >
-            {WALLET_BALANCE} <span className='text-[14px] font-bold'>SOL</span>
+          <p className='text-[11px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'>
+            <span className='text-[20px] font-[900] leading-[30px] text-white'>
+              {WALLET_BALANCE} SOL
+            </span>
           </p>
         </div>
 
@@ -175,28 +162,21 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
         <div className='bg-[#0d2420] border border-[#1a3d34] rounded-xl px-4 py-3.5'>
           <div className='flex items-center gap-1.5 mb-2'>
             <MdOutlineAccountBalanceWallet className='text-[#8ba8a2] text-[12px]' />
-            <span
-              className='text-[10px] font-semibold tracking-[0.08em] text-[#8ba8a2]'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
+            <span className='text-[11px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'>
               VAULT BALANCE
             </span>
           </div>
-          <p
-            className='text-[20px] font-extrabold text-white m-0 leading-none'
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
-          >
-            0 <span className='text-[14px] font-bold'>SOL</span>
+          <p className='text-[20px] font-extrabold text-white m-0 leading-none'>
+            <span className='text-[20px] font-[900] leading-[30px] text-white'>
+              0 SOL
+            </span>
           </p>
         </div>
       </div>
 
       {/* Deposit Amount */}
       <div className='mb-1.5'>
-        <p
-          className='font-bold text-[13px] text-white mb-2.5'
-          style={{ fontFamily: "'DM Sans', sans-serif" }}
-        >
+        <p className='font-bold text-[14px] text-[700] text-white mb-2.5 leading-[21px]'>
           Deposit Amount
         </p>
 
@@ -204,18 +184,8 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
         <div className='bg-[#0c1f1c] border border-[#1e3530] border-b-0 rounded-t-xl px-3.5 py-3 flex items-center gap-2.5'>
           <SolIcon />
           <div>
-            <p
-              className='font-bold text-[13px] text-white m-0'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
-              SOL
-            </p>
-            <p
-              className='text-[11px] text-[#8ba8a2] m-0'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
-            >
-              Solana
-            </p>
+            <p className=' text-[15px] text-white m-0 font-[700]'>SOL</p>
+            <p className='text-[12px] text-[#6e8885] m-0 font-[500] '>Solana</p>
           </div>
         </div>
 
@@ -228,25 +198,20 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
               placeholder='0.0'
               value={amount}
               onChange={handleAmountChange}
-              className={`bg-transparent border-none outline-none text-[22px] font-bold w-full p-0 ${
+              className={`bg-transparent border-none outline-none text-[28px] font-bold w-full p-0 ${
                 amount ? 'text-white' : 'text-[#8ba8a2]'
-              } placeholder:text-[#8ba8a2]`}
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
+              } placeholder:text-[#46514f] placeholder:font-[900]`}
             />
             <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={handleMax}
-              className='bg-[#00d4a8]/10 border border-[#00d4a8]/25 rounded-md px-2.5 py-1 text-[11px] font-bold text-[#00d4a8] cursor-pointer shrink-0 tracking-[0.06em]'
-              style={{ fontFamily: "'DM Sans', sans-serif" }}
+              className='bg-[#00d4a8]/10 border border-[#00d4a8]/25 rounded-md px-2.5 py-1 text-[11px] font-[900] text-[#00d4a8] cursor-pointer shrink-0 tracking-[0.06em]'
             >
               MAX
             </motion.button>
           </div>
-          <p
-            className='text-[12px] text-[#8ba8a2] m-0'
-            style={{ fontFamily: "'DM Sans', sans-serif" }}
-          >
+          <p className='text-[13px] text-[#6e8885] m-0 font-[500]'>
             ≈ ${usdValue} USD
           </p>
         </div>
