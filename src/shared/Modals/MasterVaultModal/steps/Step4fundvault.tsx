@@ -77,9 +77,9 @@ const TransferDiagram = () => (
   <div className='flex items-center justify-center gap-3 py-4'>
     {/* Wallet node */}
     <div className='flex flex-col items-center gap-1.5'>
-      <div className='bg-mwallet h-[30px] md:h-[40px] w-[30p] md:w-[40px] flex justify-center items-center  p-2 rounded-full'>
+      <div className='bg-mwallet h-[40px]  w-[40px]  flex justify-center items-center  p-2 rounded-full'>
         <span
-          className='bg-center bg-cover h-[10px] md:h-[20px] w-[10px] md:w-[20px] text-[#00C0A8] '
+          className='bg-center bg-cover h-[20px] w-[20px] text-[#00C0A8] '
           style={{ backgroundImage: `url("/images/wallet.svg")` }}
         ></span>
       </div>
@@ -94,9 +94,9 @@ const TransferDiagram = () => (
 
     {/* Vault node */}
     <div className='flex flex-col items-center gap-1.5'>
-      <div className='bg-[#00C0A8] h-[30px] md:h-[40px] w-[30p] md:w-[40px] flex justify-center items-center  p-2 rounded-full shadow-[0_4px_10px_0px_rgba(256,256,256,0.3)]'>
+      <div className='bg-[#00C0A8] h-[40px] w-[40px] flex justify-center items-center  p-2 rounded-full shadow-[0_4px_10px_0px_rgba(256,256,256,0.3)]'>
         <span
-          className='bg-center bg-cover h-[10px] md:h-[20px] w-[10px] md:w-[20px] '
+          className='bg-center bg-cover h-[20px] w-[20px] '
           style={{ backgroundImage: `url("/images/wallet_white.svg")` }}
         ></span>
       </div>
