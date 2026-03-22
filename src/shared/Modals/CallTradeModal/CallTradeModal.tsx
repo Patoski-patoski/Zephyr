@@ -23,7 +23,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   return (
     <AnimatePresence>
       {open && (
-        <div className='fixed inset-0 z-50 flex items-center justify-center p-4'>
+        <div className='fixed inset-0 z-[100] flex items-center justify-center p-4'>
           {/* BACKDROP */}
           <motion.div
             onClick={onClose}
@@ -39,7 +39,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
             transition={{ duration: 0.25 }}
-            className='relative z-10 w-full max-w-[540px] max-h-[90vh] overflow-y-auto bg-[#071E1B] text-[#E8F6F3] rounded-2xl p-6 shadow-2xl border border-[#0D3B37] side'
+            className='relative z-[100] w-full max-w-[540px] max-h-[90vh] overflow-y-auto bg-[#071E1B] text-[#E8F6F3] rounded-2xl p-6 shadow-2xl border border-[#0D3B37] side'
           >
             {/* HEADER */}
             <div className='flex justify-between items-center mb-1'>
