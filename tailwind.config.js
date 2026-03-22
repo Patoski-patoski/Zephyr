@@ -97,7 +97,11 @@ export default {
         sliborder: 'rgba(255, 255, 255, 0.1)',
         trade_size: 'rgba(0, 152, 131, 0.15)',
         trade_sized: 'rgba(16, 34, 33, 0.6)',
-        mwallet: 'rgba(176, 228, 221, 0.1)'
+        mwallet: 'rgba(176, 228, 221, 0.1)',
+        viewvalt: 'rgba(255, 255, 255, 0.05)',
+        viewvaltb: 'rgba(255, 255, 255, 0.1)',
+        congrats: 'rgba(0, 152, 131, 0.08)',
+        congratsb: 'rgba(0, 152, 131, 0.25)'
       }
     }
   },
