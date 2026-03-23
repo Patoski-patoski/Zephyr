@@ -24,7 +24,7 @@ import { authenticate } from "../middleware/auth";
 import { FollowService } from "../services/FollowService";
 import { notificationService } from "../services/NotificationService";
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+// ── Helpers
 
 function parsePage(raw: unknown): number {
   const n = parseInt(String(raw ?? "1"), 10);
@@ -43,7 +43,7 @@ const wrap =
   (req: Request, res: Response, next: NextFunction) =>
     fn(req, res, next).catch(next);
 
-// ── Instantiate services ──────────────────────────────────────────────────────
+// ── Instantiate services
 //
 // FollowService receives NotificationService via constructor injection so it
 // can be tested by passing a mock without touching the module registry.
