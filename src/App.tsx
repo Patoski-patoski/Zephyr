@@ -68,10 +68,10 @@ function App () {
     setWithdrawOpen,
     setVisible,
     openCallTrade,
-    setOpenCallTrade,
-    setMasterTraderOpen,
+    setOpenCallTrade
+
     // masterTraderOpen,
-    hasMaterVault,
+
     // setHasMatervalt
   } = useGeneralContext()
 
@@ -242,11 +242,7 @@ function App () {
         <div
           onClick={() => {
             // hasMaterVault ? masterTraderOpen : setOpenCallTrade(true)
-            if (!hasMaterVault) {
-              setMasterTraderOpen(true)
-            } else {
-              setOpenCallTrade(true)
-            }
+            setOpenCallTrade(true)
           }}
           className='call border-b-[4px] border-t-[1.5px] border-l-[1.5px] border-r-[1.5px] shadow-2xl shadow-[#574516] border-[#574516] rounded-3xl fixed lg:bottom-[5.5rem] bottom-[8rem]  z-50 left-[1.8rem] lg:left-4  flex justify-center items-center py-2 px-3 gap-2 cursor-pointer'
         >
