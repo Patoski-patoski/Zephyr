@@ -424,7 +424,7 @@ export default function Portfolio () {
 
                   {/* Title */}
                   <h2 className='text-lg md:text-xl font-bold text-white tracking-wide uppercase '>
-                 Wallet not Connected
+                    Wallet not Connected
                   </h2>
 
                   {/* Description */}
@@ -596,16 +596,16 @@ export default function Portfolio () {
             )}
           </>
         )}
-
-        <div className='flex justify-center items-center gap-3 mt-10'>
-          <span
-            className='h-[14px] w-[14px] inline-block bg-center bg-cover bg-red-700'
+        
+        <div className='flex justify-center gap-3 items-center flex-col md:flex-row mt-10'>
+          <div
+            className='h-[14px] w-[14px] bg-center bg-cover shrink-0'
             style={{
               backgroundImage: `url("/images/badgechek.svg")`
             }}
-          ></span>
+          />
 
-          <p className='text-[#46514f] font-[900] text-[8px] leading-[15px] tracking-[3px] uppercase mb-40 lg:mb-0'>
+          <p className='text-[#46514f] font-[900] text-[8px] leading-[15px] tracking-[3px] uppercase lg:mb-0'>
             All assets remain in your control via Vault PDAs • No counterparty
             risk • Verify on Solscan
           </p>

@@ -101,7 +101,9 @@ export default {
         viewvalt: 'rgba(255, 255, 255, 0.05)',
         viewvaltb: 'rgba(255, 255, 255, 0.1)',
         congrats: 'rgba(0, 152, 131, 0.08)',
-        congratsb: 'rgba(0, 152, 131, 0.25)'
+        congratsb: 'rgba(0, 152, 131, 0.25)',
+        rdisclamer: 'rgba(250, 105, 56, 0.9)',
+        rdisclamerbg: 'rgba(250, 105, 56, 0.08)'
       }
     }
   },

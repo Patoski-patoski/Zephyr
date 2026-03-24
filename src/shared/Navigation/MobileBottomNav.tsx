@@ -34,7 +34,7 @@ export default function MobileBottomNav () {
   const [active, setActive] = useState('Dashboard')
 
   return (
-    <div className='lg:hidden w-full  fixed  bottom-4 left-0 z-[60] flex justify-center items-center'>
+    <div className='lg:hidden w-full  fixed  bottom-4 left-0 z-[30] flex justify-center items-center'>
       <div className=' w-[92%] '>
         {/* container */}
         <div

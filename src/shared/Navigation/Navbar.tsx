@@ -15,7 +15,14 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
-  const { setOpenNotifications, setOpenMenu, visible } = useGeneralContext()
+  const {
+    setOpenNotifications,
+    setOpenMenu,
+    visible,
+    setMasterTraderOpen,
+    hasMaterVault,
+
+  } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
   const { setWallet } = useWalletStore()
@@ -80,7 +87,7 @@ const Navbar = () => {
             className={`  sticky top-0 w-full flex items-center justify-between  px-5 py-3  `}
           >
             <input
-              placeholder='Search tradersw, tokens, orr addresses'
+              placeholder='Search traders, tokens, or addresses'
               className={` ${
                 visible ? '' : 'hidden'
               }  w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
@@ -113,7 +120,14 @@ const Navbar = () => {
                     </div>
                   ) : (
                     <div
-                      onClick={toggleMasterMode}
+                      onClick={() => {
+                        if (!hasMaterVault) {
+                          setMasterTraderOpen(true)
+                        } else {
+                    
+                          toggleMasterMode()
+                        }
+                      }}
                       className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] p-2 flex justify-between items-center gap-2 cursor-pointer '
                     >
                       <p className='h-[5px] w-[5px] rounded-full bg-[#00A991] animate-pulse'></p>
@@ -364,7 +378,7 @@ const Navbar = () => {
 
       <div className='w-full   flex lg:hidden justify-between items-center px-5 py-2  md:mt-4 bg-[#000000] '>
         <input
-          placeholder='Searchh traders, tokens, or addresses'
+          placeholder='Search traders, tokens, or addresses'
           className={` ${
             visible ? '' : 'hidden'
           } w-[85%] md:w-1/3 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs`}

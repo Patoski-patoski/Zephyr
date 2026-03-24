@@ -31,7 +31,7 @@ const Leaderboard: React.FC = () => {
     id: 1,
     rank: 2,
     name: 'AlphaPrime',
-    tag: 'Legendary',
+    tag: 'Institutional Alpha',
     image: '/images/img3.png',
     type: 'Institutional',
     tiers: 'Institutional',
@@ -69,7 +69,7 @@ const Leaderboard: React.FC = () => {
       id: 2,
       rank: 2,
       name: 'AlphaPrime',
-      tag: 'Legendary',
+      tag: 'Institutional Alpha',
       image: '/images/img3.png',
       type: 'Institutional',
       tiers: 'Institutional',
@@ -239,12 +239,11 @@ const Leaderboard: React.FC = () => {
 
   const tiers = [
     'ALL TIERS',
-    'Legendary',
-    'PRO',
+    'Community Trader',
+    'Rising Trader',
     'Verified Alpha',
-    'Elite',
-    'Community',
-    'Rising'
+    'Elite Alpha',
+    'Institutional Alpha'
   ]
 
   // Filter traders dynamically based on period & search
@@ -446,7 +445,7 @@ const Leaderboard: React.FC = () => {
               <tr className='text-[8px] text-[#5f7d84] uppercase'>
                 <th className=' thh  '>Rank</th>
                 <th className=' thh'>Trader</th>
-                <th className=' thh'>Tire</th>
+                <th className=' thh'>Tiers</th>
                 <th className=' thh'>PnL</th>
                 <th className=' thh'>AUM</th>
                 <th className=' thh'>Win Rate</th>

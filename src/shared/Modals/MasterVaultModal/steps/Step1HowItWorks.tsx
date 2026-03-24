@@ -127,14 +127,14 @@ const Step1HowItWorks: React.FC<Props> = ({ onNext, onBack }) => (
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ delay: 0.45 }}
-      className='bg-[#1c160a] border border-[#5c3a08] rounded-[10px] px-3.5 py-3 flex gap-2.5 items-start mb-6'
+      className='bg-rdisclamerbg border border-[#5c3a08] rounded-[10px] px-3.5 py-3 flex gap-2.5 items-start mb-6'
     >
       <span
         style={{ backgroundImage: `url("/images/master_warn.svg")` }}
         className='bg-center bg-cover h[20px] h-[20px]'
       ></span>
-      <p className='text-[13px]  text-[#e56337] m-0 font-[300] leading-[19px]'>
-        <span className=' text-[#e56337] font-[700]'>Risk Disclaimer: </span>
+      <p className='text-[13px]  text-[#e56337] m-0 font-[400] leading-[19px]'>
+        <span className=' text-rdisclamer font-[700]'>Risk Disclaimer: </span>
         Trading involves risk. Performance is not guaranteed. Past results do
         not indicate future returns.
       </p>

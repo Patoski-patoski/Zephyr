@@ -31,13 +31,13 @@ const VaultFlowModal = () => {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeVaultFlow}
-            className='fixed inset-0 bg-black/70 backdrop-blur-sm z-40'
+            className='fixed inset-0 bg-black/70 backdrop-blur-sm z-[90]'
           />
 
           {/* ================= MODAL WRAPPER ================= */}
           <motion.div
             key='modal-wrapper'
-            className='fixed inset-0 z-50 flex items-center justify-center p-4'
+            className='fixed inset-0 z-[100] flex items-center justify-center p-4'
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

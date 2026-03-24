@@ -60,6 +60,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         <div className='flex flex-col gap-6 px-5 mt-6 text-[#7FAAA2] text-[13px]'>
           {navs.map((item, i) => (
             <div className='flex items-center gap-2' key={i}>
+              <span className=''>{item.icon}</span>
               <NavLink
                 onClick={onClose}
                 to={item.path}
@@ -72,7 +73,6 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
               >
                 {item.title}
               </NavLink>
-              <span className=''>{item.icon}</span>
             </div>
           ))}
 

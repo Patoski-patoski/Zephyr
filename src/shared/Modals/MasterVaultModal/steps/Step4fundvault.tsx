@@ -46,7 +46,7 @@ const BackButton = ({ onClick }: { onClick: () => void }) => (
     onClick={onClick}
     className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
   >
-    BACK
+    Skip
   </motion.button>
 )
 
@@ -109,7 +109,7 @@ const TransferDiagram = () => (
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
+const Step4FundVault: React.FC<Props> = ({ onNext }) => {
   const [amount, setAmount] = useState('')
 
   const numericAmount = parseFloat(amount) || 0
@@ -222,7 +222,8 @@ const Step4FundVault: React.FC<Props> = ({ onNext, onBack }) => {
 
       {/* Actions */}
       <div className='flex gap-3 mt-2'>
-        <BackButton onClick={onBack} />
+        {/* Used this back button as a skip for next flow. so clicking this take user to nex flow, not back! */}
+        <BackButton onClick={onNext} />
         <PrimaryButton onClick={onNext} label='DEPOSIT FUNDS' />
       </div>
     </motion.div>
