@@ -58,7 +58,7 @@ describe("NotificationService", () => {
         USER_ID,
         NotificationType.NEW_FOLLOWER,
         "Title",
-        "Message"
+        "Message",
       );
 
       expect(prisma.notification.create).toHaveBeenCalled();
@@ -78,7 +78,7 @@ describe("NotificationService", () => {
         "master-wallet",
         NotificationType.TRADE_EXECUTED,
         "Trade",
-        "Details"
+        "Details",
       );
 
       expect(prisma.follow.findMany).toHaveBeenCalledWith({
@@ -96,7 +96,7 @@ describe("NotificationService", () => {
         "master-wallet",
         NotificationType.TRADE_EXECUTED,
         "Trade",
-        "Details"
+        "Details",
       );
 
       expect(count).toBe(0);
@@ -108,7 +108,15 @@ describe("NotificationService", () => {
     it("returns paginated notification feed", async () => {
       (prisma.notification.count as jest.Mock).mockResolvedValue(10);
       (prisma.notification.findMany as jest.Mock).mockResolvedValue([
-        { id: "n-1", type: "NEW_FOLLOWER", title: "T", message: "M", data: null, isRead: false, createdAt: new Date() },
+        {
+          id: "n-1",
+          type: "NEW_FOLLOWER",
+          title: "T",
+          message: "M",
+          data: null,
+          isRead: false,
+          createdAt: new Date(),
+        },
       ]);
 
       const result = await notificationService.getForUser(USER_ID, 1, 20);
@@ -121,7 +129,10 @@ describe("NotificationService", () => {
 
   describe("markRead", () => {
     it("successfully marks a notification as read", async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValue({ userId: USER_ID, isRead: false });
+      (prisma.notification.findUnique as jest.Mock).mockResolvedValue({
+        userId: USER_ID,
+        isRead: false,
+      });
 
       await notificationService.markRead("notif-1", USER_ID);
 
@@ -140,7 +151,10 @@ describe("NotificationService", () => {
     });
 
     it("does nothing if already read", async () => {
-      (prisma.notification.findUnique as jest.Mock).mockResolvedValue({ userId: USER_ID, isRead: true });
+      (prisma.notification.findUnique as jest.Mock).mockResolvedValue({
+        userId: USER_ID,
+        isRead: true,
+      });
 
       await notificationService.markRead("notif-1", USER_ID);
 

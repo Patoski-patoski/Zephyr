@@ -20,7 +20,11 @@ jest.mock("@zephyr/core", () => {
       getVaultAccount: jest.fn(),
       getProgramId: jest
         .fn()
-        .mockReturnValue(new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+        .mockReturnValue(
+          new (jest.requireActual("@solana/web3.js").PublicKey)(
+            "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+          ),
+        ),
     },
   };
 });

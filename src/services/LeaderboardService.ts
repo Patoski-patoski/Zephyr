@@ -93,7 +93,6 @@ export interface AlphaSignals {
 }
 
 // ── Constants
-
 const TIER_LABELS: Record<number, string> = {
   0: "Unranked",
   1: "Community Trader",

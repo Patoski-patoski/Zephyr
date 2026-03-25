@@ -21,7 +21,9 @@ import VaultRoutes from "./routes/vaults";
 import RiskRoutes from "./routes/risk";
 import TierRoutes from "./routes/tier";
 import leaderboardRoutes from "./routes/leaderboard";
+import chartRoutes from "./routes/chart";
 import { logger } from "@zephyr/core";
+import { webSocketService } from "./services/WebSocketService";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
@@ -117,6 +119,8 @@ class Server {
           docs: "/api-docs",
           idl: "/idl/zephyr.json",
           leaderboard: "/api/leaderboard",
+          chart: "/api/chart",
+          price: "/api/price",
         },
       });
     });
@@ -162,6 +166,7 @@ class Server {
     this.app.use("/api/leaderboard", leaderboardRoutes);
     this.app.use("/api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
+    this.app.use("/api", chartRoutes);
   }
 
   private initializeErrorHandling() {
@@ -247,7 +252,7 @@ class Server {
   }
 
   public async start() {
-    this.app.listen(this.port, async () => {
+    const httpServer = this.app.listen(this.port, async () => {
       logger.info(`🚀 Zephyr backend running on port ${this.port}`);
       logger.info(`📡 Health: http://localhost:${this.port}/health`);
       logger.info(`🔐 Auth: http://localhost:${this.port}/api/auth`);
@@ -255,6 +260,8 @@ class Server {
       logger.info(`🏦 Vaults: http://localhost:${this.port}/api/vaults`);
       logger.info(`🎨 UI: http://localhost:${this.port}/vault-test.html`);
     });
+
+    webSocketService.initialize(httpServer);
 
     process.on("SIGTERM", () => {
       logger.info("\n🛑 Shutting down aggressively...");
