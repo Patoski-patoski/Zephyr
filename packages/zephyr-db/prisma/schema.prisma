@@ -56,6 +56,16 @@ enum NotificationType {
   TIER_DOWNGRADE_STAGED // Tier downgrade is pending admin approval
 }
 
+enum CandleInterval {
+  S1   // 1 second
+  S5   // 5 seconds
+  M1   // 1 minute
+  M5   // 5 minutes
+  M15  // 15 minutes
+  H1   // 1 hour
+  D1   // 1 day
+}
+
 // ============================================
 // USER MODEL
 // ============================================
@@ -479,4 +489,27 @@ model Notification {
   @@index([userId, isRead]) // primary query: unread for a user
   @@index([userId, createdAt(sort: Desc)]) // ordered feed
   @@map("notifications")
-}
+  }
+
+  // ============================================
+  // CHARTING MODELS
+  // ============================================
+
+  model Candle {
+  id        String         @id @default(cuid())
+  pair      String         // e.g., "SOL/USDC"
+  interval  CandleInterval
+  timestamp DateTime       // Start of the candle bucket (UTC)
+
+  open      Decimal        @db.Decimal(20, 8)
+  high      Decimal        @db.Decimal(20, 8)
+  low       Decimal        @db.Decimal(20, 8)
+  close     Decimal        @db.Decimal(20, 8)
+  volume    Decimal        @default(0) @db.Decimal(20, 2) // Total volume in USD
+
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  @@unique([pair, interval, timestamp])
+  @@index([pair, interval, timestamp])
+  @@map("candles")
+  }

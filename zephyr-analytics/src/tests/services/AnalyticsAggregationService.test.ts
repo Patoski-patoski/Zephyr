@@ -30,7 +30,7 @@ jest.mock("@zephyr/core", () => {
   };
 });
 
-jest.mock("../../database/client", () => ({
+jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
       findMany: jest.fn(),

@@ -4,6 +4,7 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
 import { VaultEventType, VaultType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
+import { ohlcService } from "./OHLCService";
 
 import { Decimal } from "@prisma/client/runtime/client";
 
@@ -188,7 +189,7 @@ class EventListenerService {
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
     // Create the Trade Record
-    await prisma.trade.create({
+    const trade = await prisma.trade.create({
       data: {
         signature: signature,
         vaultPda: masterVault, // The master vault that executed it
@@ -204,6 +205,25 @@ class EventListenerService {
         slippage: new Decimal(0), // Added default slippage
       },
     });
+
+    // ── M4: Record OHLC data for charting ────────────────────────────────────
+    //
+    // For now we assume trades are SOL/USDC.
+    // In production:
+    //  1. Resolve pair from tokenIn/tokenOut mints
+    //  2. Fetch real-time SOL price from Oracle (PriceService)
+    
+    // Price = out / in
+    const price = amountInDecimal.gt(0) ? amountOutDecimal.div(amountInDecimal) : new Decimal(0);
+    const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from Oracle
+    const volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
+
+    await ohlcService.recordTrade({
+      pair: "SOL/USDC",
+      price,
+      volumeUsd,
+      timestamp: event.timestamp,
+    }).catch(err => log.error("Failed to record OHLC", { err: err.message }));
 
     // 🎯 TRIGGER COPY TRADING (Milestone 2)
     // This is where you would push a job to a Redis queue

@@ -25,8 +25,12 @@ jest.mock("@zephyr/core", () => {
     },
     solanaService: {
       getConnection: jest.fn().mockReturnValue({}),
-      getProgramId: jest.fn().mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
-      getVaultPDA: jest.fn().mockReturnValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+      getProgramId: jest
+        .fn()
+        .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+      getVaultPDA: jest
+        .fn()
+        .mockReturnValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
     },
   };
 });

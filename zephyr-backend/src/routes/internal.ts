@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
+import { webSocketService } from "../services/WebSocketService";
 
 const router = Router();
 
@@ -26,6 +27,20 @@ router.post("/vaults/sync/:address", async (req, res, next) => {
   } catch (err) {
     next(err);
   }
+});
+
+/**
+ * POST /internal/chart/candle
+ *
+ * Pushed by Indexer when a candle is updated.
+ */
+router.post("/chart/candle", async (req, res) => {
+  const candle = req.body;
+
+  // Broadcast to all connected frontend clients
+  webSocketService.broadcast("CANDLE_UPDATE", candle);
+
+  res.json({ success: true });
 });
 
 export default router;
