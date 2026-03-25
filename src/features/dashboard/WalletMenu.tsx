@@ -2,6 +2,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useAuthStore } from '../auth/auth.store'
 import { useTradingModeStore } from './useTradingModeStore'
+import { useGeneralContext } from '../../Context/GeneralContext'
 
 type Props = {
   open: boolean
@@ -12,7 +13,9 @@ export const WalletMenu = ({ open, onClose }: Props) => {
   const { disconnect } = useWallet()
   const { logout } = useAuthStore()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
-  const {  connected } = useWallet()
+  const { connected } = useWallet()
+
+  const { setMasterTraderOpen, hasMaterVault } = useGeneralContext()
 
   return (
     <AnimatePresence>
@@ -81,7 +84,13 @@ export const WalletMenu = ({ open, onClose }: Props) => {
                   </div>
                 ) : (
                   <div
-                    onClick={toggleMasterMode}
+                    onClick={() => {
+                      if (!hasMaterVault) {
+                        setMasterTraderOpen(true)
+                      } else {
+                        toggleMasterMode()
+                      }
+                    }}
                     className='rounded-md border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-4 py-2 flex justify-center items-center gap-2 cursor-pointer '
                   >
                     <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
