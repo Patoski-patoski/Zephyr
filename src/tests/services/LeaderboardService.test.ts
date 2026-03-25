@@ -95,7 +95,7 @@ describe("LeaderboardService", () => {
       expect(prisma.masterExecutionVault.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ currentTier: 4 }),
-        })
+        }),
       );
     });
   });
