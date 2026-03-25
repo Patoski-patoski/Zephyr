@@ -5,6 +5,7 @@ import { BsWallet2 } from 'react-icons/bs'
 import { TbTrendingUp } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { useTradingModeStore } from '../../../../features/dashboard/useTradingModeStore'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -60,6 +61,7 @@ const SecondaryButton = ({
 const Step5VaultLive: React.FC<Props> = ({ onNext }) => {
   const navigate = useNavigate()
   const { setOpenCallTrade, setMasterTradingFlowOpen } = useGeneralContext()
+  const { toggleMasterMode } = useTradingModeStore()
   return (
     <motion.div
       initial={{ opacity: 0, x: 30 }}
@@ -183,6 +185,7 @@ const Step5VaultLive: React.FC<Props> = ({ onNext }) => {
             onClick={() => {
               setMasterTradingFlowOpen(false)
               setOpenCallTrade(true)
+              toggleMasterMode()
             }}
             label='Start Trading'
             icon={<TbTrendingUp className='text-[15px]' />}

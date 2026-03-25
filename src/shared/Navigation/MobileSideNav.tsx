@@ -3,6 +3,7 @@ import type { FC } from 'react'
 import { FiHeadphones, FiSettings, FiFileText, FiX } from 'react-icons/fi'
 import { NavLink } from 'react-router-dom'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
+import { useGeneralContext } from '../../Context/GeneralContext'
 
 interface Props {
   isOpen: boolean
@@ -12,6 +13,7 @@ interface Props {
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
   const { connected } = useWallet()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
+  const { hasMaterVault, setMasterTraderOpen } = useGeneralContext()
   const navs = [
     {
       title: 'Support',
@@ -25,6 +27,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
     },
     {
       title: 'Docs',
+      
       icon: <FiFileText size={16} />,
       path: '/docs'
     }
@@ -90,7 +93,13 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
                 </div>
               ) : (
                 <div
-                  onClick={toggleMasterMode}
+                  onClick={() => {
+                    if (!hasMaterVault) {
+                      setMasterTraderOpen(true)
+                    } else {
+                      toggleMasterMode()
+                    }
+                  }}
                   className='rounded-md w-[60%] border-[1.5px] border-modeboreder shadow-[0_0_25px_0px_rgba(0,169,145,0.3)] px-1 py-2 flex justify-center items-center gap-2 cursor-pointer '
                 >
                   <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
