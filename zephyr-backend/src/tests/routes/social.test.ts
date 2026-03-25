@@ -82,7 +82,10 @@ describe("Social Routes", () => {
 
   describe("POST /api/social/masters/:address/follow", () => {
     it("calls followService.follow and returns 201", async () => {
-      mockFollowServiceInstance.follow.mockResolvedValue({ followId: "f-1", followedAt: new Date() });
+      mockFollowServiceInstance.follow.mockResolvedValue({
+        followId: "f-1",
+        followedAt: new Date(),
+      });
 
       const res = await request(app).post(`/api/social/masters/${MASTER_WALLET}/follow`);
 
@@ -92,7 +95,10 @@ describe("Social Routes", () => {
     });
 
     it("returns error status if follow fails", async () => {
-      mockFollowServiceInstance.follow.mockRejectedValue({ status: 409, message: "Already following" });
+      mockFollowServiceInstance.follow.mockRejectedValue({
+        status: 409,
+        message: "Already following",
+      });
 
       const res = await request(app).post(`/api/social/masters/${MASTER_WALLET}/follow`);
 
@@ -126,7 +132,12 @@ describe("Social Routes", () => {
       const res = await request(app).get("/api/notifications");
 
       expect(res.status).toBe(200);
-      expect(mockNotificationServiceInstance.getForUser).toHaveBeenCalledWith("follower-1", 1, 20, false);
+      expect(mockNotificationServiceInstance.getForUser).toHaveBeenCalledWith(
+        "follower-1",
+        1,
+        20,
+        false,
+      );
     });
   });
 
@@ -137,7 +148,10 @@ describe("Social Routes", () => {
       const res = await request(app).put("/api/notifications/notif-1/read");
 
       expect(res.status).toBe(200);
-      expect(mockNotificationServiceInstance.markRead).toHaveBeenCalledWith("notif-1", "follower-1");
+      expect(mockNotificationServiceInstance.markRead).toHaveBeenCalledWith(
+        "notif-1",
+        "follower-1",
+      );
     });
   });
 });
