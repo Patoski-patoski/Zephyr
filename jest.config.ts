@@ -17,7 +17,7 @@ const config: Config = {
     ],
   },
   moduleNameMapper: {
-    "^(\\.*{1,2}/.*)\\.js$": "$1",
+    "^(\\.\\.?/.*)\\.js$": "$1",
   },
   testTimeout: 10_000,
 };
