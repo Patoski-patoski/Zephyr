@@ -24,13 +24,27 @@ jest.mock("@zephyr/core", () => {
       getConnection: jest.fn().mockReturnValue({}),
       getProgramId: jest
         .fn()
-        .mockReturnValue(new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+        .mockReturnValue(
+          new (jest.requireActual("@solana/web3.js").PublicKey)(
+            "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+          ),
+        ),
       getConfigPDA: jest
         .fn()
-        .mockResolvedValue([new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+        .mockResolvedValue([
+          new (jest.requireActual("@solana/web3.js").PublicKey)(
+            "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+          ),
+          255,
+        ]),
       getRiskConfigPDA: jest
         .fn()
-        .mockResolvedValue([new (jest.requireActual("@solana/web3.js").PublicKey)("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+        .mockResolvedValue([
+          new (jest.requireActual("@solana/web3.js").PublicKey)(
+            "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+          ),
+          255,
+        ]),
     },
     fetchPythPrice: jest.fn(),
   };
