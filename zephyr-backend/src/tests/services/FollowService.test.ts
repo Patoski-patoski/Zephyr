@@ -54,10 +54,21 @@ describe("FollowService", () => {
   describe("follow", () => {
     it("successfully creates a follow relationship and notifies the master", async () => {
       (prisma.user.findUnique as jest.Mock)
-        .mockResolvedValueOnce({ id: MASTER_ID, displayName: "Master", walletAddress: MASTER_WALLET }) // master
-        .mockResolvedValueOnce({ id: FOLLOWER_ID, displayName: "Follower", walletAddress: "follower-wallet" }); // follower
+        .mockResolvedValueOnce({
+          id: MASTER_ID,
+          displayName: "Master",
+          walletAddress: MASTER_WALLET,
+        }) // master
+        .mockResolvedValueOnce({
+          id: FOLLOWER_ID,
+          displayName: "Follower",
+          walletAddress: "follower-wallet",
+        }); // follower
 
-      (prisma.follow.create as jest.Mock).mockResolvedValue({ id: "follow-1", createdAt: new Date() });
+      (prisma.follow.create as jest.Mock).mockResolvedValue({
+        id: "follow-1",
+        createdAt: new Date(),
+      });
 
       const result = await followService.follow(FOLLOWER_ID, MASTER_WALLET);
 
@@ -70,7 +81,7 @@ describe("FollowService", () => {
         "NEW_FOLLOWER",
         "New Follower",
         expect.stringContaining("Follower started following you"),
-        expect.any(Object)
+        expect.any(Object),
       );
       expect(result).toHaveProperty("followId", "follow-1");
     });
