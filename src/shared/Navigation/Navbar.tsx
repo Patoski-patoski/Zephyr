@@ -20,8 +20,7 @@ const Navbar = () => {
     setOpenMenu,
     visible,
     setMasterTraderOpen,
-    hasMaterVault,
-
+    hasMaterVault
   } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
@@ -124,7 +123,6 @@ const Navbar = () => {
                         if (!hasMaterVault) {
                           setMasterTraderOpen(true)
                         } else {
-                    
                           toggleMasterMode()
                         }
                       }}
