@@ -3,8 +3,8 @@
 #![allow(unexpected_cfgs)]
 
 use anchor_lang::prelude::*;
-// declare_id!("FXHQojkVr7TF1x91VfynaaFqNb3BCRwxtrKjVZnqKBqv");
-// Zephyr Program - Force Rebuild for IDL Update
+use anchor_lang::program;
+// Zephyr Program - M4 Governance Update
 declare_id!("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu");
 
 pub mod errors;
@@ -17,12 +17,15 @@ use instructions::*;
 use state::RiskParams;
 
 #[program]
+
 #[allow(clippy::too_many_arguments)]
 pub mod zephyr {
     use super::*;
 
-    /// Initialize a Master Execution Vault for a master trader
-    /// This is the ONLY way masters can execute copy-triggering trades
+    // ── Vault Initialization ──────────────────────────────────────────────────
+
+    /// Initialize a Master Execution Vault for a master trader.
+    /// This is the ONLY way masters can execute copy-triggering trades.
     pub fn initialize_master_vault(
         ctx: Context<InitializeMasterVault>,
         success_fee_percent: u16,
@@ -39,7 +42,7 @@ pub mod zephyr {
         )
     }
 
-    /// Initialize program config
+    /// Initialize program config.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,
         platform_fee_bps: u16,
@@ -65,6 +68,7 @@ pub mod zephyr {
             protocol_version,
         )
     }
+
     pub fn update_config(
         ctx: Context<UpdateConfig>,
         platform_fee_bps: Option<u16>,
@@ -93,13 +97,13 @@ pub mod zephyr {
         )
     }
 
-    /// Update the fee wallet address
-    /// Enables migration: simple wallet -> multisig -> DAO
+    /// Update the fee wallet address.
+    /// Enables migration: simple wallet -> multisig -> DAO.
     pub fn update_fee_wallet(ctx: Context<UpdateFeeWallet>) -> Result<()> {
         instructions::update_fee_wallet::handler(ctx)
     }
 
-    /// Initialize copier vault linked to a Master Execution Vault
+    /// Initialize copier vault linked to a Master Execution Vault.
     pub fn initialize_copier_vault(
         ctx: Context<InitializeCopierVault>,
         risk_params: RiskParams,
@@ -132,29 +136,28 @@ pub mod zephyr {
         crate::instructions::copier_status::resume_handler(ctx)
     }
 
-    /// Master trader calls a trade through their Master Execution Vault
-    /// This is the ONLY way to execute trades that copiers will mirror
+    /// Master trader calls a trade through their Master Execution Vault.
+    /// This is the ONLY way to execute trades that copiers will mirror.
     pub fn call_trade(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
         instructions::call_trade::handler(ctx, trade_params)
     }
 
-    /// Deposit funds into copier vault
+    /// Deposit funds into copier vault.
     pub fn deposit(ctx: Context<Deposit>, amount: u64) -> Result<()> {
         instructions::deposit::handler(ctx, amount)
     }
 
-    /// Withdraw SOL from copier vault
+    /// Withdraw SOL from copier vault.
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
     }
 
     /// Close copier vault and decrement master's active_copier_count.
-    /// Requires balance 0 and position closed (withdraw first, then close).
     pub fn close_copier_vault(ctx: Context<CloseCopierVault>) -> Result<()> {
         instructions::close_copier_vault::handler(ctx)
     }
 
-    /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps)
+    /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps).
     pub fn initialize_risk_config(
         ctx: Context<InitializeRiskConfig>,
         max_drawdown_cap_pct: u8,
@@ -177,7 +180,7 @@ pub mod zephyr {
         )
     }
 
-    /// Week 7: Update RiskConfig (authority-only)
+    /// Week 7: Update RiskConfig (authority-only).
     pub fn update_risk_config(
         ctx: Context<UpdateRiskConfig>,
         max_drawdown_cap_pct: Option<u8>,
@@ -206,7 +209,7 @@ pub mod zephyr {
         )
     }
 
-    /// Week 7: Update vault-level risk parameters (copier-only)
+    /// Week 7: Update vault-level risk parameters (copier-only).
     pub fn update_risk_params(
         ctx: Context<UpdateRiskParams>,
         new_risk_params: Option<RiskParams>,
@@ -223,31 +226,22 @@ pub mod zephyr {
         )
     }
 
-    /// Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag
+    /// Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag.
     pub fn emergency_override(ctx: Context<EmergencyOverride>, enable: bool) -> Result<()> {
         instructions::emergency_override::handler(ctx, enable)
     }
 
-    /// Mirror a master vault trade - called by the indexer service
-    /// when it detects a TradeExecutedEvent
+    /// Mirror a master vault trade — called by the indexer service.
     pub fn mirror_trade(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {
         instructions::mirror_trade::handler(ctx, params)
     }
 
     /// Week 6: Trigger automated profit-taking for a master vault position.
-    ///
-    /// Can be called by anyone (permissionless) — the program enforces all rules:
-    /// - Position must be open
-    /// - profit_taken must be false
-    /// - oracle_price must cross the take_profit_trigger_bps threshold
-    ///
-    /// After this fires, the backend ProfitTakeMonitorService executes the
-    /// Jupiter swap and calls record_profit_take to settle the position.
     pub fn trigger_profit_take(ctx: Context<TriggerProfitTake>, oracle_price: u64) -> Result<()> {
         instructions::trigger_profit_take::handler(ctx, oracle_price)
     }
 
-    // ── Emergency Stop System ─────────────────────────────────────────────
+    // ── Emergency Stop System ─────────────────────────────────────────────────
 
     /// Pause copy-execution for a vault (copier-owned).
     pub fn pause_copying(ctx: Context<PauseCopying>) -> Result<()> {
@@ -265,18 +259,16 @@ pub mod zephyr {
         instructions::emergency_withdraw::handler(ctx)
     }
 
-    // ── Stop-Loss System ──────────────────────────────────────────────────
+    // ── Stop-Loss System ──────────────────────────────────────────────────────
 
     /// Permissionless stop-loss trigger.
-    /// Any caller can submit oracle price; program enforces all rules on-chain.
     pub fn trigger_stop_loss(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         instructions::trigger_stop_loss::handler(ctx, oracle_price)
     }
 
-    // ── Week 9: Tier System (M3) ──────────────────────────────────────────
+    // ── Week 9: Tier System (M3) ──────────────────────────────────────────────
 
     /// Initialize the protocol-wide TierConfig PDA.
-    /// Canonical seeds: ["tier_config"]. Admin-only.
     pub fn initialize_tier_config(ctx: Context<InitializeTierConfig>, admin: Pubkey) -> Result<()> {
         instructions::initialize_tier_config::handler(ctx, admin)
     }
@@ -371,5 +363,69 @@ pub mod zephyr {
     /// Admin attests to off-chain criteria (KYC, risk-adjusted returns, etc).
     pub fn set_verified_flags(ctx: Context<SetVerifiedFlags>, new_flags: u8) -> Result<()> {
         instructions::set_verified_flags::handler(ctx, new_flags)
+    }
+
+    // ── M4: Governance ────────────────────────────────────────────────────────
+
+    /// M4: Initialize the root GovernanceConfig PDA.
+    /// MUST be called first on any fresh Zephyr deployment.
+    pub fn initialize_governance_config(
+        ctx: Context<InitializeGovernanceConfig>,
+        emergency_admin: Pubkey,
+        timelock_seconds: i64,
+        upgrade_authority: Pubkey,
+    ) -> Result<()> {
+        instructions::initialize_governance_config::handler(
+            ctx,
+            emergency_admin,
+            timelock_seconds,
+            upgrade_authority,
+        )
+    }
+
+    /// M4: Update non-authority fields in GovernanceConfig (primary_authority only).
+    pub fn update_governance_config(
+        ctx: Context<UpdateGovernanceConfig>,
+        new_emergency_admin: Option<Pubkey>,
+        new_timelock_seconds: Option<i64>,
+        new_upgrade_authority: Option<Pubkey>,
+        new_min_proposal_threshold: Option<u64>,
+    ) -> Result<()> {
+        instructions::update_governance_config::handler(
+            ctx,
+            new_emergency_admin,
+            new_timelock_seconds,
+            new_upgrade_authority,
+            new_min_proposal_threshold,
+        )
+    }
+
+    /// M4: Initiate a timelocked authority transfer.
+    /// The new authority must call accept_authority after the timelock expires.
+    pub fn transfer_authority(
+        ctx: Context<TransferAuthority>,
+        new_authority: Pubkey,
+    ) -> Result<()> {
+        instructions::transfer_authority::handler(ctx, new_authority)
+    }
+
+    /// M4: Accept a pending authority transfer (called by the new authority
+    /// after the timelock has elapsed).
+    pub fn accept_authority(ctx: Context<AcceptAuthority>) -> Result<()> {
+        instructions::accept_authority::handler(ctx)
+    }
+
+    /// M4: Cancel a pending authority transfer (called by the current authority).
+    pub fn cancel_authority_transfer(ctx: Context<CancelAuthorityTransfer>) -> Result<()> {
+        instructions::cancel_authority_transfer::handler(ctx)
+    }
+
+    /// M4: Toggle the protocol-wide emergency pause (emergency_admin only).
+    /// Blocks all new vault operations; withdrawals and risk management remain open.
+    pub fn emergency_pause_protocol(
+        ctx: Context<EmergencyPauseProtocol>,
+        enable: bool,
+    ) -> Result<()> {
+        instructions::emergency_pause_protocol::handler(ctx, enable)
     }
 }

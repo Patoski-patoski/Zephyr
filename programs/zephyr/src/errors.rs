@@ -80,20 +80,14 @@ pub enum VaultError {
     TradeFromWalletNotAllowed,
 
     // =========================================================
-    // Week 6: Profit-Taking Errors (NEW)
+    // Week 6: Profit-Taking Errors
     // =========================================================
-    /// Emitted by trigger_profit_take when the oracle price has not yet
-    /// crossed the configured take_profit_trigger_bps threshold.
     #[msg("Profit threshold not yet met - current price is below take-profit trigger")]
     ProfitThresholdNotMet,
 
-    /// Emitted by trigger_profit_take when the position is already Closed,
-    /// or profit_taken is already true for this position cycle.
     #[msg("No open position to take profit on")]
     PositionNotOpen,
 
-    /// Emitted when the calculated sell quantity rounds down to zero
-    /// (position size too small relative to take_profit_sell_bps).
     #[msg("Sell quantity is zero - position size too small for partial sell")]
     SellQuantityZero,
 
@@ -113,7 +107,6 @@ pub enum VaultError {
     #[msg("Slot grace window exceeded - copier execution too late")]
     SlotGraceWindowExceeded,
 
-    /// Withdraw all and close position before closing vault
     #[msg("Vault must have zero balance and closed position before close")]
     VaultMustBeEmptyToClose,
 
@@ -125,25 +118,17 @@ pub enum VaultError {
     DepositBelowMinimum,
 
     // =========================================================
-    // Week 7: Stop-Loss & Daily Loss Errors (NEW)
+    // Week 7: Stop-Loss & Daily Loss Errors
     // =========================================================
-    /// Emitted by trigger_stop_loss when no risk limit has been breached.
-    /// At least one of the max_loss_pct, max_drawdown_pct, stop_loss_trigger_bps,
-    /// or daily_loss_limit_bps must be violated for the instruction to succeed.
     #[msg("Stop-loss conditions are not yet met - no risk limit has been breached")]
     StopLossConditionNotMet,
 
-    /// Emitted by trigger_stop_loss or validate_daily_loss when the vault's
-    /// accumulated daily loss exceeds daily_loss_limit_bps.
     #[msg("Daily loss limit exceeded - vault has lost more than the configured daily maximum")]
     DailyLossLimitExceeded,
 
-    /// Emitted by emergency_withdraw when the vault has no available balance.
     #[msg("No balance available for emergency withdrawal")]
     EmergencyWithdrawZeroBalance,
 
-    /// Emitted by update_risk_params when the stop-loss trigger bbps value
-    /// is outside the allowed range (1-10000 when non-zero)
     #[msg("Invalid daily loss limit basis points - must be between 1 and 10000")]
     InvalidDailyLossBps,
 
@@ -153,4 +138,32 @@ pub enum VaultError {
 
     #[msg("No pending tier downgrade to approve or reject")]
     NoPendingDowngrade,
+
+    // =========================================================
+    // M4: Governance Errors
+    // =========================================================
+
+    /// Returned when a caller that is not governance_config.emergency_admin
+    /// tries to invoke emergency_pause_protocol.
+    #[msg("Only the emergency admin can toggle the protocol emergency pause")]
+    UnauthorizedEmergencyAdmin,
+
+    /// Returned by accept_authority when the timelock period has not yet elapsed.
+    #[msg("Authority transfer timelock has not yet expired — wait before accepting")]
+    TimelockNotExpired,
+
+    /// Returned by accept_authority or cancel_authority_transfer when
+    /// pending_authority is Pubkey::default() (no transfer in progress).
+    #[msg("No pending authority transfer exists to accept or cancel")]
+    NoPendingAuthorityTransfer,
+
+    /// Returned when the protocol's global kill switch is active.
+    /// Withdrawals, stop-loss, and profit-take are still permitted.
+    #[msg("Protocol is under emergency pause — new operations are blocked")]
+    ProtocolEmergencyPaused,
+
+    /// Returned when an argument to a governance instruction is invalid
+    /// (e.g. zero timelock on mainnet, default pubkey as emergency_admin).
+    #[msg("Invalid governance parameter provided")]
+    InvalidGovernanceParams,
 }
