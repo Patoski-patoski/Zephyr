@@ -14,6 +14,63 @@ export type Zephyr = {
   },
   "instructions": [
     {
+      "name": "acceptAuthority",
+      "docs": [
+        "M4: Accept a pending authority transfer (called by the new authority",
+        "after the timelock has elapsed)."
+      ],
+      "discriminator": [
+        107,
+        86,
+        198,
+        91,
+        33,
+        12,
+        107,
+        160
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Must be governance_config.pending_authority."
+          ],
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "approveTierDowngrade",
       "docs": [
         "Admin confirms or rejects a staged tier downgrade."
@@ -100,8 +157,8 @@ export type Zephyr = {
     {
       "name": "callTrade",
       "docs": [
-        "Master trader calls a trade through their Master Execution Vault",
-        "This is the ONLY way to execute trades that copiers will mirror"
+        "Master trader calls a trade through their Master Execution Vault.",
+        "This is the ONLY way to execute trades that copiers will mirror."
       ],
       "discriminator": [
         165,
@@ -270,10 +327,65 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "cancelAuthorityTransfer",
+      "docs": [
+        "M4: Cancel a pending authority transfer (called by the current authority)."
+      ],
+      "discriminator": [
+        94,
+        131,
+        125,
+        184,
+        183,
+        24,
+        125,
+        229
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Must be the current primary_authority (Not the pending authority)"
+          ],
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "closeCopierVault",
       "docs": [
-        "Close copier vault and decrement master's active_copier_count.",
-        "Requires balance 0 and position closed (withdraw first, then close)."
+        "Close copier vault and decrement master's active_copier_count."
       ],
       "discriminator": [
         192,
@@ -334,7 +446,7 @@ export type Zephyr = {
     {
       "name": "deposit",
       "docs": [
-        "Deposit funds into copier vault"
+        "Deposit funds into copier vault."
       ],
       "discriminator": [
         242,
@@ -447,7 +559,7 @@ export type Zephyr = {
     {
       "name": "emergencyOverride",
       "docs": [
-        "Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag"
+        "Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag."
       ],
       "discriminator": [
         75,
@@ -483,6 +595,68 @@ export type Zephyr = {
                   105,
                   115,
                   107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "enable",
+          "type": "bool"
+        }
+      ]
+    },
+    {
+      "name": "emergencyPauseProtocol",
+      "docs": [
+        "M4: Toggle the protocol-wide emergency pause (emergency_admin only).",
+        "Blocks all new vault operations; withdrawals and risk management remain open."
+      ],
+      "discriminator": [
+        114,
+        45,
+        221,
+        241,
+        93,
+        54,
+        10,
+        152
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "docs": [
+            "Only emergency_admin can call this - NOT primary_authority."
+          ],
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
                   95,
                   99,
                   111,
@@ -602,7 +776,7 @@ export type Zephyr = {
     {
       "name": "initializeConfig",
       "docs": [
-        "Initialize program config"
+        "Initialize program config."
       ],
       "discriminator": [
         208,
@@ -686,7 +860,7 @@ export type Zephyr = {
     {
       "name": "initializeCopierVault",
       "docs": [
-        "Initialize copier vault linked to a Master Execution Vault"
+        "Initialize copier vault linked to a Master Execution Vault."
       ],
       "discriminator": [
         253,
@@ -845,10 +1019,85 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "initializeGovernanceConfig",
+      "docs": [
+        "M4: Initialize the root GovernanceConfig PDA.",
+        "MUST be called first on any fresh Zephyr deployment."
+      ],
+      "discriminator": [
+        15,
+        40,
+        42,
+        141,
+        94,
+        104,
+        27,
+        201
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Deployer / founder wallet - becomes primary authority."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "emergencyAdmin",
+          "type": "pubkey"
+        },
+        {
+          "name": "timelockSeconds",
+          "type": "i64"
+        },
+        {
+          "name": "upgradeAuthority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "initializeMasterVault",
       "docs": [
-        "Initialize a Master Execution Vault for a master trader",
-        "This is the ONLY way masters can execute copy-triggering trades"
+        "Initialize a Master Execution Vault for a master trader.",
+        "This is the ONLY way masters can execute copy-triggering trades."
       ],
       "discriminator": [
         196,
@@ -947,7 +1196,7 @@ export type Zephyr = {
     {
       "name": "initializeRiskConfig",
       "docs": [
-        "Week 7: Initialize RiskConfig PDA (protocol-level risk caps)"
+        "Week 7: Initialize RiskConfig PDA (protocol-level risk caps)."
       ],
       "discriminator": [
         202,
@@ -1028,8 +1277,7 @@ export type Zephyr = {
     {
       "name": "initializeTierConfig",
       "docs": [
-        "Initialize the protocol-wide TierConfig PDA.",
-        "Canonical seeds: [\"tier_config\"]. Admin-only."
+        "Initialize the protocol-wide TierConfig PDA."
       ],
       "discriminator": [
         155,
@@ -1086,8 +1334,7 @@ export type Zephyr = {
     {
       "name": "mirrorTrade",
       "docs": [
-        "Mirror a master vault trade - called by the indexer service",
-        "when it detects a TradeExecutedEvent"
+        "Mirror a master vault trade — called by the indexer service."
       ],
       "discriminator": [
         222,
@@ -1626,17 +1873,68 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "transferAuthority",
+      "docs": [
+        "M4: Initiate a timelocked authority transfer.",
+        "The new authority must call accept_authority after the timelock expires."
+      ],
+      "discriminator": [
+        48,
+        169,
+        76,
+        72,
+        229,
+        180,
+        55,
+        161
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "newAuthority",
+          "type": "pubkey"
+        }
+      ]
+    },
+    {
       "name": "triggerProfitTake",
       "docs": [
-        "Week 6: Trigger automated profit-taking for a master vault position.",
-        "",
-        "Can be called by anyone (permissionless) — the program enforces all rules:",
-        "- Position must be open",
-        "- profit_taken must be false",
-        "- oracle_price must cross the take_profit_trigger_bps threshold",
-        "",
-        "After this fires, the backend ProfitTakeMonitorService executes the",
-        "Jupiter swap and calls record_profit_take to settle the position."
+        "Week 6: Trigger automated profit-taking for a master vault position."
       ],
       "discriminator": [
         150,
@@ -1737,8 +2035,7 @@ export type Zephyr = {
     {
       "name": "triggerStopLoss",
       "docs": [
-        "Permissionless stop-loss trigger.",
-        "Any caller can submit oracle price; program enforces all rules on-chain."
+        "Permissionless stop-loss trigger."
       ],
       "discriminator": [
         17,
@@ -1969,8 +2266,8 @@ export type Zephyr = {
     {
       "name": "updateFeeWallet",
       "docs": [
-        "Update the fee wallet address",
-        "Enables migration: simple wallet -> multisig -> DAO"
+        "Update the fee wallet address.",
+        "Enables migration: simple wallet -> multisig -> DAO."
       ],
       "discriminator": [
         236,
@@ -2026,9 +2323,87 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "updateGovernanceConfig",
+      "docs": [
+        "M4: Update non-authority fields in GovernanceConfig (primary_authority only)."
+      ],
+      "discriminator": [
+        140,
+        45,
+        181,
+        17,
+        77,
+        67,
+        157,
+        248
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true
+        },
+        {
+          "name": "governanceConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "newEmergencyAdmin",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "newTimelockSeconds",
+          "type": {
+            "option": "i64"
+          }
+        },
+        {
+          "name": "newUpgradeAuthority",
+          "type": {
+            "option": "pubkey"
+          }
+        },
+        {
+          "name": "newMinProposalThreshold",
+          "type": {
+            "option": "u64"
+          }
+        }
+      ]
+    },
+    {
       "name": "updateRiskConfig",
       "docs": [
-        "Week 7: Update RiskConfig (authority-only)"
+        "Week 7: Update RiskConfig (authority-only)."
       ],
       "discriminator": [
         163,
@@ -2140,7 +2515,7 @@ export type Zephyr = {
     {
       "name": "updateRiskParams",
       "docs": [
-        "Week 7: Update vault-level risk parameters (copier-only)"
+        "Week 7: Update vault-level risk parameters (copier-only)."
       ],
       "discriminator": [
         106,
@@ -2519,7 +2894,7 @@ export type Zephyr = {
     {
       "name": "withdraw",
       "docs": [
-        "Withdraw SOL from copier vault"
+        "Withdraw SOL from copier vault."
       ],
       "discriminator": [
         183,
@@ -2614,6 +2989,19 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "governanceConfig",
+      "discriminator": [
+        81,
+        63,
+        124,
+        107,
+        210,
+        100,
+        145,
+        70
+      ]
+    },
+    {
       "name": "masterExecutionVault",
       "discriminator": [
         155,
@@ -2667,6 +3055,45 @@ export type Zephyr = {
     }
   ],
   "events": [
+    {
+      "name": "authorityTransferCancelled",
+      "discriminator": [
+        31,
+        228,
+        187,
+        148,
+        20,
+        99,
+        237,
+        48
+      ]
+    },
+    {
+      "name": "authorityTransferCompleted",
+      "discriminator": [
+        11,
+        219,
+        75,
+        24,
+        117,
+        129,
+        240,
+        79
+      ]
+    },
+    {
+      "name": "authorityTransferInitiated",
+      "discriminator": [
+        194,
+        206,
+        0,
+        50,
+        236,
+        124,
+        236,
+        147
+      ]
+    },
     {
       "name": "copierVaultStatusEvent",
       "discriminator": [
@@ -2733,6 +3160,32 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "governanceConfigInitialized",
+      "discriminator": [
+        165,
+        136,
+        97,
+        201,
+        208,
+        165,
+        199,
+        162
+      ]
+    },
+    {
+      "name": "governanceConfigUpdated",
+      "discriminator": [
+        76,
+        140,
+        190,
+        10,
+        102,
+        221,
+        44,
+        0
+      ]
+    },
+    {
       "name": "jupiterSwapEvent",
       "discriminator": [
         71,
@@ -2795,6 +3248,19 @@ export type Zephyr = {
         179,
         241,
         46
+      ]
+    },
+    {
+      "name": "protocolEmergencyPauseToggled",
+      "discriminator": [
+        168,
+        89,
+        57,
+        108,
+        237,
+        250,
+        149,
+        29
       ]
     },
     {
@@ -3167,9 +3633,105 @@ export type Zephyr = {
       "code": 6039,
       "name": "noPendingDowngrade",
       "msg": "No pending tier downgrade to approve or reject"
+    },
+    {
+      "code": 6040,
+      "name": "unauthorizedEmergencyAdmin",
+      "msg": "Only the emergency admin can toggle the protocol emergency pause"
+    },
+    {
+      "code": 6041,
+      "name": "timelockNotExpired",
+      "msg": "Authority transfer timelock has not yet expired — wait before accepting"
+    },
+    {
+      "code": 6042,
+      "name": "noPendingAuthorityTransfer",
+      "msg": "No pending authority transfer exists to accept or cancel"
+    },
+    {
+      "code": 6043,
+      "name": "protocolEmergencyPaused",
+      "msg": "Protocol is under emergency pause — new operations are blocked"
+    },
+    {
+      "code": 6044,
+      "name": "invalidGovernanceParams",
+      "msg": "Invalid governance parameter provided"
     }
   ],
   "types": [
+    {
+      "name": "authorityTransferCancelled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "cancelledPendingAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "cancelledBy",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "authorityTransferCompleted",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "oldAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "newAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "authorityTransferInitiated",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "fromAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "toAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "effectiveAfter",
+            "docs": [
+              "Unix timestamp after which accept_authority must be called"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "timelockSeconds",
+            "type": "i64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
     {
       "name": "config",
       "type": {
@@ -3616,6 +4178,154 @@ export type Zephyr = {
             "name": "newWallet",
             "type": "pubkey"
           },
+          {
+            "name": "updatedBy",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "governanceConfig",
+      "docs": [
+        "Protocol-wide governance configuration",
+        "PDA seed: b\"governance_config\" (singleton)"
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "primaryAuthority",
+            "docs": [
+              "Primary authority - can update all Config PDAs and this config."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "emergencyAdmin",
+            "docs": [
+              "Emergency admin - restricted role; may ONLY toggle emergency_pause_enabled",
+              "Should be a hardware-wallet key seperate from primary_authority"
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "emergencyPauseEnabled",
+            "docs": [
+              "When true every new vault operation (trade, deposit, vault init) is",
+              "blocked protocol-wide.",
+              "",
+              "Distinct from `RiskConfig.global_pause` which only blocks copy-trade",
+              "opens — this blocks everything including deposits and new vaults.",
+              "",
+              "Withdrawals, stop-loss triggers, and profit-take triggers are NOT",
+              "blocked so that users can always exit their positions."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "timelockSeconds",
+            "docs": [
+              "minimum delay (seconds) that must elapse between `transfer_authority`",
+              "being called and `accept_authority` being accepted by the new owner.",
+              "",
+              "example values:",
+              "0 - no timelock (devnet / test only)",
+              "86_400 - 24 hours",
+              "172_800 - 48 hours (recommended minimum for mainnet)",
+              "604_800 - 7 days (DAO governance)"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "pendingAuthority",
+            "docs": [
+              "The proposed new primary_authority",
+              "`PubKey::default()` means no transfer is currently pending.",
+              "Set by `transfer_authority`; cleared by `accept_authority` or",
+              "`cancel_authority_transfer`."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "authorityChangeAfter",
+            "docs": [
+              "Unix timestamp after which `accept_authority` becomes callable.",
+              "Zero when no transfer is pending"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "upgradeAuthority",
+            "docs": [
+              "Stored for transparency - the actual enforcement is by Solana's BPF",
+              "loader (not this program). Should always match the upgrade authority",
+              "returned by `solana program show <PROGRAM_ID>`."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "minProposalThreshold",
+            "docs": [
+              "Minimum token-weighted votes required to pass a governance proposal.",
+              "Zero = DAO governance not yet active; authority model is used instead."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "updatedAt",
+            "docs": [
+              "Unix timestamp of last update (any field)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed."
+            ],
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "governanceConfigInitialized",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "primaryAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "emergencyAdmin",
+            "type": "pubkey"
+          },
+          {
+            "name": "timelockSeconds",
+            "type": "i64"
+          },
+          {
+            "name": "upgradeAuthority",
+            "type": "pubkey"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "governanceConfigUpdated",
+      "type": {
+        "kind": "struct",
+        "fields": [
           {
             "name": "updatedBy",
             "type": "pubkey"
@@ -4120,6 +4830,29 @@ export type Zephyr = {
           {
             "name": "feesEarnedUsd",
             "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "protocolEmergencyPauseToggled",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "enabled",
+            "docs": [
+              "true = paused, false = resumed"
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "admin",
+            "type": "pubkey"
           },
           {
             "name": "timestamp",

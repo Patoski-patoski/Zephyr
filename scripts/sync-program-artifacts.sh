@@ -2,7 +2,7 @@
 set -e
 
 PROGRAM_REPO="../zephyr_program"  # adjust path to where you cloned it
-PACKAGE_DIR="../packages/zephyr-program"
+PACKAGE_DIR="../packages/zephyr-program/src"
 TEST_DIR="../zephyr-program-tests"
 
 echo "Syncing IDL and types from program repo..."
