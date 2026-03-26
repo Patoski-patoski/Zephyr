@@ -1,4 +1,4 @@
-// smart_contract/programs/zephyr/src/state/config.rs
+// zephyr_program/programs/zephyr/src/state/config.rs/programs/zephyr/src/state/config.rs
 
 use anchor_lang::prelude::*;
 
