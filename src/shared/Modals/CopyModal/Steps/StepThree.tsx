@@ -12,7 +12,7 @@ type StepThreeProps = {
 export const StepThree = ({ onNext }: StepThreeProps) => {
   const {
     closeVaultFlow,
-    setDepositOpen,
+
     depositConfirmed,
     setDepositConfirm
   } = useGeneralContext()
