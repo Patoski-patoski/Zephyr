@@ -163,6 +163,7 @@ const Step5VaultLive: React.FC<Props> = ({ onNext }) => {
           whileTap={{ scale: 0.97 }}
           onClick={() => {
             onNext()
+            toggleMasterMode()
             navigate('/')
           }}
           className='w-full py-[15px] bg-[#019f8a] border-none rounded-xl text-white font-[900] text-[14px] tracking-[0.1em] cursor-pointer flex items-center justify-center gap-2.5 mb-2.5'
@@ -176,6 +177,8 @@ const Step5VaultLive: React.FC<Props> = ({ onNext }) => {
           <SecondaryButton
             onClick={() => {
               setMasterTradingFlowOpen(false)
+              toggleMasterMode()
+
               navigate('/portfolio')
             }}
             label='View Vault'

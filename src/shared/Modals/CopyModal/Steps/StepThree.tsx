@@ -5,7 +5,7 @@ import { MdOutlineContentCopy } from 'react-icons/md'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
 
 type StepThreeProps = {
-  // onBack: () => void
+  onBack: () => void
   onNext: () => void // 👈 ADD THIS
 }
 
@@ -216,7 +216,7 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
           </button>
           <button
             // onClick={onNext}
-            onClick={() => setDepositOpen(true)}
+            onClick={onNext}
             className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700]'
           >
             Deposit Funds
