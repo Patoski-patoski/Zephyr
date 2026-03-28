@@ -8,12 +8,14 @@ import {
   Area,
   AreaChart
 } from 'recharts'
-import React, { useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { getTier } from '../../../../../utils/Gettiter'
 
 const Leaderboard: React.FC = () => {
   const { openVaultFlow } = useGeneralContext()
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
   const performanceData = [
     { date: 'Day 1', roi: 0 },
     { date: 'Day 3', roi: 8 },
@@ -245,6 +247,22 @@ const Leaderboard: React.FC = () => {
     'Elite Alpha',
     'Institutional Alpha'
   ]
+  useEffect(() => {
+    function handleClickOutside (event: MouseEvent) {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setTierOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside)
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [])
 
   // Filter traders dynamically based on period & search
   // const filteredTraders = traders.filter(trader => {
@@ -336,7 +354,10 @@ const Leaderboard: React.FC = () => {
             ))}
           </div>
           {/* TIER DROPDOWN */}
-          <div className='relative flex items-center gap-[5px]'>
+          <div
+            ref={dropdownRef}
+            className='relative flex items-center gap-[5px]'
+          >
             <span
               style={{ backgroundImage: `url("images/funnel.svg")` }}
               className='h-[16px] w-[16px] bg-center bg-cover inline-block'

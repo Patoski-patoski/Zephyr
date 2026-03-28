@@ -156,7 +156,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
             {/* SLIPPAGE */}
             <div className='mb-4'>
-              <p className='text-[11px] text-[#7DAAA4] mb-2'>
+              <p className='text-[10px] leading-[15px] text-[#607572] mb-2 font-[900] uppercase tracking-[1px]'>
                 Slippage Tolerance
               </p>
 
@@ -186,23 +186,25 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             <div className='mt-8'>
               <button
                 onClick={() => setShowImpact(!showImpact)}
-                className='w-full flex justify-between items-center bg-[#0A2B27] p-3 rounded-lg text-[13px]'
+                className='w-full flex justify-between items-center p-3 rounded-lg text-[13px]'
               >
-                <span className='flex items-center gap-2'>
-                  <HiOutlineUsers className='text-[#00C896]' />
+                <span className='flex items-center gap-2 text-[12px] font-[900] text-white leading-[18px] uppercase tracking-[1.2px]'>
+                  <HiOutlineUsers className='text-[#00C896] ' />
                   Copier Impact
                 </span>
 
-                <span className='text-[#607572] text-[10px] font-[900]'>
-                  152 COPIERS
-                </span>
-                <span className='text-[#607572] text-[10px] font-[700]'>
-                  $4.8M AUM
-                </span>
-                <BsChevronDown
-                  className={`transition ${showImpact ? 'rotate-180' : ''}`}
-                  size={16}
-                />
+                <div className='flex items-center gap-4'>
+                  <span className='text-[#607572] text-[10px] font-[700] leading-[15px]'>
+                    152 COPIERS
+                  </span>
+                  <span className='text-[#607572] text-[10px] font-[700]'>
+                    $4.8M AUM
+                  </span>
+                  <BsChevronDown
+                    className={`transition ${showImpact ? 'rotate-180' : ''}`}
+                    size={16}
+                  />
+                </div>
               </button>
 
               <AnimatePresence>

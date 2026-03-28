@@ -105,7 +105,7 @@ const Trading: React.FC = () => {
           />
 
           <Toggle
-            title='Pause AI Automation'
+            title='Pause All Automation'
             desc='Emergency stop for all automated actions'
             active={toggles.pauseAI}
             danger
@@ -120,20 +120,39 @@ const Trading: React.FC = () => {
           </div>
 
           <div className='flex gap-3 flex-wrap'>
-            {['standard', 'fast', 'custom'].map(mode => (
-              <button
-                key={mode}
-                onClick={() => setExecution(mode)}
-                className={`flex-1 min-w-[120px] py-2 rounded-lg text-sm font-semibold uppercase tracking-wide transition
+            {['standard', 'fast', 'custom'].map(mode => {
+              if (mode === 'custom') {
+                return (
+                  <input
+                    key={mode}
+                    type='number'
+                    placeholder='Custom'
+                    className={`flex-1 min-w-[120px] py-2 px-3 rounded-lg text-sm font-semibold uppercase tracking-wide outline-none transition
+            ${
+              execution === 'custom'
+                ? 'bg-black text-[#7A9E9A]'
+                : 'bg-[#061B19] border border-[#1A3D39] text-[#7A9E9A]'
+            }`}
+                    onFocus={() => setExecution('custom')}
+                  />
+                )
+              } else {
+                return (
+                  <button
+                    key={mode}
+                    onClick={() => setExecution(mode)}
+                    className={`flex-1 min-w-[120px] py-2 rounded-lg text-sm font-semibold uppercase tracking-wide transition
                 ${
                   execution === mode
                     ? 'bg-[#11B89A] text-black'
                     : 'bg-[#061B19] border border-[#1A3D39] text-[#7A9E9A]'
                 }`}
-              >
-                {mode}
-              </button>
-            ))}
+                  >
+                    {mode}
+                  </button>
+                )
+              }
+            })}
           </div>
 
           <div className='text-xs text-[#6F8F8A] border border-[#1A3D39] rounded-lg p-2'>
