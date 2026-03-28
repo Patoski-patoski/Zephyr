@@ -1856,11 +1856,21 @@ const Leaderboard: React.FC = () => {
                     <td className='pdd'>
                       <div className='flex items-center gap-1.5'>
                         {displayRank <= 3 ? (
-                          <span className='text-[11px] font-bold bg-[#0f3a40] text-[#19d3c5] rounded-full px-2 py-0.5 min-w-[24px] text-center'>
+                          <span
+                            className={`text-[11px] font-bold ${
+                              displayRank === 1
+                                ? 'bg-rank_1 border-[1.5px] border-rank_border_1'
+                                : displayRank === 2
+                                ? 'bg-rank_2 border-[1.5px] border-rank_border_2'
+                                : displayRank === 3
+                                ? 'bg-rank_3 border-[1.5px] border-rank_border_3'
+                                : ''
+                            } h-[26px] w-[26px] text-[#19d3c5] rounded-full  min-w-[24px] text-center  flex justify-center items-center` }
+                          >
                             {displayRank}
                           </span>
                         ) : (
-                          <span className='text-[11px] font-bold text-white px-2'>
+                          <span className='text-[11px] font-bold text-white h-[26px] w-[26px] flex justify-center items-center'>
                             {displayRank}
                           </span>
                         )}
