@@ -104,12 +104,12 @@ export default {
         congratsb: 'rgba(0, 152, 131, 0.25)',
         rdisclamer: 'rgba(250, 105, 56, 0.9)',
         rdisclamerbg: 'rgba(250, 105, 56, 0.08)',
-        rank_border_1: 'rgba(187, 77, 0, 0.50)',
-        rank_1: 'rgba(187, 77, 0, 0.2)',
+        rank_border_1: 'rgba(254, 154, 0, 0.5)',
+        rank_1: 'rgba(254, 154, 0, 0.2)',
         rank_border_2: 'rgba(144, 161, 185, 0.5)',
         rank_2: 'rgba(144, 161, 185, 0.2)',
         rank_border_3: 'rgba(187, 77, 0, 0.5)',
-        rank_3: 'rgba(187, 77, 0, 0.2)',
+        rank_3: 'rgba(187, 77, 0, 0.2)'
       }
     }
   },

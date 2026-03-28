@@ -1859,11 +1859,11 @@ const Leaderboard: React.FC = () => {
                           <span
                             className={`text-[11px] font-bold ${
                               displayRank === 1
-                                ? 'bg-rank_1 border-[1.5px] border-rank_border_1'
+                                ? 'bg-rank_1 border-[1.5px] border-rank_border_1 text-[#FE9A00]'
                                 : displayRank === 2
                                 ? 'bg-rank_2 border-[1.5px] border-rank_border_2'
                                 : displayRank === 3
-                                ? 'bg-rank_3 border-[1.5px] border-rank_border_3'
+                                ? 'bg-rank_3 border-[1.5px] border-rank_border_3 text-[#BB4D00]'
                                 : ''
                             } h-[26px] w-[26px] text-[#19d3c5] rounded-full  min-w-[24px] text-center  flex justify-center items-center` }
                           >
