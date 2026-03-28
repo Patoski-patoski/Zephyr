@@ -112,7 +112,7 @@ body {
 }
 
 .pdd {
-  @apply px-2 py-2;
+  @apply p-2;
 }
 .trader {
   @apply flex items-center gap-2;
