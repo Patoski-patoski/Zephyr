@@ -30,3 +30,5 @@ export interface Strategy {
   riskRules: RiskRules;
   lastActivityLabel: string; // e.g. "14M AGO"
 }
+
+
