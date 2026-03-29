@@ -61,6 +61,11 @@ export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
     setError(null)
 
     try {
+      console.log('--- DEPOSIT START ---')
+      console.log('Target Vault PDA:', vaultPda)
+      console.log('Amount (SOL):', amount)
+      console.log('Amount (Lamports):', Math.round(Number(amount) * LAMPORTS_PER_SOL))
+
       const transaction = new Transaction().add(
         SystemProgram.transfer({
           fromPubkey: publicKey,
@@ -69,10 +74,17 @@ export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
         })
       )
 
+      console.log('Requesting wallet signature...')
       const signature = await sendTransaction(transaction, CONNECTION)
+      console.log('Transaction signature received:', signature)
+      console.log('Waiting for network confirmation...')
+
       await CONNECTION.confirmTransaction(signature, 'confirmed')
 
-      console.log('Deposit confirmed:', signature)
+      console.log('SUCCESS: Deposit confirmed on-chain!')
+      console.log('Transaction Link: https://explorer.solana.com/tx/' + signature + '?cluster=devnet')
+      console.log('--- DEPOSIT END ---')
+
       setDepositConfirm(true)
       setAmount('')
       onClose()
