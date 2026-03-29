@@ -21,7 +21,7 @@ import ScrollToTop from './utils/ScrollToTop'
 import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
 import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
-import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
+
 import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
 import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
@@ -62,8 +62,7 @@ function App () {
     setOpenStopModal,
     walletModal,
     setWalletModal,
-    depositOpen,
-    setDepositOpen,
+  
     withdrawOpen,
     setWithdrawOpen,
     setVisible,
@@ -323,10 +322,7 @@ function App () {
           open={walletModal}
           onClose={() => setWalletModal(false)}
         />
-        <DepositModal
-          open={depositOpen}
-          onClose={() => setDepositOpen(false)}
-        />
+   
         <WithdrawModal
           open={withdrawOpen}
           onClose={() => setWithdrawOpen(false)}
