@@ -1,9 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useState, useEffect } from 'react'
 import { FiX } from 'react-icons/fi'
+import {
+  Connection,
+  PublicKey,
+  LAMPORTS_PER_SOL
+} from '@solana/web3.js'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 type Props = {
   open: boolean
   onClose: () => void
+  vaultPda: string
 }
 
 const backdrop = {
@@ -17,8 +25,60 @@ const modal = {
   exit: { opacity: 0, scale: 0.96, y: 20 }
 }
 
-export const WithdrawModal = ({ open, onClose }: Props) => {
+const CONNECTION = new Connection('https://api.devnet.solana.com')
+
+export const WithdrawModal = ({ open, onClose, vaultPda }: Props) => {
+  const [amount, setAmount] = useState('')
+  const [vaultBalance, setVaultBalance] = useState<number | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { publicKey } = useWallet()
+
+  // Fetch vault balance when modal opens
+  useEffect(() => {
+    if (!open || !vaultPda) return
+
+    const fetchBalance = async () => {
+      try {
+        const pda = new PublicKey(vaultPda)
+        const lamports = await CONNECTION.getBalance(pda)
+        setVaultBalance(lamports / LAMPORTS_PER_SOL)
+      } catch (err) {
+        console.error('Vault balance fetch error:', err)
+        setVaultBalance(null)
+      }
+    }
+
+    fetchBalance()
+  }, [open, vaultPda])
+
+  const handleMax = () => {
+    if (vaultBalance !== null) {
+      setAmount(vaultBalance.toFixed(4))
+    }
+  }
+
+  const handleWithdraw = async () => {
+    if (!publicKey || !amount || Number(amount) <= 0) return
+    setLoading(true)
+    setError(null)
+
+    try {
+      console.log('Withdraw requested for:', amount, 'from vault:', vaultPda)
+      // Simulation for now
+      await new Promise(resolve => setTimeout(resolve, 2000))
+      
+      setAmount('')
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Withdrawal failed')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const less = '<'
+
   return (
     <AnimatePresence>
       {open && (
@@ -114,7 +174,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   </p>
 
                   <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
-                    Available: 152.08 SOL
+                    Available: {vaultBalance !== null ? `${vaultBalance.toFixed(4)} SOL` : '...'}
                   </p>
                 </div>
 
@@ -134,6 +194,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   <input
                     type='text'
                     placeholder='0.00'
+                    value={amount}
+                    onChange={e => {
+                      const val = e.target.value
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setAmount(val)
+                    }}
                     className='
                     bg-transparent
                     outline-none
@@ -147,6 +212,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   />
 
                   <button
+                    onClick={handleMax}
                     className='
                     ml-3
                     text-[10px]
@@ -220,8 +286,16 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   </span>
                 </div>
               </div>
+
+              {/* ERROR */}
+              {error && (
+                <p className='text-[12px] text-red-400 text-center'>{error}</p>
+              )}
+
               {/* CONFIRM BUTTON */}
               <button
+                onClick={handleWithdraw}
+                disabled={loading || !amount || Number(amount) <= 0}
                 className='
                 mt-1
                 w-full
@@ -232,6 +306,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                 bg-[#14b8a6]
          
                 hover:bg-[#0ea593]
+                disabled:opacity-50
+                disabled:cursor-not-allowed
                 transition
                 flex
                 items-center
@@ -245,7 +321,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                 uppercase
                 '
               >
-                Confirm Withdraw →
+                {loading ? 'WITHDRAWING...' : 'Confirm Withdraw →'}
               </button>
               {/* FOOTER TEXT */}
               <p className='text-[9px] leading-[3.5px]  uppercase text-center text-[#B0E4DD1A]'>

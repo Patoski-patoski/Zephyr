@@ -22,7 +22,7 @@ import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
 import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
 
-import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
+
 import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
@@ -63,8 +63,7 @@ function App () {
     walletModal,
     setWalletModal,
   
-    withdrawOpen,
-    setWithdrawOpen,
+
     setVisible,
     openCallTrade,
     setOpenCallTrade
@@ -323,10 +322,7 @@ function App () {
           onClose={() => setWalletModal(false)}
         />
    
-        <WithdrawModal
-          open={withdrawOpen}
-          onClose={() => setWithdrawOpen(false)}
-        />
+   
         {/* GLOBAL OVERLAY */}
         <NotificationPanel
           isOpen={openNotifications}
