@@ -406,7 +406,6 @@
 
 // export default MasterMode
 
-
 // import { useEffect, useState } from 'react'
 // import { useGeneralContext } from '../../../../../Context/GeneralContext'
 // import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
@@ -1147,9 +1146,6 @@
 
 // export default MasterMode
 
-
-
-
 import { useEffect, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
@@ -1199,6 +1195,13 @@ const MasterMode = ({
       removeStrategy(id)
     }
   }, [stopCopyConfirm, id, removeStrategy])
+  const [copied, setCopied] = useState(false)
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(masterVault!.vaultPda)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   return (
     <div className=''>
@@ -1239,20 +1242,24 @@ const MasterMode = ({
                   <div className='flex items-start justify-center md:justify-start lg:items-center gap-8 w-full lg:w-auto flex-wrap md:flex-nowrap'>
                     {/* Wallet + Status + Last Updated */}
                     <div className='flex flex-col gap-4 leftinfo'>
-                      {/* vaultPda — first 4 … last 4 */}
-                      <div className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-[6.5rem] px-2 py-1'>
+                      {/* vaultPda — first 4 … last 4 */};
+                      <div
+                        onClick={handleCopy}
+                        className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-[6.5rem] px-2 py-1 cursor-pointer hover:bg-[#0f1f1f] transition-colors'
+                      >
                         <span className='text-[#3c5250] text-[9px] font-[700]'>
-                          {`${masterVault.vaultPda.slice(
-                            0,
-                            4
-                          )}...${masterVault.vaultPda.slice(-4)}`}
+                          {copied
+                            ? 'Copied!'
+                            : `${masterVault.vaultPda.slice(
+                                0,
+                                4
+                              )}...${masterVault.vaultPda.slice(-4)}`}
                         </span>
                         <span
                           className='h-[10px] w-[10px] bg-center bg-cover'
                           style={{ backgroundImage: `url("/images/copy.svg")` }}
                         ></span>
                       </div>
-
                       {/* Paused / Active status */}
                       <div className='flex items-center gap-3'>
                         <span
@@ -1271,7 +1278,6 @@ const MasterMode = ({
                           {masterVault.isPaused ? 'PAUSED' : 'ACTIVE'}
                         </p>
                       </div>
-
                       {/* Last updated — from updatedAt */}
                       <div className='flex items-center justify-start gap-3'>
                         <span
