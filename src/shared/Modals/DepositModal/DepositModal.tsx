@@ -27,6 +27,7 @@ const modal = {
 const CONNECTION = new Connection('https://api.devnet.solana.com')
 
 export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
+  console.log('DepositModal rendered — vaultPda:', vaultPda, 'open:', open)
   const { setDepositConfirm } = useGeneralContext()
   const { publicKey, sendTransaction } = useWallet()
 
@@ -41,9 +42,12 @@ export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
 
     const fetchBalance = async () => {
       try {
-        const lamports = await CONNECTION.getBalance(publicKey)
+        console.log('fetching balance for:', publicKey?.toString())
+        const lamports = await CONNECTION.getBalance(publicKey!)
+        console.log('balance lamports:', lamports)
         setWalletBalance(lamports / LAMPORTS_PER_SOL)
-      } catch {
+      } catch (err) {
+        console.error('balance fetch error:', err)
         setWalletBalance(null)
       }
     }
