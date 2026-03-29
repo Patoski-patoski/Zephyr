@@ -23,7 +23,8 @@ const modal = {
   visible: { opacity: 1, scale: 1, y: 0 }
 }
 
-const CONNECTION = new Connection('https://api.mainnet-beta.solana.com')
+// const CONNECTION = new Connection('https://api.mainnet-beta.solana.com')
+const CONNECTION = new Connection('https://api.devnet.solana.com')
 
 export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
   const { setDepositConfirm } = useGeneralContext()
