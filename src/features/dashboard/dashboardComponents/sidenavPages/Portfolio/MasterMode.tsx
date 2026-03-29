@@ -1152,6 +1152,7 @@ import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
 import type { GetMasterVaultResponse } from '../../../../../shared/Modals/MasterVaultModal/masterValt'
 import { DepositModal } from '../../../../../shared/Modals/DepositModal/DepositModal'
+import { WithdrawModal } from '../../../../../shared/Modals/WithdrawModal/WithdrawModal'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1192,7 +1193,8 @@ const MasterMode = ({
     setWithdrawOpen,
     setOpenStopModal,
     stopCopyConfirm,
-    depositOpen
+    depositOpen,
+    withdrawOpen
   } = useGeneralContext()
   const [id, setId] = useState<string>('')
 
@@ -1639,6 +1641,11 @@ const MasterMode = ({
       <DepositModal
         open={depositOpen}
         onClose={() => setDepositOpen(false)}
+        vaultPda={masterVault?.vaultPda ?? ''}
+      />
+      <WithdrawModal
+        open={withdrawOpen}
+        onClose={() => setWithdrawOpen(false)}
         vaultPda={masterVault?.vaultPda ?? ''}
       />
     </div>

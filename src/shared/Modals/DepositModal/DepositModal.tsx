@@ -173,7 +173,9 @@ export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
                     value={amount}
                     onChange={e => {
                       const val = e.target.value
-                      if (val === '' || /^\d*\.?\d*$/.test(val)) setAmount(val)
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                        setAmount(val)
+                      }
                     }}
                     className='bg-transparent outline-none text-white text-[14px] w-full placeholder:font-[900] placeholder:text-[20px] placeholder:text-[#FFFFFF0D]'
                   />
