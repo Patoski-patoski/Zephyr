@@ -203,7 +203,7 @@
 
 // export default Step3CreateVault
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiShield } from 'react-icons/fi'
 
@@ -211,7 +211,7 @@ import { authFetch } from '../../../../core/query/authClient'
 import type { MasterVaultResponse } from '../masterValt'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useAuthStore } from '../../../../features/auth/auth.store'
-import { log } from 'console'
+
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -284,22 +284,26 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
   const [error, setError] = useState<string | null>(null)
   const { accessToken } = useAuthStore()
   const { publicKey } = useWallet()
-
+  useEffect(() => {
+    console.log("accessToken:",accessToken)
+  }, [accessToken])
   const handleDeploy = async () => {
     if (!publicKey) return
     setDeploying(true)
     setError(null)
 
     try {
-  
-      const res =await authFetch<MasterVaultResponse>('/api/vaults/master_vault', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`
-        },
-        body: JSON.stringify({ masterWallet: publicKey.toString() })
-      })
+      const res = await authFetch<MasterVaultResponse>(
+        '/api/vaults/master_vault',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`
+          },
+          body: JSON.stringify({ masterWallet: publicKey.toString() })
+        }
+      )
 
       log('Vault created:', res)
       onNext()

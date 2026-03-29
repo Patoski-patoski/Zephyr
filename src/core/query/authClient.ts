@@ -72,7 +72,7 @@ export async function authFetch<T>(
 
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Auth request failed (${res.status}): ${text}`);
+    throw new Error(`Request failed : ${text}`);
   }
   // const data = await res.json();
   // console.log("data:", data);
