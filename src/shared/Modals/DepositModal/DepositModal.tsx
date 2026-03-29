@@ -1,6 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiX } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
+import {
+  Connection,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  LAMPORTS_PER_SOL
+} from '@solana/web3.js'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 type Props = {
   open: boolean
@@ -19,6 +27,27 @@ const modal = {
 
 export const DepositModal = ({ open, onClose }: Props) => {
   const { setDepositConfirm } = useGeneralContext()
+
+  const { publicKey, sendTransaction } = useWallet()
+
+  const handleDeposit = async (amountSol: number, vaultPda: string) => {
+    setDepositConfirm(true)
+    const connection = new Connection('https://api.mainnet-beta.solana.com')
+
+    const transaction = new Transaction().add(
+      SystemProgram.transfer({
+        fromPubkey: publicKey!,
+        toPubkey: new PublicKey(vaultPda),
+        lamports: Math.round(amountSol * LAMPORTS_PER_SOL)
+      })
+    )
+
+    const signature = await sendTransaction(transaction, connection)
+    await connection.confirmTransaction(signature, 'confirmed')
+
+    console.log('Deposit confirmed:', signature)
+  }
+
   return (
     <AnimatePresence>
       {open && (
@@ -198,8 +227,11 @@ export const DepositModal = ({ open, onClose }: Props) => {
               {/* CONFIRM BUTTON */}
               <button
                 onClick={() => {
-                  onClose()
-                  setDepositConfirm(true)
+                  // onClose()
+                  handleDeposit(
+                    1,
+                    'FhZtVh3nL7y8sHjvXqj5z9w2a1b6cD4e5f6g7h8i9j0kLmN'
+                  )
                 }}
                 className='
                 mt-1
