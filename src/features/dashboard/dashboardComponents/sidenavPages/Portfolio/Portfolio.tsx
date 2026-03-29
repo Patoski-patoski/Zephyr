@@ -1020,7 +1020,7 @@
 //                   <>
 //                     <MasterMode
 //                       activeTab={activeTab}
-              
+
 //                       strategies={strategies}
 //                       removeStrategy={removeStrategy}
 //                       setShowModal={setShowModal}
@@ -1165,8 +1165,8 @@
 //                             {/* Explorer */}
 //                             <td className='py-5 px-6 text-right'>
 //                               <button
-//                                 className='inline-flex items-center gap-2 px-4 py-2 
-//                   bg-[#0a1414] border border-[#23483b] 
+//                                 className='inline-flex items-center gap-2 px-4 py-2
+//                   bg-[#0a1414] border border-[#23483b]
 //                   rounded-lg hover:border-[#23483b]/70 transition'
 //                               >
 //                                 <span className='text-[10px] font-[400] text-[#546462]'>
@@ -1251,8 +1251,6 @@
 //     </div>
 //   )
 // }
-
-
 
 import { useState, useEffect } from 'react'
 import type { Strategy } from './portfolio.types'
@@ -1646,8 +1644,11 @@ export default function Portfolio () {
     {
       tittle: 'Total Balance',
       icon: '/images/balance.svg',
-      value: totalBalance,
-      type: 'currency'
+      value:
+        masterMode && masterVault
+          ? Number(masterVault.totalDeposits) / 1e9
+          : totalBalance,
+      type: masterMode && masterVault ? 'sol' : 'currency'
     },
     {
       tittle: '24h Change',
@@ -1662,11 +1663,18 @@ export default function Portfolio () {
       value: strategies.length,
       type: 'number'
     },
-    { tittle: 'Claimable Fees', value: 1240.5, type: 'currency' },
+    {
+      tittle: 'Claimable Fees',
+      value:
+        masterMode && masterVault
+          ? Number(masterVault.totalFeesEarned) / 1e9
+          : 0,
+      type: 'sol'
+    },
     {
       tittle: 'Total AUM',
       icon: '/images/totalAum.svg',
-      value: 4800000,
+      value: masterMode && masterVault ? Number(masterVault.rollingAumUsd) : 0,
       type: 'compactCurrency'
     }
   ]
@@ -1717,6 +1725,8 @@ export default function Portfolio () {
                   ? fmtCompactCurrency(item.value)
                   : item.type === 'currency'
                   ? fmt(item.value)
+                  : item.type === 'sol'
+                  ? `${Number(item.value).toFixed(4)} SOL`
                   : item.value}
               </span>
             </div>
