@@ -1660,7 +1660,9 @@ export default function Portfolio () {
     {
       tittle: 'Total Vaults',
       icon: '/images/total.svg',
-      value: strategies.length,
+      value: masterMode
+        ? (masterVault ? 1 : 0) + strategies.length
+        : strategies.length,
       type: 'number'
     },
     {
