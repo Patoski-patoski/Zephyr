@@ -14,7 +14,7 @@ zephyr = "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "localnet"
+cluster = "devnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
