@@ -625,7 +625,7 @@
 
 import { useState, useEffect } from 'react'
 
-import type { PinnedVault, Strategy } from './portfolio.types'
+import type {  Strategy } from './portfolio.types'
 import { fmt, fmtCompactCurrency } from '../../../../../utils/currencyHelpers'
 import MasterMode from './MasterMode'
 import { useTradingModeStore } from '../../../useTradingModeStore'
@@ -792,48 +792,26 @@ export default function Portfolio () {
   const [strategies, setStrategies] = useState<Strategy[]>(INITIAL_STRATEGIES)
   const [activeTab, setActiveTab] = useState<'vaults' | 'activity'>('vaults')
   const [showModal, setShowModal] = useState(false)
-  const [pinnedVaults, setPinnedVaults] = useState<PinnedVault[]>([])
+
   const { masterMode } = useTradingModeStore()
 
   // ─── Fetch master vault ───────────────────────────────────────────────────
+  const [masterVault, setMasterVault] = useState<
+    GetMasterVaultResponse['data'] | null
+  >(null)
+
   useEffect(() => {
-    console.log(
-      'effect fired — publicKey:',
-      publicKey?.toString(),
-      'masterMode:',
-      masterMode
-    )
     if (!publicKey || !masterMode) return
 
     const fetchMasterVault = async () => {
-      console.log('fetching vault for:', publicKey.toString())
       try {
         const res = await authFetch<GetMasterVaultResponse>(
           `/api/vaults/master/${publicKey.toString()}`
         )
-        const v = res.data
-        setPinnedVaults([
-          {
-            id: v.id,
-            name: 'PINNED MASTER VAULT',
-            walletSnippet: `${v.vaultPda.slice(0, 4)}...${v.vaultPda.slice(
-              -4
-            )}`,
-            connectedCopiers: 0,
-            lastExecution: v.updatedAt,
-            totalBalanceSol: Number(v.totalDeposits) / 1e9,
-            totalBalanceUsd: 0,
-            activePositions: v.totalTrades,
-            stopLoss: null,
-            takeProfit: null,
-            availableFeesSol: 0,
-            historicalClaimedSol: 0,
-            tier: `TIER ${v.currentTier}`
-          }
-        ])
+        setMasterVault(res.data)
       } catch (err) {
         console.error('fetch vault error:', err)
-        setPinnedVaults([])
+        setMasterVault(null)
       }
     }
 
@@ -1042,10 +1020,11 @@ export default function Portfolio () {
                   <>
                     <MasterMode
                       activeTab={activeTab}
-                      pinnedVaults={pinnedVaults}
+              
                       strategies={strategies}
                       removeStrategy={removeStrategy}
                       setShowModal={setShowModal}
+                      masterVault={masterVault}
                     />
                   </>
                 ) : (
