@@ -536,8 +536,8 @@
 //                             {/* Explorer */}
 //                             <td className='py-5 px-6 text-right'>
 //                               <button
-//                                 className='inline-flex items-center gap-2 px-4 py-2 
-//                   bg-[#0a1414] border border-[#23483b] 
+//                                 className='inline-flex items-center gap-2 px-4 py-2
+//                   bg-[#0a1414] border border-[#23483b]
 //                   rounded-lg hover:border-[#23483b]/70 transition'
 //                               >
 //                                 <span className='text-[10px] font-[400] text-[#546462]'>
@@ -596,7 +596,7 @@
 //             )}
 //           </>
 //         )}
-        
+
 //         <div className='flex justify-center gap-3 items-center flex-col md:flex-row mt-10'>
 //           <div
 //             className='h-[14px] w-[14px] bg-center bg-cover shrink-0'
@@ -623,8 +623,6 @@
 //   )
 // }
 
-
-
 import { useState, useEffect } from 'react'
 
 import type { PinnedVault, Strategy } from './portfolio.types'
@@ -636,7 +634,6 @@ import CopierMode from './CopierMode'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { authFetch } from '../../../../../core/query/authClient'
 import type { GetMasterVaultResponse } from '../../../../../shared/Modals/MasterVaultModal/masterValt'
-
 
 // ─── Seed data ────────────────────────────────────────────────────────────────
 
@@ -800,9 +797,16 @@ export default function Portfolio () {
 
   // ─── Fetch master vault ───────────────────────────────────────────────────
   useEffect(() => {
+    console.log(
+      'effect fired — publicKey:',
+      publicKey?.toString(),
+      'masterMode:',
+      masterMode
+    )
     if (!publicKey || !masterMode) return
 
     const fetchMasterVault = async () => {
+      console.log('fetching vault for:', publicKey.toString())
       try {
         const res = await authFetch<GetMasterVaultResponse>(
           `/api/vaults/master/${publicKey.toString()}`
@@ -827,7 +831,8 @@ export default function Portfolio () {
             tier: `TIER ${v.currentTier}`
           }
         ])
-      } catch {
+      } catch (err) {
+        console.error('fetch vault error:', err)
         setPinnedVaults([])
       }
     }
