@@ -305,7 +305,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
         }
       )
 
-      log('Vault created:', res)
+      console.log('Vault created:', res)
       onNext()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create vault')
