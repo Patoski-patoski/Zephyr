@@ -293,7 +293,9 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
     setError(null)
 
     try {
+      console.log("making request to create vault... ")
       const res = await authFetch<MasterVaultResponse>(
+
         '/api/vaults/master_vault',
         {
           method: 'POST',
