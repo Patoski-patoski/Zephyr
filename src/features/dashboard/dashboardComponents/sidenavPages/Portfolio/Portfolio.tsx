@@ -1603,7 +1603,8 @@ function ActivityTable ({ activities }: { activities: VaultActivityItem[] }) {
 
 export default function Portfolio () {
   const { connected, publicKey } = useWallet()
-  const { setWalletModal, depositConfirm, setDepositConfirm } = useGeneralContext()
+  const { setWalletModal, depositConfirm, setDepositConfirm } =
+    useGeneralContext()
   const { masterMode } = useTradingModeStore()
 
   const [strategies, setStrategies] = useState<Strategy[]>(INITIAL_STRATEGIES)
@@ -1711,7 +1712,11 @@ export default function Portfolio () {
                   : ''
               }`}
             >
-              <div className={`flex items-center gap-1`}>
+              <div
+                className={`flex  gap-1 ${
+                  item.tittle === 'Claimable Fees' ? '' : 'items-center'
+                }`}
+              >
                 <span
                   className='bg-center bg-cover h-[12px] w-[12px]'
                   style={{ backgroundImage: `url(${item.icon})` }}
@@ -1731,7 +1736,12 @@ export default function Portfolio () {
               >
                 {!connected ? (
                   '$0'
-                ) : loading && masterMode && (item.tittle === 'Total Balance' || item.tittle === 'Total Vaults' || item.tittle === 'Claimable Fees' || item.tittle === 'Total AUM') ? (
+                ) : loading &&
+                  masterMode &&
+                  (item.tittle === 'Total Balance' ||
+                    item.tittle === 'Total Vaults' ||
+                    item.tittle === 'Claimable Fees' ||
+                    item.tittle === 'Total AUM') ? (
                   <Skeleton className='h-7 w-24' />
                 ) : item.type === 'compactCurrency' ? (
                   fmtCompactCurrency(item.value)
