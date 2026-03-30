@@ -1394,13 +1394,13 @@ const MasterMode = ({
                   <div className='flex gap-3'>
                     <button
                       onClick={() => setDepositOpen(true)}
-                      className='border border-[#0a4e45] text-[#009883] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:bg-[#00ffa3]/10 transition'
+                      className='border border-[#0a4e45] text-[#009883] rounded-lg px-3 py-2 text-[10px] font-bold tracking-[0.1em] hover:bg-[#00ffa3]/10 transition flex items-center gap-2'
                     >
                       + DEPOSIT
                     </button>
                     <button
                       onClick={() => setWithdrawOpen(true)}
-                      className='border border-[#0a4e45] text-[#fff] rounded-lg px-5 py-2 text-[11px] font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'
+                      className='border border-[#0a4e45] text-[#fff] rounded-lg  px-3 py-2 text-[10px] flex items-center gap-2 font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'
                     >
                       − WITHDRAW
                     </button>
