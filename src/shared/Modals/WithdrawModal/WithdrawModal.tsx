@@ -1,11 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { FiX } from 'react-icons/fi'
-import {
-  Connection,
-  PublicKey,
-  LAMPORTS_PER_SOL
-} from '@solana/web3.js'
+import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { useWallet } from '@solana/wallet-adapter-react'
 
 type Props = {
@@ -25,6 +21,7 @@ const modal = {
   exit: { opacity: 0, scale: 0.96, y: 20 }
 }
 
+// const CONNECTION = new Connection('https://api.devnet.solana.com')
 const CONNECTION = new Connection('https://api.devnet.solana.com')
 
 export const WithdrawModal = ({ open, onClose, vaultPda }: Props) => {
@@ -67,7 +64,7 @@ export const WithdrawModal = ({ open, onClose, vaultPda }: Props) => {
       console.log('Withdraw requested for:', amount, 'from vault:', vaultPda)
       // Simulation for now
       await new Promise(resolve => setTimeout(resolve, 2000))
-      
+
       setAmount('')
       onClose()
     } catch (err) {
@@ -174,7 +171,10 @@ export const WithdrawModal = ({ open, onClose, vaultPda }: Props) => {
                   </p>
 
                   <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
-                    Available: {vaultBalance !== null ? `${vaultBalance.toFixed(4)} SOL` : '...'}
+                    Available:{' '}
+                    {vaultBalance !== null
+                      ? `${vaultBalance.toFixed(4)} SOL`
+                      : '...'}
                   </p>
                 </div>
 
