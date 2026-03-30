@@ -1332,12 +1332,11 @@ const MasterMode = ({
                         <Skeleton className='h-6 w-24 mt-1' />
                       ) : (
                         <>
-                          <p className='text-white font-bold text-[10px]'>
+                          <p className='text-white font-bold text-[10px] md:text-[12px]'>
                             {fmtSol(vaultBalance)} SOL
                           </p>
-                          <p className='text-[#546462] text-[11px] font-[700] uppercase'>
-                            Deposits:{' '}
-                            {fmtSol(lamportsToSol(masterVault.totalDeposits))}{' '}
+                          <p className='text-[#546462] text-[10px] md:text-[12px] font-[700] uppercase'>
+                            Deposits: {fmtSol(lamportsToSol(masterVault.totalDeposits))}
                             SOL
                           </p>
                         </>
@@ -1381,7 +1380,7 @@ const MasterMode = ({
                       <p className='text-[9px] text-[#546462] uppercase font-[900]'>
                         Performance
                       </p>
-                      <p className='text-[#009883] font-bold text-sm'>
+                      <p className='text-[#009883] font-bold text-[10px] '>
                         Win: {bpsToPercent(masterVault.winRateBps)}%
                       </p>
                       <p className='text-[#FA6938] text-[11px] font-[700]'>
