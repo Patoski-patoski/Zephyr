@@ -132,7 +132,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [openCallTrade, setOpenCallTrade] = useState(false)
   const [masterTraderOpen, setMasterTraderOpen] = useState(false)
   const [masterTradingFlowOpen, setMasterTradingFlowOpen] = useState(false)
-  const [hasMaterVault, setHasMatervalt] = useState(true)
+  const [hasMaterVault, setHasMatervalt] = useState(false)
 
   return (
     <GeneralContext.Provider
