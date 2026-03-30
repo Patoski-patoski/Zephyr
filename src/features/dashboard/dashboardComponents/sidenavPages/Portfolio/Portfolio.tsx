@@ -1712,15 +1712,13 @@ export default function Portfolio () {
                   : ''
               }`}
             >
-              <div
-                className={`flex  gap-1 ${
-                  item.tittle === 'Claimable Fees' ? 'justify-start items-start' : 'items-center'
-                }`}
-              >
-                <span
-                  className='bg-center bg-cover h-[12px] w-[12px]'
-                  style={{ backgroundImage: `url(${item.icon})` }}
-                ></span>
+              <div className={`flex  gap-1 items-center`}>
+                {item.tittle !== 'Claimable Fees' && (
+                  <span
+                    className='bg-center bg-cover h-[12px] w-[12px]'
+                    style={{ backgroundImage: `url(${item.icon})` }}
+                  ></span>
+                )}
                 <span className='text-[10px] text-[#2e4041] font-[900] uppercase'>
                   {item.tittle}
                 </span>
