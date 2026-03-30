@@ -1155,7 +1155,11 @@ import { DepositModal } from '../../../../../shared/Modals/DepositModal/DepositM
 import { Skeleton } from '../../../../../shared/components/Skeleton'
 import { WithdrawModal } from '../../../../../shared/Modals/WithdrawModal/WithdrawModal'
 
+import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const CONNECTION = new Connection('https://api.devnet.solana.com')
 
 /** Convert basis points to a percentage string. e.g. 2000 → "20.00%" */
 const bpsToPercent = (bps: number) => (bps / 100).toFixed(2)
@@ -1200,6 +1204,24 @@ const MasterMode = ({
     withdrawOpen
   } = useGeneralContext()
   const [id, setId] = useState<string>('')
+  const [vaultBalance, setVaultBalance] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!masterVault?.vaultPda) return
+
+    const fetchVaultBalance = async () => {
+      try {
+        const pda = new PublicKey(masterVault.vaultPda)
+        const lamports = await CONNECTION.getBalance(pda)
+        setVaultBalance(lamports / LAMPORTS_PER_SOL)
+      } catch (err) {
+        console.error('Master vault balance fetch error:', err)
+        setVaultBalance(null)
+      }
+    }
+
+    fetchVaultBalance()
+  }, [masterVault?.vaultPda, isLoading])
 
   useEffect(() => {
     if (stopCopyConfirm) {
@@ -1301,20 +1323,20 @@ const MasterMode = ({
                       </div>
                     </div>
 
-                    {/* Total Deposits — totalDeposits lamports → SOL */}
+                    {/* Vault Balance (Live) + Total Deposits (Cumulative) */}
                     <div className='gap-2 leftinfo'>
                       <p className='text-[10px] text-[#546462] uppercase font-bold'>
-                        Total Deposits
+                        Vault Balance
                       </p>
-                      {isLoading ? (
+                      {isLoading || vaultBalance === null ? (
                         <Skeleton className='h-6 w-24 mt-1' />
                       ) : (
                         <>
                           <p className='text-white font-bold text-lg'>
-                            {fmtSol(lamportsToSol(masterVault.totalDeposits))} SOL
+                            {fmtSol(vaultBalance)} SOL
                           </p>
-                          <p className='text-[#546462] text-[11px] font-[700]'>
-                            {fmt(0)}
+                          <p className='text-[#546462] text-[11px] font-[700] uppercase'>
+                            Deposits: {fmtSol(lamportsToSol(masterVault.totalDeposits))} SOL
                           </p>
                         </>
                       )}
