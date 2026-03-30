@@ -23,6 +23,11 @@ router.post("/vaults/sync/:address", async (req, res, next) => {
     } catch {
       await copierVaultService.syncCopierVaultFromChain(address);
     }
+
+    // 📣 BROADCAST SYNC EVENT
+    // Allows the frontend to refresh the UI immediately when indexing completes
+    webSocketService.broadcast("VAULT_SYNCED", { vaultPda: address });
+
     res.json({ success: true });
   } catch (err) {
     next(err);
