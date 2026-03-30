@@ -1711,7 +1711,7 @@ export default function Portfolio () {
                   : ''
               }`}
             >
-              <div className='flex items-center gap-1'>
+              <div className={`flex items-center gap-1`}>
                 <span
                   className='bg-center bg-cover h-[12px] w-[12px]'
                   style={{ backgroundImage: `url(${item.icon})` }}
