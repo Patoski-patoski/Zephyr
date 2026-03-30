@@ -176,6 +176,7 @@
 //                 <p className='text-[10px] text-[#FE9A00] tracking-[0.15em] uppercase font-bold'>
 //                   Earning Performance Fees
 //                 </p>
+
 //                 <p className='text-white text-[14px] md:text-[24px] font-[900]'>
 //                   {vault.availableFeesSol} SOL Available
 //                 </p>
@@ -1367,10 +1368,10 @@ const MasterMode = ({
                       <p className='text-[9px] text-[#546462] uppercase font-[900]'>
                         Fee Structure
                       </p>
-                      <p className='text-white font-bold text-sm'>
+                      <p className='text-white font-bold text-[10px]'>
                         Perf: {bpsToPercent(masterVault.successFeeBps)}%
                       </p>
-                      <p className='text-[#546462] text-[11px] font-[700]'>
+                      <p className='text-[#546462] text-[10px] font-[700]'>
                         Vol: {bpsToPercent(masterVault.volumeFeeBps)}%
                       </p>
                     </div>
