@@ -1714,7 +1714,7 @@ export default function Portfolio () {
             >
               <div
                 className={`flex  gap-1 ${
-                  item.tittle === 'Claimable Fees' ? '' : 'items-center'
+                  item.tittle === 'Claimable Fees' ? 'justify-start items-start' : 'items-center'
                 }`}
               >
                 <span
