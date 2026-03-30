@@ -1721,7 +1721,7 @@ export default function Portfolio () {
                 </span>
               </div>
               <span
-                className={`text-[9px] font-bold tracking-tight ${
+                className={`text-[14px] font-bold tracking-tight ${
                   item.tittle === '24h Change'
                     ? 'text-[#00C0A8]'
                     : item.tittle === 'Claimable Fees'
