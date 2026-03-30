@@ -1603,8 +1603,13 @@ function ActivityTable ({ activities }: { activities: VaultActivityItem[] }) {
 
 export default function Portfolio () {
   const { connected, publicKey } = useWallet()
-  const { setWalletModal, depositConfirm, setDepositConfirm } =
-    useGeneralContext()
+  const {
+    setWalletModal,
+    depositConfirm,
+    setDepositConfirm,
+    withdrawConfirm,
+    setWithdrawConfirm
+  } = useGeneralContext()
   const { masterMode } = useTradingModeStore()
 
   const [strategies, setStrategies] = useState<Strategy[]>(INITIAL_STRATEGIES)
@@ -1615,7 +1620,7 @@ export default function Portfolio () {
   >(null)
   const [loading, setLoading] = useState(false)
 
-  // Fetch master vault whenever the connected wallet changes or a deposit is confirmed.
+  // Fetch master vault whenever the connected wallet changes or a deposit/withdrawal is confirmed.
   useEffect(() => {
     if (!publicKey) return
 
@@ -1626,9 +1631,12 @@ export default function Portfolio () {
           `/api/vaults/master/${publicKey.toString()}`
         )
         setMasterVault(res.data)
-        // Reset the confirm flag after successful fetch
+        // Reset the confirm flags after successful fetch
         if (depositConfirm) {
           setDepositConfirm(false)
+        }
+        if (withdrawConfirm) {
+          setWithdrawConfirm(false)
         }
       } catch (err) {
         console.error('fetch vault error:', err)
@@ -1639,7 +1647,7 @@ export default function Portfolio () {
     }
 
     fetchMasterVault()
-  }, [publicKey, depositConfirm, setDepositConfirm])
+  }, [publicKey, depositConfirm, setDepositConfirm, withdrawConfirm, setWithdrawConfirm])
 
   const totalBalance = strategies.reduce((s, v) => s + v.balanceUsd, 0)
   const total24hChange = strategies.reduce((s, v) => s + v.unrealizedPnlUsd, 0)

@@ -35,6 +35,8 @@ type GeneralContextType = {
   //Withdrawal Modal
   withdrawOpen: boolean
   setWithdrawOpen: (val: boolean) => void
+  withdrawConfirm: boolean
+  setWithdrawConfirm: (val: boolean) => void
   // Vault Flow Modal
   vaultFlowOpen: boolean
   vaultStep: VaultStep
@@ -100,6 +102,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [depositConfirm, setDepositConfirm] = useState(false)
   //Withdrawal Modal
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [withdrawConfirm, setWithdrawConfirm] = useState(false)
   const [openNotifications, setOpenNotifications] = useState(false)
 
   // 🔥 Vault Flow State
@@ -150,6 +153,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setDepositOpen,
         withdrawOpen,
         setWithdrawOpen,
+        withdrawConfirm,
+        setWithdrawConfirm,
         depositConfirm,
         setDepositConfirm,
         category,
