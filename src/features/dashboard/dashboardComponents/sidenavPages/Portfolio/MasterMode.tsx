@@ -1336,7 +1336,9 @@ const MasterMode = ({
                             {fmtSol(vaultBalance)} SOL
                           </p>
                           <p className='text-[#546462] text-[11px] font-[700] uppercase'>
-                            Deposits: {fmtSol(lamportsToSol(masterVault.totalDeposits))} SOL
+                            Deposits:{' '}
+                            {fmtSol(lamportsToSol(masterVault.totalDeposits))}{' '}
+                            SOL
                           </p>
                         </>
                       )}
@@ -1483,6 +1485,69 @@ const MasterMode = ({
                 className='bg-cover bg-center w-[20px] h-[20px] inline-block'
               ></span>
             </button>
+          </div>
+        </div>
+      ) : isLoading ? (
+        <div className='flex flex-col gap-8'>
+          {/* Main Card Skeleton */}
+          <div className='bg-[#102221] border-2 border-[#18312b] rounded-2xl p-6'>
+            <div className='flex gap-4 flex-col lg:flex-row'>
+              <Skeleton className='w-[60px] h-[60px] rounded-2xl shrink-0' />
+              <div className='flex-1 flex flex-col gap-6'>
+                <div className='flex justify-between items-center flex-wrap gap-6'>
+                  <div className='flex gap-8 flex-wrap'>
+                    <div className='flex flex-col gap-3'>
+                      <Skeleton className='h-4 w-24' />
+                      <Skeleton className='h-3 w-16' />
+                      <Skeleton className='h-3 w-32' />
+                    </div>
+                    <div className='flex flex-col gap-3'>
+                      <Skeleton className='h-4 w-20' />
+                      <Skeleton className='h-6 w-28' />
+                      <Skeleton className='h-3 w-20' />
+                    </div>
+                    <div className='flex flex-col gap-3'>
+                      <Skeleton className='h-4 w-20' />
+                      <Skeleton className='h-6 w-12' />
+                      <Skeleton className='h-3 w-24' />
+                    </div>
+                    <div className='flex flex-col gap-3'>
+                      <Skeleton className='h-4 w-20' />
+                      <Skeleton className='h-4 w-16' />
+                      <Skeleton className='h-4 w-16' />
+                    </div>
+                  </div>
+                  <div className='flex gap-3'>
+                    <Skeleton className='h-10 w-28 rounded-lg' />
+                    <Skeleton className='h-10 w-28 rounded-lg' />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          {/* Stats Grid Skeleton */}
+          <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
+            {[1, 2, 3, 4].map(i => (
+              <div
+                key={i}
+                className='bg-[#102221] border border-[#18312b] rounded-xl p-4'
+              >
+                <Skeleton className='h-3 w-20 mb-2' />
+                <Skeleton className='h-6 w-24' />
+              </div>
+            ))}
+          </div>
+          {/* Earnings Skeleton */}
+          <div className='bg-[#102221] border border-[#18312b] rounded-xl p-5 flex flex-col md:flex-row justify-between items-center gap-5'>
+            <div className='flex items-center gap-5 w-full'>
+              <Skeleton className='w-12 h-12 lg:w-16 lg:h-16 rounded-2xl shrink-0' />
+              <div className='flex flex-col gap-2'>
+                <Skeleton className='h-3 w-32' />
+                <Skeleton className='h-8 w-48' />
+                <Skeleton className='h-3 w-40' />
+              </div>
+            </div>
+            <Skeleton className='h-12 w-full lg:w-48 rounded-xl shrink-0' />
           </div>
         </div>
       ) : (
