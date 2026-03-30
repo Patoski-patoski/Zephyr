@@ -97,7 +97,7 @@ const logger = winston.createLogger({
    * Default metadata injected into every log entry
    */
   defaultMeta: {
-    service: "zephyr-backend",
+    service: process.env.SERVICE_NAME || "zephyr-service",
     env: process.env.NODE_ENV,
   },
 

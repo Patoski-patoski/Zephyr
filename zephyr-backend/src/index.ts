@@ -60,6 +60,7 @@ class Server {
           "https://zephyr-frontend-phi.vercel.app",
           "http://127.0.0.1:5500",
           "http://127.0.0.1:5173",
+          "https://90e0-197-210-53-226.ngrok-free.app",
           "http://localhost:5173",
           "http://127.0.0.1:3000",
           "http://127.0.0.1:3002",
