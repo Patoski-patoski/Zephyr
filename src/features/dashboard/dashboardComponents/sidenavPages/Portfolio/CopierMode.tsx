@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
-import { Skeleton } from '../../../../../shared/components/Skeleton'
+
 
 interface CopierModeProps {
   activeTab: string
@@ -16,7 +16,7 @@ const CopierMode = ({
   strategies,
   removeStrategy,
   setShowModal,
-  isLoading
+
 }: CopierModeProps) => {
   const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm } =
     useGeneralContext()
@@ -63,8 +63,42 @@ const CopierMode = ({
         </div>
 
         <div className='flex flex-col gap-4 mt-5'>
-          {strategies.map(strategy => {
-            const pnlPos = strategy.unrealizedPnlUsd >= 0
+          {isLoading ? (
+            /* Render 2 skeleton cards while loading */
+            [1, 2].map(i => (
+              <div
+                key={i}
+                className='bg-[#102221] border border-[#162030] rounded-xl p-8 flex flex-col gap-4'
+              >
+                <div className='flex items-center gap-4'>
+                  <Skeleton className='h-12 w-12 rounded-lg' />
+                  <div className='flex flex-col gap-2'>
+                    <Skeleton className='h-5 w-32' />
+                    <Skeleton className='h-3 w-24' />
+                  </div>
+                </div>
+                <div className='flex justify-between items-center mt-4'>
+                  <div className='flex gap-10'>
+                    <div className='flex flex-col gap-2'>
+                      <Skeleton className='h-3 w-12' />
+                      <Skeleton className='h-5 w-20' />
+                    </div>
+                    <div className='flex flex-col gap-2'>
+                      <Skeleton className='h-3 w-12' />
+                      <Skeleton className='h-5 w-20' />
+                    </div>
+                  </div>
+                  <div className='flex gap-2'>
+                    <Skeleton className='h-8 w-20 rounded-lg' />
+                    <Skeleton className='h-8 w-20 rounded-lg' />
+                  </div>
+                </div>
+              </div>
+            ))
+          ) : (
+            strategies.map(strategy => {
+              const pnlPos = strategy.unrealizedPnlUsd >= 0
+              // ... (rest of mapping logic)
 
             return (
               <div
