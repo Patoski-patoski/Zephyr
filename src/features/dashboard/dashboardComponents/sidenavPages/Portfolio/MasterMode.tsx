@@ -1152,6 +1152,7 @@ import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
 import type { GetMasterVaultResponse } from '../../../../../shared/Modals/MasterVaultModal/masterValt'
 import { DepositModal } from '../../../../../shared/Modals/DepositModal/DepositModal'
+import { Skeleton } from '../../../../../shared/components/Skeleton'
 import { WithdrawModal } from '../../../../../shared/Modals/WithdrawModal/WithdrawModal'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1178,6 +1179,7 @@ interface MasterModeProps {
   strategies: Strategy[]
   removeStrategy: (id: string) => void
   setShowModal: (show: boolean) => void
+  isLoading?: boolean
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -1186,7 +1188,8 @@ const MasterMode = ({
   masterVault,
   strategies,
   removeStrategy,
-  setShowModal
+  setShowModal,
+  isLoading
 }: MasterModeProps) => {
   const {
     setDepositOpen,
@@ -1250,7 +1253,7 @@ const MasterMode = ({
                   <div className='flex items-start justify-center md:justify-start lg:items-center gap-8 w-full lg:w-auto flex-wrap md:flex-nowrap'>
                     {/* Wallet + Status + Last Updated */}
                     <div className='flex flex-col gap-4 leftinfo'>
-                      {/* vaultPda — first 4 … last 4 */};
+                      {/* vaultPda — first 4 … last 4 */}
                       <div
                         onClick={handleCopy}
                         className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-[6.5rem] px-2 py-1 cursor-pointer hover:bg-[#0f1f1f] transition-colors'
@@ -1303,12 +1306,18 @@ const MasterMode = ({
                       <p className='text-[10px] text-[#546462] uppercase font-bold'>
                         Total Deposits
                       </p>
-                      <p className='text-white font-bold text-lg'>
-                        {fmtSol(lamportsToSol(masterVault.totalDeposits))} SOL
-                      </p>
-                      <p className='text-[#546462] text-[11px] font-[700]'>
-                        {fmt(0)}
-                      </p>
+                      {isLoading ? (
+                        <Skeleton className='h-6 w-24 mt-1' />
+                      ) : (
+                        <>
+                          <p className='text-white font-bold text-lg'>
+                            {fmtSol(lamportsToSol(masterVault.totalDeposits))} SOL
+                          </p>
+                          <p className='text-[#546462] text-[11px] font-[700]'>
+                            {fmt(0)}
+                          </p>
+                        </>
+                      )}
                     </div>
 
                     {/* Total Trades */}
@@ -1316,12 +1325,18 @@ const MasterMode = ({
                       <p className='text-[10px] text-[#546462] uppercase font-bold'>
                         Total Trades
                       </p>
-                      <p className='text-white text-[16px] font-[900]'>
-                        {masterVault.totalTrades}
-                      </p>
-                      <p className='text-[#546462] text-[11px] font-[700]'>
-                        {masterVault.daysActive} Days Active
-                      </p>
+                      {isLoading ? (
+                        <Skeleton className='h-6 w-12 mt-1' />
+                      ) : (
+                        <>
+                          <p className='text-white text-[16px] font-[900]'>
+                            {masterVault.totalTrades}
+                          </p>
+                          <p className='text-[#546462] text-[11px] font-[700]'>
+                            {masterVault.daysActive} Days Active
+                          </p>
+                        </>
+                      )}
                     </div>
 
                     {/* Fee Structure — successFeeBps + volumeFeeBps */}

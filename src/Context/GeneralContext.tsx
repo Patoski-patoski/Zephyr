@@ -30,7 +30,7 @@ type GeneralContextType = {
   //Depositional
   depositOpen: boolean
   setDepositOpen: (val: boolean) => void
-  depositConfirmed: boolean
+  depositConfirm: boolean
   setDepositConfirm: (val: boolean) => void
   //Withdrawal Modal
   withdrawOpen: boolean
@@ -97,7 +97,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [walletModal, setWalletModal] = useState(false)
   //Deposit Modal
   const [depositOpen, setDepositOpen] = useState(false)
-  const [depositConfirmed, setDepositConfirm] = useState(false)
+  const [depositConfirm, setDepositConfirm] = useState(false)
   //Withdrawal Modal
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [openNotifications, setOpenNotifications] = useState(false)
@@ -150,7 +150,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setDepositOpen,
         withdrawOpen,
         setWithdrawOpen,
-        depositConfirmed,
+        depositConfirm,
         setDepositConfirm,
         category,
         setCategory,

@@ -2,18 +2,22 @@ import { useEffect, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
-interface MasterModeProps {
+import { Skeleton } from '../../../../../shared/components/Skeleton'
+
+interface CopierModeProps {
   activeTab: string
   strategies: Strategy[]
   removeStrategy: (id: string) => void
   setShowModal: (show: boolean) => void
+  isLoading?: boolean
 }
 
 const CopierMode = ({
   strategies,
   removeStrategy,
-  setShowModal
-}: MasterModeProps) => {
+  setShowModal,
+  isLoading
+}: CopierModeProps) => {
   const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm } =
     useGeneralContext()
   const [id, setId] = useState<string>('')
