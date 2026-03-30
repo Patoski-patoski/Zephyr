@@ -4,7 +4,7 @@
   "description": "Zephyr Copy trading Platform Backend",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "nodemon",
+    "dev": "SERVICE_NAME=zephyr-backend nodemon",
     "build": "tsc",
     "start": "node dist/index.js",
     "lint": "eslint 'src/**/*.ts'",

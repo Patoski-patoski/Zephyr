@@ -24,6 +24,15 @@ interface MasterExecutionVaultAccount {
   takeProfitTriggerBps: number;
   takeProfitSellBps: number;
   highWaterMark: BN;
+  currentPosition?: {
+    id: BN;
+    assetMint: PublicKey;
+    state: string;
+    entryPrice: BN;
+    size: BN;
+    realizedProfit: BN;
+    lastUpdated: BN;
+  };
 }
 
 const log = logger.child({ module: "MasterVaultService" });
@@ -46,13 +55,21 @@ class MasterVaultService {
   public async syncMasterVaultFromChain(vaultPda: string) {
     log.info("Syncing master vault from chain...", { vaultPda });
     try {
+      const dbVault = await masterVaultRepository.findMasterVaultByPda(vaultPda);
       const onChainVaultResponse = await solanaService.getVaultAccount(vaultPda);
+      
       if (!onChainVaultResponse) {
+        if (!dbVault) {
+          throw new Error(`Vault ${vaultPda} not found on-chain and not in MasterExecutionVault DB.`);
+        }
         log.warn("Vault not found on-chain. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
       }
 
       if (onChainVaultResponse.type !== "MASTER") {
+        if (!dbVault) {
+          throw new Error(`Vault ${vaultPda} is not a Master Vault on-chain and not in MasterExecutionVault DB.`);
+        }
         log.warn("Vault is not a Master Vault. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
       }
@@ -160,7 +177,39 @@ class MasterVaultService {
    * repository for wallet-based lookup.
    */
   async getMasterVaultByWallet(masterWallet: string) {
-    return masterVaultRepository.findMasterVaultByWallet(masterWallet);
+    const dbVault = await masterVaultRepository.findMasterVaultByWallet(masterWallet);
+    if (!dbVault) return null;
+
+    try {
+      const onChainVaultResponse = await solanaService.getVaultAccount(dbVault.vaultPda);
+      if (onChainVaultResponse && onChainVaultResponse.type === "MASTER") {
+        const { type: _, ...masterAccountData } = onChainVaultResponse;
+        const onChainData = masterAccountData as MasterExecutionVaultAccount;
+
+        // Merge on-chain position data with DB data
+        return {
+          ...dbVault,
+          positionCounter: Number(onChainData.positionCounter),
+          currentPosition: {
+            id: Number(onChainData.currentPosition.id),
+            assetMint: onChainData.currentPosition.assetMint.toString(),
+            state: onChainData.currentPosition.state,
+            entryPrice: Number(onChainData.currentPosition.entryPrice),
+            size: Number(onChainData.currentPosition.size),
+            realizedProfit: Number(onChainData.currentPosition.realizedProfit),
+            lastUpdated: Number(onChainData.currentPosition.lastUpdated),
+          },
+          // Add other on-chain fields if needed
+        };
+      }
+    } catch (e) {
+      log.warn("Failed to fetch on-chain data for master vault. Returning DB data only.", {
+        masterWallet,
+        error: e,
+      });
+    }
+
+    return dbVault;
   }
 
   /**

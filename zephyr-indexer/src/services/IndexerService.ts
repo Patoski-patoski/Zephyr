@@ -23,7 +23,7 @@ import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
 
 const log = logger.child({ module: "IndexerService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3000";
+const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
 
 /**
  * SolanaIndexer streams on-chain program activity and keeps vault data

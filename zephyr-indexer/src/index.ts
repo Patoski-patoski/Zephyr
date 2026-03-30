@@ -27,10 +27,27 @@ function initializeAnchorProgram(): Program<Zephyr> {
   return new Program<Zephyr>(IDL as any, provider);
 }
 
+async function waitForBackend(url: string, maxAttempts = 10): Promise<boolean> {
+  for (let i = 0; i < maxAttempts; i++) {
+    try {
+      const response = await fetch(`${url}/health`);
+      if (response.ok) return true;
+    } catch (err) {
+      // ignore
+    }
+    logger.info(`Waiting for backend at ${url}... (attempt ${i + 1}/${maxAttempts})`);
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  return false;
+}
+
 async function start() {
   logger.info("🔍 Starting Zephyr Indexer...");
 
   await indexer.start();
+
+  const backendUrl = process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
+  await waitForBackend(backendUrl);
 
   try {
     await indexer.syncAllVaults();

@@ -8,6 +8,7 @@ const log = logger.child({ module: "WebSocketService" });
 
 class WebSocketService {
   private wss: WebSocketServer | null = null;
+  private heartbeatInterval: NodeJS.Timeout | null = null;
 
   /**
    * Initialize the WebSocket server on top of the existing HTTP server.
@@ -17,6 +18,13 @@ class WebSocketService {
 
     this.wss.on("connection", (ws: WebSocket) => {
       log.info("Client connected via WebSocket");
+
+      // Mark client as alive for heartbeat
+      (ws as any).isAlive = true;
+
+      ws.on("pong", () => {
+        (ws as any).isAlive = true;
+      });
 
       ws.on("message", (message: string) => {
         log.debug("Received message from client", { message: message.toString() });
@@ -32,7 +40,33 @@ class WebSocketService {
       });
     });
 
+    // Start heartbeat to keep connections alive
+    this.heartbeatInterval = setInterval(() => {
+      if (!this.wss) return;
+
+      this.wss.clients.forEach((ws: any) => {
+        if (ws.isAlive === false) {
+          log.debug("Terminating inactive client");
+          return ws.terminate();
+        }
+        ws.isAlive = false;
+        ws.ping();
+      });
+    }, 30000); // Ping every 30 seconds
+
     log.info("WebSocket server initialized");
+  }
+
+  /**
+   * Cleanup resources when shutting down.
+   */
+  shutdown() {
+    if (this.heartbeatInterval) {
+      clearInterval(this.heartbeatInterval);
+    }
+    if (this.wss) {
+      this.wss.close();
+    }
   }
 
   /**

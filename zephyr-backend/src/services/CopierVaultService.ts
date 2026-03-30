@@ -68,10 +68,15 @@ class CopierVaultService {
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
     try {
+      const dbVault = await copierVaultRepository.findCopierVaultByPda(vaultPda);
       const onChainData = (await solanaService.getCopierVaultAccount(
         vaultPda,
       )) as CopierVaultAccount;
+      
       if (!onChainData) {
+        if (!dbVault) {
+          throw new Error(`Vault ${vaultPda} not found on-chain and not in CopierVault DB.`);
+        }
         log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
         return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
       }
