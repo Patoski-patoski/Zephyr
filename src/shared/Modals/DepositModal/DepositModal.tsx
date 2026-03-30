@@ -27,7 +27,6 @@ const modal = {
 const CONNECTION = new Connection('https://api.devnet.solana.com')
 
 export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
-  console.log('DepositModal rendered — vaultPda:', vaultPda, 'open:', open)
   const { setDepositConfirm } = useGeneralContext()
   const { publicKey, sendTransaction } = useWallet()
 
@@ -35,6 +34,12 @@ export const DepositModal = ({ open, onClose, vaultPda }: Props) => {
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open) {
+      console.log('DepositModal rendered — vaultPda:', vaultPda, 'open:', open)
+    }
+  }, [open, vaultPda])
 
   // Fetch real wallet balance when modal opens
   useEffect(() => {
