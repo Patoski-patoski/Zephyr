@@ -1416,7 +1416,7 @@ const MasterMode = ({
               <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
                 Total Volume
               </p>
-              <p className='text-white font-[900] text-[16px]'>
+              <p className='text-white font-[900] text-[12px]'>
                 {fmtSol(lamportsToSol(masterVault.totalVolume))} SOL
               </p>
             </div>
@@ -1424,7 +1424,7 @@ const MasterMode = ({
               <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
                 Realized Profit
               </p>
-              <p className='text-[#009883] font-[900] text-[16px]'>
+              <p className='text-[#009883] font-[900] text-[12px]'>
                 {fmtSol(lamportsToSol(masterVault.totalRealizedProfit))} SOL
               </p>
             </div>
@@ -1432,7 +1432,7 @@ const MasterMode = ({
               <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
                 AUM (Rolling)
               </p>
-              <p className='text-white font-[900] text-[16px]'>
+              <p className='text-white font-[900] text-[12px]'>
                 ${Number(masterVault.rollingAumUsd).toFixed(2)}
               </p>
             </div>
@@ -1440,7 +1440,7 @@ const MasterMode = ({
               <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
                 Copier Retention
               </p>
-              <p className='text-white font-[900] text-[16px]'>
+              <p className='text-white font-[900] text-[12px]'>
                 {bpsToPercent(masterVault.copierRetentionBps)}%
               </p>
             </div>
