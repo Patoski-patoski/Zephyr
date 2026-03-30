@@ -1721,7 +1721,7 @@ export default function Portfolio () {
                 </span>
               </div>
               <span
-                className={`text-[22px] font-bold tracking-tight ${
+                className={`text-[9px] font-bold tracking-tight ${
                   item.tittle === '24h Change'
                     ? 'text-[#00C0A8]'
                     : item.tittle === 'Claimable Fees'
@@ -1738,7 +1738,7 @@ export default function Portfolio () {
                 ) : item.type === 'currency' ? (
                   fmt(item.value)
                 ) : item.type === 'sol' ? (
-                  `${Number(item.value).toFixed(4)} SOL`
+                  `${Number(item.value).toFixed(1)} SOL`
                 ) : (
                   item.value
                 )}
