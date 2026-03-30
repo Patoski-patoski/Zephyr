@@ -107,7 +107,7 @@ const CopierMode = ({
                     {/* Card body */}
                     <div className='flex gap-6 lg:gap-0 items-center justify-between  py-5  w-full flex-col md:flex-row  flex-wrap lg:flex-nowrap'>
                       {/* ── Left: icon + name + meta ── */}
-                      <div className='flex items-center gap-2 min-w-[230px] md:min-w-[300px]'>
+                      <div className='flex justify-between items-center gap-4 min-w-[230px] md:min-w-[250px] '>
                         {/* Icon box */}
                         <div className='rounded-lg bg-[#0a1414] p-2 flex justify-center items-center'>
                           <span
@@ -117,12 +117,25 @@ const CopierMode = ({
                             }}
                           ></span>
                         </div>
-                        <div className='flex flex-col gap-4 '>
+                        <div className='flex flex-col gap-2 '>
                           {/* Vault name — split on \n */}
-                          <p className='text-[14px] md:text-[18px]  font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
+                          <p className='text-[10px] md:text-[16px]  font-[900] leading-[] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
                             {strategy.name}
                           </p>
-
+                          {/* Wallet Snppite */}
+                          <div className='flex items-center gap-1.5 text-[#4a6070]'>
+                            <div className=' bg-[#0a1414] border border-[#162030] px-2 py-0.5 rounded flex items-center gap-2 '>
+                              <span className='text-[10px] text-[#7a9ab0] tracking-wide'>
+                                {strategy.walletSnippet}
+                              </span>
+                              <span
+                                className='h-[7px] w-[7px] inline-block bg-center bg-cover'
+                                style={{
+                                  backgroundImage: `url("/images/copy.svg")`
+                                }}
+                              ></span>
+                            </div>
+                          </div>
                           {/* Last activity */}
                           <div className='flex items-center gap-1 text-[10px] text-[#2e4050] tracking-[0.1em]'>
                             <svg
@@ -141,24 +154,10 @@ const CopierMode = ({
                             </span>
                           </div>
                         </div>
-                        {/* Wallet Snppite */}
-                        <div className='flex items-center gap-1.5 text-[#4a6070]'>
-                          <div className=' bg-[#0a1414] border border-[#162030] px-2 py-0.5 rounded flex items-center gap-2 '>
-                            <span className='text-[10px] text-[#7a9ab0] tracking-wide'>
-                              {strategy.walletSnippet}
-                            </span>
-                            <span
-                              className='h-[7px] w-[7px] inline-block bg-center bg-cover'
-                              style={{
-                                backgroundImage: `url("/images/copy.svg")`
-                              }}
-                            ></span>
-                          </div>
-                        </div>
                       </div>
 
                       {/* ── Middle: stats ── */}
-                      <div className='flex items-start gap-10 '>
+                      <div className='flex items-start gap-10  '>
                         {/* Balance */}
                         <div className='flex flex-col gap-0.5'>
                           <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>

@@ -1332,7 +1332,7 @@ const MasterMode = ({
                         <Skeleton className='h-6 w-24 mt-1' />
                       ) : (
                         <>
-                          <p className='text-white font-bold text-lg'>
+                          <p className='text-white font-bold text-[10px]'>
                             {fmtSol(vaultBalance)} SOL
                           </p>
                           <p className='text-[#546462] text-[11px] font-[700] uppercase'>
@@ -1353,7 +1353,7 @@ const MasterMode = ({
                         <Skeleton className='h-6 w-12 mt-1' />
                       ) : (
                         <>
-                          <p className='text-white text-[16px] font-[900]'>
+                          <p className='text-white text-[10px] md:text-[12px] font-[900]'>
                             {masterVault.totalTrades}
                           </p>
                           <p className='text-[#546462] text-[11px] font-[700]'>
