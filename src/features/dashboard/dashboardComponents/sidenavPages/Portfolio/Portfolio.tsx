@@ -1260,8 +1260,9 @@ import { useTradingModeStore } from '../../../useTradingModeStore'
 import { useWallet } from '@solana/wallet-adapter-react'
 import CopierMode from './CopierMode'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
+import { Skeleton } from '../../../../../shared/components/Skeleton'
+import type { GetMasterVaultResponse } from './Mastervalt'
 import { authFetch } from '../../../../../core/query/authClient'
-import type { GetMasterVaultResponse } from '../../../../../shared/Modals/MasterVaultModal/masterValt'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 // ALL interfaces must live at module level — never inside a function body.
@@ -1602,7 +1603,7 @@ function ActivityTable ({ activities }: { activities: VaultActivityItem[] }) {
 
 export default function Portfolio () {
   const { connected, publicKey } = useWallet()
-  const { setWalletModal } = useGeneralContext()
+  const { setWalletModal, depositConfirm, setDepositConfirm } = useGeneralContext()
   const { masterMode } = useTradingModeStore()
 
   const [strategies, setStrategies] = useState<Strategy[]>(INITIAL_STRATEGIES)
@@ -1611,26 +1612,33 @@ export default function Portfolio () {
   const [masterVault, setMasterVault] = useState<
     GetMasterVaultResponse['data'] | null
   >(null)
+  const [loading, setLoading] = useState(false)
 
-  // Fetch master vault whenever the connected wallet changes.
-  // No masterMode guard — if the user has a vault it should always display.
+  // Fetch master vault whenever the connected wallet changes or a deposit is confirmed.
   useEffect(() => {
     if (!publicKey) return
 
     const fetchMasterVault = async () => {
+      setLoading(true)
       try {
         const res = await authFetch<GetMasterVaultResponse>(
           `/api/vaults/master/${publicKey.toString()}`
         )
         setMasterVault(res.data)
+        // Reset the confirm flag after successful fetch
+        if (depositConfirm) {
+          setDepositConfirm(false)
+        }
       } catch (err) {
         console.error('fetch vault error:', err)
         setMasterVault(null)
+      } finally {
+        setLoading(false)
       }
     }
 
     fetchMasterVault()
-  }, [publicKey])
+  }, [publicKey, depositConfirm, setDepositConfirm])
 
   const totalBalance = strategies.reduce((s, v) => s + v.balanceUsd, 0)
   const total24hChange = strategies.reduce((s, v) => s + v.unrealizedPnlUsd, 0)
@@ -1721,15 +1729,19 @@ export default function Portfolio () {
                     : 'text-white'
                 }`}
               >
-                {!connected
-                  ? '$0'
-                  : item.type === 'compactCurrency'
-                  ? fmtCompactCurrency(item.value)
-                  : item.type === 'currency'
-                  ? fmt(item.value)
-                  : item.type === 'sol'
-                  ? `${Number(item.value).toFixed(4)} SOL`
-                  : item.value}
+                {!connected ? (
+                  '$0'
+                ) : loading && masterMode && (item.tittle === 'Total Balance' || item.tittle === 'Total Vaults' || item.tittle === 'Claimable Fees' || item.tittle === 'Total AUM') ? (
+                  <Skeleton className='h-7 w-24' />
+                ) : item.type === 'compactCurrency' ? (
+                  fmtCompactCurrency(item.value)
+                ) : item.type === 'currency' ? (
+                  fmt(item.value)
+                ) : item.type === 'sol' ? (
+                  `${Number(item.value).toFixed(4)} SOL`
+                ) : (
+                  item.value
+                )}
               </span>
             </div>
           ))}
@@ -1770,6 +1782,7 @@ export default function Portfolio () {
                 strategies={strategies}
                 removeStrategy={removeStrategy}
                 setShowModal={setShowModal}
+                isLoading={loading}
               />
             ) : (
               <CopierMode
@@ -1777,6 +1790,7 @@ export default function Portfolio () {
                 strategies={strategies}
                 removeStrategy={removeStrategy}
                 setShowModal={setShowModal}
+                isLoading={loading}
               />
             )
           ) : (
