@@ -51,7 +51,7 @@ export interface PerformanceSnapshot {
   createdAt: string;
 }
 
-export interface RoiInterval {
+export type RoiInterval = {
   day: number;
   roiPct: number;
   volumeUsd: number;

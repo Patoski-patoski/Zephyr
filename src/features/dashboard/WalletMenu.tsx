@@ -3,6 +3,7 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useAuthStore } from '../auth/auth.store'
 import { useTradingModeStore } from './useTradingModeStore'
 import { useGeneralContext } from '../../Context/GeneralContext'
+import { useNavigate } from 'react-router-dom'
 
 type Props = {
   open: boolean
@@ -14,6 +15,7 @@ export const WalletMenu = ({ open, onClose }: Props) => {
   const { logout } = useAuthStore()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { connected } = useWallet()
+  const navigate = useNavigate()
 
   const { setMasterTraderOpen, hasMaterVault } = useGeneralContext()
 
@@ -58,7 +60,10 @@ export const WalletMenu = ({ open, onClose }: Props) => {
             {/* PROFILE */}
             <button
               className='w-full flex items-center gap-2 px-4 py-3 text-xs text-[#9fd5cc] hover:bg-[#122523]'
-              onClick={onClose}
+              onClick={() => {
+                onClose()
+                navigate('/profile')
+              }}
             >
               <div className='h-[40px] w-[40px] flex justify-center items-center bg-[#102221] border rounded-2xl border-[#23483B]'>
                 <span
