@@ -12,7 +12,7 @@ interface Props {
 }
 
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
-  const { connected, publicKey } = useWallet()
+  const { connected } = useWallet()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { setMasterTraderOpen } = useGeneralContext()
   const hasVault = useAuthStore(s => s.hasMasterVault)
