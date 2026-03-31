@@ -79,6 +79,8 @@ type GeneralContextType = {
   // Master Trader Modal flow
   masterTradingFlowOpen: boolean
   setMasterTradingFlowOpen: (val: boolean) => void
+  hasMasterVault: boolean
+  setHasMasterVault: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -132,6 +134,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [openCallTrade, setOpenCallTrade] = useState(false)
   const [masterTraderOpen, setMasterTraderOpen] = useState(false)
   const [masterTradingFlowOpen, setMasterTradingFlowOpen] = useState(false)
+  const [hasMasterVault, setHasMasterVault] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -174,7 +177,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         masterTraderOpen,
         setMasterTraderOpen,
         masterTradingFlowOpen,
-        setMasterTradingFlowOpen
+        setMasterTradingFlowOpen,
+        hasMasterVault,
+        setHasMasterVault
       }}
     >
       {children}
