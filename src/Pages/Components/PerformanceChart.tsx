@@ -8,15 +8,18 @@ import {
   Tooltip
 } from 'recharts'
 import Card from './Card'
+import { RoiInterval } from '../../features/master/useMasterTier'
 
-const data = [
-  { name: 'Jan', value: 200 },
-  { name: 'Feb', value: 340 },
-  { name: 'Mar', value: 300 },
-  { name: 'Apr', value: 460 }
-]
+interface PerformanceChartProps {
+  roiChartData?: RoiInterval[];
+}
 
-export default function PerformanceChart () {
+export default function PerformanceChart ({ roiChartData }: PerformanceChartProps) {
+  const formattedData = roiChartData?.map(item => ({
+    name: `Day ${item.day}`,
+    value: item.roiPct, // Display ROI as a percentage
+  })) || []
+
   return (
     <Card>
       <div className='flex justify-between items-center mb-4'>
@@ -25,16 +28,16 @@ export default function PerformanceChart () {
         </h3>
 
         <span className='text-xs bg-teal-500/20 text-teal-300 px-3 py-1 rounded-lg'>
-          YTD
+          30 Days
         </span>
       </div>
 
       <div className='h-[260px]'>
         <ResponsiveContainer width='100%' height='100%'>
-          <LineChart data={data}>
+          <LineChart data={formattedData}>
             <XAxis dataKey='name' stroke='#3e6d6d' />
 
-            <YAxis stroke='#3e6d6d' />
+            <YAxis stroke='#3e6d6d' domain={[ 'auto', 'auto' ]} />
 
             <Tooltip />
 

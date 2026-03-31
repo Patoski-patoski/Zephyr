@@ -80,6 +80,9 @@ type GeneralContextType = {
   //hasMater vault
   hasMaterVault: boolean
   setHasMatervalt: (val: boolean) => void
+  // Selected Vault PDA for Deposit/Withdrawal
+  selectedVaultPda: string | null
+  setSelectedVaultPda: (pda: string | null) => void
 }
 
 /* ------------------------------------------------ */
@@ -133,6 +136,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [masterTraderOpen, setMasterTraderOpen] = useState(false)
   const [masterTradingFlowOpen, setMasterTradingFlowOpen] = useState(false)
   const [hasMaterVault, setHasMatervalt] = useState(false)
+  const [selectedVaultPda, setSelectedVaultPda] = useState<string | null>(null)
 
   return (
     <GeneralContext.Provider
@@ -175,7 +179,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         masterTradingFlowOpen,
         setMasterTradingFlowOpen,
         hasMaterVault,
-        setHasMatervalt
+        setHasMatervalt,
+        selectedVaultPda,
+        setSelectedVaultPda
       }}
     >
       {children}

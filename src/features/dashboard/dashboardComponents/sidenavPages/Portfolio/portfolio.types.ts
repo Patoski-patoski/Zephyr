@@ -2,6 +2,7 @@ export interface PinnedVault {
   id: string;
   name: string;
   walletSnippet: string;
+  fullAddress: string;
   connectedCopiers: number;
   lastExecution: string;
   totalBalanceSol: number;
@@ -23,6 +24,8 @@ export interface Strategy {
   id: string;
   name: string; // use "\n" to split into two lines e.g. "ALPHASEEKER\nCOPY VAULT"
   walletSnippet: string;
+  fullAddress: string;
+  masterVaultAddress?: string;
   balanceSol: number;
   balanceUsd: number;
   unrealizedPnlUsd: number;
