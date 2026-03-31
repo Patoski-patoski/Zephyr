@@ -27,6 +27,10 @@ const Navbar = () => {
   const { setWallet } = useWalletStore()
   const hasVault = useAuthStore(s => s.hasMasterVault)
 
+  const [copied, setCopied] = useState(false)
+  const [balance, setBalance] = useState<number | null>(null)
+  const { connection } = useConnection()
+
   useEffect(() => {
     if (!publicKey) return
 
