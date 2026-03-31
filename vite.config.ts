@@ -10,14 +10,18 @@ export default defineConfig({
         target: "https://d4df-102-91-102-38.ngrok-free.app",
         changeOrigin: true,
         secure: false,
-        configure: (proxy, _options) => {
-          proxy.on("error", (err, _req, _res) => {
+        configure: (proxy) => {
+          // Removed _options as it's not needed at the end
+          proxy.on("error", (err) => {
+            // Removed _req, _res as they weren't used
             console.log("proxy error", err);
           });
-          proxy.on("proxyReq", (proxyReq, req, _res) => {
+          proxy.on("proxyReq", (_proxyReq, req) => {
+            // Kept _proxyReq as a placeholder to get to 'req'
             console.log("Sending Request:", req.method, req.url);
           });
-          proxy.on("proxyRes", (proxyRes, req, _res) => {
+          proxy.on("proxyRes", (proxyRes, req) => {
+            // Removed _res
             console.log("Received Response:", proxyRes.statusCode, req.url);
           });
         },
