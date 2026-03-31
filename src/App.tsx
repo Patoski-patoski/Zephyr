@@ -32,6 +32,7 @@ import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
 import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
+import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -70,11 +71,13 @@ function App () {
     setWithdrawOpen,
     setVisible,
     openCallTrade,
-    setOpenCallTrade
+    setOpenCallTrade,
 
     // masterTraderOpen,
 
     // setHasMatervalt
+    tierConfigInitOpen,
+    setTierConfigInitOpen
   } = useGeneralContext()
 
   const location = useLocation()
@@ -360,6 +363,10 @@ function App () {
 
         <BecomeMasterTraderModal />
         <MasterTradingFlow />
+        <TierConfigInitModal
+          isOpen={tierConfigInitOpen}
+          onClose={() => setTierConfigInitOpen(false)}
+        />
       </ErrorBoundary>
     </div>
   )

@@ -8,7 +8,7 @@ import {
   Tooltip
 } from 'recharts'
 import Card from './Card'
-import { RoiInterval } from '../../features/master/useMasterTier'
+import type { RoiInterval } from '../../features/master/useMasterTier'
 
 interface PerformanceChartProps {
   roiChartData?: RoiInterval[];

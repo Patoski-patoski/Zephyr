@@ -83,6 +83,9 @@ type GeneralContextType = {
   // Selected Vault PDA for Deposit/Withdrawal
   selectedVaultPda: string | null
   setSelectedVaultPda: (pda: string | null) => void
+  // TierConfig Initialization
+  tierConfigInitOpen: boolean
+  setTierConfigInitOpen: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -137,6 +140,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [masterTradingFlowOpen, setMasterTradingFlowOpen] = useState(false)
   const [hasMaterVault, setHasMatervalt] = useState(false)
   const [selectedVaultPda, setSelectedVaultPda] = useState<string | null>(null)
+  const [tierConfigInitOpen, setTierConfigInitOpen] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -181,7 +185,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         hasMaterVault,
         setHasMatervalt,
         selectedVaultPda,
-        setSelectedVaultPda
+        setSelectedVaultPda,
+        tierConfigInitOpen,
+        setTierConfigInitOpen
       }}
     >
       {children}
