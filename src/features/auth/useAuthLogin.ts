@@ -2,10 +2,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "./auth.store";
 import type { AuthUser } from "./auth.types";
 import { authFetch } from "../../core/query/authClient";
+import { fetchUserVaults } from "../../api/vault.types";
 
 export function useAuthLogin() {
   const queryClient = useQueryClient();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const setHasMasterVault = useAuthStore((s) => s.setHasMasterVault);
 
   return useMutation<
     AuthUser,
@@ -21,23 +23,7 @@ export function useAuthLogin() {
         throw new Error("Wallet not connected or signMessage function missing");
       }
 
-      // 1️⃣ Ask user to sign FIRST (consent)
-      // const consentMessage = "Sign in to Zephyr"; // renamed from `message` to avoid conflict
-      // const encodedMessage = new TextEncoder().encode(consentMessage);
-
-      // ⚡ Log before signing
-      // console.log("About to sign consent message:", consentMessage);
-
-      // const signatureBytes = await signMessage(encodedMessage);
-
-      // ⚡ Log after signing
-      // console.log("Signature bytes returned from wallet:", signatureBytes);
-
-      // 🔐 user approved here — safe to talk to backend now
-      // const signature = Array.from(signatureBytes);
-      // console.log("signature (array):", signature);
-
-      // 2️⃣ Request nonce
+      // 1️⃣ Request nonce
       const { message: nonceMessage, nonce } = await authFetch<{
         message: string;
         nonce: string;
@@ -52,7 +38,7 @@ export function useAuthLogin() {
       console.log("Nonce message returned from backend:", nonceMessage);
       console.log("Nonce value returned from backend:", nonce);
 
-      // 3️⃣ Verify
+      // 2️⃣ Verify
       const { user, accessToken } = await authFetch<{
         success: boolean;
         accessToken: string;
@@ -66,10 +52,17 @@ export function useAuthLogin() {
         }),
       });
 
-      // Optional: log the JWT token
-      // console.log("JWT token returned from /verify:", token);
-
       setAuth(user, accessToken);
+
+      // 3️⃣ Check for master vault immediately after login
+      try {
+        const userVaults = await fetchUserVaults(publicKey);
+        setHasMasterVault(!!userVaults?.masterExecutionVault);
+      } catch (error) {
+        console.error("Failed to fetch user vaults during login:", error);
+        setHasMasterVault(false);
+      }
+
       return user;
     },
 
