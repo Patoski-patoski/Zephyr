@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "./auth.store";
 import type { AuthUser } from "./auth.types";
 import { authFetch } from "../../core/query/authClient";
-import { fetchUserVaults } from "../../api/vault.types";
+import { fetchMasterVault } from "../../api/vault.types";
 
 export function useAuthLogin() {
   const queryClient = useQueryClient();
@@ -56,8 +56,8 @@ export function useAuthLogin() {
 
       // 3️⃣ Check for master vault immediately after login
       try {
-        const userVaults = await fetchUserVaults(publicKey);
-        setHasMasterVault(!!userVaults?.masterExecutionVault);
+        const res = await fetchMasterVault(publicKey);
+        setHasMasterVault(!!(res && res.success && res.data));
       } catch (error) {
         console.error("Failed to fetch user vaults during login:", error);
         setHasMasterVault(false);

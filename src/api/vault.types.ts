@@ -34,3 +34,23 @@ export const fetchUserVaults = async (address: string) => {
 
   return data; // Returns { success, copierVaults, masterExecutionVault }
 };
+
+export const fetchMasterVault = async (masterWallet: string) => {
+  const res = await fetch(`/api/vaults/master/${masterWallet}`, {
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    if (res.status === 404) {
+      return null;
+    }
+    throw new Error(data.message || "Failed to fetch master vault");
+  }
+
+  return data; // { success: true, data: { ... } }
+};
