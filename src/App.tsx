@@ -110,7 +110,8 @@ function App () {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${accessToken}`,
             'ngrok-skip-browser-warning': 'true'
-          }
+          },
+          credentials: 'include'
         })
 
         const contentType = res.headers.get('content-type')

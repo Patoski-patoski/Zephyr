@@ -21,7 +21,8 @@ const Navbar = () => {
     setOpenNotifications,
     setOpenMenu,
     visible,
-    setMasterTraderOpen
+    setMasterTraderOpen,
+    setHasMasterVault: setContextHasMasterVault
   } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
@@ -42,18 +43,17 @@ const Navbar = () => {
       // Check if user has a master vault
       fetchMasterVault(publicKey.toBase58())
         .then(res => {
-          if (res && res.success && res.data) {
-            setHasMasterVault(true)
-          } else {
-            setHasMasterVault(false)
-          }
+          const exists = !!(res && res.success && res.data)
+          setHasMasterVault(exists)
+          setContextHasMasterVault(exists)
         })
         .catch(err => {
           console.error('Failed to fetch master vault:', err)
           setHasMasterVault(false)
+          setContextHasMasterVault(false)
         })
     }
-  }, [connected, publicKey, setWallet, setHasMasterVault])
+  }, [connected, publicKey, setWallet, setHasMasterVault, setContextHasMasterVault])
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     if (!publicKey) return
