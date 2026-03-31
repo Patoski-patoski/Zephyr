@@ -1,5 +1,4 @@
-import { useState } from 'react'
-
+import { useState, useMemo, useEffect, useCallback } from 'react'
 import type { PinnedVault, Strategy } from './portfolio.types'
 import { fmt, fmtCompactCurrency } from '../../../../../utils/currencyHelpers'
 import MasterMode from './MasterMode'
@@ -7,55 +6,15 @@ import { useTradingModeStore } from '../../../useTradingModeStore'
 import { useWallet } from '@solana/wallet-adapter-react'
 import CopierMode from './CopierMode'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-
-// ─── Seed data ────────────────────────────────────────────────────────────────
-
-const INITIAL_STRATEGIES: Strategy[] = [
-  {
-    id: '1',
-    name: 'ALPHASEEKER\nCOPY VAULT',
-    walletSnippet: '7xWp...3aQ1',
-    balanceSol: 14.2,
-    balanceUsd: 2023.5,
-    unrealizedPnlUsd: 142,
-    unrealizedPnlPct: 7.2,
-    riskRules: { tp: 20, sl: 5 },
-    lastActivityLabel: '14M AGO'
-  },
-  {
-    id: '2',
-    name: 'SOLWHALE\nAGGRESSIVE VAULT',
-    walletSnippet: '9zL1...5k2b',
-    balanceSol: 42,
-    balanceUsd: 5985,
-    unrealizedPnlUsd: -12.5,
-    unrealizedPnlPct: -0.2,
-    riskRules: { tp: 15, sl: 3 },
-    lastActivityLabel: '2D AGO'
-  }
-]
-
-const INITIAL_PINNED_VAULTS: PinnedVault[] = [
-  {
-    id: 'p1',
-    name: 'PINNED MASTER VAULT',
-    walletSnippet: '3vK1...9pX4',
-    connectedCopiers: 152,
-    lastExecution: '2M AGO',
-    totalBalanceSol: 1420.5,
-    totalBalanceUsd: 202421.25,
-    activePositions: 3,
-    stopLoss: null,
-    takeProfit: null,
-    availableFeesSol: 12.42,
-    historicalClaimedSol: 142.5,
-    tier: 'ELITE ALPHA TIER'
-  }
-]
+import { useUserVaults } from '../../../../master/useUserVaults'
+import { useSolPrice } from '../../../../../core/hooks/usePrice'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function formatAddress(address: string) {
+  if (!address) return 'N/A'
+  return `${address.slice(0, 4)}...${address.slice(-4)}`
+}
 
 // ─── Add Strategy Modal ───────────────────────────────────────────────────────
 
@@ -68,6 +27,7 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
   const [form, setForm] = useState({
     name: '',
     walletSnippet: '',
+    fullAddress: '',
     balanceSol: '',
     balanceUsd: '',
     unrealizedPnlUsd: '',
@@ -86,6 +46,7 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
       id: Date.now().toString(),
       name: form.name || 'NEW VAULT',
       walletSnippet: form.walletSnippet || 'xxx...xxx',
+      fullAddress: form.fullAddress || '',
       balanceSol: parseFloat(form.balanceSol) || 0,
       balanceUsd: parseFloat(form.balanceUsd) || 0,
       unrealizedPnlUsd: parseFloat(form.unrealizedPnlUsd) || 0,
@@ -181,22 +142,95 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
 // ─── Portfolio ────────────────────────────────────────────────────────────────
 
 export default function Portfolio () {
-  const { connected } = useWallet()
+  const { connected, publicKey } = useWallet()
   const { setWalletModal } = useGeneralContext()
-
-  const [strategies, setStrategies] = useState<Strategy[]>(INITIAL_STRATEGIES)
+  const { masterMode } = useTradingModeStore()
+  
+  const { masterVault, copierVaults, isLoading, refetch } = useUserVaults()
+  const { data: solPrice } = useSolPrice()
   const [activeTab, setActiveTab] = useState<'vaults' | 'activity'>('vaults')
   const [showModal, setShowModal] = useState(false)
-  const [pinnedVaults] = useState<PinnedVault[]>(INITIAL_PINNED_VAULTS)
-  const { masterMode } = useTradingModeStore()
+  const [lastWalletState, setLastWalletState] = useState<string | null>(null)
 
-  const totalBalance = strategies.reduce((s, v) => s + v.balanceUsd, 0)
-  const total24hChange = strategies.reduce((s, v) => s + v.unrealizedPnlUsd, 0)
+  const currentPrice = solPrice || 150
+
+  // ─── NEW: Handle viewing a vault (same as "View Vault" button) ───
+  const handleViewVault = useCallback(async (vaultPda: string) => {
+    try {
+      // Trigger the same refetch as the "View Vault" button does
+      await refetch?.()
+      // The data will populate in pinnedVaults/strategies automatically
+    } catch (error) {
+      console.error('Failed to load vault details:', error)
+    }
+  }, [refetch])
+
+  // Force refetch when wallet connects/disconnects
+  useEffect(() => {
+    const currentWalletState = publicKey?.toBase58() || 'disconnected'
+    
+    if (lastWalletState !== currentWalletState) {
+      setLastWalletState(currentWalletState)
+      if (connected && publicKey) {
+        refetch?.()
+      }
+    }
+  }, [connected, publicKey, lastWalletState, refetch])
+
+  // Periodic refetch every 30 seconds to ensure data stays fresh
+  useEffect(() => {
+    if (!connected) return
+    
+    const interval = setInterval(() => {
+      refetch?.()
+    }, 30000)
+    
+    return () => clearInterval(interval)
+  }, [connected, refetch])
+
+  // Map MasterVault to PinnedVault format
+  const pinnedVaults: PinnedVault[] = useMemo(() => {
+    if (!masterVault) return []
+    return [{
+      id: masterVault.id,
+      name: 'MY MASTER VAULT',
+      walletSnippet: formatAddress(masterVault.vaultPda),
+      fullAddress: masterVault.vaultPda,
+      connectedCopiers: 0, 
+      lastExecution: 'N/A',
+      totalBalanceSol: masterVault.balance || 0,
+      totalBalanceUsd: (masterVault.balance || 0) * currentPrice, 
+      activePositions: 0,
+      stopLoss: null,
+      takeProfit: null,
+      availableFeesSol: parseFloat(masterVault.totalFeesEarned) / 1e9,
+      historicalClaimedSol: 0,
+      currentPosition: undefined,
+      tier: `TIER ${masterVault.currentTier}`
+    }]
+  }, [masterVault, currentPrice])
+
+  // Map CopierVaults to Strategy format
+  const strategies: Strategy[] = useMemo(() => {
+    if (!copierVaults) return []
+    return copierVaults.map(v => ({
+      id: v.id,
+      name: 'COPY VAULT',
+      walletSnippet: formatAddress(v.vaultPda),
+      fullAddress: v.vaultPda,
+      masterVaultAddress: v.masterExecutionVaultPda,
+      balanceSol: v.actualBalance || 0,
+      balanceUsd: (v.actualBalance || 0) * currentPrice,
+      unrealizedPnlUsd: 0,
+      unrealizedPnlPct: 0,
+      riskRules: { tp: 0, sl: 0 },
+      lastActivityLabel: 'JUST NOW'
+    }))
+  }, [copierVaults, currentPrice])
+
+  const totalBalance = strategies.reduce((s, v) => s + v.balanceUsd, 0) + (pinnedVaults[0]?.totalBalanceUsd || 0)
+  const total24hChange = 0 
   const changePositive = total24hChange >= 0
-
-  const addStrategy = (s: Strategy) => setStrategies(prev => [...prev, s])
-  const removeStrategy = (id: string) =>
-    setStrategies(prev => prev.filter(s => s.id !== id))
 
   const stats = [
     {
@@ -215,79 +249,31 @@ export default function Portfolio () {
     {
       tittle: 'Total Vaults',
       icon: '/images/total.svg',
-      value: strategies.length,
+      value: strategies.length + pinnedVaults.length,
       type: 'number'
     },
     {
       tittle: 'Claimable Fees',
-      value: 1240.5,
+      value: pinnedVaults[0]?.availableFeesSol || 0,
       type: 'currency'
     },
     {
       tittle: 'Total AUM',
       icon: '/images/totalAum.svg',
-      value: 4800000,
+      value: 0, 
       type: 'compactCurrency'
     }
   ]
 
-  interface VaultActivityItem {
-    id: string
-    type: string
-    time: string
-    token: string
-    amount: string
-    status: 'success'
-    tx: string
-  }
+  // const activities = [] 
 
-  const activities: VaultActivityItem[] = [
-    {
-      id: '1',
-      type: 'EXECUTION',
-      time: '12m ago',
-      token: 'SOL',
-      amount: '+2.50',
-      status: 'success',
-      tx: '5K2b...9ZL1'
-    },
-    {
-      id: '2',
-      type: 'DEPOSIT',
-      time: '1h ago',
-      token: 'USDC',
-      amount: '500.00',
-      status: 'success',
-      tx: '2A7x...4mP9'
-    },
-    {
-      id: '3',
-      type: 'TP EXECUTION',
-      time: '3h ago',
-      token: 'JUP',
-      amount: '+1,200',
-      status: 'success',
-      tx: '9L1v...2qW8'
-    },
-    {
-      id: '4',
-      type: 'FEE CLAIM',
-      time: '1d ago',
-      token: 'SOL',
-      amount: '0.42',
-      status: 'success',
-      tx: '3Hsb...7fR4'
-    },
-    {
-      id: '5',
-      type: 'WITHDRAWAL',
-      time: '2d ago',
-      token: 'SOL',
-      amount: '-15.00',
-      status: 'success',
-      tx: '1V9x...6mP2'
-    }
-  ]
+  if (isLoading && connected) {
+    return (
+      <div className="flex items-center justify-center h-full min-h-[400px] text-[#00ffa3] font-mono uppercase tracking-[0.2em]">
+        <div className="animate-pulse">Fetching Real-time Vault Data...</div>
+      </div>
+    )
+  }
 
   return (
     <div className='min-h-screen   '>
@@ -349,7 +335,7 @@ export default function Portfolio () {
                     {item.type === 'compactCurrency'
                       ? fmtCompactCurrency(item.value)
                       : item.type === 'currency'
-                      ? fmt(item.value)
+                      ? item.tittle === 'Claimable Fees' ? `◎ ${item.value.toFixed(4)}` : fmt(item.value)
                       : item.value}
                   </span>
                 )}
@@ -389,30 +375,28 @@ export default function Portfolio () {
             {connected ? (
               <>
                 {masterMode ? (
-                  <>
-                    <MasterMode
-                      activeTab={activeTab}
-                      pinnedVaults={pinnedVaults}
-                      strategies={strategies}
-                      removeStrategy={removeStrategy}
-                      setShowModal={setShowModal}
-                    />
-                  </>
+                  <MasterMode
+                    activeTab={activeTab}
+                    pinnedVaults={pinnedVaults}
+                    strategies={strategies}
+                    removeStrategy={() => {}}
+                    setShowModal={setShowModal}
+                    solPrice={currentPrice}
+                    onViewVault={handleViewVault}
+                  />
                 ) : (
-                  <>
-                    <CopierMode
-                      activeTab={activeTab}
-                      strategies={strategies}
-                      removeStrategy={removeStrategy}
-                      setShowModal={setShowModal}
-                    />
-                  </>
+                  <CopierMode
+                    activeTab={activeTab}
+                    strategies={strategies}
+                    removeStrategy={() => {}}
+                    setShowModal={setShowModal}
+                    onViewVault={handleViewVault}
+                  />
                 )}
               </>
             ) : (
               <>
                 <div className='w-full rounded-2xl p-10 md:p-16 bg-[#102221]  border border-teal-900/40 flex flex-col items-center justify-center text-center space-y-6'>
-                  {/* Icon Circle */}
                   <div className='h-[72px] w-[72px] rounded-full bg-teal-500/10 flex items-center justify-center'>
                     <span
                       className='h-[32px] w-[32px] bg-center bg-cover'
@@ -421,20 +405,14 @@ export default function Portfolio () {
                       }}
                     ></span>
                   </div>
-
-                  {/* Title */}
                   <h2 className='text-lg md:text-xl font-bold text-white tracking-wide uppercase '>
                     Wallet not Connected
                   </h2>
-
-                  {/* Description */}
                   <p className='text-sm text-[#B0E4DD80] max-w-md leading-relaxed'>
                     Connect your wallet to unlock your vaults, track your
                     trades, and manage your copy positions. Non-custodial.
                     Always yours.
                   </p>
-
-                  {/* Button */}
                   <button
                     onClick={() => setWalletModal(true)}
                     className='px-8 py-3 bg-teal-500 hover:bg-teal-600 rounded-xl font-semibold text-sm transition shadow-[0_0_25px_rgba(20,184,166,0.35)]'
@@ -446,155 +424,9 @@ export default function Portfolio () {
             )}
           </>
         ) : (
-          <>
-            {connected ? (
-              <div className='min-h-screen text-white w-full'>
-                <div className='w-full overflow-x-auto'>
-                  <table className='min-w-[1000px] w-full border-separate border-spacing-y-4'>
-                    {/* Header */}
-                    <thead>
-                      <tr className='text-xs tracking-widest text-[#5f7d84] uppercase'>
-                        <th className='text-left px-6'>Event Type</th>
-                        <th className='text-left'>Token</th>
-                        <th className='text-left'>Amount</th>
-                        <th className='text-left'>Status</th>
-                        <th className='text-right px-6'>Explorer</th>
-                      </tr>
-                    </thead>
-
-                    {/* Body */}
-                    <tbody>
-                      {activities.map(item => {
-                        const isPositive = item.amount.startsWith('+')
-                        const isNegative = item.amount.startsWith('-')
-
-                        return (
-                          <tr
-                            key={item.id}
-                            className='
-                bg-[#102221]
-                border border-[#0f3a40]
-                hover:border-[#19d3c5]/40
-                transition-all duration-300
-              '
-                          >
-                            {/* Event Type */}
-                            <td className='px-6 py-5'>
-                              <div className='flex items-center gap-4'>
-                                <div className='bg-[#0a1414] p-2 flex justify-center items-center rounded-lg'>
-                                  <span
-                                    className='bg-center bg-cover h-[20px] w-[20px] inline-block'
-                                    style={{
-                                      backgroundImage: `url("/images/refresh.svg")`
-                                    }}
-                                  ></span>
-                                </div>
-                                <div>
-                                  <p className='font-[900] text-[12px]'>
-                                    {item.type}
-                                  </p>
-                                  <p className='text-[10px] text-[#46514f] font-[700]'>
-                                    {item.time}
-                                  </p>
-                                </div>
-                              </div>
-                            </td>
-
-                            {/* Token */}
-                            <td className='py-5 font-[900] text-[12px]'>
-                              {item.token}
-                            </td>
-
-                            {/* Amount */}
-                            <td
-                              className={`py-5 font-[900] text-[12px] ${
-                                isPositive
-                                  ? 'text-[#19d3c5]'
-                                  : isNegative
-                                  ? 'text-red-400'
-                                  : 'text-white'
-                              }`}
-                            >
-                              {item.amount}
-                            </td>
-
-                            {/* Status */}
-                            <td className='py-5'>
-                              <div className='flex items-center gap-2'>
-                                <span
-                                  className='bg-center bg-cover h-[14px] w-[14px]'
-                                  style={{
-                                    backgroundImage: `url("/images/success.svg")`
-                                  }}
-                                ></span>
-                                <span className='text-[9px] font-[900] text-[#00c0a8] uppercase tracking-wider'>
-                                  {item.status}
-                                </span>
-                              </div>
-                            </td>
-
-                            {/* Explorer */}
-                            <td className='py-5 px-6 text-right'>
-                              <button
-                                className='inline-flex items-center gap-2 px-4 py-2 
-                  bg-[#0a1414] border border-[#23483b] 
-                  rounded-lg hover:border-[#23483b]/70 transition'
-                              >
-                                <span className='text-[10px] font-[400] text-[#546462]'>
-                                  {item.tx}
-                                </span>
-
-                                <span
-                                  className='bg-center bg-cover h-[12px] w-[12px]'
-                                  style={{
-                                    backgroundImage: `url("/images/redirr.svg")`
-                                  }}
-                                ></span>
-                              </button>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className='w-full rounded-2xl p-10 md:p-16 bg-[#102221]  border border-teal-900/40 flex flex-col items-center justify-center text-center space-y-6'>
-                  {/* Icon Circle */}
-                  <div className='h-[72px] w-[72px] rounded-full bg-teal-500/10 flex items-center justify-center'>
-                    <span
-                      className='h-[32px] w-[32px] bg-center bg-cover'
-                      style={{
-                        backgroundImage: `url("/images/wallet.svg")`
-                      }}
-                    ></span>
-                  </div>
-
-                  {/* Title */}
-                  <h2 className='text-lg md:text-xl font-bold text-white tracking-wide uppercase '>
-                    ⚠️ No Wallet, No Vault!
-                  </h2>
-
-                  {/* Description */}
-                  <p className='text-sm text-[#B0E4DD80] max-w-md leading-relaxed'>
-                    Connect your wallet to unlock your vaults, track your
-                    trades, and manage your copy positions. Non-custodial.
-                    Always yours.
-                  </p>
-
-                  {/* Button */}
-                  <button
-                    onClick={() => setWalletModal(true)}
-                    className='px-8 py-3 bg-teal-500 hover:bg-teal-600 rounded-xl font-semibold text-sm transition shadow-[0_0_25px_rgba(20,184,166,0.35)]'
-                  >
-                    CONNECT WALLET
-                  </button>
-                </div>
-              </>
-            )}
-          </>
+          <div className="text-center py-20 text-[#273634] font-bold uppercase tracking-widest">
+            Activity History Coming Soon
+          </div>
         )}
         
         <div className='flex justify-center gap-3 items-center flex-col md:flex-row mt-10'>
@@ -604,7 +436,6 @@ export default function Portfolio () {
               backgroundImage: `url("/images/badgechek.svg")`
             }}
           />
-
           <p className='text-[#46514f] font-[900] text-[8px] leading-[15px] tracking-[3px] uppercase lg:mb-0'>
             All assets remain in your control via Vault PDAs • No counterparty
             risk • Verify on Solscan
@@ -616,7 +447,7 @@ export default function Portfolio () {
       {showModal && (
         <AddStrategyModal
           onClose={() => setShowModal(false)}
-          onAdd={addStrategy}
+          onAdd={() => {}}
         />
       )}
     </div>

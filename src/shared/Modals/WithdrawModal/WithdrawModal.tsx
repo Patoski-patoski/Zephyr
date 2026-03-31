@@ -1,5 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { FiX } from 'react-icons/fi'
+import { useState, useEffect } from 'react'
+import { FiX, FiAlertTriangle } from 'react-icons/fi'
+import { useGeneralContext } from '../../../Context/GeneralContext'
+import { useVaultOperations } from '../../../features/master/useVaultOperations'
+import { useUserVaults } from '../../../features/master/useUserVaults'
+import { Connection, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
+import { endpoint } from '../../../core/config/solanaWallet'
 
 type Props = {
   open: boolean
@@ -18,6 +24,70 @@ const modal = {
 }
 
 export const WithdrawModal = ({ open, onClose }: Props) => {
+  const { selectedVaultPda } = useGeneralContext()
+  const { withdrawFromCopierVault, loading, error: opError } = useVaultOperations()
+  const { refetchAll, copierVaults } = useUserVaults()
+  
+  const [amount, setAmount] = useState('')
+  const [vaultBalance, setVaultBalance] = useState(0)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  const isCopier = copierVaults?.some(v => v.vaultPda === selectedVaultPda)
+
+  useEffect(() => {
+    if (open && selectedVaultPda) {
+      console.log('Fetching balance for vault:', selectedVaultPda)
+      const conn = new Connection(endpoint, 'confirmed')
+      conn.getBalance(new PublicKey(selectedVaultPda))
+        .then(b => {
+          const sol = b / LAMPORTS_PER_SOL
+          console.log('Vault balance:', sol)
+          setVaultBalance(sol)
+        })
+        .catch(err => {
+          console.error('Failed to fetch vault balance:', err)
+        })
+    }
+  }, [open, selectedVaultPda])
+
+  const handleWithdraw = async () => {
+    console.log('Withdraw button clicked', { selectedVaultPda, amount, isCopier })
+    
+    if (!selectedVaultPda) {
+      setLocalError('No vault selected.')
+      return
+    }
+
+    if (!amount || parseFloat(amount) <= 0) {
+      setLocalError('Please enter a valid amount to withdraw.')
+      return
+    }
+
+    if (!isCopier) {
+      setLocalError('Fee claiming for Master Vaults is coming soon.')
+      return
+    }
+    
+    setStatus('loading')
+    setLocalError(null)
+
+    try {
+      await withdrawFromCopierVault(selectedVaultPda, parseFloat(amount))
+      setStatus('success')
+      refetchAll()
+      setTimeout(() => {
+        onClose()
+        setStatus('idle')
+        setAmount('')
+      }, 2000)
+    } catch (err: any) {
+      console.error('Withdraw flow failed:', err)
+      setStatus('error')
+      setLocalError(err.message || 'Transaction failed')
+    }
+  }
+
   const less = '<'
   return (
     <AnimatePresence>
@@ -62,11 +132,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
             >
               {/* HEADER */}
               <div className='flex items-center justify-between'>
-                <p className='text-white text-[14px] font-semibold tracking-wide'>
-                  WITHDRAW FUNDS
+                <p className='text-white text-[14px] font-semibold tracking-wide uppercase'>
+                  WITHDRAW FUNDS {isCopier ? '(COPIER)' : '(MASTER)'}
                 </p>
 
-                <button onClick={onClose}>
+                <button onClick={onClose} className="bg-transparent border-none cursor-pointer">
                   <FiX className='text-[#6b8c8a]' size={16} />
                 </button>
               </div>
@@ -114,7 +184,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   </p>
 
                   <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
-                    Available: 152.08 SOL
+                    Available: {vaultBalance.toFixed(4)} SOL
                   </p>
                 </div>
 
@@ -132,8 +202,10 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                 '
                 >
                   <input
-                    type='text'
+                    type='number'
                     placeholder='0.00'
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
                     className='
                     bg-transparent
                     outline-none
@@ -147,6 +219,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   />
 
                   <button
+                    onClick={() => setAmount(vaultBalance.toString())}
                     className='
                     ml-3
                     text-[10px]
@@ -157,12 +230,24 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                     text-[#6ef3d6]
                         border-[1px]
                     border-[#1f4d47]
+                    cursor-pointer
                   '
                   >
                     MAX
                   </button>
                 </div>
               </div>
+
+              {/* ERROR MESSAGE */}
+              {(localError || opError) && (
+                <div className="bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2">
+                  <FiAlertTriangle className="text-red-500 shrink-0 mt-0.5" size={14} />
+                  <p className="text-[11px] text-red-200 leading-tight">
+                    {localError || opError}
+                  </p>
+                </div>
+              )}
+
               {/* FEE BOX */}
               <div
                 className='
@@ -180,16 +265,12 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                 '
               >
                 <div className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
-                  <span className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
-                    Estimated Impact
-                  </span>
+                  <span className=''>Estimated Impact</span>
                   <span className='text-white'>{less}0.01%</span>
                 </div>
 
                 <div className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
-                  <span className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
-                    Network Fee
-                  </span>
+                  <span className=''>Network Fee</span>
                   <span className='text-white'>~0.00004 SOL</span>
                 </div>
                 {/* POSITION LOCK WARNING */}
@@ -216,22 +297,20 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   </span>
 
                   <span className='text-yellow-400 italic tracking-[1px]'>
-                    WARNING: 2.50 SOL ACTIVE
+                    WARNING: FUNDS IN USE
                   </span>
                 </div>
               </div>
               {/* CONFIRM BUTTON */}
               <button
-                className='
+                disabled={status === 'loading'}
+                onClick={handleWithdraw}
+                className={`
                 mt-1
                 w-full
                 py-3
                 rounded-xl
-             font-[900]
-              
-                bg-[#14b8a6]
-         
-                hover:bg-[#0ea593]
+                font-[900]
                 transition
                 flex
                 items-center
@@ -239,13 +318,13 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                 gap-2
                 leading-[24px]
                 tracking-[3.2px]
-                shadow-[0px_7px_10px_1px_rgb(14,165,147,0.3)]
                 text-white
                 text-[16px]
                 uppercase
-                '
+                ${status === 'loading' ? 'bg-[#14b8a6]/50 cursor-not-allowed' : 'bg-[#14b8a6] hover:bg-[#0ea593] shadow-[0px_7px_10px_1px_rgb(14,165,147,0.3)] cursor-pointer'}
+                `}
               >
-                Confirm Withdraw →
+                {status === 'loading' ? 'Processing...' : status === 'success' ? 'Success!' : 'Confirm Withdraw →'}
               </button>
               {/* FOOTER TEXT */}
               <p className='text-[9px] leading-[3.5px]  uppercase text-center text-[#B0E4DD1A]'>

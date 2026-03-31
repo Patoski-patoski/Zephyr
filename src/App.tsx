@@ -15,6 +15,7 @@ import { useGeneralContext } from './Context/GeneralContext'
 import { useAuthReady } from './features/auth/useAuthReady'
 import { API_BASE } from './core/query/authClient'
 import { useWalletMismatch } from './core/hooks/useWalletMismatch'
+import { useRealtimeUpdates } from './core/hooks/useRealtimeUpdates'
 import StateScreen from './shared/components/StateScreen'
 
 import ScrollToTop from './utils/ScrollToTop'
@@ -40,6 +41,7 @@ function App () {
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
+  useRealtimeUpdates() // ← Listen for real-time vault updates
 
   const { authenticated, hydrated } = useAuthStore()
   const { publicKey, connected, signMessage } = useWallet()
@@ -151,13 +153,13 @@ function App () {
     }
   }, [authReady, accessToken, profile])
 
-  useEffect(() => {
-    if (hydrated && connected && !authenticated) {
-      console.log('signing called')
-      handleSignIn()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, connected, authenticated])
+  // useEffect(() => {
+  //   if (hydrated && connected && !authenticated) {
+  //     console.log('signing called')
+  //     handleSignIn()
+  //   }
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, [hydrated, connected, authenticated])
 
   const navLinks = [
     { title: 'Dashboard', icon: '/images/dashh.svg', path: '/' },

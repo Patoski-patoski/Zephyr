@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { FiShield } from 'react-icons/fi'
+import { FiShield, FiAlertTriangle } from 'react-icons/fi'
+import { useMasterVault } from '../../../../features/master/useMasterVault'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -32,12 +33,19 @@ const StepIndicator = () => (
   </div>
 )
 
-const BackButton = ({ onClick }: { onClick: () => void }) => (
+const BackButton = ({
+  onClick,
+  disabled
+}: {
+  onClick: () => void
+  disabled?: boolean
+}) => (
   <motion.button
-    whileHover={{ scale: 1.02 }}
-    whileTap={{ scale: 0.97 }}
+    whileHover={disabled ? {} : { scale: 1.02 }}
+    whileTap={disabled ? {} : { scale: 0.97 }}
     onClick={onClick}
-    className='flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] cursor-pointer font-[900] leading-[21px] uppercase'
+    disabled={disabled}
+    className={`flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] uppercase ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
   >
     BACK
   </motion.button>
@@ -69,14 +77,36 @@ const Spinner = ({
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
 const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
-  const [deploying, setDeploying] = useState(false)
+  const { createMasterVault, initializeProgramConfig, loading, error } = useMasterVault()
+  const [internalLoading, setInternalLoading] = useState(false)
 
-  // Simulate on-chain deploy — auto-advance after 3s
-  useEffect(() => {
-    if (!deploying) return
-    const timer = setTimeout(() => onNext(), 3000)
-    return () => clearTimeout(timer)
-  }, [deploying, onNext])
+  const isConfigError = error?.includes('config') && error?.includes('3012');
+
+  const handleCreateVault = async () => {
+    setInternalLoading(true)
+    try {
+      await createMasterVault()
+      onNext()
+    } catch (err) {
+      console.error('Failed to create vault:', err)
+    } finally {
+      setInternalLoading(false)
+    }
+  }
+
+  const handleInitializeConfig = async () => {
+    setInternalLoading(true)
+    try {
+      await initializeProgramConfig()
+      // Refresh by just resetting loading, user can then retry create
+    } catch (err) {
+      console.error('Failed to initialize config:', err)
+    } finally {
+      setInternalLoading(false)
+    }
+  }
+
+  const isDeploying = loading || internalLoading
 
   const vaultRows = [
     {
@@ -87,7 +117,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
     },
     {
       label: 'NETWORK',
-      value: 'Solana Mainnet',
+      value: 'Solana Devnet',
       valueClass: 'text-white',
       icon: (
         <div className='w-5 h-5 rounded-full bg-gradient-to-br from-[#9945FF] to-[#14F195] shrink-0' />
@@ -95,9 +125,13 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
     },
     {
       label: 'STATUS',
-      value: deploying ? 'Deploying vault on-chain...' : 'Ready to deploy',
-      valueClass: 'text-[#6f9691]',
-      icon: deploying ? <Spinner size={14} /> : null
+      value: isDeploying
+        ? 'Deploying vault on-chain...'
+        : error
+          ? 'Deployment Failed'
+          : 'Ready to deploy',
+      valueClass: error ? 'text-[#ff4a4a]' : 'text-[#6f9691]',
+      icon: isDeploying ? <Spinner size={14} /> : null
     }
   ]
 
@@ -146,9 +180,26 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
         ))}
       </div>
 
+      {/* Error Message */}
+      <AnimatePresence>
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, height: 0 }}
+            className='bg-[#3d1a1a] border border-[#ff4a4a40] rounded-[10px] px-4 py-3 flex gap-3 items-center mb-4'
+          >
+            <FiAlertTriangle className='text-[#ff4a4a] shrink-0' />
+            <p className='text-[12px] text-[#ffa3a3] leading-[1.4] m-0'>
+              {error}
+            </p>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Non-custodial notice — hidden while deploying */}
       <AnimatePresence>
-        {!deploying && (
+        {!isDeploying && (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
@@ -167,7 +218,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
 
       {/* Actions */}
       <AnimatePresence mode='wait'>
-        {deploying ? (
+        {isDeploying ? (
           <motion.div
             key='spinner-btn'
             initial={{ opacity: 0, y: 8 }}
@@ -178,23 +229,38 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
             <Spinner size={22} />
           </motion.div>
         ) : (
-          <motion.div
-            key='action-btns'
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className='flex gap-3'
-          >
-            <BackButton onClick={onBack} />
-            <motion.button
-              whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setDeploying(true)}
-              className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
+          <div className='flex flex-col gap-3 mt-7'>
+            {isConfigError && (
+              <motion.button
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleInitializeConfig}
+                className='w-full py-[13px] bg-[#d4a800] rounded-[10px] text-[#000] text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none mb-2'
+              >
+                INITIALIZE PROGRAM CONFIG (ONE-TIME)
+              </motion.button>
+            )}
+            
+            <motion.div
+              key='action-btns'
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className='flex gap-3'
             >
-              CREATE VAULT
-            </motion.button>
-          </motion.div>
+              <BackButton onClick={onBack} />
+              <motion.button
+                whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
+                whileTap={{ scale: 0.97 }}
+                onClick={handleCreateVault}
+                className='flex-[1.8] py-[13px] bg-[#00a08a] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none'
+              >
+                {error ? 'RETRY DEPLOY' : 'CREATE VAULT'}
+              </motion.button>
+            </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </motion.div>

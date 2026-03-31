@@ -1,6 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { FiX } from 'react-icons/fi'
+import { useState, useEffect } from 'react'
+import { FiX, FiAlertTriangle } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
+import { useVaultOperations } from '../../../features/master/useVaultOperations'
+import { useUserVaults } from '../../../features/master/useUserVaults'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { Connection, LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { endpoint } from '../../../core/config/solanaWallet'
 
 type Props = {
   open: boolean
@@ -18,7 +24,65 @@ const modal = {
 }
 
 export const DepositModal = ({ open, onClose }: Props) => {
-  const { setDepositConfirm } = useGeneralContext()
+  const { setDepositConfirm, selectedVaultPda } = useGeneralContext()
+  const { depositToCopierVault, transferToVault, loading, error: opError } = useVaultOperations()
+  const { refetchAll, copierVaults } = useUserVaults()
+  const { publicKey } = useWallet()
+  
+  const [amount, setAmount] = useState('')
+  const [userBalance, setUserBalance] = useState(0)
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open && publicKey) {
+      const conn = new Connection(endpoint, 'confirmed')
+      conn.getBalance(publicKey).then(b => setUserBalance(balance => b / LAMPORTS_PER_SOL))
+    }
+  }, [open, publicKey])
+
+  const handleDeposit = async () => {
+    if (!selectedVaultPda || !amount || parseFloat(amount) <= 0) return
+    
+    setStatus('loading')
+    setLocalError(null)
+
+    try {
+      // Check if it's a copier vault
+      const isCopier = copierVaults?.some(v => v.vaultPda === selectedVaultPda)
+      
+      if (isCopier) {
+        await depositToCopierVault(selectedVaultPda, parseFloat(amount))
+      } else {
+        // Fallback to simple transfer for Master vault
+        await transferToVault(selectedVaultPda, parseFloat(amount))
+      }
+
+      setStatus('success')
+      
+      // Immediate refetch
+      refetchAll()
+      
+      // Secondary refetch after a delay to catch RPC state update
+      setTimeout(() => {
+        refetchAll()
+      }, 3000)
+
+      setTimeout(() => {
+        onClose()
+        setDepositConfirm(true)
+        setStatus('idle')
+        setAmount('')
+      }, 2000)
+    } catch (err: any) {
+      console.error('Deposit flow failed:', err)
+      setStatus('error')
+      setLocalError(err.message || 'Transaction failed')
+    }
+  }
+
+  const isMaster = !copierVaults?.some(v => v.vaultPda === selectedVaultPda)
+
   return (
     <AnimatePresence>
       {open && (
@@ -63,7 +127,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
               {/* HEADER */}
               <div className='flex items-center justify-between'>
                 <p className='text-white text-[14px] font-semibold tracking-wide'>
-                  DEPOSIT FUNDS
+                  DEPOSIT FUNDS {isMaster ? '(MASTER)' : '(COPIER)'}
                 </p>
 
                 <button onClick={onClose}>
@@ -116,7 +180,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
                   </p>
 
                   <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
-                    Available: 152.08 SOL
+                    Available: {userBalance.toFixed(4)} SOL
                   </p>
                 </div>
 
@@ -134,8 +198,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
                 '
                 >
                   <input
-                    type='text'
+                    type='number'
                     placeholder='0.00'
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
                     className='
                     bg-transparent
                     outline-none
@@ -149,6 +215,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
                   />
 
                   <button
+                    onClick={() => setAmount(userBalance.toString())}
                     className='
                     ml-3
                     text-[10px]
@@ -165,6 +232,16 @@ export const DepositModal = ({ open, onClose }: Props) => {
                   </button>
                 </div>
               </div>
+
+              {/* ERROR MESSAGE */}
+              {(localError || opError) && (
+                <div className="bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2">
+                  <FiAlertTriangle className="text-red-500 shrink-0 mt-0.5" size={14} />
+                  <p className="text-[11px] text-red-200 leading-tight">
+                    {localError || opError}
+                  </p>
+                </div>
+              )}
 
               {/* FEE SECTION */}
               <div
@@ -197,20 +274,14 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
               {/* CONFIRM BUTTON */}
               <button
-                onClick={() => {
-                  onClose()
-                  setDepositConfirm(true)
-                }}
-                className='
+                disabled={status === 'loading' || !amount}
+                onClick={handleDeposit}
+                className={`
                 mt-1
                 w-full
                 py-3
                 rounded-xl
-             font-[900]
-              
-                bg-[#14b8a6]
-         
-                hover:bg-[#0ea593]
+                font-[900]
                 transition
                 flex
                 items-center
@@ -218,13 +289,13 @@ export const DepositModal = ({ open, onClose }: Props) => {
                 gap-2
                 leading-[24px]
                 tracking-[3.2px]
-                shadow-[0px_7px_10px_1px_rgb(14,165,147,0.3)]
                 text-white
                 text-[16px]
                 uppercase
-                '
+                ${status === 'loading' ? 'bg-[#14b8a6]/50 cursor-not-allowed' : 'bg-[#14b8a6] hover:bg-[#0ea593] shadow-[0px_7px_10px_1px_rgb(14,165,147,0.3)]'}
+                `}
               >
-                CONFIRM DEPOSIT →
+                {status === 'loading' ? 'Processing...' : status === 'success' ? 'Success!' : 'CONFIRM DEPOSIT →'}
               </button>
 
               {/* FOOTER TEXT */}
@@ -238,3 +309,4 @@ export const DepositModal = ({ open, onClose }: Props) => {
     </AnimatePresence>
   )
 }
+
