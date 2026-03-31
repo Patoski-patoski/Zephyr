@@ -17,3 +17,20 @@ export const createMasterVault = async (masterWallet: string) => {
 
   return data; // { success, message, data: { vaultPda, ... } }
 };
+
+export const fetchUserVaults = async (address: string) => {
+  const res = await fetch(`/api/users/${address}/vaults`, {
+    headers: {
+      "Content-Type": "application/json",
+    },
+    credentials: "include",
+  });
+
+  const data = await res.json();
+
+  if (!res.ok) {
+    throw new Error(data.message || "Failed to fetch user vaults");
+  }
+
+  return data; // Returns { success, copierVaults, masterExecutionVault }
+};

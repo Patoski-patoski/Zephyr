@@ -12,6 +12,7 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 
 import { useGeneralContext } from '../../Context/GeneralContext'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
+import { useAuthStore } from '../../features/auth/auth.store'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -19,17 +20,12 @@ const Navbar = () => {
     setOpenNotifications,
     setOpenMenu,
     visible,
-    setMasterTraderOpen,
-    hasMaterVault
+    setMasterTraderOpen
   } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
   const { setWallet } = useWalletStore()
-  // const { authenticated, hydrated } = useAuthStore() // get auth state
-
-  const [copied, setCopied] = useState(false)
-  const [balance, setBalance] = useState<number | null>(null)
-  const { connection } = useConnection()
+  const hasVault = useAuthStore(s => s.hasMasterVault)
 
   useEffect(() => {
     if (!publicKey) return
@@ -123,7 +119,7 @@ const Navbar = () => {
                     ) : (
                       <div
                         onClick={() => {
-                          if (!hasMaterVault) {
+                          if (!hasVault) {
                             setMasterTraderOpen(true)
                           } else {
                             toggleMasterMode()

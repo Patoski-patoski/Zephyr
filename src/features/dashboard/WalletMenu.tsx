@@ -3,6 +3,7 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useAuthStore } from '../auth/auth.store'
 import { useTradingModeStore } from './useTradingModeStore'
 import { useGeneralContext } from '../../Context/GeneralContext'
+import { useAuthStore } from '../auth/auth.store'
 
 type Props = {
   open: boolean
@@ -10,12 +11,13 @@ type Props = {
 }
 
 export const WalletMenu = ({ open, onClose }: Props) => {
-  const { disconnect } = useWallet()
+  const { disconnect, publicKey } = useWallet()
   const { logout } = useAuthStore()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { connected } = useWallet()
 
-  const { setMasterTraderOpen, hasMaterVault } = useGeneralContext()
+  const { setMasterTraderOpen } = useGeneralContext()
+  const hasVault = useAuthStore(s => s.hasMasterVault)
 
   return (
     <AnimatePresence>
@@ -85,7 +87,7 @@ export const WalletMenu = ({ open, onClose }: Props) => {
                 ) : (
                   <div
                     onClick={() => {
-                      if (!hasMaterVault) {
+                      if (!hasVault) {
                         setMasterTraderOpen(true)
                       } else {
                         toggleMasterMode()

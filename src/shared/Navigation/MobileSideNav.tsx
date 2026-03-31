@@ -4,6 +4,7 @@ import { FiHeadphones, FiSettings, FiFileText, FiX } from 'react-icons/fi'
 import { NavLink } from 'react-router-dom'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
 import { useGeneralContext } from '../../Context/GeneralContext'
+import { useAuthStore } from '../../features/auth/auth.store'
 
 interface Props {
   isOpen: boolean
@@ -11,9 +12,11 @@ interface Props {
 }
 
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
-  const { connected } = useWallet()
+  const { connected, publicKey } = useWallet()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
-  const { hasMaterVault, setMasterTraderOpen } = useGeneralContext()
+  const { setMasterTraderOpen } = useGeneralContext()
+  const hasVault = useAuthStore(s => s.hasMasterVault)
+
   const navs = [
     {
       title: 'Support',
@@ -94,7 +97,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
               ) : (
                 <div
                   onClick={() => {
-                    if (!hasMaterVault) {
+                    if (!hasVault) {
                       setMasterTraderOpen(true)
                     } else {
                       toggleMasterMode()

@@ -20,10 +20,11 @@
 import { useEffect } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useAuthStore } from "../../features/auth/auth.store";
+import { fetchUserVaults } from "../../api/vault.types";
 
 export function useRestoreAuth() {
   const { connected, publicKey } = useWallet();
-  const { user, authenticated, hydrated, accessToken, setAuth } =
+  const { user, authenticated, hydrated, accessToken, setAuth, setHasMasterVault } =
     useAuthStore();
 
   useEffect(() => {
@@ -34,6 +35,16 @@ export function useRestoreAuth() {
 
     if (user.walletAddress === publicKey.toBase58()) {
       setAuth(user, accessToken);
+
+      // Re-check vault status on restore
+      fetchUserVaults(publicKey.toBase58())
+        .then((data) => {
+          setHasMasterVault(!!data?.masterExecutionVault);
+        })
+        .catch((err) => {
+          console.error("RestoreAuth: Failed to fetch vaults", err);
+          setHasMasterVault(false);
+        });
     }
   }, [
     hydrated,
@@ -43,5 +54,6 @@ export function useRestoreAuth() {
     user,
     accessToken,
     setAuth,
+    setHasMasterVault
   ]);
 }
