@@ -224,29 +224,93 @@ class TierService {
   public async getProtocolTierConfig() {
     const [tierConfigPda] = this.getTierConfigPDA();
     const program = solanaService.getProgram();
+    
+    log.info("Fetching protocol TierConfig", { 
+      tierConfigPda: tierConfigPda.toBase58(),
+      programId: solanaService.getProgramId().toBase58() 
+    });
 
     try {
       // NOTE: 'tierConfig' account type will be available in the IDL
       // after the M3 smart contract is compiled and deployed.
       // Until then this will throw and the catch block returns a 400.
       const config = await (program.account as any).tierConfig.fetch(tierConfigPda);
+      
+      log.info("Successfully fetched protocol TierConfig", { tierConfigPda: tierConfigPda.toBase58() });
 
-      // Normalise the five parallel arrays into a readable tier array
-      const TIER_COUNT = 5;
-      const tiers = Array.from({ length: TIER_COUNT }, (_, i) => ({
-        tierIndex: i + 1,
-        label: TIER_LABELS[i + 1],
-        minVolumeUsd: config.minVolumeUsd[i]?.toString() ?? "0",
-        minAumUsd: config.minAumUsd[i]?.toString() ?? "0",
-        maxDrawdownBps: config.maxDrawdownBps[i] ?? 0,
-        maxDrawdownPct: ((config.maxDrawdownBps[i] ?? 0) / 100).toFixed(2),
-        minTrackRecordDays: config.minTrackRecordDays[i] ?? 0,
-        minCopiers: config.minCopiers[i] ?? 0,
-        requiredFlags: config.requiredFlags[i] ?? 0,
-        traderFeeBps: config.traderFeeBps[i] ?? 0,
-        platformFeeBps: 10_000 - (config.traderFeeBps[i] ?? 0),
-        traderFeePct: ((config.traderFeeBps[i] ?? 0) / 100).toFixed(2),
-      }));
+      // Map the individual named fields into the unified array format
+      const tiers = [
+        {
+          tierIndex: 1,
+          label: TIER_LABELS[1],
+          minVolumeUsd: config.communityMinVolumeUsd?.toString() ?? "0",
+          minAumUsd: "0",
+          maxDrawdownBps: config.communityMaxDrawdownBps ?? 0,
+          maxDrawdownPct: ((config.communityMaxDrawdownBps ?? 0) / 100).toFixed(2),
+          minTrackRecordDays: config.communityMinActivityDays ?? 0,
+          minCopiers: config.communityMinCopiers ?? 0,
+          requiredFlags: 0,
+          traderFeeBps: config.communityTraderFeeBps ?? 0,
+          platformFeeBps: 10_000 - (config.communityTraderFeeBps ?? 0),
+          traderFeePct: ((config.communityTraderFeeBps ?? 0) / 100).toFixed(2),
+        },
+        {
+          tierIndex: 2,
+          label: TIER_LABELS[2],
+          minVolumeUsd: config.risingMinVolumeUsd?.toString() ?? "0",
+          minAumUsd: config.risingMinAumUsd?.toString() ?? "0",
+          maxDrawdownBps: config.risingMaxDrawdownBps ?? 0,
+          maxDrawdownPct: ((config.risingMaxDrawdownBps ?? 0) / 100).toFixed(2),
+          minTrackRecordDays: config.risingMinTrackRecordDays ?? 0,
+          minCopiers: 0,
+          requiredFlags: 0,
+          traderFeeBps: config.risingTraderFeeBps ?? 0,
+          platformFeeBps: 10_000 - (config.risingTraderFeeBps ?? 0),
+          traderFeePct: ((config.risingTraderFeeBps ?? 0) / 100).toFixed(2),
+        },
+        {
+          tierIndex: 3,
+          label: TIER_LABELS[3],
+          minVolumeUsd: config.verifiedMinVolumeUsd?.toString() ?? "0",
+          minAumUsd: config.verifiedMinAumUsd?.toString() ?? "0",
+          maxDrawdownBps: config.verifiedMaxDrawdownBps ?? 0,
+          maxDrawdownPct: ((config.verifiedMaxDrawdownBps ?? 0) / 100).toFixed(2),
+          minTrackRecordDays: config.verifiedMinTrackRecordDays ?? 0,
+          minCopiers: config.verifiedMinCopiers ?? 0,
+          requiredFlags: VERIFIED_FLAGS.RISK_ADJ_RETURN_POSITIVE,
+          traderFeeBps: config.verifiedTraderFeeBps ?? 0,
+          platformFeeBps: 10_000 - (config.verifiedTraderFeeBps ?? 0),
+          traderFeePct: ((config.verifiedTraderFeeBps ?? 0) / 100).toFixed(2),
+        },
+        {
+          tierIndex: 4,
+          label: TIER_LABELS[4],
+          minVolumeUsd: config.eliteMinVolumeUsd?.toString() ?? "0",
+          minAumUsd: config.eliteMinAumUsd?.toString() ?? "0",
+          maxDrawdownBps: config.eliteMaxDrawdownBps ?? 0,
+          maxDrawdownPct: ((config.eliteMaxDrawdownBps ?? 0) / 100).toFixed(2),
+          minTrackRecordDays: config.eliteMinTrackRecordDays ?? 0,
+          minCopiers: config.eliteMinCopiers ?? 0,
+          requiredFlags: VERIFIED_FLAGS.COPIER_PNL_NET_POSITIVE | VERIFIED_FLAGS.RISK_ADJ_RETURN_POSITIVE,
+          traderFeeBps: config.eliteTraderFeeBps ?? 0,
+          platformFeeBps: 10_000 - (config.eliteTraderFeeBps ?? 0),
+          traderFeePct: ((config.eliteTraderFeeBps ?? 0) / 100).toFixed(2),
+        },
+        {
+          tierIndex: 5,
+          label: TIER_LABELS[5],
+          minVolumeUsd: config.institutionalMinVolumeUsd?.toString() ?? "0",
+          minAumUsd: config.institutionalMinAumUsd?.toString() ?? "0",
+          maxDrawdownBps: config.institutionalMaxDrawdownBps ?? 0,
+          maxDrawdownPct: ((config.institutionalMaxDrawdownBps ?? 0) / 100).toFixed(2),
+          minTrackRecordDays: config.institutionalMinTrackRecordDays ?? 0,
+          minCopiers: 0,
+          requiredFlags: VERIFIED_FLAGS.IDENTITY_VERIFIED | VERIFIED_FLAGS.GOVERNANCE_APPROVED,
+          traderFeeBps: config.institutionalTraderFeeBps ?? 0,
+          platformFeeBps: 10_000 - (config.institutionalTraderFeeBps ?? 0),
+          traderFeePct: ((config.institutionalTraderFeeBps ?? 0) / 100).toFixed(2),
+        },
+      ];
 
       return {
         authority: config.authority.toBase58(),
@@ -255,9 +319,14 @@ class TierService {
         tiers,
       };
     } catch (err: any) {
-      log.error("Failed to fetch protocol TierConfig", { err: err.message });
+      log.error("Failed to fetch protocol TierConfig", { 
+        err: err.message, 
+        stack: err.stack,
+        tierConfigPda: tierConfigPda.toBase58(),
+        programId: solanaService.getProgramId().toBase58()
+      });
       throw new BadRequestError(
-        "TierConfig has not been initialised on-chain yet. " + "Run initialize_tier_config first.",
+        `TierConfig fetch failed: ${err.message}. Ensure the account exists on the configured cluster.`
       );
     }
   }

@@ -14,6 +14,7 @@
 // localnet state (master vault, copier vault PDAs).
 
 import { expect } from "chai";
+import { describe, before, after, afterEach, it } from "node:test";
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
 import {
@@ -38,14 +39,14 @@ import {
   disconnectTestDb,
 } from "./helpers/db";
 
-import { analyticsAggregationService } from "../services/AnalyticsAggregationService";
+import { analyticsAggregationService } from "../../services/AnalyticsAggregationService";
 
 // ─── Suite
 describe("AnalyticsAggregationService — integration (localnet + test DB)", () => {
   let masterVaultDbId: string;
   let snapshotId: string;
 
-  // ── Global setup ────────────────────────────────────────────────────────────
+  // ── Global setup
 
   before(async () => {
     await fundAllKeypairs();
