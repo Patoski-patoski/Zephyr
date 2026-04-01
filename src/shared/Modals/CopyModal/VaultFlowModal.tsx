@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { useState } from 'react'
 
 import { useGeneralContext } from '../../../Context/GeneralContext'
 
@@ -20,6 +21,17 @@ const VaultFlowModal = () => {
   const { vaultFlowOpen, closeVaultFlow, vaultStep, setVaultStep } =
     useGeneralContext()
   const navigate = useNavigate()
+
+  const [form, setForm] = useState({
+    maxVaultDrawdown: '20',
+    maxTradeSize: '5',
+    maxEntrySlippage: '0.5',
+    takeProfitTriggerBps: '',
+    stopLossTriggerBps: '',
+    depositAmount: '',
+    vaultPda: '',
+  })
+
   return (
     <AnimatePresence>
       {vaultFlowOpen && (
@@ -103,7 +115,7 @@ const VaultFlowModal = () => {
                       exit='exit'
                       transition={{ duration: 0.3 }}
                     >
-                      <StepOne onNext={() => setVaultStep(2)} />
+                      <StepOne onNext={() => setVaultStep(2)} form={form} setForm={setForm} />
                     </motion.div>
                   )}
 
@@ -119,6 +131,8 @@ const VaultFlowModal = () => {
                       <StepTwo
                         onBack={() => setVaultStep(1)}
                         onNext={() => setVaultStep(3)}
+                        form={form}
+                        setForm={setForm}
                       />
                     </motion.div>
                   )}
@@ -135,6 +149,8 @@ const VaultFlowModal = () => {
                       <StepThree
                         onBack={() => setVaultStep(2)}
                         onNext={() => setVaultStep(4)}
+                        form={form}
+                        setForm={setForm}
                       />
                     </motion.div>
                   )}
@@ -157,6 +173,7 @@ const VaultFlowModal = () => {
                             closeVaultFlow()
                           }, 50)
                         }}
+                        form={form}
                       />
                     </motion.div>
                   )}
