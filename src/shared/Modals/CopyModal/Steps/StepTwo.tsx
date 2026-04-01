@@ -1,19 +1,54 @@
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
 
 import Card from '../Components/Card'
 import FooterButtons from '../Components/FooterButtons'
 import { IoFingerPrintSharp } from 'react-icons/io5'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { useCopierVault } from '../../../../features/master/useCopierVault'
 
 type StepTwoProps = {
   onBack: () => void
   onNext: () => void
+  form: any
+  setForm: (form: any) => void
 }
 
-export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
+export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
   const { connected } = useWallet()
   const { selectedTrader } = useGeneralContext()
+  const { createCopierVault, loading, error } = useCopierVault()
+  const [localError, setLocalError] = useState<string | null>(null)
+
+  const handleConfirm = async () => {
+    if (!selectedTrader || !selectedTrader.vaultAddress) {
+      setLocalError('No master trader selected')
+      return
+    }
+
+    try {
+      setLocalError(null)
+      const res = await createCopierVault({
+        masterVault: selectedTrader.vaultAddress,
+        maxLossPct: parseInt(form.stopLossTriggerBps) || 20,
+        maxTradeSizePct: parseInt(form.maxTradeSize) || 5,
+        maxDrawdownPct: parseInt(form.maxVaultDrawdown) || 20,
+        stopLossTriggerBps: (parseInt(form.stopLossTriggerBps) || 20) * 100,
+        stopLossSellBps: (parseInt(form.stopLossTriggerBps) || 20) * 100,
+        dailyLossLimitBps: (parseInt(form.maxVaultDrawdown) || 20) * 100,
+      })
+
+      if (res && res.vault) {
+        setForm((prev: any) => ({ ...prev, vaultPda: res.vault.vaultPda }))
+        onNext()
+      }
+    } catch (err: any) {
+      console.error('Failed to create copier vault:', err)
+      setLocalError(err.message || 'Failed to create vault')
+    }
+  }
+
   return (
     <div className='pb-4 px-6'>
       <p className='font-inter mt-6 text-[#F3F3F3] text-[12px] font-[600] leading-[16px] tracking-[0.6px] uppercase'>
@@ -35,7 +70,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
                 Institutional
               </span>
             </div>
-            <p className='font-[400] text-[10px] leading-4'>
+            <p className='font-[400] text-[10px] leading-4 text-[#B0E4DD80]'>
               Strategy: High-Freq Solana DEX
             </p>
           </div>
@@ -44,7 +79,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
         <div className='flex gap-5 md:gap-3 items-center w-full md:w-auto'>
           <div className='flex flex-col gap-2'>
             <p className='dd'>30D PnL</p>
-            <p className='numm'>+142.5%</p>
+            <p className='numm text-white'>{selectedTrader?.pnl || '+142.5%'}</p>
           </div>
         </div>
       </div>
@@ -55,10 +90,30 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
       <div className='space-y-6 mt-2 '>
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           <Card label='Allocation Limit' value='25.00 SOL' />
-          <Card label='Max Drawdown Stop' value='-15%' />
-          <Card label='Profit Take' value='+50.0%' />
-          <Card label='Slippage Tolerance' value='0.5%' />
+          <Card label='Max Drawdown Stop' value={`-${form.maxVaultDrawdown}%`} />
+          <Card label='Profit Take' value={form.takeProfitTriggerBps ? `+${form.takeProfitTriggerBps}%` : 'N/A'} />
+          <Card label='Slippage Tolerance' value={`${form.maxEntrySlippage}%`} />
         </div>
+
+        {(error || localError) && (
+          <div className="bg-red-900/20 border border-red-500/50 p-4 rounded-lg flex flex-col gap-2">
+            <div className="flex items-center gap-2 text-red-400 font-bold text-[11px]">
+              <FiAlertTriangle /> ERROR: MASTER VAULT NOT FOUND
+            </div>
+            <p className="text-red-200 text-[11px] leading-relaxed">
+              The vault address <strong>{selectedTrader?.vaultAddress}</strong> does not exist on Devnet. 
+              The trader must create their Master Vault before you can copy them.
+            </p>
+            <a 
+              href={`https://explorer.solana.com/address/${selectedTrader?.vaultAddress}?cluster=devnet`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-teal-400 text-[10px] uppercase font-bold hover:underline mt-1"
+            >
+              Verify on Solana Explorer ↗
+            </a>
+          </div>
+        )}
 
         <div className='bg-yellow-500/10 border mt-5 border-yellow-500/20 p-4 rounded-lg text-sm text-yellow-400 flex gap-3 flex-col md:flex-row items-center md:items-start'>
           <span
@@ -73,7 +128,7 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
               This transaction initializes your CopierVault smart contract
               on-chain. You remain the sole owner of the vault keys. Zephyr
               protocol cannot withdraw your funds{' '}
-              <Link to={'/'}>Learn more about our security model.</Link>
+              <Link to={'/'} className="underline">Learn more about our security model.</Link>
             </p>
           </div>
         </div>
@@ -100,8 +155,8 @@ export const StepTwo = ({ onBack, onNext }: StepTwoProps) => {
         </div>
         <FooterButtons
           onBack={onBack}
-          onNext={onNext}
-          nextLabel='Confirm & Create Vault'
+          onNext={handleConfirm}
+          nextLabel={loading ? 'Processing...' : 'Confirm & Create Vault'}
         />
       </div>
 

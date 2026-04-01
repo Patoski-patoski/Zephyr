@@ -72,7 +72,5 @@ export async function authFetch<T>(
     const text = await res.text();
     throw new Error(`Request failed : ${text}`);
   }
-  // const data = await res.json();
-  // console.log("data:", data);
   return res.json() as Promise<T>;
 }

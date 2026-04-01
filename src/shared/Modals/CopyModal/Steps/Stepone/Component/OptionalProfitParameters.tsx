@@ -8,8 +8,20 @@ const dropdown = {
   show: { height: 'auto', opacity: 1 }
 }
 
-export default function OptionalProfitParameters () {
+interface OptionalProfitParametersProps {
+  form: {
+    takeProfitTriggerBps: string
+    stopLossTriggerBps: string
+  }
+  setForm: (form: any) => void
+}
+
+export default function OptionalProfitParameters ({ form, setForm }: OptionalProfitParametersProps) {
   const [open, setOpen] = useState(false)
+
+  const handleInputChange = (key: string, value: string) => {
+    setForm((prev: any) => ({ ...prev, [key]: value }))
+  }
 
   return (
     <div className='mt-6'>
@@ -32,11 +44,6 @@ export default function OptionalProfitParameters () {
         '
       >
         <div className='flex items-center gap-3'>
-          {/* icon */}
-          {/* <span
-            className='h-[16px] w-[16px] bg-center bg-cover'
-            style={{ backgroundImage: `url("/images/settings.svg")` }}
-          /> */}
           <IoMdOptions className='h-[24px] w-[24px] text-white' />
 
           <p className='text-[14px] text-[#F3F3F3]  leading-[20px] font-[500]'>
@@ -72,7 +79,7 @@ export default function OptionalProfitParameters () {
               <div>
                 <div className='flex items-center gap-2 mb-2'>
                   <p className='text-[12px] text-[#B0E4DD80] font-[700]  leading-[18px]'>
-                    Take Profit Target
+                    Take Profit Target (%)
                   </p>
 
                   <span className='text-[9px]  h-[16px] w-[16px] bg-[#23483B] text-[#6fd6c2] rounded-full p-1 flex justify-center items-center'>
@@ -82,6 +89,8 @@ export default function OptionalProfitParameters () {
 
                 <input
                   placeholder='e.g., 25'
+                  value={form.takeProfitTriggerBps}
+                  onChange={(e) => handleInputChange('takeProfitTriggerBps', e.target.value)}
                   className='
                   opt
                   w-full
@@ -106,7 +115,7 @@ export default function OptionalProfitParameters () {
               <div>
                 <div className='flex items-center gap-2 mb-2'>
                   <p className='text-[12px] text-[#B0E4DD80] font-[700]  leading-[18px]'>
-                    Stop Loss Override
+                    Stop Loss Override (%)
                   </p>
 
                   <span className='text-[9px]  h-[16px] w-[16px] bg-[#23483B] text-[#6fd6c2] rounded-full p-1 flex justify-center items-center'>
@@ -115,6 +124,8 @@ export default function OptionalProfitParameters () {
                 </div>
                 <input
                   placeholder='e.g., 10'
+                  value={form.stopLossTriggerBps}
+                  onChange={(e) => handleInputChange('stopLossTriggerBps', e.target.value)}
                   className='
                   opt
                   w-full
