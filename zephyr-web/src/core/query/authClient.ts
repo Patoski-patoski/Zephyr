@@ -48,9 +48,7 @@
 import { useAuthStore } from "../../features/auth/auth.store";
 
 // ✅ Reverting for debugging
-// export const API_BASE = "https://d4df-102-91-102-38.ngrok-free.app";
-export const API_BASE = "http://localhost:3002";
-
+export const API_BASE = "https://d4df-102-91-102-38.ngrok-free.app";
 
 export async function authFetch<T>(
   path: string,
@@ -58,7 +56,7 @@ export async function authFetch<T>(
 ): Promise<T> {
   // 🔐 Read JWT directly from Zustand (safe outside React)
   const accessToken = useAuthStore.getState().accessToken;
-  if (!accessToken) console.log("tok:", accessToken);
+  console.log("tok:", accessToken);
   const res = await fetch(`${API_BASE}${path}`, {
     ...options,
     credentials: "include",
