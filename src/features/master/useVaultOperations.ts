@@ -218,6 +218,9 @@ export const useVaultOperations = () => {
       return tx;
     } catch (err: any) {
       console.error('TierConfig init failed:', err);
+      if (err.logs) {
+        console.log('Program Logs:', err.logs);
+      }
       setError(err.message || 'TierConfig init failed');
       throw err;
     } finally {
