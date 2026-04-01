@@ -13,17 +13,17 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
   const {
     closeVaultFlow,
 
-    depositConfirm,
+    depositConfirmed,
     setDepositConfirm
   } = useGeneralContext()
 
   useEffect(() => {
-    if (depositConfirm) {
+    if (depositConfirmed) {
       onNext()
     }
 
     setDepositConfirm(false)
-  }, [depositConfirm, onNext, setDepositConfirm])
+  }, [depositConfirmed, onNext, setDepositConfirm])
   const assets = [
     { symbol: 'SOL', name: 'Solana' }
     // { symbol: 'USDC', name: 'USD Coin' },

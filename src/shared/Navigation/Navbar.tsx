@@ -12,8 +12,6 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 
 import { useGeneralContext } from '../../Context/GeneralContext'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
-import { useAuthStore } from '../../features/auth/auth.store'
-import { fetchMasterVault } from '../../api/vault.types'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -22,13 +20,12 @@ const Navbar = () => {
     setOpenMenu,
     visible,
     setMasterTraderOpen,
-    setHasMasterVault: setContextHasMasterVault
+    hasMaterVault
   } = useGeneralContext()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
   const { setWallet } = useWalletStore()
-  const hasVault = useAuthStore(s => s.hasMasterVault)
-  const setHasMasterVault = useAuthStore(s => s.setHasMasterVault)
+  // const { authenticated, hydrated } = useAuthStore() // get auth state
 
   const [copied, setCopied] = useState(false)
   const [balance, setBalance] = useState<number | null>(null)
@@ -39,21 +36,8 @@ const Navbar = () => {
 
     if (connected) {
       setWallet(publicKey.toBase58(), true)
-
-      // Check if user has a master vault
-      fetchMasterVault(publicKey.toBase58())
-        .then(res => {
-          const exists = !!(res && res.success && res.data)
-          setHasMasterVault(exists)
-          setContextHasMasterVault(exists)
-        })
-        .catch(err => {
-          console.error('Failed to fetch master vault:', err)
-          setHasMasterVault(false)
-          setContextHasMasterVault(false)
-        })
     }
-  }, [connected, publicKey, setWallet, setHasMasterVault, setContextHasMasterVault])
+  }, [connected, publicKey, setWallet])
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     if (!publicKey) return
@@ -139,7 +123,7 @@ const Navbar = () => {
                     ) : (
                       <div
                         onClick={() => {
-                          if (!hasVault) {
+                          if (!hasMaterVault) {
                             setMasterTraderOpen(true)
                           } else {
                             toggleMasterMode()

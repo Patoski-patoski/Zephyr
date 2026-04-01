@@ -31,4 +31,6 @@ export type Trader = {
   rio: number; // ← added
   follows: number; // ← added
   sol: string; // ← added
+  address?: string; // ← added
+  vaultAddress?: string; // ← added
 };

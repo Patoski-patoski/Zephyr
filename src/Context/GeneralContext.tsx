@@ -30,13 +30,11 @@ type GeneralContextType = {
   //Depositional
   depositOpen: boolean
   setDepositOpen: (val: boolean) => void
-  depositConfirm: boolean
+  depositConfirmed: boolean
   setDepositConfirm: (val: boolean) => void
   //Withdrawal Modal
   withdrawOpen: boolean
   setWithdrawOpen: (val: boolean) => void
-  withdrawConfirm: boolean
-  setWithdrawConfirm: (val: boolean) => void
   // Vault Flow Modal
   vaultFlowOpen: boolean
   vaultStep: VaultStep
@@ -79,8 +77,15 @@ type GeneralContextType = {
   // Master Trader Modal flow
   masterTradingFlowOpen: boolean
   setMasterTradingFlowOpen: (val: boolean) => void
-  hasMasterVault: boolean
-  setHasMasterVault: (val: boolean) => void
+  //hasMater vault
+  hasMaterVault: boolean
+  setHasMatervalt: (val: boolean) => void
+  // Selected Vault PDA for Deposit/Withdrawal
+  selectedVaultPda: string | null
+  setSelectedVaultPda: (pda: string | null) => void
+  // TierConfig Initialization
+  tierConfigInitOpen: boolean
+  setTierConfigInitOpen: (val: boolean) => void
 }
 
 /* ------------------------------------------------ */
@@ -98,10 +103,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [walletModal, setWalletModal] = useState(false)
   //Deposit Modal
   const [depositOpen, setDepositOpen] = useState(false)
-  const [depositConfirm, setDepositConfirm] = useState(false)
+  const [depositConfirmed, setDepositConfirm] = useState(false)
   //Withdrawal Modal
   const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [withdrawConfirm, setWithdrawConfirm] = useState(false)
   const [openNotifications, setOpenNotifications] = useState(false)
 
   // 🔥 Vault Flow State
@@ -134,7 +138,9 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [openCallTrade, setOpenCallTrade] = useState(false)
   const [masterTraderOpen, setMasterTraderOpen] = useState(false)
   const [masterTradingFlowOpen, setMasterTradingFlowOpen] = useState(false)
-  const [hasMasterVault, setHasMasterVault] = useState(false)
+  const [hasMaterVault, setHasMatervalt] = useState(false)
+  const [selectedVaultPda, setSelectedVaultPda] = useState<string | null>(null)
+  const [tierConfigInitOpen, setTierConfigInitOpen] = useState(false)
 
   return (
     <GeneralContext.Provider
@@ -152,9 +158,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setDepositOpen,
         withdrawOpen,
         setWithdrawOpen,
-        withdrawConfirm,
-        setWithdrawConfirm,
-        depositConfirm,
+        depositConfirmed,
         setDepositConfirm,
         category,
         setCategory,
@@ -178,8 +182,12 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setMasterTraderOpen,
         masterTradingFlowOpen,
         setMasterTradingFlowOpen,
-        hasMasterVault,
-        setHasMasterVault
+        hasMaterVault,
+        setHasMatervalt,
+        selectedVaultPda,
+        setSelectedVaultPda,
+        tierConfigInitOpen,
+        setTierConfigInitOpen
       }}
     >
       {children}

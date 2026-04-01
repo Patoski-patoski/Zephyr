@@ -13,11 +13,15 @@ interface Props {
 }
 
 
+import { ProgramProvider } from '../../core/solana/ProgramProvider';
+
 export const WalletProviders: FC<Props> = ({ children }) => {
   return (
     <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={wallets} autoConnect>
-        <WalletModalProvider>{children}</WalletModalProvider>
+      <WalletProvider wallets={wallets}>
+        <ProgramProvider>
+          <WalletModalProvider>{children}</WalletModalProvider>
+        </ProgramProvider>
       </WalletProvider>
     </ConnectionProvider>
   )

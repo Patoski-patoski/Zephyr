@@ -15,14 +15,15 @@ import { useGeneralContext } from './Context/GeneralContext'
 import { useAuthReady } from './features/auth/useAuthReady'
 import { API_BASE } from './core/query/authClient'
 import { useWalletMismatch } from './core/hooks/useWalletMismatch'
+import { useRealtimeUpdates } from './core/hooks/useRealtimeUpdates'
 import StateScreen from './shared/components/StateScreen'
 
 import ScrollToTop from './utils/ScrollToTop'
 import VaultFlowModal from './shared/Modals/CopyModal/VaultFlowModal'
 import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
-
-
+import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
+import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
 import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
@@ -31,6 +32,7 @@ import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
 import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
+import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -40,6 +42,7 @@ function App () {
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
+  useRealtimeUpdates() // ← Listen for real-time vault updates
 
   const { authenticated, hydrated } = useAuthStore()
   const { publicKey, connected, signMessage } = useWallet()
@@ -62,15 +65,19 @@ function App () {
     setOpenStopModal,
     walletModal,
     setWalletModal,
-  
-
+    depositOpen,
+    setDepositOpen,
+    withdrawOpen,
+    setWithdrawOpen,
     setVisible,
     openCallTrade,
-    setOpenCallTrade
+    setOpenCallTrade,
 
     // masterTraderOpen,
 
     // setHasMatervalt
+    tierConfigInitOpen,
+    setTierConfigInitOpen
   } = useGeneralContext()
 
   const location = useLocation()
@@ -110,8 +117,7 @@ function App () {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${accessToken}`,
             'ngrok-skip-browser-warning': 'true'
-          },
-          credentials: 'include'
+          }
         })
 
         const contentType = res.headers.get('content-type')
@@ -150,13 +156,13 @@ function App () {
     }
   }, [authReady, accessToken, profile])
 
-  useEffect(() => {
-    if (hydrated && connected && !authenticated) {
-      console.log('signing called')
-      handleSignIn()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hydrated, connected, authenticated])
+  // useEffect(() => {
+  //   if (hydrated && connected && !authenticated) {
+  //     console.log('signing called')
+  //     handleSignIn()
+  //   }
+  //   // eslint-disable-next-line react-hooks/exhaustive-deps
+  // }, [hydrated, connected, authenticated])
 
   const navLinks = [
     { title: 'Dashboard', icon: '/images/dashh.svg', path: '/' },
@@ -322,8 +328,14 @@ function App () {
           open={walletModal}
           onClose={() => setWalletModal(false)}
         />
-   
-   
+        <DepositModal
+          open={depositOpen}
+          onClose={() => setDepositOpen(false)}
+        />
+        <WithdrawModal
+          open={withdrawOpen}
+          onClose={() => setWithdrawOpen(false)}
+        />
         {/* GLOBAL OVERLAY */}
         <NotificationPanel
           isOpen={openNotifications}
@@ -351,6 +363,10 @@ function App () {
 
         <BecomeMasterTraderModal />
         <MasterTradingFlow />
+        <TierConfigInitModal
+          isOpen={tierConfigInitOpen}
+          onClose={() => setTierConfigInitOpen(false)}
+        />
       </ErrorBoundary>
     </div>
   )

@@ -1,102 +1,92 @@
-
-
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
-import type { Strategy } from './portfolio.types'
-import type { GetMasterVaultResponse } from '../../../../../shared/Modals/MasterVaultModal/masterValt'
-import { DepositModal } from '../../../../../shared/Modals/DepositModal/DepositModal'
-import { Skeleton } from '../../../../../shared/components/Skeleton'
-import { WithdrawModal } from '../../../../../shared/Modals/WithdrawModal/WithdrawModal'
-
-import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
-
-// ─── Helpers ──────────────────────────────────────────────────────────────────
-
-const CONNECTION = new Connection('https://api.devnet.solana.com')
-
-/** Convert basis points to a percentage string. e.g. 2000 → "20.00%" */
-const bpsToPercent = (bps: number) => (bps / 100).toFixed(2)
-
-/** Convert lamport string → SOL number */
-const lamportsToSol = (lamports: string) => Number(lamports) / 1e9
-
-/** Format an ISO date string to something readable. e.g. "2026-03-29T18:05:44.363Z" → "Mar 29, 2026" */
-const fmtDate = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric'
-  })
-
-// ─── Props ────────────────────────────────────────────────────────────────────
+import type { PinnedVault, Strategy } from './portfolio.types'
+import { PositionState } from '../../../../master/useUserVaults'
+import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 
 interface MasterModeProps {
-  masterVault: GetMasterVaultResponse['data'] | null
+  pinnedVaults: PinnedVault[]
   activeTab: string
   strategies: Strategy[]
   removeStrategy: (id: string) => void
   setShowModal: (show: boolean) => void
-  isLoading?: boolean
+  solPrice: number
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
-
 const MasterMode = ({
-  masterVault,
+  pinnedVaults,
   strategies,
   removeStrategy,
   setShowModal,
-  isLoading
+  solPrice
 }: MasterModeProps) => {
-  const {
-    setDepositOpen,
-    setWithdrawOpen,
-    setOpenStopModal,
-    stopCopyConfirm,
-    depositOpen,
-    withdrawOpen
-  } = useGeneralContext()
+  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
+    useGeneralContext()
   const [id, setId] = useState<string>('')
-  const [vaultBalance, setVaultBalance] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (!masterVault?.vaultPda) return
-
-    const fetchVaultBalance = async () => {
-      try {
-        const pda = new PublicKey(masterVault.vaultPda)
-        const lamports = await CONNECTION.getBalance(pda)
-        setVaultBalance(lamports / LAMPORTS_PER_SOL)
-      } catch (err) {
-        console.error('Master vault balance fetch error:', err)
-        setVaultBalance(null)
-      }
-    }
-
-    fetchVaultBalance()
-  }, [masterVault?.vaultPda, isLoading])
+  const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {
     if (stopCopyConfirm) {
       removeStrategy(id)
     }
   }, [stopCopyConfirm, id, removeStrategy])
-  const [copied, setCopied] = useState(false)
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(masterVault!.vaultPda)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  const handleOpenDeposit = (vaultPda: string) => {
+    setSelectedVaultPda(vaultPda)
+    setDepositOpen(true)
+  }
+
+  const handleOpenWithdraw = (vaultPda: string) => {
+    setSelectedVaultPda(vaultPda)
+    setWithdrawOpen(true)
+  }
+
+  const handleViewVault = (vault: PinnedVault) => {
+    // Map PinnedVault to Trader type for the modal
+    const traderData = {
+      id: parseInt(vault.id) || 0,
+      rank: 0,
+      name: vault.name,
+      image: '/images/badgechek.svg',
+      tag: vault.tier,
+      tiers: vault.tier,
+      type: vault.tier,
+      pnl: 'N/A', // Calculated if needed
+      aum: fmt(vault.totalBalanceUsd),
+      winRate: 'N/A',
+      drawdown: 'N/A',
+      trades: 0,
+      copiers: vault.connectedCopiers,
+      rio: 0,
+      follows: vault.connectedCopiers,
+      sol: vault.totalBalanceSol.toString(),
+      vaultAddress: vault.fullAddress
+    }
+    openVaultFlow(1, traderData as any)
+  }
+
+  const handleCopy = useCallback((text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedId(text)
+    setTimeout(() => setCopiedId(null), 2000)
+  }, [])
+
+  if (pinnedVaults.length === 0) {
+    return (
+      <div className="mt-10 p-10 bg-[#102221] rounded-2xl border border-teal-900/40 text-center">
+        <p className="text-[#7c9b97] font-bold uppercase tracking-wider">No Master Vault Found</p>
+        <p className="text-sm text-[#B0E4DD80] mt-2">Create a Master Vault to start trading and earning fees.</p>
+      </div>
+    )
   }
 
   return (
     <div className=''>
-      {/* ── Section Header ── */}
       <div className='flex items-center justify-between gap-3 mt-8 mb-3'>
         <div className='flex items-center gap-3'>
           <span
-            className='bg-center bg-cover w-[20px] h-[20px] inline-block'
+            className='bg-center bg-cover w-[20px] h-[20px] inline-block '
             style={{ backgroundImage: `url("/images/badgechek.svg")` }}
           ></span>
           <span className='text-[14px] text-white font-[900] leading-[20px] tracking-[4.2px] uppercase'>
@@ -107,14 +97,16 @@ const MasterMode = ({
           Locked Index
         </span>
       </div>
-
-      {/* ── Master Vault Card ── */}
-      {masterVault ? (
-        <div className='flex flex-col gap-8 overflow-x-auto'>
-          {/* ── Connected Copiers Card ── */}
+      
+      {pinnedVaults.map((vault, i) => (
+        <div 
+          key={i} 
+          className='flex flex-col gap-8 overflow-x-auto mb-6 cursor-pointer hover:opacity-95 transition-opacity'
+          onClick={() => onViewVault?.(vault.fullAddress)}
+        >
           <div className='bg-[#102221] border-2 border-[#009883] rounded-2xl p-6'>
-            <div className='flex gap-4 flex-col lg:flex-row'>
-              {/* Badge Icon */}
+            {/* Top Section: Icon and Info/Actions */}
+            <div className='flex gap-4 flex-col lg:flex-row mb-6'>
               <div className='flex justify-center items-center'>
                 <div className='p-3 bg-[#0a1414] rounded-2xl flex justify-center items-center w-[60px] h-[60px]'>
                   <span
@@ -124,484 +116,129 @@ const MasterMode = ({
                 </div>
               </div>
 
-              <div className='mt-8 lg:mt-auto w-full'>
-                <div className='flex justify-between items-center gap-12 lg:gap-8 mb-6 flex-col lg:flex-row'>
-                  <div className='flex items-start justify-center md:justify-start lg:items-center gap-8 w-full lg:w-auto flex-wrap md:flex-nowrap'>
-                    {/* Wallet + Status + Last Updated */}
-                    <div className='flex flex-col gap-4 leftinfo'>
-                      {/* vaultPda — first 4 … last 4 */}
-                      <div
-                        onClick={handleCopy}
-                        className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-[6.5rem] px-2 py-1 cursor-pointer hover:bg-[#0f1f1f] transition-colors'
-                      >
-                        <span className='text-[#3c5250] text-[9px] font-[700]'>
-                          {copied
-                            ? 'Copied!'
-                            : `${masterVault.vaultPda.slice(
-                                0,
-                                4
-                              )}...${masterVault.vaultPda.slice(-4)}`}
-                        </span>
-                        <span
-                          className='h-[10px] w-[10px] bg-center bg-cover'
-                          style={{ backgroundImage: `url("/images/copy.svg")` }}
-                        ></span>
-                      </div>
-                      {/* Paused / Active status */}
-                      <div className='flex items-center gap-3'>
-                        <span
-                          className='h-[12px] w-[12px] bg-center bg-cover'
-                          style={{
-                            backgroundImage: `url("/images/totalAum.svg")`
-                          }}
-                        ></span>
-                        <p
-                          className={`text-[10px] font-[900] uppercase ${
-                            masterVault.isPaused
-                              ? 'text-[#FA6938]'
-                              : 'text-[#009883]'
-                          }`}
-                        >
-                          {masterVault.isPaused ? 'PAUSED' : 'ACTIVE'}
-                        </p>
-                      </div>
-                      {/* Last updated — from updatedAt */}
-                      <div className='flex items-center justify-start gap-3'>
-                        <span
-                          className='h-[12px] w-[12px] bg-center bg-cover'
-                          style={{ backgroundImage: `url("/images/time.svg")` }}
-                        ></span>
-                        <p className='text-[10px] text-[#304947] font-[900]'>
-                          Updated: {fmtDate(masterVault.updatedAt)}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Vault Balance (Live) + Total Deposits (Cumulative) */}
-                    <div className='gap-2 leftinfo'>
-                      <p className='text-[10px] text-[#546462] uppercase font-bold'>
-                        Vault Balance
-                      </p>
-                      {isLoading || vaultBalance === null ? (
-                        <Skeleton className='h-6 w-24 mt-1' />
-                      ) : (
-                        <>
-                          <p className='text-white font-bold text-[10px] md:text-[12px]'>
-                            {fmtSol(vaultBalance)} SOL
-                          </p>
-                          <p className='text-[#546462] text-[10px] md:text-[12px] font-[700] uppercase'>
-                           {fmt(Number(masterVault.rollingAumUsd))}
-                          </p>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Total Trades */}
-                    <div className='gap-2 leftinfo'>
-                      <p className='text-[10px] text-[#546462] uppercase font-bold'>
-                        Total Trades
-                      </p>
-                      {isLoading ? (
-                        <Skeleton className='h-6 w-12 mt-1' />
-                      ) : (
-                        <>
-                          <p className='text-white text-[10px] md:text-[12px] font-[900]'>
-                            {masterVault.totalTrades}
-                          </p>
-                          <p className='text-[#546462] text-[11px] font-[700]'>
-                            {masterVault.daysActive} Days Active
-                          </p>
-                        </>
-                      )}
-                    </div>
-
-                    {/* Fee Structure — successFeeBps + volumeFeeBps */}
-                    <div className='gap-2 leftinfo'>
-                      <p className='text-[9px] text-[#546462] uppercase font-[900]'>
-                        Fee Structure
-                      </p>
-                      <p className='text-white font-bold text-[10px]'>
-                        Perf: {bpsToPercent(masterVault.successFeeBps)}%
-                      </p>
-                      <p className='text-[#546462] text-[10px] font-[700]'>
-                        Vol: {bpsToPercent(masterVault.volumeFeeBps)}%
-                      </p>
-                    </div>
-
-                    {/* Performance — winRate + maxDrawdown */}
-                    <div className='gap-2 leftinfo'>
-                      <p className='text-[9px] text-[#546462] uppercase font-[900]'>
-                        Performance
-                      </p>
-                      <p className='text-[#009883] font-bold text-[10px] '>
-                        Win: {bpsToPercent(masterVault.winRateBps)}%
-                      </p>
-                      <p className='text-[#FA6938] text-[11px] font-[700]'>
-                        DD: {bpsToPercent(masterVault.maxDrawdownBps)}%
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Deposit / Withdraw */}
-                  <div className='flex gap-3'>
-                    <button
-                      onClick={() => setDepositOpen(true)}
-                      className='border border-[#0a4e45] text-[#009883] rounded-lg px-3 py-2 text-[10px] font-bold tracking-[0.1em] hover:bg-[#00ffa3]/10 transition flex items-center gap-2'
-                    >
-                      + DEPOSIT
-                    </button>
-                    <button
-                      onClick={() => setWithdrawOpen(true)}
-                      className='border border-[#0a4e45] text-[#fff] rounded-lg  px-3 py-2 text-[10px] flex items-center gap-2 font-bold tracking-[0.1em] hover:border-[#2e4050] hover:bg-[#00ffa3]/10 transition'
-                    >
-                      − WITHDRAW
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* ── Stats Row (Volume, Profit, Tier) ── */}
-          <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
-            <div className='bg-[#102221] border border-[#18312b] rounded-xl p-4'>
-              <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
-                Total Volume
-              </p>
-              <p className='text-white font-[900] text-[12px]'>
-                {fmtSol(lamportsToSol(masterVault.totalVolume))} SOL
-              </p>
-            </div>
-            <div className='bg-[#102221] border border-[#18312b] rounded-xl p-4'>
-              <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
-                Realized Profit
-              </p>
-              <p className='text-[#009883] font-[900] text-[12px]'>
-                {fmtSol(lamportsToSol(masterVault.totalRealizedProfit))} SOL
-              </p>
-            </div>
-            <div className='bg-[#102221] border border-[#18312b] rounded-xl p-4'>
-              <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
-                AUM (Rolling)
-              </p>
-              <p className='text-white font-[900] text-[12px]'>
-                ${Number(masterVault.rollingAumUsd).toFixed(2)}
-              </p>
-            </div>
-            <div className='bg-[#102221] border border-[#18312b] rounded-xl p-4'>
-              <p className='text-[9px] text-[#546462] uppercase font-[900] tracking-[0.15em] mb-1'>
-                Copier Retention
-              </p>
-              <p className='text-white font-[900] text-[12px]'>
-                {bpsToPercent(masterVault.copierRetentionBps)}%
-              </p>
-            </div>
-          </div>
-
-          {/* ── Earnings Section ── */}
-          <div className='flex flex-col md:flex-row justify-between items-center bg-[#102221] border-[1.2px] border-[#18312b] rounded-xl p-5 gap-5 lg:gap-0'>
-            <div className='flex items-center gap-5 w-full lg:w-auto'>
-              <div className='border-[1.5px] bg-earn border-earnparent p-3 rounded-2xl flex justify-center items-center'>
-                <span
-                  style={{ backgroundImage: `url("/images/dollar.svg")` }}
-                  className='bg-cover bg-center w-[24px] lg:w-[40px] h-[24px] lg:h-[40px] inline-block'
-                ></span>
-              </div>
-              <div>
-                <p className='text-[10px] text-[#FE9A00] tracking-[0.15em] uppercase font-bold'>
-                  Earning Performance Fees
-                </p>
-                {/* totalFeesEarned lamports → SOL */}
-                <p className='text-white text-[14px] md:text-[24px] font-[900]'>
-                  {fmtSol(lamportsToSol(masterVault.totalFeesEarned))} SOL
-                  Available
-                </p>
-                <div className='flex flex-row items-center gap-2'>
-                  <p className='text-[8px] md:text-[10px] text-[#546462] font-[900]'>
-                    Since: {fmtDate(masterVault.createdAt)}
-                  </p>
-                  {/* currentTier from API */}
-                  <span className='text-[6px] md:text-[8px] bg-[#2a1140] text-[#c084fc] border border-titer px-2 py-0.5 rounded font-[900] italic'>
-                    TIER {masterVault.currentTier}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <button className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
-              <span className='text-black font-[900] tracking-[0.15em]'>
-                CLAIM EARNING FEES
-              </span>
-              <span
-                style={{ backgroundImage: `url("/images/claim.svg")` }}
-                className='bg-cover bg-center w-[20px] h-[20px] inline-block'
-              ></span>
-            </button>
-          </div>
-        </div>
-      ) : isLoading ? (
-        <div className='flex flex-col gap-8'>
-          {/* Main Card Skeleton */}
-          <div className='bg-[#102221] border-2 border-[#18312b] rounded-2xl p-6'>
-            <div className='flex gap-4 flex-col lg:flex-row'>
-              <Skeleton className='w-[60px] h-[60px] rounded-2xl shrink-0' />
-              <div className='flex-1 flex flex-col gap-6'>
-                <div className='flex justify-between items-center flex-wrap gap-6'>
-                  <div className='flex gap-8 flex-wrap'>
-                    <div className='flex flex-col gap-3'>
-                      <Skeleton className='h-4 w-24' />
-                      <Skeleton className='h-3 w-16' />
-                      <Skeleton className='h-3 w-32' />
-                    </div>
-                    <div className='flex flex-col gap-3'>
-                      <Skeleton className='h-4 w-20' />
-                      <Skeleton className='h-6 w-28' />
-                      <Skeleton className='h-3 w-20' />
-                    </div>
-                    <div className='flex flex-col gap-3'>
-                      <Skeleton className='h-4 w-20' />
-                      <Skeleton className='h-6 w-12' />
-                      <Skeleton className='h-3 w-24' />
-                    </div>
-                    <div className='flex flex-col gap-3'>
-                      <Skeleton className='h-4 w-20' />
-                      <Skeleton className='h-4 w-16' />
-                      <Skeleton className='h-4 w-16' />
-                    </div>
-                  </div>
-                  <div className='flex gap-3'>
-                    <Skeleton className='h-10 w-28 rounded-lg' />
-                    <Skeleton className='h-10 w-28 rounded-lg' />
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          {/* Stats Grid Skeleton */}
-          <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
-            {[1, 2, 3, 4].map(i => (
-              <div
-                key={i}
-                className='bg-[#102221] border border-[#18312b] rounded-xl p-4'
-              >
-                <Skeleton className='h-3 w-20 mb-2' />
-                <Skeleton className='h-6 w-24' />
-              </div>
-            ))}
-          </div>
-          {/* Earnings Skeleton */}
-          <div className='bg-[#102221] border border-[#18312b] rounded-xl p-5 flex flex-col md:flex-row justify-between items-center gap-5'>
-            <div className='flex items-center gap-5 w-full'>
-              <Skeleton className='w-12 h-12 lg:w-16 lg:h-16 rounded-2xl shrink-0' />
-              <div className='flex flex-col gap-2'>
-                <Skeleton className='h-3 w-32' />
-                <Skeleton className='h-8 w-48' />
-                <Skeleton className='h-3 w-40' />
-              </div>
-            </div>
-            <Skeleton className='h-12 w-full lg:w-48 rounded-xl shrink-0' />
-          </div>
-        </div>
-      ) : (
-        /* ── Empty state ── */
-        <div className='bg-[#102221] border border-dashed border-[#1a3a30] rounded-2xl p-10 flex flex-col items-center justify-center gap-3 text-center'>
-          <span
-            className='h-[32px] w-[32px] bg-center bg-cover'
-            style={{ backgroundImage: `url("/images/badgechek.svg")` }}
-          ></span>
-          <p className='text-[12px] font-[900] text-[#304947] tracking-[0.15em] uppercase'>
-            No Master Vault Found
-          </p>
-          <p className='text-[10px] text-[#2a3a38] font-[700]'>
-            Create a master vault to start earning performance fees.
-          </p>
-        </div>
-      )}
-
-      {/* ── Mirroring Vaults ── */}
-      <div className='mt-10'>
-        <div className='flex items-center gap-4'>
-          <span
-            className='h-[20px] w-[20px] bg-center bg-cover'
-            style={{ backgroundImage: `url("/images/thunder.svg")` }}
-          ></span>
-          <p className='text-white text-[10px] md:text-[14px] font-[900] uppercase leading-5 tracking-[4.2px]'>
-            Mirroring Vaults
-          </p>
-        </div>
-
-        <div className='flex flex-col gap-4 mt-5'>
-          {strategies.map(strategy => {
-            const pnlPos = strategy.unrealizedPnlUsd >= 0
-
-            return (
-              <div
-                key={strategy.id}
-                className='bg-[#102221] border border-[#162030] rounded-xl flex items-center justify-between overflow-hidden hover:border-[#1e3040] transition-colors p-4'
-              >
-                <div className='flex gap-6 lg:gap-0 items-center justify-between py-5 w-full flex-col md:flex-row flex-wrap lg:flex-nowrap'>
-                  {/* Left: icon + name + wallet */}
-                  <div className='flex items-center gap-2 min-w-[230px] md:min-w-[300px]'>
-                    <div className='rounded-lg bg-[#0a1414] p-2 flex justify-center items-center'>
+              <div className='flex-1 flex flex-col lg:flex-row justify-between gap-6'>
+                {/* Stats Row */}
+                <div className='flex flex-col md:flex-row lg:items-center gap-8 flex-1'>
+                  <div className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-fit px-3 py-1.5'>
+                    <span className='text-[#3c5250] text-[10px] font-mono font-bold'>
+                      {vault.walletSnippet}
+                    </span>
+                    <div className="relative flex items-center">
                       <span
-                        className='h-[32px] w-[32px] inline-block bg-center bg-cover'
+                        className='h-[12px] w-[12px] bg-center bg-cover cursor-pointer hover:opacity-80 transition-opacity'
                         style={{
-                          backgroundImage: `url("/images/thunder.svg")`
+                          backgroundImage: `url("${copiedId === vault.fullAddress ? '/images/copycheck.svg' : '/images/copy.svg'}")`
                         }}
+                        onClick={() => handleCopy(vault.fullAddress)}
                       ></span>
-                    </div>
-                    <div className='flex flex-col gap-4'>
-                      <p className='text-[14px] md:text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white m-0 whitespace-pre-line'>
-                        {strategy.name}
-                      </p>
-                      <div className='flex items-center gap-1 text-[10px] text-[#2e4050] tracking-[0.1em]'>
-                        <svg
-                          width='11'
-                          height='11'
-                          viewBox='0 0 24 24'
-                          fill='none'
-                          stroke='currentColor'
-                          strokeWidth='2'
-                        >
-                          <circle cx='12' cy='12' r='10' />
-                          <polyline points='12 6 12 12 16 14' />
-                        </svg>
-                        <span>LAST ACTIVITY: {strategy.lastActivityLabel}</span>
-                      </div>
-                    </div>
-                    <div className='flex items-center gap-1.5 text-[#4a6070]'>
-                      <div className='bg-[#0a1414] border border-[#162030] px-2 py-0.5 rounded flex items-center gap-2'>
-                        <span className='text-[10px] text-[#7a9ab0] tracking-wide'>
-                          {strategy.walletSnippet}
-                        </span>
-                        <span
-                          className='h-[7px] w-[7px] inline-block bg-center bg-cover'
-                          style={{ backgroundImage: `url("/images/copy.svg")` }}
-                        ></span>
-                      </div>
                     </div>
                   </div>
 
-                  {/* Middle: Balance, PnL, Risk Rules */}
-                  <div className='flex items-start gap-10'>
-                    <div className='flex flex-col gap-0.5'>
-                      <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
-                        BALANCE
-                      </span>
-                      <span className='md:text-[16px] text-[10px] font-[900] text-white tracking-wide'>
-                        {fmtSol(strategy.balanceSol)} SOL
-                      </span>
-                      <span className='text-[11px] text-[#546462] font-[700]'>
-                        {fmt(strategy.balanceUsd)}
-                      </span>
-                    </div>
-                    <div className='flex flex-col gap-0.5'>
-                      <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
-                        UNREALIZED PNL
-                      </span>
-                      <span
-                        className={`md:text-[16px] text-[10px] font-[900] tracking-wide ${
-                          pnlPos ? 'text-[#00c0a8]' : 'text-[#FA6938]'
-                        }`}
-                      >
-                        {pnlPos ? '+' : ''}
-                        {fmt(strategy.unrealizedPnlUsd)}
-                      </span>
-                      <span
-                        className={`text-[11px] font-[700] ${
-                          pnlPos ? 'text-[#00c0a8]' : 'text-[#FA6938]'
-                        }`}
-                      >
-                        {pnlPos ? '+' : ''}
-                        {strategy.unrealizedPnlPct}% Total
-                      </span>
-                    </div>
-                    <div className='flex flex-col gap-0.5'>
-                      <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
-                        RISK RULES
-                      </span>
-                      <span className='text-[16px] font-[900] text-white tracking-wide'>
-                        TP: {strategy.riskRules.tp}%
-                      </span>
-                      <span className='text-[11px] text-[#546462] font-[700]'>
-                        SL: {strategy.riskRules.sl}%
-                      </span>
-                    </div>
+                  <div className='flex items-center gap-3'>
+                    <span className='h-[12px] w-[12px] bg-center bg-cover' style={{ backgroundImage: `url("/images/totalAum.svg")` }}></span>
+                    <p className='text-[10px] font-[900] text-[#009883] uppercase '>
+                      {vault.connectedCopiers} <span>Connected Copiers</span>
+                    </p>
                   </div>
 
-                  {/* Right: Action Buttons */}
-                  <div className='flex items-center gap-2'>
-                    <button className='border border-[#1f4d47] rounded-lg px-2 py-[5px] cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'>
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{ backgroundImage: `url("/images/plus.svg")` }}
-                      ></span>
-                      <span
-                        onClick={() => setDepositOpen(true)}
-                        className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'
-                      >
-                        DEPOSIT
-                      </span>
-                    </button>
-                    <button className='border border-[#1f4d47] rounded-lg px-2 py-[5px] cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'>
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{ backgroundImage: `url("/images/minus.svg")` }}
-                      ></span>
-                      <span
-                        onClick={() => setWithdrawOpen(true)}
-                        className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'
-                      >
-                        WITHDRAW
-                      </span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setId(strategy.id)
-                        setOpenStopModal(true)
-                      }}
-                      className='border bg-pad border-padborder rounded-lg px-2 py-[5px] cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5 tracking-[0.1em]'
-                    >
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{ backgroundImage: `url("/images/pad.svg")` }}
-                      ></span>
-                      <span className='text-[8px] font-[900] tracking-[0.1em] text-[#FA6938]'>
-                        STOP COPY
-                      </span>
-                    </button>
+                  <div className='flex flex-col gap-1'>
+                    <div className='flex items-center gap-2'>
+                      <span className='text-[10px] text-[#2c4041] font-[900] uppercase'>Last Execution</span>
+                      <span className='text-[10px] text-[#B0E4DD] font-[900] uppercase'>{vault.lastExecution}</span>
+                    </div>
+                    <div className='flex items-center gap-3'>
+                      <span className='h-[12px] w-[12px] bg-center bg-cover' style={{ backgroundImage: `url("/images/time.svg")` }}></span>
+                      <p className='text-[10px] font-[900] text-[#B0E4DD] uppercase '>Real-time <span>Execution</span></p>
+                    </div>
                   </div>
                 </div>
+
+                {/* Right Actions */}
+                <div className='flex items-center gap-3 w-full lg:w-auto'>
+                  <button
+                    onClick={() => handleViewVault(vault)}
+                    className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#009883] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition flex items-center gap-2'
+                  >
+                    <span className="text-[14px]">📊</span> Explore Performance
+                  </button>
+                  <button
+                    onClick={() => handleOpenWithdraw(vault.fullAddress)}
+                    className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#6b8c8a] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition'
+                  >
+                    Withdraw Fees
+                  </button>
+                  <button
+                    onClick={() => handleOpenDeposit(vault.fullAddress)}
+                    className='flex-1 lg:flex-none px-6 py-2.5 bg-[#009883] rounded-xl text-white text-[11px] font-[900] uppercase tracking-wider shadow-[0_0_20px_rgba(0,152,131,0.3)] hover:brightness-110 transition'
+                  >
+                    Deposit SOL
+                  </button>
+                </div>
               </div>
-            )
-          })}
+            </div>
+
+            {/* Performance Stats Grid */}
+            <div className='grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6 pt-6 border-t border-[#1a3530]'>
+              <div>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Vault Balance</p>
+                <p className='text-[16px] text-white font-bold tracking-tight'>{fmtSol(vault.totalBalanceSol)}</p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>{fmt(vault.totalBalanceUsd)}</p>
+              </div>
+
+              <div>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Active Positions</p>
+                {vault.currentPosition && vault.currentPosition.state !== PositionState.Closed ? (
+                  <>
+                    <p className='text-[16px] text-white font-bold tracking-tight'>
+                      {(vault.currentPosition.size / LAMPORTS_PER_SOL).toFixed(4)} SOL
+                    </p>
+                    <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>
+                      Entry: {(vault.currentPosition.entryPrice / 1e6).toFixed(2)} USD
+                    </p>
+                    <p className='text-[10px] font-bold uppercase'>
+                      {(() => {
+                        const entryPriceUsd = vault.currentPosition.entryPrice / 1e6;
+                        const currentPositionSol = vault.currentPosition.size / LAMPORTS_PER_SOL;
+                        const currentMarketValueUsd = currentPositionSol * solPrice;
+                        const unrealizedPnlUsd = currentMarketValueUsd - (entryPriceUsd * currentPositionSol);
+                        return (
+                          <span className={unrealizedPnlUsd >= 0 ? 'text-[#00ffa3]' : 'text-[#FA6938]'}>
+                            PnL: {fmt(unrealizedPnlUsd)}
+                          </span>
+                        );
+                      })()}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className='text-[16px] text-white font-bold tracking-tight'>0</p>
+                    <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>No Active Trades</p>
+                  </>
+                )}
+              </div>
+
+              <div>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Available Fees</p>
+                <p className='text-[16px] text-[#FE9A00] font-bold tracking-tight'>{fmtSol(vault.availableFeesSol)}</p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>Claimable Now</p>
+              </div>
+
+              <div className='hidden md:block'>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Historical Claimed</p>
+                <p className='text-[16px] text-white font-bold tracking-tight'>{fmtSol(vault.historicalClaimedSol)}</p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>Lifetime Earnings</p>
+              </div>
+
+              <div className='col-span-2 md:col-span-1 flex items-center justify-end md:justify-start lg:justify-end'>
+                <div className='bg-[#0a1414] border border-[#1e3530] rounded-xl px-4 py-2 flex flex-col items-center gap-1 min-w-[120px]'>
+                  <span className='text-[8px] text-[#009883] font-[900] uppercase tracking-widest'>Current Rank</span>
+                  <span className='text-[10px] text-white font-[900] uppercase text-center'>{vault.tier}</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-
-        {/* Deploy New Vault */}
-        <button
-          onClick={() => setShowModal(true)}
-          className='border border-dashed border-[#162030] rounded-xl py-8 flex flex-col items-center gap-2 cursor-pointer hover:border-[#1e3040] transition-colors w-full bg-transparent mt-5'
-        >
-          <span
-            className='h-[24px] w-[24px] inline-block bg-center bg-cover'
-            style={{ backgroundImage: `url("/images/deploy.svg")` }}
-          ></span>
-          <span className='text-[10px] text-[#46514f] group-hover:text-[#3a4f60] tracking-[0.15em] uppercase transition-colors font-[900]'>
-            DEPLOY NEW STRATEGY VAULT
-          </span>
-        </button>
-      </div>
-
-      <DepositModal
-        open={depositOpen}
-        onClose={() => setDepositOpen(false)}
-        vaultPda={masterVault?.vaultPda ?? ''}
-      />
-      <WithdrawModal
-        open={withdrawOpen}
-        onClose={() => setWithdrawOpen(false)}
-        vaultPda={masterVault?.vaultPda ?? ''}
-      />
+      ))}
     </div>
   )
 }

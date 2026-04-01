@@ -4,7 +4,6 @@ import { FiHeadphones, FiSettings, FiFileText, FiX } from 'react-icons/fi'
 import { NavLink } from 'react-router-dom'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
 import { useGeneralContext } from '../../Context/GeneralContext'
-import { useAuthStore } from '../../features/auth/auth.store'
 
 interface Props {
   isOpen: boolean
@@ -14,9 +13,7 @@ interface Props {
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
   const { connected } = useWallet()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
-  const { setMasterTraderOpen } = useGeneralContext()
-  const hasVault = useAuthStore(s => s.hasMasterVault)
-
+  const { hasMaterVault, setMasterTraderOpen, setTierConfigInitOpen } = useGeneralContext()
   const navs = [
     {
       title: 'Support',
@@ -97,7 +94,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
               ) : (
                 <div
                   onClick={() => {
-                    if (!hasVault) {
+                    if (!hasMaterVault) {
                       setMasterTraderOpen(true)
                     } else {
                       toggleMasterMode()
@@ -116,7 +113,17 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         </div>
 
         {/* FOOTER */}
-        <div className='absolute bottom-5 left-0 w-full px-5'>
+        <div className='absolute bottom-5 left-0 w-full px-5 flex flex-col gap-2'>
+          <button
+            onClick={() => {
+              onClose();
+              setTierConfigInitOpen(true);
+            }}
+            className='w-full py-2 bg-[#009883]/20 border border-[#009883]/40 text-[#009883] rounded-lg text-[11px] font-semibold hover:bg-[#009883]/30 transition-colors'
+          >
+            Initialize Tiers (Admin)
+          </button>
+
           <div className='bg-[#0f2a27] border border-[#16423d] rounded-lg px-3 py-2 text-[11px] text-[#7FAAA2]'>
             <p className='flex items-center gap-2'>
               <span className='h-[6px] w-[6px] bg-[#00A991] rounded-full'></span>
