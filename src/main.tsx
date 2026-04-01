@@ -24,7 +24,7 @@ import { GeneralProvider } from './Context/GeneralContext.tsx'
 
 // Lazy-loaded pages
 // const HomePage = lazy(() => import('./features/home/HomePage.tsx'))
-
+const WalletPage = lazy(() => import('./features/wallet/WalletPage.tsx'))
 
 // const SignInPage = lazy(()=> import('./features/auth/SignInPage.tsx'))
 
@@ -80,7 +80,7 @@ const router = createBrowserRouter([
     path: '/',
     children: [
       // { index: true, element: <HomePage /> },
-
+      { path: 'wallet', element: <WalletPage /> },
       { index: true, element: <DashboardView /> },
       { path: '/leaderboard', element: <Leaderboard /> },
       { path: '/portfolio', element: <Portfolio /> },

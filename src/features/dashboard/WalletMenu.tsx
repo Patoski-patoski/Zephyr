@@ -15,10 +15,10 @@ export const WalletMenu = ({ open, onClose }: Props) => {
   const { logout } = useAuthStore()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { connected } = useWallet()
-
-  const { setMasterTraderOpen } = useGeneralContext()
-  const hasVault = useAuthStore(s => s.hasMasterVault)
   const navigate = useNavigate()
+
+  const { setMasterTraderOpen, hasMaterVault } = useGeneralContext()
+
   return (
     <AnimatePresence>
       {open && (
@@ -90,7 +90,7 @@ export const WalletMenu = ({ open, onClose }: Props) => {
                 ) : (
                   <div
                     onClick={() => {
-                      if (!hasVault) {
+                      if (!hasMaterVault) {
                         setMasterTraderOpen(true)
                       } else {
                         toggleMasterMode()

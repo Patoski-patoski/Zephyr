@@ -4,28 +4,37 @@ import ProfileHeader from './Components/ProfileHeader'
 import RiskCard from './Components/RiskCard'
 import StatCard from './Components/StatCard'
 import TierProgression from './Components/TierProgression/TierProgression'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { useMasterRoiChart, useMasterTierState } from '../features/master/useMasterTier'
+import { useUserVaults } from '../features/master/useUserVaults'
 
 export default function Profile () {
-  const tire_stats = [
+  const { publicKey } = useWallet()
+  const { masterVault } = useUserVaults()
+  const masterWalletAddress = publicKey?.toBase58()
+  const { data: tierState } = useMasterTierState(masterWalletAddress)
+  const { data: roiChartData } = useMasterRoiChart(masterWalletAddress)
+
+  const tier_stats = [
     {
       time: 'All-Time PnL',
-      value: 142.8,
+      value: masterVault?.totalRealizedProfit ? parseFloat(masterVault.totalRealizedProfit) / 1_000_000 : 0,
       duration: 'Since Jan 2023'
     },
     {
       time: '30D PnL',
-      value: 8.3,
+      value: tierState?.metrics.rollingVolumeUsd ? parseFloat(tierState.metrics.rollingVolumeUsd) : 0,
       duration: 'Last 30 days'
     },
     {
       time: 'Max Drawdown',
-      value: -12.4,
+      value: tierState?.metrics.maxDrawdownPct ? parseFloat(tierState.metrics.maxDrawdownPct) : 0,
       duration: 'Peak to trough'
     },
     {
       time: 'Win Rate',
-      value: 68.5,
-      duration: '412 total trades'
+      value: tierState?.metrics.winRatePct ? parseFloat(tierState.metrics.winRatePct) : 0,
+      duration: `${tierState?.totalTrades || 0} total trades`
     }
   ]
 
@@ -41,7 +50,7 @@ export default function Profile () {
         <ProfileHeader />
         {/* STATS */}
         <div className='grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4'>
-          {tire_stats.map((item, i) => (
+          {tier_stats.map((item, i) => (
             <div key={i}>
               <StatCard
                 value={item.value}
@@ -56,7 +65,7 @@ export default function Profile () {
         {/* Tier Progression */}
         <TierProgression />
         {/* CHART */}
-        <PerformanceChart />
+        <PerformanceChart roiChartData={roiChartData} />
         {/* RISK */}
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           <RiskCard
