@@ -1,0 +1,125 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { authFetch } from "../../core/query/authClient";
+import { useWallet } from "@solana/wallet-adapter-react";
+import { useState, useCallback } from "react";
+import { Connection, PublicKey } from "@solana/web3.js";
+import { endpoint } from "../../core/config/solanaWallet";
+
+export enum PositionState {
+  Closed = "Closed",
+  Open = "Open",
+  PartialClosed = "PartialClosed",
+}
+
+export interface PositionData {
+  id: number;
+  assetMint: string;
+  state: PositionState;
+  entryPrice: number;
+  size: number;
+  realizedProfit: number;
+  lastUpdated: number;
+}
+
+export interface MasterVault {
+  id: string;
+  vaultPda: string;
+  masterWallet: string;
+  successFeeBps: number;
+  volumeFeeBps: number;
+  totalVolume: string; // BigInt from backend
+  totalFeesEarned: string; // BigInt from backend
+  totalTrades: number;
+  isPaused: boolean;
+  currentTier: number;
+  balance?: number; // In SOL
+  positionCounter?: number;
+  currentPosition?: PositionData;
+}
+
+export interface CopierVault {
+  id: string;
+  vaultPda: string;
+  copierWallet: string;
+  masterExecutionVaultPda: string;
+  balance: string; // BigInt from backend
+  totalDeposited: string; // BigInt from backend
+  isPaused: boolean;
+  actualBalance?: number; // In SOL (on-chain)
+}
+
+export function useUserVaults() {
+  const { publicKey } = useWallet();
+  const queryClient = useQueryClient();
+  const [connection] = useState(() => new Connection(endpoint, "confirmed"));
+
+  const { data: masterVault, isLoading: loadingMaster } = useQuery({
+    queryKey: ["master-vault", publicKey?.toBase58()],
+    queryFn: async () => {
+      if (!publicKey) return null;
+      try {
+        const res = await authFetch<{ success: boolean; data: MasterVault }>(
+          `/api/vaults/master/${publicKey.toBase58()}`,
+        );
+        if (res.success && res.data) {
+          // Fetch on-chain balance
+          const balance = await connection.getBalance(
+            new PublicKey(res.data.vaultPda),
+          );
+          return { ...res.data, balance: balance / 1e9 };
+        }
+        return null;
+      } catch (e) {
+        return null;
+      }
+    },
+    enabled: !!publicKey,
+  });
+
+  const { data: copierVaults, isLoading: loadingCopiers } = useQuery({
+    queryKey: ["copier-vaults", publicKey?.toBase58()],
+    queryFn: async () => {
+      if (!publicKey) return [];
+      try {
+        const res = await authFetch<{ success: boolean; data: CopierVault[] }>(
+          `/api/vaults/copier/${publicKey.toBase58()}`,
+        );
+        if (res.success && res.data) {
+          // Fetch balances for all copier vaults
+          const enrichedVaults = await Promise.all(
+            res.data.map(async (v) => {
+              const balance = await connection.getBalance(
+                new PublicKey(v.vaultPda),
+              );
+              return { ...v, actualBalance: balance / 1e9 };
+            }),
+          );
+          return enrichedVaults;
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!publicKey,
+  });
+
+  const refetchAll = useCallback(async () => {
+    if (!publicKey) return;
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ["master-vault", publicKey.toBase58()],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ["copier-vaults", publicKey.toBase58()],
+      }),
+    ]);
+  }, [queryClient, publicKey]);
+
+  return {
+    masterVault,
+    copierVaults,
+    isLoading: loadingMaster || loadingCopiers,
+    refetchAll,
+  };
+}

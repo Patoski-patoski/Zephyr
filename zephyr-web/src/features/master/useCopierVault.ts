@@ -1,0 +1,116 @@
+import { useState, useCallback } from 'react';
+import { useProgram } from '../../core/solana/ProgramProvider';
+import { PublicKey, SystemProgram } from '@solana/web3.js';
+import { authFetch } from '../../core/query/authClient';
+import { useWallet } from '@solana/wallet-adapter-react';
+
+export interface CopierVaultParams {
+  masterVault: string;
+  maxLossPct: number;
+  maxTradeSizePct: number;
+  maxDrawdownPct: number;
+  stopLossTriggerBps: number;
+  stopLossSellBps: number;
+  dailyLossLimitBps: number;
+}
+
+export const useCopierVault = () => {
+  const { program } = useProgram();
+  const { publicKey } = useWallet();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const createCopierVault = useCallback(async (params: CopierVaultParams) => {
+    if (!program || !publicKey) {
+      throw new Error('Program or wallet not initialized');
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const masterVaultPubkey = new PublicKey(params.masterVault);
+      
+      // 1. Derive PDAs
+      const [copierVaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('vault'), publicKey.toBuffer(), masterVaultPubkey.toBuffer()],
+        program.programId
+      );
+
+      const [configPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('config')],
+        program.programId
+      );
+
+      const [riskConfigPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('risk_config')],
+        program.programId
+      );
+
+      // Fetch master vault account to get master_wallet
+      console.log('Fetching master vault account details for:', masterVaultPubkey.toString());
+      
+      let masterVaultAccount;
+      try {
+        masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPubkey);
+      } catch (fetchErr: any) {
+        console.error('Failed to fetch master vault account:', fetchErr);
+        throw new Error(`Master vault account ${masterVaultPubkey.toString()} not found on-chain. Ensure the trader has initialized their vault.`);
+      }
+      
+      const masterWallet = masterVaultAccount.masterWallet;
+
+      console.log('Initializing copier vault on-chain...', copierVaultPda.toString());
+
+      const tx = await program.methods
+        .initializeCopierVault(
+          {
+            maxLossPct: params.maxLossPct,
+            maxTradeSizePct: params.maxTradeSizePct,
+            maxDrawdownPct: params.maxDrawdownPct,
+          },
+          params.stopLossTriggerBps,
+          params.stopLossSellBps,
+          params.dailyLossLimitBps
+        )
+        .accounts({
+          copier: publicKey,
+          masterWallet: masterWallet,
+          vault: copierVaultPda,
+          config: configPda,
+          masterVault: masterVaultPubkey,
+          riskConfig: riskConfigPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log('Solana transaction successful:', tx);
+
+      // 2. Sync with Backend
+      console.log('Syncing copier vault with backend...');
+      const response = await authFetch('/api/vaults/copier_vault', {
+        method: 'POST',
+        body: JSON.stringify({
+          copierWallet: publicKey.toString(),
+          masterVault: params.masterVault,
+          vaultPda: copierVaultPda.toString(),
+        }),
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Failed to sync vault with backend');
+      }
+
+      console.log('Backend sync successful');
+      return { tx, vault: response.data };
+    } catch (err: any) {
+      console.error('Error creating copier vault:', err);
+      setError(err.message || 'An unknown error occurred');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  return { createCopierVault, loading, error };
+};
