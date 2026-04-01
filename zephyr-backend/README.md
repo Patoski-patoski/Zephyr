@@ -133,7 +133,7 @@ JWT_SECRET="your-super-secret-jwt-key-change-in-production"
 # Solana Configuration
 SOLANA_RPC_URL="https://api.devnet.solana.com"
 SOLANA_WS_URL="wss://api.devnet.solana.com"
-PROGRAM_ID="6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3"
+PROGRAM_ID="54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"
 
 # Optional: Helius RPC (for better performance)
 # HELIUS_API_KEY="your-helius-api-key"

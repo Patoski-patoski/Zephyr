@@ -4,17 +4,6 @@ import { IDL, Zephyr } from "@zephyr/program";
 
 import logger from "../config/logger";
 
-const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-
-const PROGRAM_ID = new PublicKey(
-  process.env.PROGRAM_ID || "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3",
-);
-
-/**
- * SolanaService provides a shared gateway for interacting with the
- * Zephyr Solana program. It exposes convenience helpers for PDAs,
- * account lookups, balances, and access to the underlying connection.
- */
 export class SolanaService {
   private connection: Connection;
   private program: Program<Zephyr>;
@@ -25,8 +14,13 @@ export class SolanaService {
    * other services can use to query on-chain state.
    */
   constructor() {
-    logger.info(`Program ID: ${PROGRAM_ID}`);
-    this.connection = new Connection(SOLANA_RPC_URL, "confirmed");
+    const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+    const programId = this.getProgramId();
+    
+    logger.info(`Program ID: ${programId.toBase58()}`);
+    logger.info(`Solana RPC: ${rpcUrl}`);
+    
+    this.connection = new Connection(rpcUrl, "confirmed");
     this.program = this.initializeProgram();
   }
 
@@ -51,7 +45,7 @@ export class SolanaService {
   public getVaultPDA(copierPubkey: PublicKey, masterPubkey: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("vault"), copierPubkey.toBuffer(), masterPubkey.toBuffer()],
-      PROGRAM_ID,
+      this.getProgramId(),
     );
   }
 
@@ -103,7 +97,7 @@ export class SolanaService {
   public getMasterVaultPDA(masterPubkey: PublicKey): [PublicKey, number] {
     return PublicKey.findProgramAddressSync(
       [Buffer.from("master_vault"), masterPubkey.toBuffer()],
-      PROGRAM_ID,
+      this.getProgramId(),
     );
   }
 
@@ -136,7 +130,9 @@ export class SolanaService {
    * across the codebase.
    */
   public getProgramId(): PublicKey {
-    return PROGRAM_ID;
+    return new PublicKey(
+      process.env.PROGRAM_ID || "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+    );
   }
 
   /**
@@ -150,14 +146,14 @@ export class SolanaService {
    * Derive the global Config PDA.
    */
   public getConfigPDA(): [PublicKey, number] {
-    return PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
+    return PublicKey.findProgramAddressSync([Buffer.from("config")], this.getProgramId());
   }
 
   /**
    * Derive the global RiskConfig PDA.
    */
   public getRiskConfigPDA(): [PublicKey, number] {
-    return PublicKey.findProgramAddressSync([Buffer.from("risk_config")], PROGRAM_ID);
+    return PublicKey.findProgramAddressSync([Buffer.from("risk_config")], this.getProgramId());
   }
 }
 
