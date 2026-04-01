@@ -73,7 +73,7 @@ jest.mock("@zephyr/core", () => {
       }),
       getProgramId: jest
         .fn()
-        .mockReturnValue(new PublicKey("6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3")),
+        .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
     },
   };
 });

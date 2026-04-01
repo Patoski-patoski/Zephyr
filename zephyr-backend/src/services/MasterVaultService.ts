@@ -57,10 +57,12 @@ class MasterVaultService {
     try {
       const dbVault = await masterVaultRepository.findMasterVaultByPda(vaultPda);
       const onChainVaultResponse = await solanaService.getVaultAccount(vaultPda);
-      
+
       if (!onChainVaultResponse) {
         if (!dbVault) {
-          throw new Error(`Vault ${vaultPda} not found on-chain and not in MasterExecutionVault DB.`);
+          throw new Error(
+            `Vault ${vaultPda} not found on-chain and not in MasterExecutionVault DB.`,
+          );
         }
         log.warn("Vault not found on-chain. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
@@ -68,7 +70,9 @@ class MasterVaultService {
 
       if (onChainVaultResponse.type !== "MASTER") {
         if (!dbVault) {
-          throw new Error(`Vault ${vaultPda} is not a Master Vault on-chain and not in MasterExecutionVault DB.`);
+          throw new Error(
+            `Vault ${vaultPda} is not a Master Vault on-chain and not in MasterExecutionVault DB.`,
+          );
         }
         log.warn("Vault is not a Master Vault. Marking as inactive for now.", { vaultPda });
         return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });

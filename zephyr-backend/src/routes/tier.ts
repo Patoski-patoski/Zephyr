@@ -18,10 +18,12 @@
 //     POST /admin/approve-downgrade         — build approve_tier_downgrade tx (unsigned)
 
 import { Router, Request, Response, NextFunction } from "express";
+import { PublicKey, Transaction } from "@solana/web3.js";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth";
 import { globalLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
 import { tierService } from "../services/TierService";
+import { solanaService } from "@zephyr/core";
 import { ForbiddenError, NotFoundError, BadRequestError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt, logger } from "@zephyr/core";
@@ -84,6 +86,58 @@ async function resolveVaultByMasterWallet(address: string) {
 //
 // Current tier state: tier index, label, pending downgrade, verified flags
 // decoded, and the six rolling metrics that feed into call_trade.
+
+// ── Initialize tier config (admin only)
+router.post("/initialize", async (req, res, next) => {
+  try {
+    const { adminWallet } = req.body;
+
+    if (!adminWallet) {
+      return res.status(400).json({ error: "adminWallet is required" });
+    }
+
+    const program = solanaService.getProgram();
+    const adminPubkey = new PublicKey(adminWallet);
+    const [tierConfigPda] = tierService.getTierConfigPDA();
+
+    // Build initialize_tier_config instruction
+    // IDL expects: initialize_tier_config(admin: Pubkey)
+    // Accounts: { authority: Signer, tier_config: PDA, system_program: Program }
+    const ix = await (program.methods as any)
+      .initializeTierConfig(adminPubkey)
+      .accountsPartial({
+        authority: adminPubkey, // The signer/fee payer
+        tierConfig: tierConfigPda,
+        systemProgram: new PublicKey("11111111111111111111111111111111"),
+      })
+      .instruction();
+
+    const connection = solanaService.getConnection();
+    const { blockhash } = await connection.getLatestBlockhash();
+
+    const tx = new Transaction().add(ix);
+    tx.feePayer = adminPubkey;
+    tx.recentBlockhash = blockhash;
+
+    const txBase64 = tx.serialize({ requireAllSignatures: false }).toString("base64");
+
+    res.json({
+      success: true,
+      message: "TierConfig initialization transaction built",
+      transaction: txBase64,
+      tierConfigPda: tierConfigPda.toBase58(),
+    });
+  } catch (error: any) {
+    log.error("Failed to build TierConfig initialization tx", {
+      error: error.message,
+      stack: error.stack,
+    });
+    res.status(500).json({
+      status: "error",
+      message: error.message || "Failed to build transaction",
+    });
+  }
+});
 
 router.get(
   "/masters/:address/tier",

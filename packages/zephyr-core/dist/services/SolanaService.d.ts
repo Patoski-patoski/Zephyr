@@ -1,11 +1,6 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { Program } from "@coral-xyz/anchor";
 import { Zephyr } from "@zephyr/program";
-/**
- * SolanaService provides a shared gateway for interacting with the
- * Zephyr Solana program. It exposes convenience helpers for PDAs,
- * account lookups, balances, and access to the underlying connection.
- */
 export declare class SolanaService {
     private connection;
     private program;
