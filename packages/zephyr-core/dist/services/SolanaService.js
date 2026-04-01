@@ -8,13 +8,6 @@ const web3_js_1 = require("@solana/web3.js");
 const anchor_1 = require("@coral-xyz/anchor");
 const program_1 = require("@zephyr/program");
 const logger_1 = __importDefault(require("../config/logger"));
-const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
-const PROGRAM_ID = new web3_js_1.PublicKey(process.env.PROGRAM_ID || "6LbfrvjpwjUgSuEVokiRjACphViTcXgys17MUu7v7zc3");
-/**
- * SolanaService provides a shared gateway for interacting with the
- * Zephyr Solana program. It exposes convenience helpers for PDAs,
- * account lookups, balances, and access to the underlying connection.
- */
 class SolanaService {
     /**
      * Initialize the SolanaService with a confirmed connection and
@@ -22,8 +15,11 @@ class SolanaService {
      * other services can use to query on-chain state.
      */
     constructor() {
-        logger_1.default.info(`Program ID: ${PROGRAM_ID}`);
-        this.connection = new web3_js_1.Connection(SOLANA_RPC_URL, "confirmed");
+        const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com";
+        const programId = this.getProgramId();
+        logger_1.default.info(`Program ID: ${programId.toBase58()}`);
+        logger_1.default.info(`Solana RPC: ${rpcUrl}`);
+        this.connection = new web3_js_1.Connection(rpcUrl, "confirmed");
         this.program = this.initializeProgram();
     }
     /**
@@ -43,7 +39,7 @@ class SolanaService {
      * associated bump seed.
      */
     getVaultPDA(copierPubkey, masterPubkey) {
-        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("vault"), copierPubkey.toBuffer(), masterPubkey.toBuffer()], PROGRAM_ID);
+        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("vault"), copierPubkey.toBuffer(), masterPubkey.toBuffer()], this.getProgramId());
     }
     /**
      * Fetch a copier vault account by its on-chain address.
@@ -93,7 +89,7 @@ class SolanaService {
      * a single predictable vault address.
      */
     getMasterVaultPDA(masterPubkey) {
-        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("master_vault"), masterPubkey.toBuffer()], PROGRAM_ID);
+        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("master_vault"), masterPubkey.toBuffer()], this.getProgramId());
     }
     /**
      * Get the SOL balance for a wallet address as a BigInt.
@@ -123,7 +119,7 @@ class SolanaService {
      * across the codebase.
      */
     getProgramId() {
-        return PROGRAM_ID;
+        return new web3_js_1.PublicKey(process.env.PROGRAM_ID || "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu");
     }
     /**
      * Get the Anchor Program instance.
@@ -135,13 +131,13 @@ class SolanaService {
      * Derive the global Config PDA.
      */
     getConfigPDA() {
-        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
+        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("config")], this.getProgramId());
     }
     /**
      * Derive the global RiskConfig PDA.
      */
     getRiskConfigPDA() {
-        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("risk_config")], PROGRAM_ID);
+        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("risk_config")], this.getProgramId());
     }
 }
 exports.SolanaService = SolanaService;
