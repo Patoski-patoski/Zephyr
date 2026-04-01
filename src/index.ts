@@ -1,10 +1,12 @@
-//backend/src/index.ts
+// zephyr-backend/src/index.ts
+
+import dotenv from "dotenv";
+dotenv.config();
 
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
-import { Connection, Keypair } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 import morgan from "morgan";
 import cookieParser from "cookie-parser";
 import swaggerUi from "swagger-ui-express";
@@ -22,6 +24,8 @@ import RiskRoutes from "./routes/risk";
 import TierRoutes from "./routes/tier";
 import leaderboardRoutes from "./routes/leaderboard";
 import chartRoutes from "./routes/chart";
+import socialRoutes from "./routes/social";
+
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
 import { requestLogger } from "./middleware/requestLogger";
@@ -29,16 +33,13 @@ import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
 import { IDL, Zephyr } from "@zephyr/program";
 
-dotenv.config();
-
 class Server {
   private app: express.Application;
   private port: number;
-  private observerIndexer: any;
 
   constructor() {
     this.app = express();
-    this.port = Number(process.env.PORT) || 3000;
+    this.port = Number(process.env.PORT) || 3002;
 
     this.initializeMiddleware();
     this.initializeHealthCheck();
@@ -51,18 +52,17 @@ class Server {
     this.app.set("trust proxy", 1);
     this.app.disable("x-powered-by");
 
-    // Middleware
     this.app.use(globalLimiter);
     this.app.use(requestLogger);
     this.app.use(
       cors({
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
-          "http://127.0.0.1:5500",
-          "http://127.0.0.1:5173",
-          "https://90e0-197-210-53-226.ngrok-free.app",
           "http://localhost:5173",
+          "http://127.0.0.1:5173",
+          "http://localhost:3000",
           "http://127.0.0.1:3000",
+          "http://localhost:3002",
           "http://127.0.0.1:3002",
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
@@ -73,7 +73,6 @@ class Server {
     this.app.use(express.json());
     this.app.use(cookieParser());
 
-    // Morgan stream to pipe logs to winston
     const stream = {
       write: (message: string) => logger.http(message.trim()),
     };
@@ -84,7 +83,6 @@ class Server {
   private initializeHealthCheck() {
     this.app.get("/health", async (req, res, next) => {
       try {
-        // Test DB connection
         await prisma.$queryRaw`SELECT 1`;
         res.json({
           status: "ok",
@@ -93,7 +91,7 @@ class Server {
         });
       } catch (error) {
         logger.error("Health check failed:", error);
-        next(new InternalServerError("Database connection failed")); // Propagate to error middleware
+        next(new InternalServerError("Database connection failed"));
       }
     });
   }
@@ -101,8 +99,10 @@ class Server {
   private initializeSwagger() {
     try {
       const openApiPath = path.resolve(process.cwd(), "openapi.yaml");
-      const openApiSpec = yaml.load(fs.readFileSync(openApiPath, "utf8"));
-      this.app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
+      if (fs.existsSync(openApiPath)) {
+        const openApiSpec = yaml.load(fs.readFileSync(openApiPath, "utf8"));
+        this.app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as any));
+      }
     } catch (e) {
       logger.error("Failed to load or parse openapi.yaml for API docs:", e);
     }
@@ -119,11 +119,8 @@ class Server {
           vaults: "/api/vaults",
           risk: "/api/risk",
           tier: "/api/tier",
-          docs: "/api-docs",
-          idl: "/idl/zephyr.json",
           leaderboard: "/api/leaderboard",
-          chart: "/api/chart",
-          price: "/api/price",
+          social: "/api/social",
         },
       });
     });
@@ -136,28 +133,8 @@ class Server {
       });
     });
 
-    // Serve Solana IDL
     this.app.get("/idl/zephyr.json", (req, res) => {
       res.json(IDL);
-    });
-
-    this.app.get("/test-auth.html", (req, res) => {
-      const pubPath = path.resolve(__dirname, "./public/test-auth.html");
-      res.sendFile(pubPath, (err) => {
-        if (err) {
-          logger.error("Error serving IDL file:", err);
-          res.status(404).json({ error: "IDL file not found" });
-        }
-      });
-    });
-    this.app.get("/vault-test.html", (req, res) => {
-      const pubPath = path.resolve(__dirname, "./public/vault-test.html");
-      res.sendFile(pubPath, (err) => {
-        if (err) {
-          logger.error("Error serving IDL file:", err);
-          res.status(404).json({ error: "IDL file not found" });
-        }
-      });
     });
 
     // API routes
@@ -169,7 +146,8 @@ class Server {
     this.app.use("/api/leaderboard", leaderboardRoutes);
     this.app.use("/api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
-    this.app.use("/api", chartRoutes);
+    this.app.use("/api/social", socialRoutes);
+    this.app.use("/api/chart", chartRoutes);
   }
 
   private initializeErrorHandling() {
@@ -182,36 +160,22 @@ class Server {
       next();
     });
 
-    // 404 handler
     this.app.use((req, res, next) => {
       next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
     });
 
-    // Error handling middleware
     this.app.use(
       (err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-        if (err instanceof NotFoundError) {
-          logger.warn({
-            message: err.message,
-            method: req.method,
-            path: req.originalUrl,
-            statusCode: 404,
-          });
-
-          return res.status(404).json({
-            status: "fail",
-            message: err.message,
-          });
-        }
-
         if (err instanceof ApiError) {
-          if (err.statusCode < 500) {
+          if (err.statusCode >= 500) {
+            logger.error(err);
+          } else {
             logger.warn({
               message: err.message,
+              method: req.method,
+              path: req.originalUrl,
               statusCode: err.statusCode,
             });
-          } else {
-            logger.error(err);
           }
 
           return res.status(err.statusCode).json({
@@ -230,38 +194,11 @@ class Server {
     );
   }
 
-  // initialize AnchorProgram for Observer Pattern Indexer
-  private initializeAnchorProgram(): Program<Zephyr> {
-    const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
-    const _programID = process.env.PROGRAM_ID || "6MeH8JaSSJbrgEsWkpHFt2SnNSGfQ8sPUaugnagdqk8h";
-
-    const connection = new Connection(rpcUrl, "confirmed");
-
-    // Create dummy wallet for read-only operations
-    const dummyKeyPair = Keypair.generate();
-    const wallet = {
-      publicKey: dummyKeyPair.publicKey,
-      signAllTransactions: async (txs: any) => txs,
-      signTransaction: async (tx: any) => tx,
-    };
-
-    const provider = new AnchorProvider(
-      connection,
-      wallet as Wallet,
-      AnchorProvider.defaultOptions(),
-    );
-
-    return new Program<Zephyr>(IDL as any, provider);
-  }
-
   public async start() {
     const httpServer = this.app.listen(this.port, async () => {
       logger.info(`🚀 Zephyr backend running on port ${this.port}`);
+      logger.info(`📡 Program ID: ${process.env.PROGRAM_ID}`);
       logger.info(`📡 Health: http://localhost:${this.port}/health`);
-      logger.info(`🔐 Auth: http://localhost:${this.port}/api/auth`);
-      logger.info(`👤 Users: http://localhost:${this.port}/api/users`);
-      logger.info(`🏦 Vaults: http://localhost:${this.port}/api/vaults`);
-      logger.info(`🎨 UI: http://localhost:${this.port}/vault-test.html`);
     });
 
     webSocketService.initialize(httpServer);
@@ -273,6 +210,5 @@ class Server {
   }
 }
 
-// Create and start the server
 const server = new Server();
 server.start();
