@@ -12,6 +12,7 @@ interface MasterModeProps {
   removeStrategy: (id: string) => void
   setShowModal: (show: boolean) => void
   solPrice: number
+  onViewVault?: (vaultPda: string) => void
 }
 
 const MasterMode = ({
@@ -19,7 +20,8 @@ const MasterMode = ({
   strategies,
   removeStrategy,
   setShowModal,
-  solPrice
+  solPrice,
+  onViewVault
 }: MasterModeProps) => {
   const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
     useGeneralContext()

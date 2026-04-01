@@ -3,19 +3,26 @@ import { useEffect, useState } from 'react'
 import { FaCheckCircle, FaQrcode } from 'react-icons/fa'
 import { MdOutlineContentCopy } from 'react-icons/md'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { useVaultOperations } from '../../../../features/master/useVaultOperations'
+import { useUserVaults } from '../../../../features/master/useUserVaults'
 
 type StepThreeProps = {
   onBack: () => void
-  onNext: () => void // 👈 ADD THIS
+  onNext: () => void
+  form: any
+  setForm: (form: any) => void
 }
 
-export const StepThree = ({ onNext }: StepThreeProps) => {
+export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
   const {
-    closeVaultFlow,
-
     depositConfirmed,
     setDepositConfirm
   } = useGeneralContext()
+
+  const { depositToCopierVault, loading, error } = useVaultOperations()
+  const { refetchAll } = useUserVaults()
+
+  const [localError, setLocalError] = useState<string | null>(null)
 
   useEffect(() => {
     if (depositConfirmed) {
@@ -24,14 +31,45 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
 
     setDepositConfirm(false)
   }, [depositConfirmed, onNext, setDepositConfirm])
+
   const assets = [
     { symbol: 'SOL', name: 'Solana' }
-    // { symbol: 'USDC', name: 'USD Coin' },
-    // { symbol: 'BTC', name: 'Bitcoin' },
-    // { symbol: 'ETH', name: 'Ethereum' }
   ]
 
   const [selectedAsset, setSelectedAsset] = useState('SOL')
+
+  const handleDeposit = async () => {
+    if (!form.vaultPda) {
+      setLocalError('Vault PDA not found')
+      return
+    }
+
+    if (!form.depositAmount || parseFloat(form.depositAmount) <= 0) {
+      setLocalError('Please enter a valid amount')
+      return
+    }
+
+    try {
+      setLocalError(null)
+      await depositToCopierVault(form.vaultPda, parseFloat(form.depositAmount))
+      
+      // Refresh user's vaults to show the new balance
+      await refetchAll()
+      
+      setDepositConfirm(true)
+      onNext()
+    } catch (err: any) {
+      console.error('Deposit failed:', err)
+      setLocalError(err.message || 'Deposit failed')
+    }
+  }
+
+  const handleCopy = () => {
+    if (form.vaultPda) {
+      navigator.clipboard.writeText(form.vaultPda)
+      alert('Vault address copied to clipboard!')
+    }
+  }
 
   return (
     <>
@@ -58,7 +96,7 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
 
           <div className='bg-[#0F1216] border border-[#1f3c3c] px-3 py-1 rounded-md  text-gray-400 flex items-center gap-2'>
             <p className='w-[8px] h-[8px] bg-[#14F195] rounded-full animate-pulse'></p>
-            <p className='text-[11px]'> vault ID: #8293</p>
+            <p className='text-[11px]'> vault initialized</p>
           </div>
         </div>
         {/* VAULT ADDRESS */}
@@ -79,13 +117,13 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
             <span className='truncate text-[8px] md:text-[13px]'>
               <span className='text-teal-400 mr-1'>vault:</span>
               <span className='text-gray-300'>
-                EPYFasd9sdfk9sd9d92kskapskS9...
+                {form.vaultPda || 'Initializing...'}
               </span>
             </span>
 
             {/* Copy Icon Button */}
             <div className='flex items-center gap-2'>
-              <span>
+              <span onClick={handleCopy} className="cursor-pointer">
                 <MdOutlineContentCopy className='h-[20px] w-[14px]' />
               </span>
               <span>
@@ -162,7 +200,7 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
     '
               >
                 <span className='w-2 h-2 bg-green-500 rounded-full animate-pulse'></span>
-                <p className='text-[8px] md:text-[14px]'> Solana Mainnet</p>
+                <p className='text-[8px] md:text-[14px]'> Solana Devnet</p>
               </div>
             </div>
           </div>
@@ -176,6 +214,8 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
               <input
                 type='number'
                 placeholder='0.00'
+                value={form.depositAmount}
+                onChange={(e) => setForm((prev: any) => ({ ...prev, depositAmount: e.target.value }))}
                 className='bg-transparent outline-none text-white w-full'
               />
 
@@ -183,6 +223,10 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
                 MAX
               </button>
             </div>
+
+            {(error || localError) && (
+              <p className="text-red-400 text-[10px] mt-1">{error || localError}</p>
+            )}
 
             <div className='flex justify-between text-[11px] text-gray-500 mt-2'>
               <span>≈ $0.00 USD</span>
@@ -202,24 +246,24 @@ export const StepThree = ({ onNext }: StepThreeProps) => {
       <div className='px-6 mt-6 border-t border-[#1f3c3c] py-4 flex justify-between items-center'>
         <span
           onClick={onNext}
-          className='text-[14px] font-[500] text-[#F3F3F3]'
+          className='text-[14px] font-[500] text-[#F3F3F3] cursor-pointer'
         >
           Skip for now
         </span>
 
         <div className='flex items-center  gap-2'>
           <button
-            onClick={closeVaultFlow}
+            onClick={() => onNext()}
             className='px-5 py-2 rounded-lg border border-[#1c3535] text-gray-400 hover:bg-teal-400 hover:text-white transition ease-in-out duration-500'
           >
-            Cancel
+            Skip
           </button>
           <button
-            // onClick={onNext}
-            onClick={onNext}
-            className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700]'
+            onClick={handleDeposit}
+            disabled={loading}
+            className=' smm py-2 rounded-lg bg-teal-400 text-white  flex items-center gap-2 px-3 text-[12px] md:text-[14px] font-[700] disabled:opacity-50'
           >
-            Deposit Funds
+            {loading ? 'Processing...' : 'Deposit Funds'}
           </button>
         </div>
       </div>

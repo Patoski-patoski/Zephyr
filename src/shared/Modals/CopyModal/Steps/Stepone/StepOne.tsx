@@ -8,11 +8,18 @@ import OptionalProfitParameters from './Component/OptionalProfitParameters'
 
 type StepOneProps = {
   onNext: () => void
+  form: any
+  setForm: (form: any) => void
 }
 
-export const StepOne = ({ onNext }: StepOneProps) => {
+export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
   const { selectedTrader, closeVaultFlow, setWalletModal } = useGeneralContext()
   const { connected } = useWallet()
+
+  const handleInputChange = (key: string, value: string) => {
+    setForm((prev: any) => ({ ...prev, [key]: value }))
+  }
+
   return (
     <div className='pb-4 px-6'>
       <div className='   flex flex-col gap-2 mt-5'>
@@ -66,11 +73,12 @@ export const StepOne = ({ onNext }: StepOneProps) => {
 
         <div className='grid grid-col-1 md:grid-cols-2 gap-6 mt-2'>
           <div className='flex flex-col'>
-            {/* <p className='text-[12px] font-[500] leading-[16px]'>Max Vault Drawdown</p> */}
             <Input
               label='Max Vault Drawdown'
               placeholder='20'
               info='Hard stop if your vault equity drops by this amount.'
+              value={form.maxVaultDrawdown}
+              onChange={(e) => handleInputChange('maxVaultDrawdown', e.target.value)}
             />
           </div>
           <div>
@@ -78,10 +86,18 @@ export const StepOne = ({ onNext }: StepOneProps) => {
               label='Max Trade Size'
               placeholder='5'
               info='Recommended: 2-5% for conservative risk profile.'
+              value={form.maxTradeSize}
+              onChange={(e) => handleInputChange('maxTradeSize', e.target.value)}
             />
           </div>
           <div>
-            <Input label='Max Entry Slippage' placeholder='0.5' info='' />
+            <Input 
+              label='Max Entry Slippage' 
+              placeholder='0.5' 
+              info='' 
+              value={form.maxEntrySlippage}
+              onChange={(e) => handleInputChange('maxEntrySlippage', e.target.value)}
+            />
           </div>
 
           <div className='flex items-center gap-2 rounded-md border border-[#EAB308] md:h-[41px] mt-0 md:mt-[1.2rem] bg-mod px-3 py-2 h-auto '>
@@ -93,7 +109,7 @@ export const StepOne = ({ onNext }: StepOneProps) => {
           </div>
         </div>
 
-        <OptionalProfitParameters />
+        <OptionalProfitParameters form={form} setForm={setForm} />
       </div>
       <div className=' flex justify-between items-center mt-20 md:mt-24 lg:mt-20 flex-col md:flex-row gap-4 md:gap-0 '>
       

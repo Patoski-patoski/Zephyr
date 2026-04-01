@@ -3,10 +3,14 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 type StepFourProps = {
   onClose: () => void
   onGoPortfolio: () => void
+  form: any
 }
 
-export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
+export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
   const { selectedTrader } = useGeneralContext()
+  
+  const displayPda = form.vaultPda ? `${form.vaultPda.slice(0, 4)}...${form.vaultPda.slice(-4)}` : 'N/A'
+
   return (
     <div>
       <div className='flex flex-col h-full justify-between px-6'>
@@ -51,7 +55,7 @@ export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
                   <p className='text-white text-[14px] font-medium'>
                     {selectedTrader?.name} Vault
                   </p>
-                  <p className='text-[11px] text-[#5f7d84]'>7xWp...3aQ1</p>
+                  <p className='text-[11px] text-[#5f7d84]'>{displayPda}</p>
                 </div>
               </div>
 
@@ -69,7 +73,7 @@ export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
                   INITIAL DEPOSIT
                 </p>
                 <p className='text-white font-semibold text-[14px]'>
-                  50.00 SOL
+                  {form.depositAmount || '0.00'} SOL
                 </p>
               </div>
 
@@ -78,7 +82,7 @@ export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
                   STOP LOSS
                 </p>
                 <p className='text-[#ef4444] font-semibold text-[14px]'>
-                  -15.0%
+                  -{form.maxVaultDrawdown}%
                 </p>
               </div>
 
@@ -87,7 +91,7 @@ export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
                   POSITION SIZE
                 </p>
                 <p className='text-white font-semibold text-[14px]'>
-                  Fixed (2.5 SOL)
+                  {form.maxTradeSize}% Max
                 </p>
               </div>
 
@@ -95,15 +99,15 @@ export const StepFour = ({ onClose, onGoPortfolio }: StepFourProps) => {
                 <p className='text-[10px] text-[#5f7d84] uppercase tracking-widest mb-1'>
                   TAKE PROFIT
                 </p>
-                <p className='text-[#9ca3af] font-semibold text-[14px]'>
-                  None Set
+                <p className='text-[#10b981] font-semibold text-[14px]'>
+                  {form.takeProfitTriggerBps ? `+${form.takeProfitTriggerBps}%` : 'None Set'}
                 </p>
               </div>
             </div>
 
             {/* TRANSACTION ROW */}
             <div className='flex justify-between items-center px-5 py-4 border-t border-[#0f2424] text-[11px] text-[#5f7d84]'>
-              <span className='text-[#6B7280]'>Transaction ID</span>
+              <span className='text-[#6B7280]'>Verified On-Chain</span>
 
               <button className='text-[#14B8A6] hover:text-teal-300 transition'>
                 View on Solscan ↗
