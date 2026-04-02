@@ -11,6 +11,7 @@ type Props = {
 }
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
+  // touch
   const {
     wallets,
     select,
