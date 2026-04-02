@@ -11,7 +11,7 @@ type Props = {
 }
 
 export const CustomWalletModal = ({ open, onClose }: Props) => {
-  const { wallets, select, connect, disconnect, wallet, connected, publicKey, signMessage } = useWallet()
+  const { wallets, select, connect, disconnect, wallet, connected, connecting, publicKey, signMessage } = useWallet()
   const loginMutation = useAuthLogin()
   const { authenticated } = useAuthStore()
 
@@ -21,23 +21,12 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     ? wallets.filter(w => w.adapter.name === 'Mobile Wallet Adapter')
     : wallets.filter(w => w.adapter.name !== 'Mobile Wallet Adapter')
 
-  // EFFECT 1: Handle the connection once a wallet is selected
+  // EFFECT: Handle the login mutation once connected and signed
+  // We keep this in an effect because signMessage might not be available
+  // immediately after connected becomes true
   useEffect(() => {
-    const handleConnect = async () => {
-      if (wallet && !connected && wallet.adapter.readyState !== 'NotDetected') {
-        try {
-          await connect()
-        } catch (error) {
-          console.error('Connection failed:', error)
-        }
-      }
-    }
-    handleConnect()
-  }, [wallet, connected, connect])
-
-  // EFFECT 2: Handle the login mutation once connected and signed
-  useEffect(() => {
-    if (connected && publicKey && signMessage && !authenticated && !loginMutation.isPending) {
+    if (connected && publicKey && signMessage && !authenticated && !loginMutation.isPending && !connecting) {
+      console.log('Wallet connected, triggering authentication flow...')
       loginMutation.mutate(
         {
           publicKey: publicKey.toBase58(),
@@ -45,26 +34,47 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
         },
         {
           onSuccess: () => {
-            onClose() // Close modal on successful authentication
+            onClose()
           },
           onError: (error) => {
-            console.error('Login mutation failed:', error)
+            console.error('Authentication failed:', error)
           }
         }
       )
     }
-  }, [connected, publicKey, signMessage, authenticated, loginMutation, onClose])
+  }, [connected, publicKey, signMessage, authenticated, loginMutation, onClose, connecting])
 
   const handleWalletSelect = async (adapterName: WalletName) => {
+    if (connecting) return
+
     try {
-      if (connected) {
+      // If a different wallet is already connected, disconnect it first
+      if (connected && wallet?.adapter.name !== adapterName) {
         await disconnect()
       }
+      
+      // Select the wallet
       select(adapterName)
+      
+      // Note: We don't call connect() here because autoConnect is now enabled 
+      // in WalletProviders.tsx. The selection will trigger the connection.
+      // If it doesn't trigger (e.g. first time), we handle it below.
     } catch (error) {
-      console.error('Error switching wallet:', error)
+      console.error('Error selecting wallet:', error)
     }
   }
+
+  // Force connection if selection didn't trigger auto-connect
+  useEffect(() => {
+    if (wallet && !connected && !connecting && wallet.adapter.readyState !== 'NotDetected') {
+      const timeout = setTimeout(() => {
+        wallet.adapter.connect().catch(err => {
+          console.warn('Manual connection attempt failed:', err)
+        })
+      }, 100)
+      return () => clearTimeout(timeout)
+    }
+  }, [wallet, connected, connecting])
 
   return (
     <AnimatePresence>
@@ -161,7 +171,9 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                         )}
                       </div>
                     </div>
-                    {loginMutation.isPending && wallet?.adapter.name === w.adapter.name ? (
+                    {connecting && wallet?.adapter.name === w.adapter.name ? (
+                       <span className="text-[10px] text-[#00f5c4] animate-pulse">Connecting...</span>
+                    ) : loginMutation.isPending && wallet?.adapter.name === w.adapter.name ? (
                        <span className="text-[10px] text-[#00f5c4] animate-pulse">Signing...</span>
                     ) : (
                       <span className='text-[#6f9f97] text-sm'>→</span>
