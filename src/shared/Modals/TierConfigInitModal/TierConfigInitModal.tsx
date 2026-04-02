@@ -40,7 +40,7 @@ export const TierConfigInitModal: React.FC<TierConfigInitModalProps> = ({
 
       await initializeTierConfig(adminWallet)
       onSuccess?.()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error:', err)
     }
   }

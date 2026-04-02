@@ -236,12 +236,12 @@ export const useVaultOperations = () => {
       const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('risk_config')], program.programId);
       const tx = await program.methods
         .initializeRiskConfig(
-          50, // max_drawdown_cap_pct
-          20, // max_trade_size_cap_pct
-          500, // max_daily_loss_bps_cap
-          1000, // max_stop_loss_bps_cap
-          5, // min_stop_loss_pct
-          new BN(0.01 * LAMPORTS_PER_SOL), // min_vault_deposit_lamports
+          80, // max_drawdown_cap_pct (80%)
+          50, // max_trade_size_cap_pct (50%)
+          5000, // max_daily_loss_bps_cap (50%)
+          5000, // max_stop_loss_bps_cap (50%)
+          1, // min_stop_loss_pct (1%)
+          new BN(0.001 * LAMPORTS_PER_SOL), // min_vault_deposit_lamports
           publicKey // admin
         )
         .accounts({
@@ -250,7 +250,7 @@ export const useVaultOperations = () => {
           systemProgram: SystemProgram.programId,
         })
         .rpc();
-      console.log('RiskConfig initialized:', tx);
+      console.log('RiskConfig initialized with permissive caps:', tx);
       return tx;
     } catch (err: any) {
       console.error('RiskConfig init failed:', err);
@@ -261,5 +261,37 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
-  return { depositToCopierVault, transferToVault, withdrawFromCopierVault, callTrade, initializeTierConfig, initializeRiskConfig, loading, error };
+  const updateRiskConfig = useCallback(async () => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    setLoading(true);
+    setError(null);
+    try {
+      const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('risk_config')], program.programId);
+      const tx = await program.methods
+        .updateRiskConfig(
+          80, // max_drawdown_cap_pct
+          50, // max_trade_size_cap_pct
+          5000, // max_daily_loss_bps_cap
+          5000, // max_stop_loss_bps_cap
+          1, // min_stop_loss_pct
+          new BN(0.001 * LAMPORTS_PER_SOL), // min_vault_deposit_lamports
+          publicKey // new admin
+        )
+        .accounts({
+          authority: publicKey,
+          riskConfig: riskConfigPda,
+        })
+        .rpc();
+      console.log('RiskConfig updated with permissive caps:', tx);
+      return tx;
+    } catch (err: any) {
+      console.error('RiskConfig update failed:', err);
+      setError(err.message || 'RiskConfig update failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  return { depositToCopierVault, transferToVault, withdrawFromCopierVault, callTrade, initializeTierConfig, initializeRiskConfig, updateRiskConfig, loading, error };
 };
