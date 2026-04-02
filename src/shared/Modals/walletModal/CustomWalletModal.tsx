@@ -65,16 +65,16 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   }
 
   // Force connection if selection didn't trigger auto-connect
-  useEffect(() => {
-    if (wallet && !connected && !connecting && wallet.adapter.readyState !== 'NotDetected') {
-      const timeout = setTimeout(() => {
-        wallet.adapter.connect().catch(err => {
-          console.warn('Manual connection attempt failed:', err)
-        })
-      }, 100)
-      return () => clearTimeout(timeout)
-    }
-  }, [wallet, connected, connecting])
+  // useEffect(() => {
+  //   if (wallet && !connected && !connecting && wallet.adapter.readyState !== 'NotDetected') {
+  //     const timeout = setTimeout(() => {
+  //       wallet.adapter.connect().catch(err => {
+  //         console.warn('Manual connection attempt failed:', err)
+  //       })
+  //     }, 100)
+  //     return () => clearTimeout(timeout)
+  //   }
+  // }, [wallet, connected, connecting])
 
   return (
     <AnimatePresence>
