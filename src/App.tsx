@@ -1,8 +1,8 @@
 // zephyr-web/src/App.tsx
 
 import { useEffect, useState } from 'react'
-import { useWallet } from '@solana/wallet-adapter-react'
-import { useAuthLogin } from './features/auth/useAuthLogin'
+// import { useWallet } from '@solana/wallet-adapter-react'
+// import { useAuthLogin } from './features/auth/useAuthLogin'
 import { useAuthStore } from './features/auth/auth.store'
 import { useWalletAuthSync } from './core/hooks/useWalletAuthSync'
 import { useAuthRefresh } from './features/auth/useAuthRefresh' // ← NEW
@@ -46,9 +46,8 @@ function App () {
   useWalletPersistSync()
   useRealtimeUpdates() // ← Listen for real-time vault updates
 
-  const { authenticated, hydrated } = useAuthStore()
-  const { publicKey, connected, signMessage } = useWallet()
-  const loginMutation = useAuthLogin()
+  // const { publicKey, signMessage } = useWallet()
+  // const loginMutation = useAuthLogin()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -92,14 +91,14 @@ function App () {
     }
   }, [location.pathname, setVisible])
 
-  const handleSignIn = () => {
-    if (!publicKey || !signMessage) return
+  // const handleSignIn = () => {
+  //   if (!publicKey || !signMessage) return
 
-    loginMutation.mutate({
-      publicKey: publicKey.toBase58(),
-      signMessage
-    })
-  }
+  //   loginMutation.mutate({
+  //     publicKey: publicKey.toBase58(),
+  //     signMessage
+  //   })
+  // }
 
   useEffect(() => {
     if (!authReady) return
