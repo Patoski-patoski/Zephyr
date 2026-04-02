@@ -1,75 +1,79 @@
-import { useEffect } from 'react';
-import { useUserVaults } from '../../features/master/useUserVaults';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { useEffect } from 'react'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '../../features/auth/auth.store'
+import { API_BASE } from '../query/authClient'
 
-// Use the same API_BASE but with ws:// protocol
-import { API_BASE } from '../query/authClient';
+const WS_URL = API_BASE.replace('http', 'ws')
 
-const WS_URL = API_BASE.replace('http', 'ws');
-
-/**
- * useRealtimeUpdates connects to the backend WebSocket and listens for
- * events like VAULT_SYNCED to trigger data refreshes.
- */
 export function useRealtimeUpdates() {
-  const { refetchAll, masterVault, copierVaults } = useUserVaults();
-  const { publicKey } = useWallet();
+  const { publicKey } = useWallet()
+  const { authenticated } = useAuthStore()
+  const queryClient = useQueryClient()
 
   useEffect(() => {
-    if (!publicKey) return;
+    // ✅ Only connect when wallet + auth are ready
+    if (!publicKey || !authenticated) return
 
-    let ws: WebSocket | null = null;
-    let reconnectTimeout: ReturnType<typeof setTimeout>;
+    let ws: WebSocket | null = null
+    let reconnectTimeout: ReturnType<typeof setTimeout>
 
     const connect = () => {
-      console.log('🔌 Connecting to WebSocket for real-time updates...', WS_URL);
-      ws = new WebSocket(WS_URL);
+      console.log('🔌 Connecting to WebSocket...', WS_URL)
+
+      ws = new WebSocket(WS_URL)
 
       ws.onopen = () => {
-        console.log('✅ Connected to Zephyr WebSocket');
-      };
+        console.log('✅ WebSocket connected')
+      }
 
       ws.onmessage = (event) => {
         try {
-          const { event: eventName, data } = JSON.parse(event.data);
-          
-          if (eventName === 'VAULT_SYNCED') {
-            const syncedPda = data.vaultPda;
-            
-            // Check if this vault belongs to the current user
-            const isUserVault = 
-              masterVault?.vaultPda === syncedPda || 
-              copierVaults?.some(v => v.vaultPda === syncedPda);
+          const parsed = JSON.parse(event.data)
+          const eventName = parsed?.event
 
-            if (isUserVault) {
-              console.log('🔔 User vault synced, refetching data...', syncedPda);
-              refetchAll();
-            }
+          if (eventName === 'VAULT_SYNCED') {
+            console.log('🔔 Vault synced → refreshing queries')
+
+            // ✅ React Query handles refetch cleanly
+            queryClient.invalidateQueries({
+              queryKey: ['master-vault']
+            })
+
+            queryClient.invalidateQueries({
+              queryKey: ['copier-vaults']
+            })
           }
         } catch (err) {
-          console.error('Failed to parse WebSocket message', err);
+          console.error('❌ Failed to parse WebSocket message:', err)
         }
-      };
+      }
 
       ws.onclose = () => {
-        console.log('❌ WebSocket connection closed. Reconnecting in 5s...');
-        reconnectTimeout = setTimeout(connect, 5000);
-      };
+        // 🚨 Prevent reconnect spam if wallet disconnects
+        if (!publicKey) return
+
+        console.log('❌ WebSocket closed. Reconnecting in 5s...')
+        reconnectTimeout = setTimeout(connect, 5000)
+      }
 
       ws.onerror = (err) => {
-        console.error('WebSocket error:', err);
-        ws?.close();
-      };
-    };
+        console.error('⚠️ WebSocket error:', err)
+        ws?.close()
+      }
+    }
 
-    connect();
+    connect()
 
     return () => {
       if (ws) {
-        ws.onclose = null; // Prevent reconnection
-        ws.close();
+        ws.onclose = null // prevent reconnect on unmount
+        ws.close()
       }
-      clearTimeout(reconnectTimeout);
-    };
-  }, [publicKey, masterVault?.vaultPda, copierVaults, refetchAll]);
+
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout)
+      }
+    }
+  }, [publicKey, authenticated, queryClient])
 }
