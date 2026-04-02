@@ -1,0 +1,93 @@
+import { useState, useEffect } from "react";
+import { authFetch } from "../../../../../core/query/authClient";
+import type { Trader } from "./leaderboar.types";
+
+export interface TraderMetrics {
+  volumeUsd: number;
+  winRatePct: number;
+  maxDrawdownPct: number;
+  aumUsd: number;
+  pnlUsd: number;
+  roiPct: number;
+  activeCopiers: number;
+  totalTrades: number;
+  copierRetentionPct: number;
+  daysActive: number;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  masterWallet: string;
+  vaultPda: string;
+  user: {
+    walletAddress: string;
+    displayName: string | null;
+    avatar: string | null;
+    isVerified: boolean;
+  };
+  currentTier: number;
+  tierLabel: string;
+  tierShortLabel: string;
+  metrics: TraderMetrics;
+  compositeScore: number;
+}
+
+interface LeaderboardResponse {
+  success: boolean;
+  data: {
+    traders: LeaderboardEntry[];
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+export function useDashboardLeaderboard() {
+  const [leaders, setLeaders] = useState<Trader[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchLeaderboard = async () => {
+    try {
+      setLoading(true);
+      const response = await authFetch<LeaderboardResponse>(
+        "/api/leaderboard?period=30d&sort=pnl&limit=10"
+      );
+
+      if (response.success) {
+        const mappedLeaders: Trader[] = response.data.traders.map((entry) => ({
+          id: entry.rank,
+          rank: entry.rank,
+          name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
+          image: entry.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.masterWallet}`,
+          tag: entry.tierShortLabel,
+          tiers: entry.tierLabel,
+          type: "PRO",
+          pnl: `${entry.metrics.roiPct >= 0 ? '+' : ''}${entry.metrics.roiPct.toFixed(1)}%`,
+          aum: `$${(entry.metrics.aumUsd / 1_000_000).toFixed(2)}M`,
+          winRate: `${entry.metrics.winRatePct.toFixed(0)}%`,
+          drawdown: `${entry.metrics.maxDrawdownPct.toFixed(1)}%`,
+          trades: entry.metrics.totalTrades,
+          copiers: entry.metrics.activeCopiers,
+          rio: parseFloat(entry.metrics.roiPct.toFixed(1)),
+          follows: entry.metrics.activeCopiers, // Using copiers as proxy for follows
+          sol: (entry.metrics.aumUsd / 150).toFixed(0), // Estimating SOL based on $150 price
+          address: entry.masterWallet,
+          vaultAddress: entry.vaultPda,
+        }));
+        setLeaders(mappedLeaders);
+      }
+    } catch (err: any) {
+      console.error("Failed to fetch dashboard leaderboard:", err);
+      setError(err.message || "Failed to fetch dashboard leaderboard");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLeaderboard();
+  }, []);
+
+  return { leaders, loading, error, refetch: fetchLeaderboard };
+}

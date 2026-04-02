@@ -18,7 +18,7 @@ import { ProgramProvider } from '../../core/solana/ProgramProvider';
 export const WalletProviders: FC<Props> = ({ children }) => {
   return (
     <ConnectionProvider endpoint={endpoint}>
-      <WalletProvider wallets={wallets}>
+      <WalletProvider wallets={wallets} autoConnect>
         <ProgramProvider>
           <WalletModalProvider>{children}</WalletModalProvider>
         </ProgramProvider>
