@@ -110,6 +110,37 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
+  const claimFeesFromMasterVault = useCallback(async (amountSol: number) => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    
+    setLoading(true);
+    setError(null);
+
+    try {
+      const amountLamports = new BN(amountSol * LAMPORTS_PER_SOL);
+
+      console.log(`Claiming ${amountSol} SOL from master vault...`);
+
+      const tx = await (program.methods as any)
+        .claimFees(amountLamports)
+        .accounts({
+          master: publicKey,
+          masterVault: publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log('Claim fees successful:', tx);
+      return tx;
+    } catch (err: any) {
+      console.error('Claim fees failed:', err);
+      setError(err.message || 'Claim fees failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
   const callTrade = useCallback(async (params: {
     tokenIn: string;
     tokenOut: string;
@@ -261,5 +292,5 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
-  return { depositToCopierVault, transferToVault, withdrawFromCopierVault, callTrade, initializeTierConfig, initializeRiskConfig, loading, error };
+  return { depositToCopierVault, transferToVault, withdrawFromCopierVault, claimFeesFromMasterVault, callTrade, initializeTierConfig, initializeRiskConfig, loading, error };
 };

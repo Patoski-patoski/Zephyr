@@ -41,7 +41,6 @@ pub struct GovernanceConfigInitialized {
     pub timestamp: i64,
 }
 
-
 // - Handler
 
 pub fn handler(
@@ -55,7 +54,11 @@ pub fn handler(
     upgrade_authority: Pubkey,
 ) -> Result<()> {
     require_gte!(timelock_seconds, 0, VaultError::InvalidGovernanceParams);
-    require_neq!(emergency_admin, Pubkey::default(), VaultError::InvalidGovernanceParams);
+    require_neq!(
+        emergency_admin,
+        Pubkey::default(),
+        VaultError::InvalidGovernanceParams
+    );
 
     let gc = &mut ctx.accounts.governance_config;
     let clock: Clock = Clock::get()?;

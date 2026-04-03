@@ -1,4 +1,3 @@
-
 // zephyr_program/programs/zephyr/src/instructions/update_governance_config.rs
 //
 // M4: Primary-authority-only update for non-authority fields in GovernanceConfig.
@@ -38,7 +37,7 @@ pub struct UpdateGovernanceConfig<'info> {
 #[event]
 pub struct GovernanceConfigUpdated {
     pub updated_by: Pubkey,
-    pub timestamp: i64
+    pub timestamp: i64,
 }
 
 // Handler
@@ -78,8 +77,10 @@ pub fn handler(
         updated_by: ctx.accounts.authority.key(),
         timestamp: clock.unix_timestamp,
     });
- 
-    msg!("✅ GovernanceConfig updated by {}", ctx.accounts.authority.key());
+
+    msg!(
+        "✅ GovernanceConfig updated by {}",
+        ctx.accounts.authority.key()
+    );
     Ok(())
-    
 }
