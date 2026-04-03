@@ -77,52 +77,124 @@ pub fn handler(
     let clock = Clock::get()?;
 
     // Tier 1
-    if let Some(v) = community_min_trades { tc.community_min_trades = v; }
-    if let Some(v) = community_min_volume_usd { tc.community_min_volume_usd = v; }
-    if let Some(v) = community_min_activity_days { tc.community_min_activity_days = v; }
-    if let Some(v) = community_min_win_rate_bps { tc.community_min_win_rate_bps = v; }
-    if let Some(v) = community_max_drawdown_bps { tc.community_max_drawdown_bps = v; }
-    if let Some(v) = community_min_copiers { tc.community_min_copiers = v; }
-    if let Some(v) = community_trader_fee_bps { tc.community_trader_fee_bps = v; }
+    if let Some(v) = community_min_trades {
+        tc.community_min_trades = v;
+    }
+    if let Some(v) = community_min_volume_usd {
+        tc.community_min_volume_usd = v;
+    }
+    if let Some(v) = community_min_activity_days {
+        tc.community_min_activity_days = v;
+    }
+    if let Some(v) = community_min_win_rate_bps {
+        tc.community_min_win_rate_bps = v;
+    }
+    if let Some(v) = community_max_drawdown_bps {
+        tc.community_max_drawdown_bps = v;
+    }
+    if let Some(v) = community_min_copiers {
+        tc.community_min_copiers = v;
+    }
+    if let Some(v) = community_trader_fee_bps {
+        tc.community_trader_fee_bps = v;
+    }
 
     // Tier 2
-    if let Some(v) = rising_min_trades { tc.rising_min_trades = v; }
-    if let Some(v) = rising_min_volume_usd { tc.rising_min_volume_usd = v; }
-    if let Some(v) = rising_min_track_record_days { tc.rising_min_track_record_days = v; }
-    if let Some(v) = rising_min_win_rate_bps { tc.rising_min_win_rate_bps = v; }
-    if let Some(v) = rising_max_drawdown_bps { tc.rising_max_drawdown_bps = v; }
-    if let Some(v) = rising_min_aum_usd { tc.rising_min_aum_usd = v; }
-    if let Some(v) = rising_min_copier_retention_bps { tc.rising_min_copier_retention_bps = v; }
-    if let Some(v) = rising_trader_fee_bps { tc.rising_trader_fee_bps = v; }
+    if let Some(v) = rising_min_trades {
+        tc.rising_min_trades = v;
+    }
+    if let Some(v) = rising_min_volume_usd {
+        tc.rising_min_volume_usd = v;
+    }
+    if let Some(v) = rising_min_track_record_days {
+        tc.rising_min_track_record_days = v;
+    }
+    if let Some(v) = rising_min_win_rate_bps {
+        tc.rising_min_win_rate_bps = v;
+    }
+    if let Some(v) = rising_max_drawdown_bps {
+        tc.rising_max_drawdown_bps = v;
+    }
+    if let Some(v) = rising_min_aum_usd {
+        tc.rising_min_aum_usd = v;
+    }
+    if let Some(v) = rising_min_copier_retention_bps {
+        tc.rising_min_copier_retention_bps = v;
+    }
+    if let Some(v) = rising_trader_fee_bps {
+        tc.rising_trader_fee_bps = v;
+    }
 
     // Tier 3
-    if let Some(v) = verified_min_trades { tc.verified_min_trades = v; }
-    if let Some(v) = verified_min_volume_usd { tc.verified_min_volume_usd = v; }
-    if let Some(v) = verified_min_track_record_days { tc.verified_min_track_record_days = v; }
-    if let Some(v) = verified_min_win_rate_bps { tc.verified_min_win_rate_bps = v; }
-    if let Some(v) = verified_max_drawdown_bps { tc.verified_max_drawdown_bps = v; }
-    if let Some(v) = verified_min_aum_usd { tc.verified_min_aum_usd = v; }
-    if let Some(v) = verified_min_copiers { tc.verified_min_copiers = v; }
-    if let Some(v) = verified_trader_fee_bps { tc.verified_trader_fee_bps = v; }
+    if let Some(v) = verified_min_trades {
+        tc.verified_min_trades = v;
+    }
+    if let Some(v) = verified_min_volume_usd {
+        tc.verified_min_volume_usd = v;
+    }
+    if let Some(v) = verified_min_track_record_days {
+        tc.verified_min_track_record_days = v;
+    }
+    if let Some(v) = verified_min_win_rate_bps {
+        tc.verified_min_win_rate_bps = v;
+    }
+    if let Some(v) = verified_max_drawdown_bps {
+        tc.verified_max_drawdown_bps = v;
+    }
+    if let Some(v) = verified_min_aum_usd {
+        tc.verified_min_aum_usd = v;
+    }
+    if let Some(v) = verified_min_copiers {
+        tc.verified_min_copiers = v;
+    }
+    if let Some(v) = verified_trader_fee_bps {
+        tc.verified_trader_fee_bps = v;
+    }
 
     // Tier 4
-    if let Some(v) = elite_min_volume_usd { tc.elite_min_volume_usd = v; }
-    if let Some(v) = elite_min_aum_usd { tc.elite_min_aum_usd = v; }
-    if let Some(v) = elite_min_track_record_days { tc.elite_min_track_record_days = v; }
-    if let Some(v) = elite_max_drawdown_bps { tc.elite_max_drawdown_bps = v; }
-    if let Some(v) = elite_min_copiers { tc.elite_min_copiers = v; }
-    if let Some(v) = elite_trader_fee_bps { tc.elite_trader_fee_bps = v; }
+    if let Some(v) = elite_min_volume_usd {
+        tc.elite_min_volume_usd = v;
+    }
+    if let Some(v) = elite_min_aum_usd {
+        tc.elite_min_aum_usd = v;
+    }
+    if let Some(v) = elite_min_track_record_days {
+        tc.elite_min_track_record_days = v;
+    }
+    if let Some(v) = elite_max_drawdown_bps {
+        tc.elite_max_drawdown_bps = v;
+    }
+    if let Some(v) = elite_min_copiers {
+        tc.elite_min_copiers = v;
+    }
+    if let Some(v) = elite_trader_fee_bps {
+        tc.elite_trader_fee_bps = v;
+    }
 
     // Tier 5
-    if let Some(v) = institutional_min_volume_usd { tc.institutional_min_volume_usd = v; }
-    if let Some(v) = institutional_min_aum_usd { tc.institutional_min_aum_usd = v; }
-    if let Some(v) = institutional_min_track_record_days { tc.institutional_min_track_record_days = v; }
-    if let Some(v) = institutional_max_drawdown_bps { tc.institutional_max_drawdown_bps = v; }
-    if let Some(v) = institutional_trader_fee_bps { tc.institutional_trader_fee_bps = v; }
+    if let Some(v) = institutional_min_volume_usd {
+        tc.institutional_min_volume_usd = v;
+    }
+    if let Some(v) = institutional_min_aum_usd {
+        tc.institutional_min_aum_usd = v;
+    }
+    if let Some(v) = institutional_min_track_record_days {
+        tc.institutional_min_track_record_days = v;
+    }
+    if let Some(v) = institutional_max_drawdown_bps {
+        tc.institutional_max_drawdown_bps = v;
+    }
+    if let Some(v) = institutional_trader_fee_bps {
+        tc.institutional_trader_fee_bps = v;
+    }
 
     // Admin / authority transfer
-    if let Some(v) = new_authority { tc.authority = v; }
-    if let Some(v) = new_admin { tc.admin = v; }
+    if let Some(v) = new_authority {
+        tc.authority = v;
+    }
+    if let Some(v) = new_admin {
+        tc.admin = v;
+    }
 
     // ── Validate post-update invariants ───────────────────────────────────
     validate_tier_config(tc)?;

@@ -142,7 +142,6 @@ pub enum VaultError {
     // =========================================================
     // M4: Governance Errors
     // =========================================================
-
     /// Returned when a caller that is not governance_config.emergency_admin
     /// tries to invoke emergency_pause_protocol.
     #[msg("Only the emergency admin can toggle the protocol emergency pause")]

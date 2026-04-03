@@ -9,23 +9,22 @@
 //
 // Seed: b"tier_config"
 
-
 use anchor_lang::prelude::*;
 
 /// Bitmask flags used in `MasterExecutionVault.verified_flags`.
-/// These represents criteria that CANNOT be verified on-chain and must be 
+/// These represents criteria that CANNOT be verified on-chain and must be
 /// attested by a trusted admin before the smart contract honours them.
-/// 
+///
 /// Bit 0 — IDENTITY_VERIFIED             : KYC / legal entity confirmed (Institutional)
 /// Bit 1 — RISK_ADJUSTED_RETURN_POSITIVE : Off-chain Sharpe / Calmer positive  (Verified+)
 /// Bit 2 — COPIER_PNL_NET_POSITIVE       : Monthly copier PnL net positive (Elite+)
 /// Bit 3 — GOVERNANCE_APPROVED           : Full manual governance review passed (Institutional)
 
 pub mod verified_flags {
-    pub const IDENTITY_VERIFIED: u8              = 1 << 0;   //0b0000_0001
-    pub const RISK_ADJUSTED_RETURN_POSITIVE: u8  = 1 << 1;   //0b0000_0010
-    pub const COPIER_PNL_NET_POSITIVE: u8        = 1 << 2;   //0b0000_0100
-    pub const GOVERNANCE_APPROVED: u8            = 1 << 3;   //0b0000_1000
+    pub const IDENTITY_VERIFIED: u8 = 1 << 0; //0b0000_0001
+    pub const RISK_ADJUSTED_RETURN_POSITIVE: u8 = 1 << 1; //0b0000_0010
+    pub const COPIER_PNL_NET_POSITIVE: u8 = 1 << 2; //0b0000_0100
+    pub const GOVERNANCE_APPROVED: u8 = 1 << 3; //0b0000_1000
 
     /// Flags required to qualify for Verified Alpha (Tier 3+).
     pub const VERIFIED_ALPHA_REQUIRED: u8 = RISK_ADJUSTED_RETURN_POSITIVE;
@@ -50,21 +49,20 @@ pub mod tier_index {
     pub const INSTITUTIONAL_ALPHA: u8 = 5;
 }
 
-
 /// Protocol-wide tier configuration.
 /// PDA seed: b"tier_config"
 #[account]
 #[derive(InitSpace)]
 pub struct TierConfig {
     // ── Tier 1: Community Trader (80% trader / 20% platform) ─────────────────
-    pub community_min_trades: u32,           // 20 closed trades minimum
-    pub community_min_volume_usd: u64,       // $50,000 cumulative volume (lamports equivalent)
-    pub community_min_activity_days: u16,    // 30-day minimum activity window
-    pub community_min_win_rate_bps: u16,     // 5000 (≥ 50%)
-    pub community_max_drawdown_bps: u16,     // 3500 (≤ 35%)
-    pub community_min_copiers: u32,          // 1 active copier
-    pub community_trader_fee_bps: u16,       // 8000 (80% to trader)
-    
+    pub community_min_trades: u32,        // 20 closed trades minimum
+    pub community_min_volume_usd: u64,    // $50,000 cumulative volume (lamports equivalent)
+    pub community_min_activity_days: u16, // 30-day minimum activity window
+    pub community_min_win_rate_bps: u16,  // 5000 (≥ 50%)
+    pub community_max_drawdown_bps: u16,  // 3500 (≤ 35%)
+    pub community_min_copiers: u32,       // 1 active copier
+    pub community_trader_fee_bps: u16,    // 8000 (80% to trader)
+
     // ── Tier 2: Rising Trader (85% trader / 15% platform) ────────────────────
     pub rising_min_trades: u32,               // 100 closed trades
     pub rising_min_volume_usd: u64,           // $300,000 cumulative volume
@@ -76,31 +74,31 @@ pub struct TierConfig {
     pub rising_trader_fee_bps: u16,           // 8500 (85% to trader)
 
     // ── Tier 3: Verified Alpha (90% trader / 10% platform) ───────────────────
-    pub verified_min_trades: u32,               // 250 closed trades
-    pub verified_min_volume_usd: u64,           // $1,000,000 cumulative volume
-    pub verified_min_track_record_days: u16,    // 90-day perfromance history
-    pub verified_min_win_rate_bps: u16,         // 5800 (≥ 58%)
-    pub verified_max_drawdown_bps: u16,         // 3500 (≤ 20%)
-    pub verified_min_aum_usd: u64,              // $250,000 average rolling AUM
-    pub verified_min_copiers: u32,              // 20 active copiers
-    pub verified_trader_fee_bps: u16,           // 9000 (90% to trader)
+    pub verified_min_trades: u32,            // 250 closed trades
+    pub verified_min_volume_usd: u64,        // $1,000,000 cumulative volume
+    pub verified_min_track_record_days: u16, // 90-day perfromance history
+    pub verified_min_win_rate_bps: u16,      // 5800 (≥ 58%)
+    pub verified_max_drawdown_bps: u16,      // 3500 (≤ 20%)
+    pub verified_min_aum_usd: u64,           // $250,000 average rolling AUM
+    pub verified_min_copiers: u32,           // 20 active copiers
+    pub verified_trader_fee_bps: u16,        // 9000 (90% to trader)
     // Off-chain: RISK_ADJUSTED_RETURN_POSITIVE flag required
 
     // ── Tier 4: Elite Alpha (92.5% trader / 7.5% platform) ───────────────────
-    pub elite_min_volume_usd: u64,           // $3,000,000 cumulative volume
-    pub elite_min_aum_usd: u64,              // $750,000 sustained AUM
-    pub elite_min_track_record_days: u16,    // 120-day performance record
-    pub elite_max_drawdown_bps: u16,         // 1800 (≤ 18%)
-    pub elite_min_copiers: u32,              // 50 active copiers
-    pub elite_trader_fee_bps: u16,           // 9250 (92.5% to trader)
+    pub elite_min_volume_usd: u64, // $3,000,000 cumulative volume
+    pub elite_min_aum_usd: u64,    // $750,000 sustained AUM
+    pub elite_min_track_record_days: u16, // 120-day performance record
+    pub elite_max_drawdown_bps: u16, // 1800 (≤ 18%)
+    pub elite_min_copiers: u32,    // 50 active copiers
+    pub elite_trader_fee_bps: u16, // 9250 (92.5% to trader)
     // Off-chain: RISK_ADJUSTED_RETURN_POSITIVE + COPIER_PNL_NET_POSITIVE flag required
 
     // ── Tier 5: Institutional Alpha (95% trader / 5% platform) ───────────────
-    pub institutional_min_volume_usd: u64,   // $5,000,000 cumulative volume
-    pub institutional_min_aum_usd: u64,       // $1,000,000 sustained AUM
+    pub institutional_min_volume_usd: u64, // $5,000,000 cumulative volume
+    pub institutional_min_aum_usd: u64,    // $1,000,000 sustained AUM
     pub institutional_min_track_record_days: u16, // 180-day performance record
-    pub institutional_max_drawdown_bps: u16,  // 1500 (≤ 15%)
-    pub institutional_trader_fee_bps: u16,    // 9500 (95% to trader)
+    pub institutional_max_drawdown_bps: u16, // 1500 (≤ 15%)
+    pub institutional_trader_fee_bps: u16, // 9500 (95% to trader)
     // Off-chain: ALL 4 verified_flags required (see INSTITUTIONAL_REQUIRED)
 
     // ── Administration ────────────────────────────────────────────────────────
@@ -117,7 +115,6 @@ pub struct TierConfig {
     /// PDA bump seed.
     pub bump: u8,
 }
-
 
 impl TierConfig {
     pub const SEED: &'static [u8] = b"tier_config";

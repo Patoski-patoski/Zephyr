@@ -44,7 +44,10 @@ pub fn handler(ctx: Context<CancelAuthorityTransfer>) -> Result<()> {
     let gc = &mut ctx.accounts.governance_config;
     let clock = Clock::get()?;
 
-    require!(gc.has_pending_transfer(), VaultError::NoPendingAuthorityTransfer);
+    require!(
+        gc.has_pending_transfer(),
+        VaultError::NoPendingAuthorityTransfer
+    );
 
     let cancelled = gc.pending_authority;
 
@@ -57,11 +60,13 @@ pub fn handler(ctx: Context<CancelAuthorityTransfer>) -> Result<()> {
         cancelled_by: ctx.accounts.authority.key(),
         timestamp: clock.unix_timestamp,
     });
- 
+
     msg!("🚫 Authority transfer cancelled.");
     msg!("  Cancelled pending authority: {}", cancelled);
-    msg!("  Cancelled by              : {}", ctx.accounts.authority.key());
- 
-    Ok(())
+    msg!(
+        "  Cancelled by              : {}",
+        ctx.accounts.authority.key()
+    );
 
+    Ok(())
 }

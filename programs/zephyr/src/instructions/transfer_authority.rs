@@ -53,13 +53,20 @@ pub struct AuthorityTransferInitiated {
     pub timestamp: i64,
 }
 
-
 pub fn handler(ctx: Context<TransferAuthority>, new_authority: Pubkey) -> Result<()> {
     let gc = &mut ctx.accounts.governance_config;
     let clock = Clock::get()?;
 
-    require_neq!(new_authority, Pubkey::default(), VaultError::InvalidGovernanceParams);
-    require_neq!(new_authority, gc.primary_authority, VaultError::InvalidGovernanceParams);
+    require_neq!(
+        new_authority,
+        Pubkey::default(),
+        VaultError::InvalidGovernanceParams
+    );
+    require_neq!(
+        new_authority,
+        gc.primary_authority,
+        VaultError::InvalidGovernanceParams
+    );
 
     let effective_after = clock.unix_timestamp.saturating_add(gc.timelock_seconds);
 
@@ -77,7 +84,11 @@ pub fn handler(ctx: Context<TransferAuthority>, new_authority: Pubkey) -> Result
     msg!("⏳ Authority transfer initiated.");
     msg!("  From           : {}", gc.primary_authority);
     msg!("  To (pending)   : {}", new_authority);
-    msg!("  Effective after: {} (in {}s)", effective_after, gc.timelock_seconds);
- 
+    msg!(
+        "  Effective after: {} (in {}s)",
+        effective_after,
+        gc.timelock_seconds
+    );
+
     Ok(())
 }
