@@ -17,15 +17,15 @@ interface MasterModeProps {
 
 const MasterMode = ({
   pinnedVaults,
-  strategies,
+  // strategies,
   removeStrategy,
-  setShowModal,
+  // setShowModal,
   solPrice,
   onViewVault
 }: MasterModeProps) => {
   const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
     useGeneralContext()
-  const [id, setId] = useState<string>('')
+  const [id] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   useEffect(() => {

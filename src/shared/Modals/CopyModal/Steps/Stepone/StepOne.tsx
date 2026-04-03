@@ -27,12 +27,6 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
     setForm({ ...form, [key]: value })
   }
 
-  // Update the setForm call to merge with existing form data:
-
-// const handleProfitChange = (key: string, value: string) => {
-//   setForm((prev) => ({ ...prev, [key]: value }))
-// }
-
   return (
     <div className='pb-4 px-6'>
       <div className='   flex flex-col gap-2 mt-5'>

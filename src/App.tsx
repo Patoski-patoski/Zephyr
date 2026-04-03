@@ -37,9 +37,6 @@ import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflo
 import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
 import { useUserVaults } from './features/master/useUserVaults'
 
-// ❌ REMOVE these imports:
-// import { useRestoreAuth } from './core/hooks/useRestoreAuth'
-// import { useAuthSession } from './features/auth/useAuthSession'
 
 function App () {
   useWalletAuthSync()
