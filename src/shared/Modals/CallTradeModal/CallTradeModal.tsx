@@ -53,8 +53,9 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         await initializeRiskConfig()
       }
       setStatus('idle')
-    } catch (err: any) {
-      setLocalError(err.message || 'Bootstrap failed')
+    } catch (err: unknown) {
+      const errorMessage = err instanceof Error ? err.message : 'Bootstrap failed'
+      setLocalError(errorMessage)
       setStatus('error')
     }
   }
@@ -105,10 +106,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         onClose()
         setStatus('idle')
       }, 2000)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Trade flow failed:', err)
       setStatus('error')
-      setLocalError(err.message || 'Trade execution failed')
+      const errorMessage = err instanceof Error ? err.message : 'Trade execution failed'
+      setLocalError(errorMessage)
     }
   }
 
