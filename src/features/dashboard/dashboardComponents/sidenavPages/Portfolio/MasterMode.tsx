@@ -309,13 +309,23 @@ const MasterMode = ({
             </div>
           </div>
           {/* 🔥 EARNINGS SECTION (YOUR BUTTON WILL SHOW HERE) */};
-          <div className='flex justify-between items-center border rounded-xl p-5 bg-slate-500'>
+          <div className='flex justify-between items-center border rounded-xl p-5 bg-[#102221]'>
             <div>
               <p className='text-[#FE9A00] font-bold'>
                 Earning Performance Fees
               </p>
-              <p>55 SOL Available</p>
-              <p>Since: 2 days ago</p>
+              <p className='text-white text-[24px] font-[900]'>
+                55 SOL Available
+              </p>
+              <div className='flex items-center gap-4'>
+                <p className='text-[10px] font-[900] text-[#546462]'>
+                  Since: 2 days ago
+                </p>
+
+                <span className='text-[8px] font-[900] text-[#C27AFF] uppercase py-[1px] px-2 rounded-md bg-veriris'>
+                  Elite Alpha Tier
+                </span>
+              </div>
             </div>
 
             <button className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
