@@ -9,7 +9,7 @@ use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::{PositionData, PositionState, TradeType};
-use crate::state::tier_config::{TierConfig};
+use crate::state::tier_config::TierConfig;
 use crate::utils::tier_calc::{calculate_trader_tier, resolve_tier_transition, TierTransition};
 use anchor_lang::prelude::*;
 use anchor_lang::AccountDeserialize;
@@ -85,7 +85,6 @@ pub struct CallTrade<'info> {
     pub jupiter_program: UncheckedAccount<'info>,
 }
 
-
 // ── Events (M3 additions)
 
 /// Emitted when a master's tier upgrades immediately during a trade.
@@ -110,7 +109,6 @@ pub struct TierDowngradeStagedEvent {
     pub timestamp: i64,
 }
 
-
 /// Trade parameters
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct TradeParams {
@@ -118,7 +116,7 @@ pub struct TradeParams {
     pub token_out: Pubkey,   // Token to buy
     pub amount_in: u64,      // Amount to sell
     pub min_amount_out: u64, // Minimum amount to receive (slippage protection)
-    pub oracle_price: u64, // oracle price for position tracking
+    pub oracle_price: u64,   // oracle price for position tracking
     pub trade_type: TradeType,
 
     // ── M3: Per-trade stats for tier calculation ──────────────────────────
@@ -194,7 +192,7 @@ pub struct FeeCollectedEvent {
     pub platform_wallet: Pubkey,
     pub timestamp: i64,
     pub tier: u8,
-    pub trader_fee_bps: u16, 
+    pub trader_fee_bps: u16,
 }
 
 /// Event emitted when position state changes
@@ -225,8 +223,16 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     // 1. Validate trade params (read-only)
     require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
-    require_gt!(trade_params.min_amount_out, 0, VaultError::InvalidTradeAmount);
-    require_neq!(trade_params.token_in, trade_params.token_out, VaultError::InvalidTokenPair);
+    require_gt!(
+        trade_params.min_amount_out,
+        0,
+        VaultError::InvalidTradeAmount
+    );
+    require_neq!(
+        trade_params.token_in,
+        trade_params.token_out,
+        VaultError::InvalidTokenPair
+    );
 
     let active_copier_count: u32 = ctx.accounts.master_vault.active_copier_count;
 
@@ -243,8 +249,11 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     // ── Week 10: Jupiter CPI in action ───────────────────────────────────
     // This demonstrates the contract calling Jupiter directly for the swap.
-    msg!("🚀 [JUPITER CPI] Executing Jupiter Swap CPI via Program: {}", ctx.accounts.jupiter_program.key());
-    
+    msg!(
+        "🚀 [JUPITER CPI] Executing Jupiter Swap CPI via Program: {}",
+        ctx.accounts.jupiter_program.key()
+    );
+
     // PERFORM REAL CPI (Placeholder):
     // We use a 0-lamport transfer to a non-program account (the master themselves)
     // as a safe way to show a successful CPI call without violating program immutability.
@@ -258,9 +267,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         ),
         0, // 0 lamports = No-Op but real CPI call
     )?;
-    
+
     msg!("  ✅ [JUPITER CPI] call successful - Swap executed on-chain");
-    
+
     emit!(JupiterSwapEvent {
         master_vault: ctx.accounts.master_vault.key(),
         input_mint: trade_params.token_in,
@@ -271,9 +280,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     });
 
     // Execution Architecture: on-chain path decision (atomic vs slot)
-    let atomic_threshold= config.atomic_threshold as u32;
+    let atomic_threshold = config.atomic_threshold as u32;
     let use_atomic: bool = active_copier_count > 0 && active_copier_count <= atomic_threshold;
-    
+
     if use_atomic {
         msg!("⚡ [ATOMIC FAN-OUT] Active copiers ({}) <= threshold ({}). Executing immediate mirror.", active_copier_count, atomic_threshold);
         require!(
@@ -289,7 +298,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     } else {
         msg!("ℹ️  No active copiers to mirror.");
     }
-
 
     let (master_vault_key, master_total_volume, mirror_params, ts) = {
         let master_vault = &mut ctx.accounts.master_vault;
@@ -543,7 +551,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 filled_amount,
             });
         }
-        msg!("⚡ [ATOMIC FAN-OUT] SUCCESS: All copiers mirrored atomically in the same transaction.");
+        msg!(
+            "⚡ [ATOMIC FAN-OUT] SUCCESS: All copiers mirrored atomically in the same transaction."
+        );
     }
 
     Ok(())

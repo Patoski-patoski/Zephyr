@@ -53,16 +53,16 @@ pub struct ProtocolEmergencyPauseToggled {
 pub fn handler(ctx: Context<EmergencyPauseProtocol>, enable: bool) -> Result<()> {
     let gc = &mut ctx.accounts.governance_config;
     let clock = Clock::get()?;
- 
+
     gc.emergency_pause_enabled = enable;
     gc.updated_at = clock.unix_timestamp;
- 
+
     emit!(ProtocolEmergencyPauseToggled {
         enabled: enable,
         admin: ctx.accounts.admin.key(),
         timestamp: clock.unix_timestamp,
     });
- 
+
     if enable {
         msg!("🚨 PROTOCOL EMERGENCY PAUSE ENABLED — all new operations are blocked.");
         msg!("   Users may still withdraw and trigger stop-loss / profit-take.");
@@ -71,6 +71,6 @@ pub fn handler(ctx: Context<EmergencyPauseProtocol>, enable: bool) -> Result<()>
         msg!("✅ Protocol emergency pause LIFTED — operations resumed normally.");
         msg!("   Emergency admin: {}", ctx.accounts.admin.key());
     }
- 
+
     Ok(())
 }
