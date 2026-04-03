@@ -35,6 +35,7 @@ import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
 import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
+import { useUserVaults } from './features/master/useUserVaults'
 
 // ❌ REMOVE these imports:
 // import { useRestoreAuth } from './core/hooks/useRestoreAuth'
@@ -45,6 +46,7 @@ function App () {
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
   useRealtimeUpdates() // ← Listen for real-time vault updates
+  useUserVaults() // ← Sync hasMaterVault state globally
 
   // const { publicKey, signMessage } = useWallet()
   // const loginMutation = useAuthLogin()
