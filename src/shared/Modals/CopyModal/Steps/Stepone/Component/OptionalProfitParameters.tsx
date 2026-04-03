@@ -13,14 +13,14 @@ interface OptionalProfitParametersProps {
     takeProfitTriggerBps: string
     stopLossTriggerBps: string
   }
-  setForm: (form: any) => void
+  setForm: (form: { takeProfitTriggerBps: string; stopLossTriggerBps: string }) => void
 }
 
 export default function OptionalProfitParameters ({ form, setForm }: OptionalProfitParametersProps) {
   const [open, setOpen] = useState(false)
 
   const handleInputChange = (key: string, value: string) => {
-    setForm((prev: any) => ({ ...prev, [key]: value }))
+    setForm({ ...form, [key]: value })
   }
 
   return (
