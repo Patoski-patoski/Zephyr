@@ -17,6 +17,7 @@
       "@solana/web3.js": "^1.98.4",
       "bs58": "^6.0.0",
       "dotenv": "^17.2.3",
+      "tsc-alias": "^1.8.0",
       "winston": "^3.19.0"
     },
     "devDependencies": {
@@ -27,7 +28,6 @@
       "ts-jest": "^29.4.6",
       "ts-node": "^10.9.2",
       "tsconfig-paths": "^4.2.0",
-      "tsc-alias": "^1.8.0",
       "typescript": "^5.9.3"
     }
   }
