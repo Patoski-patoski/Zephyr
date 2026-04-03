@@ -1,8 +1,9 @@
 // zephyr-backend/src/tests/services/WebSocketService.test.ts
 
 import { webSocketService } from "../../services/WebSocketService";
-import { WebSocketServer } from "ws";
-import { Server as HttpServer } from "http";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { WebSocketServer } = require("ws");
+import type { Server as HttpServer } from "http";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 

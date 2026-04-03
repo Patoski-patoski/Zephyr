@@ -1,25 +1,24 @@
 // zephyr-backend/src/services/WebSocketService.ts
 
-import WebSocket, { WebSocketServer } from "ws";
-import { Server as HttpServer } from "http";
+import WebSocket from "ws";
+import type { Server as HttpServer } from "http";
 import { logger } from "@zephyr/core";
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const WebSocketServer = require("ws").WebSocketServer;
 
 const log = logger.child({ module: "WebSocketService" });
 
 class WebSocketService {
-  private wss: WebSocketServer | null = null;
+  private wss: InstanceType<typeof WebSocketServer> | null = null;
   private heartbeatInterval: NodeJS.Timeout | null = null;
 
-  /**
-   * Initialize the WebSocket server on top of the existing HTTP server.
-   */
   initialize(server: HttpServer) {
     this.wss = new WebSocketServer({ server });
 
     this.wss.on("connection", (ws: WebSocket) => {
       log.info("Client connected via WebSocket");
 
-      // Mark client as alive for heartbeat
       (ws as any).isAlive = true;
 
       ws.on("pong", () => {
@@ -28,7 +27,6 @@ class WebSocketService {
 
       ws.on("message", (message: string) => {
         log.debug("Received message from client", { message: message.toString() });
-        // Handle client messages (e.g., subscription requests) if needed
       });
 
       ws.on("close", () => {
@@ -40,7 +38,6 @@ class WebSocketService {
       });
     });
 
-    // Start heartbeat to keep connections alive
     this.heartbeatInterval = setInterval(() => {
       if (!this.wss) return;
 
@@ -52,14 +49,11 @@ class WebSocketService {
         ws.isAlive = false;
         ws.ping();
       });
-    }, 30000); // Ping every 30 seconds
+    }, 30000);
 
     log.info("WebSocket server initialized");
   }
 
-  /**
-   * Cleanup resources when shutting down.
-   */
   shutdown() {
     if (this.heartbeatInterval) {
       clearInterval(this.heartbeatInterval);
@@ -69,9 +63,6 @@ class WebSocketService {
     }
   }
 
-  /**
-   * Broadcast a message to all connected clients.
-   */
   broadcast(event: string, data: any) {
     if (!this.wss) {
       log.warn("WebSocketServer not initialized, cannot broadcast");
