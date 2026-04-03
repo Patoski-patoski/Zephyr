@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "SERVICE_NAME=zephyr-backend nodemon",
-    "build": "tsc",
+    "build": "rm -rf dist && tsc && [ -f dist/index.js ] || { echo >&2 \"Error: dist/index.js not found after build!\"; exit 1; }",
     "start": "node dist/index.js",
     "lint": "eslint 'src/**/*.ts'",
     "format": "prettier --write 'src/**/*.ts'",
