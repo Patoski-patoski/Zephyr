@@ -23,8 +23,13 @@ const MasterMode = ({
   solPrice,
   onViewVault
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
-    useGeneralContext()
+  const {
+    setDepositOpen,
+    setWithdrawOpen,
+    stopCopyConfirm,
+    setSelectedVaultPda,
+    openVaultFlow
+  } = useGeneralContext()
   const [id, setId] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
@@ -76,9 +81,13 @@ const MasterMode = ({
 
   if (pinnedVaults.length === 0) {
     return (
-      <div className="mt-10 p-10 bg-[#102221] rounded-2xl border border-teal-900/40 text-center">
-        <p className="text-[#7c9b97] font-bold uppercase tracking-wider">No Master Vault Found</p>
-        <p className="text-sm text-[#B0E4DD80] mt-2">Create a Master Vault to start trading and earning fees.</p>
+      <div className='mt-10 p-10 bg-[#102221] rounded-2xl border border-teal-900/40 text-center'>
+        <p className='text-[#7c9b97] font-bold uppercase tracking-wider'>
+          No Master Vault Found
+        </p>
+        <p className='text-sm text-[#B0E4DD80] mt-2'>
+          Create a Master Vault to start trading and earning fees.
+        </p>
       </div>
     )
   }
@@ -99,10 +108,10 @@ const MasterMode = ({
           Locked Index
         </span>
       </div>
-      
+
       {pinnedVaults.map((vault, i) => (
-        <div 
-          key={i} 
+        <div
+          key={i}
           className='flex flex-col gap-8 overflow-x-auto mb-6 cursor-pointer hover:opacity-95 transition-opacity'
           onClick={() => onViewVault?.(vault.fullAddress)}
         >
@@ -125,11 +134,15 @@ const MasterMode = ({
                     <span className='text-[#3c5250] text-[10px] font-mono font-bold'>
                       {vault.walletSnippet}
                     </span>
-                    <div className="relative flex items-center">
+                    <div className='relative flex items-center'>
                       <span
                         className='h-[12px] w-[12px] bg-center bg-cover cursor-pointer hover:opacity-80 transition-opacity'
                         style={{
-                          backgroundImage: `url("${copiedId === vault.fullAddress ? '/images/copycheck.svg' : '/images/copy.svg'}")`
+                          backgroundImage: `url("${
+                            copiedId === vault.fullAddress
+                              ? '/images/copycheck.svg'
+                              : '/images/copy.svg'
+                          }")`
                         }}
                         onClick={() => handleCopy(vault.fullAddress)}
                       ></span>
@@ -137,7 +150,10 @@ const MasterMode = ({
                   </div>
 
                   <div className='flex items-center gap-3'>
-                    <span className='h-[12px] w-[12px] bg-center bg-cover' style={{ backgroundImage: `url("/images/totalAum.svg")` }}></span>
+                    <span
+                      className='h-[12px] w-[12px] bg-center bg-cover'
+                      style={{ backgroundImage: `url("/images/totalAum.svg")` }}
+                    ></span>
                     <p className='text-[10px] font-[900] text-[#009883] uppercase '>
                       {vault.connectedCopiers} <span>Connected Copiers</span>
                     </p>
@@ -145,12 +161,21 @@ const MasterMode = ({
 
                   <div className='flex flex-col gap-1'>
                     <div className='flex items-center gap-2'>
-                      <span className='text-[10px] text-[#2c4041] font-[900] uppercase'>Last Execution</span>
-                      <span className='text-[10px] text-[#B0E4DD] font-[900] uppercase'>{vault.lastExecution}</span>
+                      <span className='text-[10px] text-[#2c4041] font-[900] uppercase'>
+                        Last Execution
+                      </span>
+                      <span className='text-[10px] text-[#B0E4DD] font-[900] uppercase'>
+                        {vault.lastExecution}
+                      </span>
                     </div>
                     <div className='flex items-center gap-3'>
-                      <span className='h-[12px] w-[12px] bg-center bg-cover' style={{ backgroundImage: `url("/images/time.svg")` }}></span>
-                      <p className='text-[10px] font-[900] text-[#B0E4DD] uppercase '>Real-time <span>Execution</span></p>
+                      <span
+                        className='h-[12px] w-[12px] bg-center bg-cover'
+                        style={{ backgroundImage: `url("/images/time.svg")` }}
+                      ></span>
+                      <p className='text-[10px] font-[900] text-[#B0E4DD] uppercase '>
+                        Real-time <span>Execution</span>
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -161,7 +186,7 @@ const MasterMode = ({
                     onClick={() => handleViewVault(vault)}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#009883] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition flex items-center gap-2'
                   >
-                    <span className="text-[14px]">📊</span> Explore Performance
+                    <span className='text-[14px]'>📊</span> Explore Performance
                   </button>
                   <button
                     onClick={() => handleOpenWithdraw(vault.fullAddress)}
@@ -182,62 +207,136 @@ const MasterMode = ({
             {/* Performance Stats Grid */}
             <div className='grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6 pt-6 border-t border-[#1a3530]'>
               <div>
-                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Vault Balance</p>
-                <p className='text-[16px] text-white font-bold tracking-tight'>{fmtSol(vault.totalBalanceSol)}</p>
-                <p className='text-[10px] text-[#3c5250] font-bold'>{fmt(vault.totalBalanceUsd)}</p>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>
+                  Vault Balance
+                </p>
+                <p className='text-[16px] text-white font-bold tracking-tight'>
+                  {fmtSol(vault.totalBalanceSol)}
+                </p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>
+                  {fmt(vault.totalBalanceUsd)}
+                </p>
               </div>
 
               <div>
-                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Active Positions</p>
-                {vault.currentPosition && vault.currentPosition.state !== PositionState.Closed ? (
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>
+                  Active Positions
+                </p>
+                {vault.currentPosition &&
+                vault.currentPosition.state !== PositionState.Closed ? (
                   <>
                     <p className='text-[16px] text-white font-bold tracking-tight'>
-                      {(vault.currentPosition.size / LAMPORTS_PER_SOL).toFixed(4)} SOL
+                      {(vault.currentPosition.size / LAMPORTS_PER_SOL).toFixed(
+                        4
+                      )}{' '}
+                      SOL
                     </p>
                     <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>
-                      Entry: {(vault.currentPosition.entryPrice / 1e6).toFixed(2)} USD
+                      Entry:{' '}
+                      {(vault.currentPosition.entryPrice / 1e6).toFixed(2)} USD
                     </p>
                     <p className='text-[10px] font-bold uppercase'>
                       {(() => {
-                        const entryPriceUsd = vault.currentPosition.entryPrice / 1e6;
-                        const currentPositionSol = vault.currentPosition.size / LAMPORTS_PER_SOL;
-                        const currentMarketValueUsd = currentPositionSol * solPrice;
-                        const unrealizedPnlUsd = currentMarketValueUsd - (entryPriceUsd * currentPositionSol);
+                        const entryPriceUsd =
+                          vault.currentPosition.entryPrice / 1e6
+                        const currentPositionSol =
+                          vault.currentPosition.size / LAMPORTS_PER_SOL
+                        const currentMarketValueUsd =
+                          currentPositionSol * solPrice
+                        const unrealizedPnlUsd =
+                          currentMarketValueUsd -
+                          entryPriceUsd * currentPositionSol
                         return (
-                          <span className={unrealizedPnlUsd >= 0 ? 'text-[#00ffa3]' : 'text-[#FA6938]'}>
+                          <span
+                            className={
+                              unrealizedPnlUsd >= 0
+                                ? 'text-[#00ffa3]'
+                                : 'text-[#FA6938]'
+                            }
+                          >
                             PnL: {fmt(unrealizedPnlUsd)}
                           </span>
-                        );
+                        )
                       })()}
                     </p>
                   </>
                 ) : (
                   <>
-                    <p className='text-[16px] text-white font-bold tracking-tight'>0</p>
-                    <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>No Active Trades</p>
+                    <p className='text-[16px] text-white font-bold tracking-tight'>
+                      0
+                    </p>
+                    <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>
+                      No Active Trades
+                    </p>
                   </>
                 )}
               </div>
 
               <div>
-                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Available Fees</p>
-                <p className='text-[16px] text-[#FE9A00] font-bold tracking-tight'>{fmtSol(vault.availableFeesSol)}</p>
-                <p className='text-[10px] text-[#3c5250] font-bold'>Claimable Now</p>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>
+                  Available Fees
+                </p>
+                <p className='text-[16px] text-[#FE9A00] font-bold tracking-tight'>
+                  {fmtSol(vault.availableFeesSol)}
+                </p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>
+                  Claimable Now
+                </p>
               </div>
 
               <div className='hidden md:block'>
-                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>Historical Claimed</p>
-                <p className='text-[16px] text-white font-bold tracking-tight'>{fmtSol(vault.historicalClaimedSol)}</p>
-                <p className='text-[10px] text-[#3c5250] font-bold'>Lifetime Earnings</p>
+                <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>
+                  Historical Claimed
+                </p>
+                <p className='text-[16px] text-white font-bold tracking-tight'>
+                  {fmtSol(vault.historicalClaimedSol)}
+                </p>
+                <p className='text-[10px] text-[#3c5250] font-bold'>
+                  Lifetime Earnings
+                </p>
               </div>
 
               <div className='col-span-2 md:col-span-1 flex items-center justify-end md:justify-start lg:justify-end'>
                 <div className='bg-[#0a1414] border border-[#1e3530] rounded-xl px-4 py-2 flex flex-col items-center gap-1 min-w-[120px]'>
-                  <span className='text-[8px] text-[#009883] font-[900] uppercase tracking-widest'>Current Rank</span>
-                  <span className='text-[10px] text-white font-[900] uppercase text-center'>{vault.tier}</span>
+                  <span className='text-[8px] text-[#009883] font-[900] uppercase tracking-widest'>
+                    Current Rank
+                  </span>
+                  <span className='text-[10px] text-white font-[900] uppercase text-center'>
+                    {vault.tier}
+                  </span>
                 </div>
               </div>
             </div>
+          </div>
+          {/* 🔥 EARNINGS SECTION (YOUR BUTTON WILL SHOW HERE) */};
+          <div className='flex justify-between items-center border rounded-xl p-5 bg-[#102221]'>
+            <div>
+              <p className='text-[#FE9A00] font-bold'>
+                Earning Performance Fees
+              </p>
+              <p className='text-white text-[24px] font-[900]'>
+                55 SOL Available
+              </p>
+              <div className='flex items-center gap-4'>
+                <p className='text-[10px] font-[900] text-[#546462]'>
+                  Since: 2 days ago
+                </p>
+
+                <span className='text-[8px] font-[900] text-[#C27AFF] uppercase py-[1px] px-2 rounded-md bg-veriris'>
+                  Elite Alpha Tier
+                </span>
+              </div>
+            </div>
+
+            <button className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
+              <span className='text-black font-[900] tracking-[0.15em]'>
+                CLAIM EARNING FEES
+              </span>
+              <span
+                className='bg-cover bg-center w-[20px] h-[20px]'
+                style={{ backgroundImage: `url("/images/claim.svg")` }}
+              />
+            </button>
           </div>
         </div>
       ))}
