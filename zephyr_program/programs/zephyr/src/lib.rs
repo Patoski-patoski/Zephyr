@@ -17,7 +17,6 @@ use instructions::*;
 use state::RiskParams;
 
 #[program]
-
 #[allow(clippy::too_many_arguments)]
 pub mod zephyr {
     use super::*;
@@ -150,6 +149,11 @@ pub mod zephyr {
     /// Withdraw SOL from copier vault.
     pub fn withdraw(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         instructions::withdraw::handler(ctx, amount)
+    }
+
+    /// Claim/withdraw SOL from master vault.
+    pub fn claim_fees(ctx: Context<ClaimFees>, amount: u64) -> Result<()> {
+        instructions::claim_fees::handler(ctx, amount)
     }
 
     /// Close copier vault and decrement master's active_copier_count.

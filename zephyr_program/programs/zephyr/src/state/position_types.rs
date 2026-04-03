@@ -3,7 +3,9 @@
 use anchor_lang::prelude::*;
 
 /// Position state machine for tracking position lifecycle
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace, Default)]
+#[derive(
+    AnchorSerialize, AnchorDeserialize, Clone, Copy, PartialEq, Eq, Debug, InitSpace, Default,
+)]
 pub enum PositionState {
     /// No active position
     #[default]

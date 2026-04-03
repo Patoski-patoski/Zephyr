@@ -5,8 +5,8 @@
 // Can only be called once (Anchor's `init` constraint enforces this).
 // The payer becomes the initial authority.
 
-use anchor_lang::prelude::*;
 use crate::state::tier_config::TierConfig;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct InitializeTierConfig<'info> {

@@ -1,9 +1,10 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import type { PinnedVault, Strategy } from './portfolio.types'
 import { PositionState } from '../../../../master/useUserVaults'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { useVaultOperations } from '../../../../master/useVaultOperations'
 
 interface MasterModeProps {
   pinnedVaults: PinnedVault[]
@@ -23,25 +24,42 @@ const MasterMode = ({
   solPrice,
   onViewVault
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
-    useGeneralContext()
-  const [id, setId] = useState<string>('')
+  const { setDepositOpen, setSelectedVaultPda, openVaultFlow } = useGeneralContext()
+  const { claimFeesFromMasterVault } = useVaultOperations()
   const [copiedId, setCopiedId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (stopCopyConfirm) {
-      removeStrategy(id)
-    }
-  }, [stopCopyConfirm, id, removeStrategy])
+  const [withdrawAmount, setWithdrawAmount] = useState<string>('')
+  const [showWithdrawModal, setShowWithdrawModal] = useState(false)
+  const [selectedVaultForWithdraw, setSelectedVaultForWithdraw] = useState<PinnedVault | null>(null)
 
   const handleOpenDeposit = (vaultPda: string) => {
     setSelectedVaultPda(vaultPda)
     setDepositOpen(true)
   }
 
-  const handleOpenWithdraw = (vaultPda: string) => {
-    setSelectedVaultPda(vaultPda)
-    setWithdrawOpen(true)
+  const handleOpenWithdraw = (vault: PinnedVault) => {
+    setSelectedVaultForWithdraw(vault)
+    setShowWithdrawModal(true)
+  }
+
+  const handleClaimFees = async () => {
+    if (!selectedVaultForWithdraw || !withdrawAmount) return
+    
+    const amount = parseFloat(withdrawAmount)
+    if (isNaN(amount) || amount <= 0) {
+      alert('Please enter a valid amount')
+      return
+    }
+
+    try {
+      await claimFeesFromMasterVault(amount)
+      alert(`Successfully claimed ${amount} SOL from your master vault!`)
+      setShowWithdrawModal(false)
+      setWithdrawAmount('')
+      setSelectedVaultForWithdraw(null)
+    } catch (err) {
+      console.error('Failed to claim fees:', err)
+      alert('Failed to claim fees. Please try again.')
+    }
   }
 
   const handleViewVault = (vault: PinnedVault) => {
@@ -68,11 +86,11 @@ const MasterMode = ({
     openVaultFlow(1, traderData as any)
   }
 
-  const handleCopy = useCallback((text: string) => {
+  const handleCopy = (text: string) => {
     navigator.clipboard.writeText(text)
     setCopiedId(text)
     setTimeout(() => setCopiedId(null), 2000)
-  }, [])
+  }
 
   if (pinnedVaults.length === 0) {
     return (
@@ -164,10 +182,10 @@ const MasterMode = ({
                     <span className="text-[14px]">📊</span> Explore Performance
                   </button>
                   <button
-                    onClick={() => handleOpenWithdraw(vault.fullAddress)}
+                    onClick={() => handleOpenWithdraw(vault)}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#6b8c8a] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition'
                   >
-                    Withdraw Fees
+                    Withdraw SOL
                   </button>
                   <button
                     onClick={() => handleOpenDeposit(vault.fullAddress)}
@@ -241,6 +259,47 @@ const MasterMode = ({
           </div>
         </div>
       ))}
+
+      {showWithdrawModal && selectedVaultForWithdraw && (
+        <div className='fixed inset-0 bg-black/70 flex items-center justify-center z-50'>
+          <div className='bg-[#0a1414] border border-[#1e3530] rounded-2xl p-6 w-full max-w-md mx-4'>
+            <h3 className='text-white text-lg font-bold mb-4'>Withdraw SOL from Master Vault</h3>
+            <p className='text-[#6b8c8a] text-sm mb-4'>
+              Available: {fmtSol(selectedVaultForWithdraw.totalBalanceSol)} SOL
+            </p>
+            <div className='mb-4'>
+              <label className='text-[#7c9b97] text-xs font-bold uppercase tracking-wider mb-2 block'>
+                Amount (SOL)
+              </label>
+              <input
+                type='number'
+                value={withdrawAmount}
+                onChange={(e) => setWithdrawAmount(e.target.value)}
+                placeholder='0.0'
+                className='w-full bg-[#0a1414] border border-[#1e3530] rounded-xl px-4 py-3 text-white text-lg focus:border-[#009883] focus:outline-none'
+              />
+            </div>
+            <div className='flex gap-3'>
+              <button
+                onClick={() => {
+                  setShowWithdrawModal(false)
+                  setWithdrawAmount('')
+                  setSelectedVaultForWithdraw(null)
+                }}
+                className='flex-1 px-4 py-3 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#6b8c8a] font-bold hover:border-[#1e3530]/60 transition'
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleClaimFees}
+                className='flex-1 px-4 py-3 bg-[#009883] rounded-xl text-white font-bold hover:brightness-110 transition'
+              >
+                Withdraw
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
