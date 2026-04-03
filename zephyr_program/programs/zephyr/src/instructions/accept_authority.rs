@@ -67,7 +67,6 @@ pub fn handler(ctx: Context<AcceptAuthority>) -> Result<()> {
     msg!("✅ Authority transfer completed.");
     msg!("  Old authority: {}", old_authority);
     msg!("  New authority: {}", new_authority);
- 
-    Ok(())
 
+    Ok(())
 }
