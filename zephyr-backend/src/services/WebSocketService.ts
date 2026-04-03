@@ -1,6 +1,6 @@
 // zephyr-backend/src/services/WebSocketService.ts
 
-import { WebSocketServer, WebSocket } from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 import { Server as HttpServer } from "http";
 import { logger } from "@zephyr/core";
 

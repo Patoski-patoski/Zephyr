@@ -1,7 +1,7 @@
 // zephyr-backend/src/tests/services/WebSocketService.test.ts
 
 import { webSocketService } from "../../services/WebSocketService";
-import { WebSocketServer, WebSocket } from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 import { Server as HttpServer } from "http";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
