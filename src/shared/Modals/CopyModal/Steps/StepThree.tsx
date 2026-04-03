@@ -6,13 +6,6 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../../features/master/useUserVaults'
 
-// type StepThreeProps = {
-//   onBack: () => void
-//   onNext: () => void
-//   form: any
-//   setForm: (form: any) => void
-// }
-
 type  StepThreeProps = {
   onBack: () => void
   onNext: () => void
