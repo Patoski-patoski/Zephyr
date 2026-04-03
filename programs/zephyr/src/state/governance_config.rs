@@ -27,7 +27,6 @@ use anchor_lang::prelude::*;
 #[derive(InitSpace)]
 pub struct GovernanceConfig {
     // Authority
-
     /// Primary authority - can update all Config PDAs and this config.
     pub primary_authority: Pubkey,
 
@@ -47,10 +46,9 @@ pub struct GovernanceConfig {
     pub emergency_pause_enabled: bool,
 
     // Timelock
-
     /// minimum delay (seconds) that must elapse between `transfer_authority`
     /// being called and `accept_authority` being accepted by the new owner.
-    /// 
+    ///
     /// example values:
     /// 0 - no timelock (devnet / test only)
     /// 86_400 - 24 hours
@@ -69,26 +67,22 @@ pub struct GovernanceConfig {
     pub authority_change_after: i64,
 
     // Upgrade Authority
-
     /// Stored for transparency - the actual enforcement is by Solana's BPF
     /// loader (not this program). Should always match the upgrade authority
     /// returned by `solana program show <PROGRAM_ID>`.
     pub upgrade_authority: Pubkey,
 
     // Future DAO
-
     /// Minimum token-weighted votes required to pass a governance proposal.
     /// Zero = DAO governance not yet active; authority model is used instead.
     pub min_proposal_threshold: u64,
 
     // Metadata
-
     /// Unix timestamp of last update (any field).
     pub updated_at: i64,
 
     /// PDA bump seed.
-    pub bump: u8
-
+    pub bump: u8,
 }
 
 impl GovernanceConfig {
@@ -144,5 +138,4 @@ mod tests {
         };
         assert!(gc.has_pending_transfer());
     }
-
 }

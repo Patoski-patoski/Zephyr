@@ -217,7 +217,6 @@ pub fn handler(
 
     vault.current_position.last_updated = clock.unix_timestamp;
 
-
     // 12.5. Week 7: Initialize MasterTrade for Slot-based execution
     {
         let master_trade = &mut ctx.accounts.master_trade;

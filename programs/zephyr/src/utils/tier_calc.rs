@@ -13,7 +13,7 @@
 // Tier precedence: check highest tier first (5 → 1). Returns the first tier
 // the master qualifies for, so masters always earn the BEST tier they've earned.
 
-use crate::state::tier_config::{verified_flags, TierConfig, tier_index};
+use crate::state::tier_config::{tier_index, verified_flags, TierConfig};
 
 /// Result of a tier calculation.
 #[derive(Clone, Debug, PartialEq)]
@@ -73,7 +73,10 @@ pub fn calculate_trader_tier(
         && (vflags & verified_flags::INSTITUTIONAL_ALPHA_REQUIRED)
             == verified_flags::INSTITUTIONAL_ALPHA_REQUIRED
     {
-        return TierResult::new(tier_index::INSTITUTIONAL_ALPHA, tc.institutional_trader_fee_bps);
+        return TierResult::new(
+            tier_index::INSTITUTIONAL_ALPHA,
+            tc.institutional_trader_fee_bps,
+        );
     }
 
     // ── Tier 4: Elite Alpha ───────────────────────────────────────────────────
@@ -109,7 +112,7 @@ pub fn calculate_trader_tier(
         && max_drawdown_bps <= tc.rising_max_drawdown_bps
         && rolling_aum_usd >= tc.rising_min_aum_usd
         && copier_retention_bps >= tc.rising_min_copier_retention_bps
-        // Rising Trader: no verified_flags required
+    // Rising Trader: no verified_flags required
     {
         return TierResult::new(tier_index::RISING_TRADER, tc.rising_trader_fee_bps);
     }
@@ -121,7 +124,7 @@ pub fn calculate_trader_tier(
         && win_rate_bps >= tc.community_min_win_rate_bps
         && max_drawdown_bps <= tc.community_max_drawdown_bps
         && active_copiers >= tc.community_min_copiers
-        // Community Trader: no verified_flags required
+    // Community Trader: no verified_flags required
     {
         return TierResult::new(tier_index::COMMUNITY_TRADER, tc.community_trader_fee_bps);
     }
@@ -167,8 +170,7 @@ pub fn resolve_tier_transition(
         }
     } else if calculated_tier < current_tier {
         // Downgrade: only stage if this is a new (lower) pending or none is staged.
-        let should_stage =
-            pending_downgrade_tier == 0 || calculated_tier < pending_downgrade_tier;
+        let should_stage = pending_downgrade_tier == 0 || calculated_tier < pending_downgrade_tier;
         if should_stage {
             TierTransition::DowngradeStaged {
                 pending_tier: calculated_tier,
@@ -248,18 +250,7 @@ mod tests {
     #[test]
     fn community_at_exact_thresholds() {
         let tc = canonical_tier_config();
-        let result = calculate_trader_tier(
-            &tc,
-            20,
-            50_000_000_000,
-            0,
-            30,
-            5000,
-            3500,
-            1,
-            0,
-            0,
-        );
+        let result = calculate_trader_tier(&tc, 20, 50_000_000_000, 0, 30, 5000, 3500, 1, 0, 0);
         assert_eq!(result.tier, tier_index::COMMUNITY_TRADER);
         assert_eq!(result.trader_fee_bps, 8000);
         assert_eq!(result.platform_fee_bps, 2000);
@@ -268,9 +259,7 @@ mod tests {
     #[test]
     fn community_fails_one_trade_short() {
         let tc = canonical_tier_config();
-        let result = calculate_trader_tier(
-            &tc, 19, 50_000_000_000, 0, 30, 5000, 3500, 1, 0, 0,
-        );
+        let result = calculate_trader_tier(&tc, 19, 50_000_000_000, 0, 30, 5000, 3500, 1, 0, 0);
         assert_eq!(result.tier, tier_index::UNRANKED);
     }
 
@@ -278,9 +267,7 @@ mod tests {
     fn community_fails_drawdown_exceeded() {
         let tc = canonical_tier_config();
         // max_drawdown_bps = 3501 > threshold 3500
-        let result = calculate_trader_tier(
-            &tc, 20, 50_000_000_000, 0, 30, 5000, 3501, 1, 0, 0,
-        );
+        let result = calculate_trader_tier(&tc, 20, 50_000_000_000, 0, 30, 5000, 3501, 1, 0, 0);
         assert_eq!(result.tier, tier_index::UNRANKED);
     }
 
@@ -288,7 +275,16 @@ mod tests {
     fn rising_trader_tier() {
         let tc = canonical_tier_config();
         let result = calculate_trader_tier(
-            &tc, 100, 300_000_000_000, 50_000_000_000, 60, 5500, 2500, 5, 6000, 0,
+            &tc,
+            100,
+            300_000_000_000,
+            50_000_000_000,
+            60,
+            5500,
+            2500,
+            5,
+            6000,
+            0,
         );
         assert_eq!(result.tier, tier_index::RISING_TRADER);
         assert_eq!(result.trader_fee_bps, 8500);
@@ -300,9 +296,22 @@ mod tests {
         let tc = canonical_tier_config();
         // All on-chain criteria met but flag not set → should cap at Rising
         let no_flag = calculate_trader_tier(
-            &tc, 250, 1_000_000_000_000, 250_000_000_000, 90, 5800, 2000, 20, 6000, 0,
+            &tc,
+            250,
+            1_000_000_000_000,
+            250_000_000_000,
+            90,
+            5800,
+            2000,
+            20,
+            6000,
+            0,
         );
-        assert_eq!(no_flag.tier, tier_index::RISING_TRADER, "should cap at Rising without flag");
+        assert_eq!(
+            no_flag.tier,
+            tier_index::RISING_TRADER,
+            "should cap at Rising without flag"
+        );
 
         // With flag set → Verified Alpha
         let with_flag = calculate_trader_tier(
@@ -326,14 +335,34 @@ mod tests {
         let tc = canonical_tier_config();
         // Only RISK_ADJ flag → caps at Verified
         let partial = calculate_trader_tier(
-            &tc, 300, 3_000_000_000_000, 750_000_000_000, 120, 6000, 1800, 50, 7000,
+            &tc,
+            300,
+            3_000_000_000_000,
+            750_000_000_000,
+            120,
+            6000,
+            1800,
+            50,
+            7000,
             verified_flags::RISK_ADJUSTED_RETURN_POSITIVE,
         );
-        assert_eq!(partial.tier, tier_index::VERIFIED_ALPHA, "partial flags → cap at Verified");
+        assert_eq!(
+            partial.tier,
+            tier_index::VERIFIED_ALPHA,
+            "partial flags → cap at Verified"
+        );
 
         // Both flags → Elite
         let full = calculate_trader_tier(
-            &tc, 300, 3_000_000_000_000, 750_000_000_000, 120, 6000, 1800, 50, 7000,
+            &tc,
+            300,
+            3_000_000_000_000,
+            750_000_000_000,
+            120,
+            6000,
+            1800,
+            50,
+            7000,
             verified_flags::ELITE_ALPHA_REQUIRED,
         );
         assert_eq!(full.tier, tier_index::ELITE_ALPHA);
@@ -345,7 +374,15 @@ mod tests {
     fn institutional_alpha_all_flags() {
         let tc = canonical_tier_config();
         let result = calculate_trader_tier(
-            &tc, 500, 5_000_000_000_000, 1_000_000_000_000, 180, 6500, 1500, 100, 8000,
+            &tc,
+            500,
+            5_000_000_000_000,
+            1_000_000_000_000,
+            180,
+            6500,
+            1500,
+            100,
+            8000,
             verified_flags::INSTITUTIONAL_ALPHA_REQUIRED,
         );
         assert_eq!(result.tier, tier_index::INSTITUTIONAL_ALPHA);
@@ -358,7 +395,15 @@ mod tests {
         let tc = canonical_tier_config();
         for flags in [0u8, 0b01, 0b11, 0b0111, 0b1111] {
             let r = calculate_trader_tier(
-                &tc, 500, 5_000_000_000_000, 1_000_000_000_000, 181, 6500, 1500, 100, 8000,
+                &tc,
+                500,
+                5_000_000_000_000,
+                1_000_000_000_000,
+                181,
+                6500,
+                1500,
+                100,
+                8000,
                 flags,
             );
             assert_eq!(
