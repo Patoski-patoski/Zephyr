@@ -15,7 +15,6 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   const {
     wallets,
     select,
-    connect,
     disconnect,
     wallet,
     connected,
