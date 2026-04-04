@@ -88,7 +88,7 @@ export const useVaultOperations = () => {
       const amountLamports = new BN(amountSol * LAMPORTS_PER_SOL);
       const vaultPubkey = new PublicKey(vaultPda);
 
-      console.log(`Withdrawing ${amountSol} SOL from vault ${vaultPda}...`);
+      console.log(`Withdrawing ${amountSol} SOL from copier vault ${vaultPda}...`);
 
       const tx = await program.methods
         .withdraw(amountLamports)
@@ -104,6 +104,114 @@ export const useVaultOperations = () => {
     } catch (err: any) {
       console.error('Withdrawal failed:', err);
       setError(err.message || 'Withdrawal failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  const depositToMasterVault = useCallback(async (amountSol: number) => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    
+    setLoading(true);
+    setError(null);
+
+    try {
+      const amountLamports = new BN(amountSol * LAMPORTS_PER_SOL);
+      
+      const [masterVaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('master_vault'), publicKey.toBuffer()],
+        program.programId
+      );
+
+      console.log(`Depositing ${amountSol} SOL into master vault ${masterVaultPda.toBase58()}...`);
+
+      const tx = await program.methods
+        .depositMaster(amountLamports)
+        .accounts({
+          master: publicKey,
+          masterVault: masterVaultPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log('Master deposit successful:', tx);
+      return tx;
+    } catch (err: any) {
+      console.error('Master deposit failed:', err);
+      setError(err.message || 'Deposit failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  const withdrawFromMasterVault = useCallback(async (amountSol: number) => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    
+    setLoading(true);
+    setError(null);
+
+    try {
+      const amountLamports = new BN(amountSol * LAMPORTS_PER_SOL);
+      
+      const [masterVaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('master_vault'), publicKey.toBuffer()],
+        program.programId
+      );
+
+      console.log(`Withdrawing ${amountSol} SOL from master vault capital ${masterVaultPda.toBase58()}...`);
+
+      const tx = await program.methods
+        .withdrawMaster(amountLamports)
+        .accounts({
+          master: publicKey,
+          masterVault: masterVaultPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log('Master withdrawal successful:', tx);
+      return tx;
+    } catch (err: any) {
+      console.error('Master withdrawal failed:', err);
+      setError(err.message || 'Withdrawal failed');
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  const claimPerformanceFees = useCallback(async (amountSol: number) => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    
+    setLoading(true);
+    setError(null);
+
+    try {
+      const amountLamports = new BN(amountSol * LAMPORTS_PER_SOL);
+      
+      const [masterVaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from('master_vault'), publicKey.toBuffer()],
+        program.programId
+      );
+
+      console.log(`Claiming ${amountSol} SOL in fees from master vault ${masterVaultPda.toBase58()}...`);
+
+      const tx = await program.methods
+        .claimFees(amountLamports)
+        .accounts({
+          master: publicKey,
+          masterVault: masterVaultPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log('Fee claim successful:', tx);
+      return tx;
+    } catch (err: any) {
+      console.error('Fee claim failed:', err);
+      setError(err.message || 'Fee claim failed');
       throw err;
     } finally {
       setLoading(false);
@@ -293,5 +401,5 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
-  return { depositToCopierVault, transferToVault, withdrawFromCopierVault, callTrade, initializeTierConfig, initializeRiskConfig, updateRiskConfig, loading, error };
+  return { depositToCopierVault, transferToVault, depositToMasterVault, withdrawFromCopierVault, withdrawFromMasterVault, claimPerformanceFees, callTrade, initializeTierConfig, initializeRiskConfig, updateRiskConfig, loading, error };
 };
