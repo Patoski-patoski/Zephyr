@@ -383,6 +383,68 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "claimFees",
+      "docs": [
+        "Claim/withdraw SOL from master vault."
+      ],
+      "discriminator": [
+        82,
+        251,
+        233,
+        156,
+        12,
+        52,
+        184,
+        202
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "closeCopierVault",
       "docs": [
         "Close copier vault and decrement master's active_copier_count."
@@ -546,6 +608,68 @@ export type Zephyr = {
           "docs": [
             "System program for SOL transfers"
           ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "depositMaster",
+      "docs": [
+        "Deposit capital into master vault."
+      ],
+      "discriminator": [
+        119,
+        174,
+        255,
+        66,
+        110,
+        3,
+        45,
+        249
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
       ],
@@ -2950,6 +3074,68 @@ export type Zephyr = {
           "docs": [
             "System program (required for account validation)"
           ],
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdrawMaster",
+      "docs": [
+        "Withdraw capital from master vault."
+      ],
+      "discriminator": [
+        223,
+        5,
+        0,
+        183,
+        16,
+        8,
+        101,
+        232
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
           "address": "11111111111111111111111111111111"
         }
       ],

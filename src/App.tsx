@@ -35,6 +35,7 @@ import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
 import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
+import { ClaimFeesModal } from './shared/Modals/ClaimFeesModal/ClaimFeesModal'
 import { useUserVaults } from './features/master/useUserVaults'
 
 
@@ -77,7 +78,9 @@ function App () {
 
     // setHasMatervalt
     tierConfigInitOpen,
-    setTierConfigInitOpen
+    setTierConfigInitOpen,
+    claimFeesOpen,
+    setClaimFeesOpen
   } = useGeneralContext()
 
   const location = useLocation()
@@ -366,6 +369,10 @@ function App () {
         <TierConfigInitModal
           isOpen={tierConfigInitOpen}
           onClose={() => setTierConfigInitOpen(false)}
+        />
+        <ClaimFeesModal
+          open={claimFeesOpen}
+          onClose={() => setClaimFeesOpen(false)}
         />
       </ErrorBoundary>
     </div>
