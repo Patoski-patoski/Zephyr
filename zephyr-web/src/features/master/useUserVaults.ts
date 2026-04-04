@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Connection, PublicKey } from "@solana/web3.js";
 import { endpoint } from "../../core/config/solanaWallet";
+import { useGeneralContext } from "../../Context/GeneralContext";
 
 export enum PositionState {
   Closed = "Closed",
@@ -50,6 +51,7 @@ export interface CopierVault {
 
 export function useUserVaults() {
   const { publicKey } = useWallet();
+  const { setHasMatervalt } = useGeneralContext();
   const queryClient = useQueryClient();
   const [connection] = useState(() => new Connection(endpoint, "confirmed"));
 
@@ -75,6 +77,15 @@ export function useUserVaults() {
     },
     enabled: !!publicKey,
   });
+
+  // Sync hasMaterVault state with context
+  useEffect(() => {
+    if (masterVault) {
+      setHasMatervalt(true);
+    } else if (!loadingMaster && publicKey) {
+      setHasMatervalt(false);
+    }
+  }, [masterVault, loadingMaster, publicKey, setHasMatervalt]);
 
   const { data: copierVaults, isLoading: loadingCopiers } = useQuery({
     queryKey: ["copier-vaults", publicKey?.toBase58()],

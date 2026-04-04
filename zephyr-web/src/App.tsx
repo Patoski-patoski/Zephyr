@@ -1,6 +1,8 @@
+// zephyr-web/src/App.tsx
+
 import { useEffect, useState } from 'react'
-import { useWallet } from '@solana/wallet-adapter-react'
-import { useAuthLogin } from './features/auth/useAuthLogin'
+// import { useWallet } from '@solana/wallet-adapter-react'
+// import { useAuthLogin } from './features/auth/useAuthLogin'
 import { useAuthStore } from './features/auth/auth.store'
 import { useWalletAuthSync } from './core/hooks/useWalletAuthSync'
 import { useAuthRefresh } from './features/auth/useAuthRefresh' // ← NEW
@@ -33,20 +35,18 @@ import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
 import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
+import { useUserVaults } from './features/master/useUserVaults'
 
-// ❌ REMOVE these imports:
-// import { useRestoreAuth } from './core/hooks/useRestoreAuth'
-// import { useAuthSession } from './features/auth/useAuthSession'
 
 function App () {
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
   useRealtimeUpdates() // ← Listen for real-time vault updates
+  useUserVaults() // ← Sync hasMaterVault state globally
 
-  const { authenticated, hydrated } = useAuthStore()
-  const { publicKey, connected, signMessage } = useWallet()
-  const loginMutation = useAuthLogin()
+  // const { publicKey, signMessage } = useWallet()
+  // const loginMutation = useAuthLogin()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -90,14 +90,14 @@ function App () {
     }
   }, [location.pathname, setVisible])
 
-  const handleSignIn = () => {
-    if (!publicKey || !signMessage) return
+  // const handleSignIn = () => {
+  //   if (!publicKey || !signMessage) return
 
-    loginMutation.mutate({
-      publicKey: publicKey.toBase58(),
-      signMessage
-    })
-  }
+  //   loginMutation.mutate({
+  //     publicKey: publicKey.toBase58(),
+  //     signMessage
+  //   })
+  // }
 
   useEffect(() => {
     if (!authReady) return
