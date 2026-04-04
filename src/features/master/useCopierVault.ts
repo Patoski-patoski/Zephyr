@@ -37,6 +37,33 @@ export const useCopierVault = () => {
         program.programId
       );
 
+      // Check if copier vault already exists
+      let existingVault = false;
+      try {
+        await program.account.copierVault.fetch(copierVaultPda);
+        existingVault = true;
+      } catch {
+        // Account doesn't exist yet - continue with creation
+      }
+
+      if (existingVault) {
+        console.log('Copier vault already exists on-chain, syncing with backend...');
+        const response = await authFetch<{ success: boolean; message?: string; data: { vaultPda: string } }>('/api/vaults/copier_vault/sync', {
+          method: 'POST',
+          body: JSON.stringify({
+            vaultPda: copierVaultPda.toString(),
+            masterVault: params.masterVault,
+          }),
+        });
+
+        if (!response.success) {
+          throw new Error(response.message || 'Failed to sync existing vault with backend');
+        }
+
+        console.log('Existing vault synced with backend');
+        return { tx: null, vault: response.data };
+      }
+
       const [configPda] = PublicKey.findProgramAddressSync(
         [Buffer.from('config')],
         program.programId
@@ -88,7 +115,7 @@ export const useCopierVault = () => {
 
       // 2. Sync with Backend
       console.log('Syncing copier vault with backend...');
-      const response = await authFetch('/api/vaults/copier_vault', {
+      const response = await authFetch<{ success: boolean; message?: string; data: { vaultPda: string } }>('/api/vaults/copier_vault', {
         method: 'POST',
         body: JSON.stringify({
           copierWallet: publicKey.toString(),

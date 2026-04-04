@@ -72,7 +72,12 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
       }
     } catch (err: unknown) {
       console.error('Failed to create copier vault:', err)
-      setLocalError((err as Error).message || 'Failed to create vault')
+      const errorMessage = (err as Error).message || 'Failed to create vault'
+      if (errorMessage.includes('already exists')) {
+        setLocalError('A copier vault already exists for this master trader. Please refresh the page to see your existing vault.')
+      } else {
+        setLocalError(errorMessage)
+      }
     }
   }
 
