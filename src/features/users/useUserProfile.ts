@@ -8,6 +8,8 @@ export interface UserProfile {
   bio: string | null;
   avatar: string | null;
   createdAt: string;
+  isVerified: boolean;
+  updatedAt: string;
 }
 
 export function useUserProfile(address?: string) {

@@ -43,8 +43,8 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
       else if (type === 'TIERS') await initializeTierConfig()
       else if (type === 'UPDATE_RISK') await updateRiskConfig()
       alert(`${type} operation successful! Try creating your vault again.`)
-    } catch (err: any) {
-      setLocalError(err.message || `Failed to perform ${type} operation`)
+    } catch (err: unknown) {
+      setLocalError((err as Error).message || `Failed to perform ${type} operation`)
     }
   }
 
