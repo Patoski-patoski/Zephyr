@@ -8,8 +8,15 @@ import OptionalProfitParameters from './Component/OptionalProfitParameters'
 
 type StepOneProps = {
   onNext: () => void
-  form: any
-  setForm: (form: any) => void
+  form: {
+    maxVaultDrawdown: string
+    maxTradeSize: string
+    maxEntrySlippage: string
+    takeProfitTriggerBps: string
+    stopLossTriggerBps: string
+    [key: string]: string
+  }
+  setForm: (form: StepOneProps['form'] | ((prev: StepOneProps['form']) => StepOneProps['form'])) => void
 }
 
 export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
@@ -17,7 +24,7 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
   const { connected } = useWallet()
 
   const handleInputChange = (key: string, value: string) => {
-    setForm((prev: any) => ({ ...prev, [key]: value }))
+    setForm({ ...form, [key]: value })
   }
 
   return (
@@ -109,7 +116,10 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
           </div>
         </div>
 
-        <OptionalProfitParameters form={form} setForm={setForm} />
+        <OptionalProfitParameters 
+          form={form} 
+          setForm={(profitForm) => setForm((prev) => ({ ...prev, ...profitForm }))} 
+        />
       </div>
       <div className=' flex justify-between items-center mt-20 md:mt-24 lg:mt-20 flex-col md:flex-row gap-4 md:gap-0 '>
       

@@ -9,4 +9,6 @@ export interface Trader {
   winRate: number;
   risk: Risk;
   aum: string;
+  walletAddress?: string;
+  vaultPda?: string;
 }

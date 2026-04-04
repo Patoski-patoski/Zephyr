@@ -8,19 +8,45 @@ import { IoFingerPrintSharp } from 'react-icons/io5'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
 import { useCopierVault } from '../../../../features/master/useCopierVault'
+import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 
 type StepTwoProps = {
   onBack: () => void
   onNext: () => void
-  form: any
-  setForm: (form: any) => void
+  form: {
+    stopLossTriggerBps?: string
+    maxTradeSize?: string
+    maxVaultDrawdown?: string
+    takeProfitTriggerBps?: string
+    maxEntrySlippage?: string
+    vaultPda?: string
+  }
+  setForm: (form: (prev: StepTwoProps['form']) => StepTwoProps['form']) => void
 }
 
 export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
   const { connected } = useWallet()
   const { selectedTrader } = useGeneralContext()
   const { createCopierVault, loading, error } = useCopierVault()
+  const { initializeRiskConfig, initializeTierConfig, updateRiskConfig } = useVaultOperations()
   const [localError, setLocalError] = useState<string | null>(null)
+  const [manualBootstrap, setManualBootstrap] = useState(false)
+
+  const isRiskConfigError = error?.includes('risk_config') && error?.includes('3012')
+  const isTierConfigError = error?.includes('tier_config') && error?.includes('3012')
+  const isRiskCapError = error?.includes('RiskParamExceedsCap') || error?.includes('6032')
+
+  const handleBootstrap = async (type: 'RISK' | 'TIERS' | 'UPDATE_RISK') => {
+    try {
+      setLocalError(null)
+      if (type === 'RISK') await initializeRiskConfig()
+      else if (type === 'TIERS') await initializeTierConfig()
+      else if (type === 'UPDATE_RISK') await updateRiskConfig()
+      alert(`${type} operation successful! Try creating your vault again.`)
+    } catch (err: any) {
+      setLocalError(err.message || `Failed to perform ${type} operation`)
+    }
+  }
 
   const handleConfirm = async () => {
     if (!selectedTrader || !selectedTrader.vaultAddress) {
@@ -32,21 +58,26 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
       setLocalError(null)
       const res = await createCopierVault({
         masterVault: selectedTrader.vaultAddress,
-        maxLossPct: parseInt(form.stopLossTriggerBps) || 20,
-        maxTradeSizePct: parseInt(form.maxTradeSize) || 5,
-        maxDrawdownPct: parseInt(form.maxVaultDrawdown) || 20,
-        stopLossTriggerBps: (parseInt(form.stopLossTriggerBps) || 20) * 100,
-        stopLossSellBps: (parseInt(form.stopLossTriggerBps) || 20) * 100,
-        dailyLossLimitBps: (parseInt(form.maxVaultDrawdown) || 20) * 100,
+        maxLossPct: parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20,
+        maxTradeSizePct: parseInt(String(form.maxTradeSize ?? '5'), 10) || 5,
+        maxDrawdownPct: parseInt(String(form.maxVaultDrawdown ?? '20'), 10) || 20,
+        stopLossTriggerBps: (parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20) * 100,
+        stopLossSellBps: (parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20) * 100,
+        dailyLossLimitBps: (parseInt(String(form.maxVaultDrawdown ?? '20'), 10) || 20) * 100,
       })
 
       if (res && res.vault) {
-        setForm((prev: any) => ({ ...prev, vaultPda: res.vault.vaultPda }))
+        setForm((prev: StepTwoProps['form']) => ({ ...prev, vaultPda: res.vault.vaultPda }))
         onNext()
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to create copier vault:', err)
-      setLocalError(err.message || 'Failed to create vault')
+      const errorMessage = (err as Error).message || 'Failed to create vault'
+      if (errorMessage.includes('already exists')) {
+        setLocalError('A copier vault already exists for this master trader. Please refresh the page to see your existing vault.')
+      } else {
+        setLocalError(errorMessage)
+      }
     }
   }
 
@@ -85,6 +116,44 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
         </div>
       </div>
 
+      <div className='flex flex-col gap-2 mt-4 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
+        <p className='text-[11px] font-bold text-yellow-500 uppercase tracking-wider flex items-center gap-2'>
+          <FiAlertTriangle /> Protocol Admin Controls
+        </p>
+        <p className='text-[10px] text-yellow-200/60'>
+          If you see "AccountNotInitialized" errors for risk_config or tier_config, use these buttons.
+        </p>
+        <button 
+          onClick={() => setManualBootstrap(prev => !prev)}
+          className="text-[10px] bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-500 py-1 px-2 rounded border border-yellow-500/30 transition-colors w-fit"
+        >
+          {manualBootstrap ? 'Hide Initialization' : 'Show Initialization Buttons'}
+        </button>
+        
+        {manualBootstrap && (
+          <div className="flex flex-wrap gap-2 mt-1">
+            <button 
+              onClick={() => handleBootstrap('RISK')}
+              className="text-[9px] bg-teal-500/20 hover:bg-teal-500/40 text-teal-400 py-1 px-3 rounded border border-teal-500/30"
+            >
+              INITIALIZE RISK CONFIG
+            </button>
+            <button 
+              onClick={() => handleBootstrap('UPDATE_RISK')}
+              className="text-[9px] bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 py-1 px-3 rounded border border-blue-500/30"
+            >
+              UPDATE RISK CAPS (50%)
+            </button>
+            <button 
+              onClick={() => handleBootstrap('TIERS')}
+              className="text-[9px] bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 py-1 px-3 rounded border border-purple-500/30"
+            >
+              INITIALIZE TIER CONFIG
+            </button>
+          </div>
+        )}
+      </div>
+
       <p className='text-[#6B7280] text-[12px] font-[600] mt-5 uppercase leading-[16px] tracking-[0.6px]'>
         Vault Configuration
       </p>
@@ -99,20 +168,36 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
         {(error || localError) && (
           <div className="bg-red-900/20 border border-red-500/50 p-4 rounded-lg flex flex-col gap-2">
             <div className="flex items-center gap-2 text-red-400 font-bold text-[11px]">
-              <FiAlertTriangle /> ERROR: MASTER VAULT NOT FOUND
+              <FiAlertTriangle /> {isRiskConfigError || isTierConfigError ? 'ERROR: PROTOCOL NOT INITIALIZED' : isRiskCapError ? 'ERROR: RISK LIMIT EXCEEDED' : 'ERROR: VAULT OPERATION FAILED'}
             </div>
-            <p className="text-red-200 text-[11px] leading-relaxed">
-              The vault address <strong>{selectedTrader?.vaultAddress}</strong> does not exist on Devnet. 
-              The trader must create their Master Vault before you can copy them.
-            </p>
-            <a 
-              href={`https://explorer.solana.com/address/${selectedTrader?.vaultAddress}?cluster=devnet`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-teal-400 text-[10px] uppercase font-bold hover:underline mt-1"
-            >
-              Verify on Solana Explorer ↗
-            </a>
+            
+            {isRiskConfigError || isTierConfigError ? (
+              <p className="text-red-200 text-[11px] leading-relaxed">
+                The {isRiskConfigError ? 'RiskConfig' : 'TierConfig'} account is not initialized on this program. 
+                Please use the "Protocol Admin Controls" above to initialize it.
+              </p>
+            ) : isRiskCapError ? (
+              <p className="text-red-200 text-[11px] leading-relaxed">
+                Your requested risk parameters (e.g. 20% stop loss) exceed the current protocol-level caps. 
+                Click <strong>"UPDATE RISK CAPS (50%)"</strong> in the Admin Controls above to increase the limits.
+              </p>
+            ) : (
+              <>
+                <p className="text-red-200 text-[11px] leading-relaxed">
+                  {error || localError}
+                </p>
+                {(error?.includes('not found on-chain') || localError?.includes('not found on-chain')) && (
+                  <a 
+                    href={`https://explorer.solana.com/address/${selectedTrader?.vaultAddress}?cluster=devnet`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-teal-400 text-[10px] uppercase font-bold hover:underline mt-1"
+                  >
+                    Verify on Solana Explorer ↗
+                  </a>
+                )}
+              </>
+            )}
           </div>
         )}
 

@@ -10,141 +10,14 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import type { Trader } from '../Leaderboard/leaderboar.types'
+import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 type SortDir = 'asc' | 'desc'
 
 const DashboardView = () => {
   const { openVaultFlow } = useGeneralContext()
-  // FIXME: Make the leaderboard types use the types from leaderboad.types.ts
-  const leaders: Trader[] = [
-    {
-      id: 1,
-      rank: 1,
-      name: 'AlphaSeeker',
-      image: '/images/img2.png', // ← was imag
-      tag: 'Verified Alpha',
-      tiers: 'Verified Alpha',
-      type: 'PRO',
-      rio: 112.4,
-      pnl: '+12.4%',
-      winRate: '78%',
-      drawdown: '5%',
-      trades: 120,
-      follows: 840,
-      sol: '2,810',
-      aum: '$2.81M',
-      copiers: 840
-    },
-    {
-      id: 2,
-      rank: 2,
-      name: 'Degenerate',
-      image: '/images/img3.png',
-      tag: 'Community',
-      tiers: 'Community',
-      type: 'PRO',
-      rio: 89.2,
-      pnl: '+8.9%',
-      winRate: '64%',
-      drawdown: '10%',
-      trades: 95,
-      follows: 3100,
-      sol: '3,010',
-      aum: '$3.01M',
-      copiers: 310
-    },
-    {
-      id: 3,
-      rank: 3,
-      name: 'SolWhale',
-      image: '/images/img1.png',
-      tag: 'Elite',
-      tiers: 'Legendary',
-      type: 'PRO',
-      rio: 245.8,
-      pnl: '+24.5%',
-      winRate: '82%',
-      drawdown: '3%',
-      trades: 180,
-      follows: 1200,
-      sol: '1,120',
-      aum: '$1.12M',
-      copiers: 412
-    },
-    {
-      id: 4,
-      rank: 4,
-      name: 'AlphaSeeker',
-      image: '/images/img2.png',
-      tag: 'Verified Alpha',
-      tiers: 'Verified Alpha',
-      type: 'PRO',
-      rio: 112.4,
-      pnl: '+11.0%',
-      winRate: '75%',
-      drawdown: '6%',
-      trades: 110,
-      follows: 840,
-      sol: '1,750',
-      aum: '$1.75M',
-      copiers: 840
-    },
-    {
-      id: 5,
-      rank: 5,
-      name: 'Degenerate',
-      image: '/images/img3.png',
-      tag: 'Community',
-      tiers: 'Community',
-      type: 'PRO',
-      rio: 89.2,
-      pnl: '+7.5%',
-      winRate: '60%',
-      drawdown: '12%',
-      trades: 88,
-      follows: 3100,
-      sol: '2,450',
-      aum: '$2.45M',
-      copiers: 310
-    },
-    {
-      id: 6,
-      rank: 6,
-      name: 'CryptoNinja',
-      image: '/images/img2.png',
-      tag: 'Verified Alpha',
-      tiers: 'Verified Alpha',
-      type: 'PRO',
-      rio: 132.7,
-      pnl: '+13.2%',
-      winRate: '79%',
-      drawdown: '4%',
-      trades: 150,
-      follows: 980,
-      sol: '2,320',
-      aum: '$2.32M',
-      copiers: 980
-    },
-    {
-      id: 7,
-      rank: 7,
-      name: 'MoonRider',
-      image: '/images/img3.png',
-      tag: 'Rising',
-      tiers: 'Rising',
-      type: 'PRO',
-      rio: 54.3,
-      pnl: '+5.4%',
-      winRate: '50%',
-      drawdown: '15%',
-      trades: 40,
-      follows: 560,
-      sol: '1,850',
-      aum: '$1.85M',
-      copiers: 560
-    }
-  ]
+  const { leaders, loading, error } = useDashboardLeaderboard()
 
   const [search, setSearch] = useState('')
   const [range, setRange] = useState<TimeRange>('ALL')
@@ -364,51 +237,59 @@ const DashboardView = () => {
                   <MdKeyboardArrowRight className='h-6 w-6 text-white' />
                 </button>
 
-                {leaders.map((item, i) => (
-                  <SwiperSlide
-                    key={i}
-                    className='rounded-xl flex flex-col items-center gap-3 overflow-hidden border-[#23483B] border-[1px] w-[100%]'
-                  >
-                    <div
-                      className='h-80 lg:h-44 w-full flex flex-col justify-end p-4 bg-center bg-cover relative'
-                      style={{ backgroundImage: `url(${item.image})` }}
+                {loading ? (
+                  <div className="flex items-center justify-center h-44 text-gray-500">Loading...</div>
+                ) : error ? (
+                  <div className="flex items-center justify-center h-44 text-red-500 text-xs">{error}</div>
+                ) : leaders.length === 0 ? (
+                  <div className="flex items-center justify-center h-44 text-gray-500 text-xs">No traders</div>
+                ) : (
+                  leaders.map((item, i) => (
+                    <SwiperSlide
+                      key={i}
+                      className='rounded-xl flex flex-col items-center gap-3 overflow-hidden border-[#23483B] border-[1px] w-[100%]'
                     >
-                      <div className='absolute top-0 left-0 w-full h-full bg-gradient-to-tr from-lead to-transparent'></div>
-                      <div className='relative z-10'>
-                        <span className='text-sm font-medium text-[12px] text-white'>
-                          @{item.name}
-                        </span>
-                        <p className='text-[10px] font-[900] text-[#22C55E]'>
-                          ROI: {item.rio}%
-                        </p>
-                      </div>
-                    </div>
-                    <div className='bg-[#0f1a18] w-full p-4'>
-                      <div className='flex gap-6 lg:gap-2'>
-                        <div className='flex flex-col gap-3 w-[50%]'>
-                          <p className='text-[#B0E4DD] text-[9px] font-[400]'>
-                            Win Rate: 78%
+                      <div
+                        className='h-80 lg:h-44 w-full flex flex-col justify-end p-4 bg-center bg-cover relative'
+                        style={{ backgroundImage: `url(${item.image})` }}
+                      >
+                        <div className='absolute top-0 left-0 w-full h-full bg-gradient-to-tr from-lead to-transparent'></div>
+                        <div className='relative z-10'>
+                          <span className='text-sm font-medium text-[12px] text-white'>
+                            @{item.name}
+                          </span>
+                          <p className='text-[10px] font-[900] text-[#22C55E]'>
+                            ROI: {item.rio}%
                           </p>
-                          <button
-                            onClick={() => openVaultFlow(1, item)}
-                            className='bg-teal-500 px-3 py-2 rounded text-xs text-white border border-transparent hover:border-teal-500 hover:text-teal-500 hover:bg-transparent transition ease-in-out duration-500 cursor-pointer'
-                          >
-                            Copy
-                          </button>
-                        </div>
-                        <div className='flex flex-col gap-3 w-[50%]'>
-                          <p className='text-[#B0E4DD] text-[9px] font-[400] text-end'>
-                            Followers: {item.follows}
-                            {item.follows < 500 ? 'K' : ''}
-                          </p>
-                          <button className='border border-teal-500 text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'>
-                            Follow
-                          </button>
                         </div>
                       </div>
-                    </div>
-                  </SwiperSlide>
-                ))}
+                      <div className='bg-[#0f1a18] w-full p-4'>
+                        <div className='flex gap-6 lg:gap-2'>
+                          <div className='flex flex-col gap-3 w-[50%]'>
+                            <p className='text-[#B0E4DD] text-[9px] font-[400]'>
+                              Win Rate: 78%
+                            </p>
+                            <button
+                              onClick={() => openVaultFlow(1, item)}
+                              className='bg-teal-500 px-3 py-2 rounded text-xs text-white border border-transparent hover:border-teal-500 hover:text-teal-500 hover:bg-transparent transition ease-in-out duration-500 cursor-pointer'
+                            >
+                              Copy
+                            </button>
+                          </div>
+                          <div className='flex flex-col gap-3 w-[50%]'>
+                            <p className='text-[#B0E4DD] text-[9px] font-[400] text-end'>
+                              Followers: {item.follows}
+                              {item.follows < 500 ? 'K' : ''}
+                            </p>
+                            <button className='border border-teal-500 text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'>
+                              Follow
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </SwiperSlide>
+                  ))
+                )}
               </Swiper>
 
               {/* Hot Performers */}
@@ -417,43 +298,51 @@ const DashboardView = () => {
                   Hot Performers
                 </h4>
                 <div className='mt-4 h-[295px] overflow-y-auto scrollbar-hide'>
-                  {leaders.map((item, i) => (
-                    <div
-                      key={i}
-                      className='flex justify-between text-sm border-[#23483B] border-t-[1px] p-4'
-                    >
-                      <div className='flex justify-between gap-4'>
-                        <div
-                          className='bg-center bg-cover h-10 w-10 rounded-md'
-                          style={{ backgroundImage: `url(${item.image})` }}
-                        ></div>
-                        <div>
-                          <span className='text-[10.5px] font-[700] text-white'>
-                            @{item.name}
-                          </span>
-                          <p className='text-[#B0E4DD] text-[9px] font-[400]'>
-                            7d ROI: +{item.rio}%
-                          </p>
+                  {loading ? (
+                    <div className="p-4 text-gray-500 text-xs text-center">Loading...</div>
+                  ) : error ? (
+                    <div className="p-4 text-red-500 text-xs text-center">{error}</div>
+                  ) : leaders.length === 0 ? (
+                    <div className="p-4 text-gray-500 text-xs text-center">No active traders</div>
+                  ) : (
+                    leaders.map((item, i) => (
+                      <div
+                        key={i}
+                        className='flex justify-between text-sm border-[#23483B] border-t-[1px] p-4'
+                      >
+                        <div className='flex justify-between gap-4'>
+                          <div
+                            className='bg-center bg-cover h-10 w-10 rounded-md'
+                            style={{ backgroundImage: `url(${item.image})` }}
+                          ></div>
+                          <div>
+                            <span className='text-[10.5px] font-[700] text-white'>
+                              @{item.name}
+                            </span>
+                            <p className='text-[#B0E4DD] text-[9px] font-[400]'>
+                              30d ROI: {item.pnl}
+                            </p>
+                          </div>
+                        </div>
+                        <div className='flex justify-between gap-3 items-center'>
+                          <div>
+                            <p className='text-[9px] text-[#B0E4DD] font-[400]'>
+                              AUM
+                            </p>
+                            <p className='text-[10.5px] text-white font-[700]'>
+                              {item.aum}
+                            </p>
+                          </div>
+                          <button
+                            onClick={() => openVaultFlow(1, item)}
+                            className='border border-[#0098834D] text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'
+                          >
+                            Copy
+                          </button>
                         </div>
                       </div>
-                      <div className='flex justify-between gap-3 items-center'>
-                        <div>
-                          <p className='text-[9px] text-[#B0E4DD] font-[400]'>
-                            AUM
-                          </p>
-                          <p className='text-[10.5px] text-white font-[700]'>
-                            {item.sol} SOL
-                          </p>
-                        </div>
-                        <button
-                          onClick={() => openVaultFlow(1, item)}
-                          className='border border-[#0098834D] text-teal-400 px-3 py-2 rounded text-xs hover:bg-teal-500 transition ease-in-out duration-500 cursor-pointer hover:text-white'
-                        >
-                          Copy
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             </div>
