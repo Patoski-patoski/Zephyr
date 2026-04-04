@@ -1,4 +1,5 @@
 export interface PinnedVault {
+  currentPosition: boolean;
   id: string;
   name: string;
   walletSnippet: string;
