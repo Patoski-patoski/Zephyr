@@ -1,9 +1,11 @@
+// zephyr-web/src/features/master/useVaultOperations.ts
 import { useState, useCallback } from 'react';
 import { useProgram } from '../../core/solana/ProgramProvider';
 import { PublicKey, SystemProgram, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { BN } from '@coral-xyz/anchor';
 import { authFetch } from '../../core/query/authClient';
+import type { TierState } from './useMasterTier';
 
 export const useVaultOperations = () => {
   const { program } = useProgram();
@@ -40,9 +42,9 @@ export const useVaultOperations = () => {
 
       console.log('Deposit successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Deposit failed:', err);
-      setError(err.message || 'Deposit failed');
+      setError((err as Error).message || 'Deposit failed');
       throw err;
     } finally {
       setLoading(false);
@@ -69,9 +71,9 @@ export const useVaultOperations = () => {
       const signature = await program.provider.sendAndConfirm!(transaction);
       console.log('Transfer successful:', signature);
       return signature;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Transfer failed:', err);
-      setError(err.message || 'Transfer failed');
+      setError((err as Error).message || 'Transfer failed');
       throw err;
     } finally {
       setLoading(false);
@@ -101,9 +103,9 @@ export const useVaultOperations = () => {
 
       console.log('Withdrawal successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Withdrawal failed:', err);
-      setError(err.message || 'Withdrawal failed');
+      setError((err as Error).message || 'Withdrawal failed');
       throw err;
     } finally {
       setLoading(false);
@@ -137,9 +139,9 @@ export const useVaultOperations = () => {
 
       console.log('Master deposit successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Master deposit failed:', err);
-      setError(err.message || 'Deposit failed');
+      setError((err as Error).message || 'Deposit failed');
       throw err;
     } finally {
       setLoading(false);
@@ -173,9 +175,9 @@ export const useVaultOperations = () => {
 
       console.log('Master withdrawal successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Master withdrawal failed:', err);
-      setError(err.message || 'Withdrawal failed');
+      setError((err as Error).message || 'Withdrawal failed');
       throw err;
     } finally {
       setLoading(false);
@@ -209,9 +211,9 @@ export const useVaultOperations = () => {
 
       console.log('Fee claim successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Fee claim failed:', err);
-      setError(err.message || 'Fee claim failed');
+      setError((err as Error).message || 'Fee claim failed');
       throw err;
     } finally {
       setLoading(false);
@@ -234,7 +236,7 @@ export const useVaultOperations = () => {
     try {
       // 1. Fetch Tier Metrics from backend
       console.log('Fetching tier metrics for trade...');
-      const tierRes = await authFetch<{ success: boolean; data: any }>(
+      const tierRes = await authFetch<{ success: boolean; data: TierState }>(
         `/api/tier/masters/${publicKey.toBase58()}/tier`
       );
       
@@ -264,7 +266,7 @@ export const useVaultOperations = () => {
 
       // Get fee wallet from config (we might need to fetch this first or hardcode for now)
       // For now, let's fetch config account
-      const configAccount = await (program.account as any).config.fetch(configPda);
+      const configAccount = await (program.account.config).fetch(configPda);
       const platformFeeWallet = configAccount.feeWallet;
 
       console.log('Executing callTrade on-chain...');
@@ -299,9 +301,9 @@ export const useVaultOperations = () => {
 
       console.log('Trade execution successful:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Trade failed:', err);
-      setError(err.message || 'Trade failed');
+      setError((err as Error).message || 'Trade failed');
       throw err;
     } finally {
       setLoading(false);
@@ -324,12 +326,12 @@ export const useVaultOperations = () => {
         .rpc();
       console.log('TierConfig initialized:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('TierConfig init failed:', err);
-      if (err.logs) {
-        console.log('Program Logs:', err.logs);
-      }
-      setError(err.message || 'TierConfig init failed');
+      // if (err.logs) {
+      //   console.log('Program Logs:', err.logs);
+      // }
+      setError((err as Error).message || 'TierConfig init failed');
       throw err;
     } finally {
       setLoading(false);
@@ -360,9 +362,9 @@ export const useVaultOperations = () => {
         .rpc();
       console.log('RiskConfig initialized with permissive caps:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('RiskConfig init failed:', err);
-      setError(err.message || 'RiskConfig init failed');
+      setError((err as Error).message || 'RiskConfig init failed');
       throw err;
     } finally {
       setLoading(false);
@@ -392,9 +394,9 @@ export const useVaultOperations = () => {
         .rpc();
       console.log('RiskConfig updated with permissive caps:', tx);
       return tx;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('RiskConfig update failed:', err);
-      setError(err.message || 'RiskConfig update failed');
+      setError((err as Error).message || 'RiskConfig update failed');
       throw err;
     } finally {
       setLoading(false);

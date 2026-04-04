@@ -1,4 +1,7 @@
+import type { PositionData } from '../../../../master/useUserVaults'
+
 export interface PinnedVault {
+  currentPosition: PositionData | undefined;
   id: string;
   name: string;
   walletSnippet: string;
@@ -14,6 +17,7 @@ export interface PinnedVault {
   historicalClaimedSol: number;
   tier: string;
 }
+
 
 interface RiskRules {
   tp: number;
