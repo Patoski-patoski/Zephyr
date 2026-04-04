@@ -70,7 +70,7 @@ const MasterMode = ({
       sol: vault.totalBalanceSol.toString(),
       vaultAddress: vault.fullAddress
     }
-    openVaultFlow(1, traderData as any)
+    openVaultFlow(1, traderData)
   }
 
   const handleCopy = useCallback((text: string) => {
