@@ -12,6 +12,9 @@ export function serializeBigInt(obj: any): any {
       if (typeof value === "bigint") {
         return value.toString();
       }
+      if (value && typeof value === "object" && value.constructor.name === "Decimal") {
+        return value.toString();
+      }
       return value;
     }),
   );

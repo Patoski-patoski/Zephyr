@@ -4,11 +4,14 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useUserProfile } from '../../features/users/useUserProfile'
 import { useMemo } from 'react'
+import { useGeneralContext } from '../../Context/GeneralContext'
+import { getTimeAgo } from '../../utils/dateHelpers'
 
 export default function ProfileHeader () {
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey } = useWallet()
   const { masterVault } = useUserVaults()
+  const { hasMaterVault, setMasterTraderOpen } = useGeneralContext()
 
   const walletAddress = publicKey?.toBase58() || ''
   const { data: userProfile } = useUserProfile(walletAddress)
@@ -114,7 +117,7 @@ export default function ProfileHeader () {
                 Last Active
               </p>
               <p className='text-[#22C55E] text-[14px] font-[700] leading-[20px]'>
-                2 hours ago
+                {userProfile?.updatedAt ? getTimeAgo(userProfile.updatedAt) : 'JUST NOW'}
               </p>
             </div>
           </div>
@@ -131,7 +134,13 @@ export default function ProfileHeader () {
         </button>
 
         <button 
-          onClick={toggleMasterMode}
+          onClick={() => {
+            if (!masterMode && !hasMaterVault) {
+              setMasterTraderOpen(true)
+            } else {
+              toggleMasterMode()
+            }
+          }}
           className='btns px-4 py-2 rounded-lg bg-profile_btn border border-[#23483b] text-sm flex items-center gap-2'
         >
           <span

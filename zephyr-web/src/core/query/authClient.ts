@@ -48,7 +48,9 @@
 import { useAuthStore } from "../../features/auth/auth.store";
 
 // ✅ Reverting for debugging
-export const API_BASE = "http://localhost:3002"; // mock for now
+export const API_BASE = "https://153c-102-91-92-142.ngrok-free.app"
+// export const API_BASE = "http://localhost:3002";
+
 
 export async function authFetch<T>(
   path: string,

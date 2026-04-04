@@ -6,11 +6,14 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../../features/master/useUserVaults'
 
-type StepThreeProps = {
+type  StepThreeProps = {
   onBack: () => void
   onNext: () => void
-  form: any
-  setForm: (form: any) => void
+  form: {
+    depositAmount?: string,
+    vaultPda?: string
+  }
+  setForm: (form: (prev: StepThreeProps['form']) => StepThreeProps['form']) => void
 }
 
 export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {

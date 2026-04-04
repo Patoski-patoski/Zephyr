@@ -4,7 +4,7 @@ import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
 import { ForbiddenError, NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
-import { masterVaultCreateSchema, copierVaultCreateSchema, vaultAddressSchema } from "./schema";
+import { masterVaultCreateSchema, copierVaultCreateSchema, copierVaultSyncSchema, vaultAddressSchema } from "./schema";
 import { serializeBigInt } from "@zephyr/core";
 
 const router = express.Router();
@@ -97,6 +97,33 @@ router.post("/copier_vault", authenticate, async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: "Copier Vault created successfully.",
+      data: serializeBigInt(copierVault),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+/**
+ * POST /api/vaults/copier_vault/sync
+ * Sync an existing copier vault (on-chain) with the database.
+ * Used when vault exists on-chain but not in database.
+ */
+router.post("/copier_vault/sync", authenticate, async (req, res, next) => {
+  try {
+    const { vaultPda, masterVault } = copierVaultSyncSchema.parse(req.body);
+    const copierWallet = req.user!.walletAddress;
+
+    const copierVault = await copierVaultService.syncCopierVault(
+      copierWallet,
+      vaultPda,
+      masterVault,
+    );
+
+    res.status(201).json({
+      success: true,
+      message: "Copier Vault synced successfully.",
       data: serializeBigInt(copierVault),
     });
   } catch (error) {

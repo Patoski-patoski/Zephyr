@@ -1,7 +1,7 @@
 // backend/src/services/CoperVaultServices
 
 import { PublicKey } from "@solana/web3.js";
-import { Decimal } from "@prisma/client/runtime/client"; // Import Decimal
+import { Decimal } from "@zephyr/db"; // Use the re-exported Decimal
 import { BN } from "@coral-xyz/anchor"; // Import BN
 
 import type { CopierVaultUpdateInput, CopierVaultCreateInput } from "@zephyr/db";
@@ -65,6 +65,75 @@ class CopierVaultService {
    * It keeps a copier vault record aligned with its on-chain account or
    * deactivates it when missing.
    */
+  public async syncCopierVault(
+    copierWallet: string,
+    vaultPda: string,
+    masterVaultPda: string,
+  ) {
+    const existing = await copierVaultRepository.findCopierVaultByPda(vaultPda);
+    if (existing) {
+      return existing;
+    }
+
+    const masterVault = await masterVaultService.getMasterVaultByPDA(masterVaultPda);
+    if (!masterVault) {
+      throw new NotFoundError("Master vault not found for the given master vault PDA");
+    }
+
+    if (copierWallet === masterVault.masterWallet) {
+      throw new BadRequestError("Cannot create a copier vault to follow your own master vault.");
+    }
+
+    await this.ensureUserExists(copierWallet);
+
+    const derivedPda = solanaService.getVaultPDA(
+      new PublicKey(copierWallet),
+      new PublicKey(masterVault.vaultPda),
+    );
+
+    if (derivedPda[0].toString() !== vaultPda) {
+      throw new BadRequestError("Vault PDA does not match derived address.");
+    }
+
+    return prisma.copierVault.create({
+      data: {
+        vaultPda: vaultPda.toString(),
+        copierWallet,
+        customName: null,
+        masterExecutionVaultId: masterVault.id,
+        masterExecutionVaultPda: masterVault.vaultPda,
+        programId: masterVault.programId,
+        bump: derivedPda[1],
+        maxLossPct: 20,
+        maxTradeSizePct: 5,
+        maxDrawdownPct: 20,
+        lastSyncedPositionId: BigInt(0),
+        takeProfitTriggerBps: 0,
+        takeProfitSellBps: 0,
+        dailyLossLimitBps: 0,
+        stopLossTriggerBps: 0,
+        stopLossSellBps: 0,
+        stopLossTriggered: false,
+        dailyLossStartBalance: BigInt(0),
+        lastDayReset: BigInt(0),
+        copyActive: true,
+        allowReentryAfterFullExit: false,
+        totalRealizedProfit: BigInt(0),
+        highWaterMark: BigInt(0),
+        winningTrades: 0,
+        feesOwed: BigInt(0),
+        allocationPercentage: 100,
+        totalTrades: 0,
+        copyCount: 0,
+        copyRatio: new Decimal(1.0),
+        isPaused: false,
+        balance: BigInt(0),
+        totalDeposited: BigInt(0),
+        peakBalance: BigInt(0),
+      },
+    });
+  }
+
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
     try {
@@ -81,10 +150,10 @@ class CopierVaultService {
         return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
       }
 
-      const masterWallet = onChainData.masterVault.toString();
-      const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
+      const masterVaultPda = onChainData.masterVault.toString();
+      const masterVault = await masterVaultService.getMasterVaultByPDA(masterVaultPda);
       if (!masterVault) {
-        throw new Error(`Master vault not found for master wallet ${masterWallet}`);
+        throw new Error(`Master vault not found for master vault PDA ${masterVaultPda}`);
       }
 
       const updatePayload: CopierVaultUpdateInput = {
@@ -189,8 +258,8 @@ class CopierVaultService {
     }
 
     const copierPubkey = new PublicKey(copierWallet);
-    const masterPubkey = new PublicKey(masterWallet);
-    const [vaultPda, bump] = solanaService.getVaultPDA(copierPubkey, masterPubkey);
+    const masterVaultPubkey = new PublicKey(masterVault.vaultPda);
+    const [vaultPda, bump] = solanaService.getVaultPDA(copierPubkey, masterVaultPubkey);
 
     await this.ensureUserExists(copierWallet);
 
