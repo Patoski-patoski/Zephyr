@@ -25,8 +25,8 @@ const modal = {
 
 export const ClaimFeesModal = ({ open, onClose }: Props) => {
   const { selectedVaultPda } = useGeneralContext()
-  const { claimPerformanceFees, loading, error: opError } = useVaultOperations()
-  const { refetchAll, masterVault } = useUserVaults()
+  const { claimPerformanceFees, error: opError } = useVaultOperations()
+  const { refetchAll } = useUserVaults()
   
   const [amount, setAmount] = useState('')
   const [vaultBalance, setVaultBalance] = useState(0)
@@ -72,10 +72,10 @@ export const ClaimFeesModal = ({ open, onClose }: Props) => {
         setStatus('idle')
         setAmount('')
       }, 2500)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Fee claim flow failed:', err)
       setStatus('error')
-      setLocalError(err.message || 'Transaction failed')
+      setLocalError((err as Error).message || 'Transaction failed')
     }
   }
 
