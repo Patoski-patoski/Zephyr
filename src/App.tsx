@@ -46,7 +46,7 @@ function App () {
   useRealtimeUpdates() // ← Listen for real-time vault updates
   useUserVaults() // ← Sync hasMaterVault state globally
 
-  // const { publicKey, signMessage } = useWallet()
+  // const { xxxxxxxpublicKey, signMessage } = useWallet()
   // const loginMutation = useAuthLogin()
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(false)
