@@ -97,6 +97,31 @@ const vaultAddressSchema = z.object({
   ),
 });
 
+const copierVaultSyncSchema = z.object({
+  vaultPda: z.string().refine(
+    (val) => {
+      try {
+        new PublicKey(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Invalid vault PDA" },
+  ),
+  masterVault: z.string().refine(
+    (val) => {
+      try {
+        new PublicKey(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Invalid master vault address" },
+  ),
+});
+
 // user schema
 
 const updateUserBodySchema = z.object({
@@ -154,6 +179,7 @@ export {
   masterVaultCreateSchema,
   manualTriggerSchema,
   copierVaultCreateSchema,
+  copierVaultSyncSchema,
   listVaultsSchema,
   publicKeySchema,
   paginationSchema,
