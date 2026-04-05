@@ -25,8 +25,8 @@ const modal = {
 
 export const WithdrawModal = ({ open, onClose }: Props) => {
   const { selectedVaultPda } = useGeneralContext()
-  const { withdrawFromCopierVault, loading, error: opError } = useVaultOperations()
-  const { refetchAll, copierVaults } = useUserVaults()
+  const { withdrawFromCopierVault, withdrawFromMasterVault, loading, error: opError } = useVaultOperations()
+  const { refetchAll, copierVaults, masterVault } = useUserVaults()
   
   const [amount, setAmount] = useState('')
   const [vaultBalance, setVaultBalance] = useState(0)
@@ -34,6 +34,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   const [localError, setLocalError] = useState<string | null>(null)
 
   const isCopier = copierVaults?.some(v => v.vaultPda === selectedVaultPda)
+  const isMaster = masterVault?.vaultPda === selectedVaultPda
 
   useEffect(() => {
     if (open && selectedVaultPda) {
@@ -52,7 +53,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   }, [open, selectedVaultPda])
 
   const handleWithdraw = async () => {
-    console.log('Withdraw button clicked', { selectedVaultPda, amount, isCopier })
+    console.log('Withdraw button clicked', { selectedVaultPda, amount, isCopier, isMaster })
     
     if (!selectedVaultPda) {
       setLocalError('No vault selected.')
@@ -64,8 +65,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
       return
     }
 
-    if (!isCopier) {
-      setLocalError('Fee claiming for Master Vaults is coming soon.')
+    if (!isCopier && !isMaster) {
+      setLocalError('Vault not found in your portfolio.')
       return
     }
     
@@ -73,7 +74,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     setLocalError(null)
 
     try {
-      await withdrawFromCopierVault(selectedVaultPda, parseFloat(amount))
+      if (isCopier) {
+        await withdrawFromCopierVault(selectedVaultPda, parseFloat(amount))
+      } else {
+        await withdrawFromMasterVault(parseFloat(amount))
+      }
       setStatus('success')
       refetchAll()
       setTimeout(() => {

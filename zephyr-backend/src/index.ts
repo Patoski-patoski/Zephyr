@@ -64,6 +64,7 @@ class Server {
           "http://127.0.0.1:3000",
           "http://localhost:3002",
           "http://127.0.0.1:3002",
+          "https://zephyr-web-liard.vercel.app",
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
