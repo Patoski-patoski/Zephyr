@@ -115,12 +115,11 @@ export const useCopierVault = () => {
 
       // 2. Sync with Backend
       console.log('Syncing copier vault with backend...');
-      const response = await authFetch<{ success: boolean; message?: string; data: { vaultPda: string } }>('/api/vaults/copier_vault', {
+      const response = await authFetch<{ success: boolean; message?: string; data: { vaultPda: string } }>('/api/vaults/copier_vault/sync', {
         method: 'POST',
         body: JSON.stringify({
-          copierWallet: publicKey.toString(),
-          masterVault: params.masterVault,
           vaultPda: copierVaultPda.toString(),
+          masterVault: params.masterVault,
         }),
       });
 
