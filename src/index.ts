@@ -54,18 +54,24 @@ class Server {
 
     this.app.use(globalLimiter);
     this.app.use(requestLogger);
-    this.app.use(
-      cors({
-        origin: [
+    const allowedOrigins = process.env.ALLOWED_ORIGINS
+      ? process.env.ALLOWED_ORIGINS.split(",")
+      : [
           "https://zephyr-frontend-phi.vercel.app",
+          "https://zephyr-web-liard.vercel.app",
+          "https://zephyr-np09.onrender.com",
+          "https://zephyr-np08.onrender.com",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
           "http://localhost:3000",
           "http://127.0.0.1:3000",
           "http://localhost:3002",
           "http://127.0.0.1:3002",
-          "https://zephyr-web-liard.vercel.app",
-        ],
+        ];
+
+    this.app.use(
+      cors({
+        origin: allowedOrigins,
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
         credentials: true,
