@@ -1,11 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { FiX, FiAlertTriangle, FiCheckCircle } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
-import { Connection, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
 
 type Props = {
   open: boolean
@@ -29,25 +28,10 @@ export const ClaimFeesModal = ({ open, onClose }: Props) => {
   const { refetchAll } = useUserVaults()
   
   const [amount, setAmount] = useState('')
-  const [vaultBalance, setVaultBalance] = useState(0)
+  const { data: balanceData } = useWalletBalance(selectedVaultPda ?? undefined)
+  const vaultBalance = balanceData?.balance ?? 0
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (open && selectedVaultPda) {
-      console.log('Fetching balance for master vault:', selectedVaultPda)
-      const conn = new Connection(endpoint, 'confirmed')
-      conn.getBalance(new PublicKey(selectedVaultPda))
-        .then(b => {
-          // Master vaults must keep rent-exempt balance
-          const sol = b / LAMPORTS_PER_SOL
-          setVaultBalance(sol)
-        })
-        .catch(err => {
-          console.error('Failed to fetch master vault balance:', err)
-        })
-    }
-  }, [open, selectedVaultPda])
 
   const handleClaim = async () => {
     if (!selectedVaultPda) {
