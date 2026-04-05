@@ -25,7 +25,7 @@ const modal = {
 
 export const DepositModal = ({ open, onClose }: Props) => {
   const { setDepositConfirm, selectedVaultPda } = useGeneralContext()
-  const { depositToCopierVault, transferToVault, loading, error: opError } = useVaultOperations()
+  const { depositToCopierVault, depositToMasterVault, error: opError } = useVaultOperations()
   const { refetchAll, copierVaults } = useUserVaults()
   const { publicKey } = useWallet()
   
@@ -54,8 +54,8 @@ export const DepositModal = ({ open, onClose }: Props) => {
       if (isCopier) {
         await depositToCopierVault(selectedVaultPda, parseFloat(amount))
       } else {
-        // Fallback to simple transfer for Master vault
-        await transferToVault(selectedVaultPda, parseFloat(amount))
+        // Use the proper depositMaster instruction now
+        await depositToMasterVault(parseFloat(amount))
       }
 
       setStatus('success')
