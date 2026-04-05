@@ -38,6 +38,9 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     }
   }, [authenticated, open, onClose])
 
+  // Track if we've attempted auth this session to prevent infinite loops
+  const hasAttemptedAuth = loginMutation.isError || authenticated
+
   // EFFECT: Trigger login when wallet connects and signs
   useEffect(() => {
     if (
@@ -46,7 +49,8 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
       signMessage &&
       !authenticated &&
       !loginMutation.isPending &&
-      !connecting
+      !connecting &&
+      !hasAttemptedAuth
     ) {
       console.log('Wallet connected, triggering authentication flow...')
       loginMutation.mutate(
@@ -71,7 +75,8 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     authenticated,
     loginMutation,
     onClose,
-    connecting
+    connecting,
+    hasAttemptedAuth
   ])
 
   const handleWalletSelect = async (adapterName: WalletName) => {
@@ -148,6 +153,20 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                   ✕
                 </button>
               </div>
+
+              {loginMutation.isError && (
+                <div className='mb-4 p-2 rounded bg-red-900/50 border border-red-700'>
+                  <p className='text-[11px] text-red-300'>
+                    Authentication failed. Check your connection or try again.
+                  </p>
+                  <button
+                    onClick={() => loginMutation.reset()}
+                    className='mt-2 text-[10px] text-[#00f5c4] hover:underline'
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
 
               <p className='mb-4 text-[11px] leading-relaxed text-[#b7e9df] bg-[#03463d] p-2 rounded'>
                 Choose your preferred wallet to start trading on Solana.
