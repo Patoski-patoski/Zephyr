@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { FiX, FiAlertTriangle } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { Connection, LAMPORTS_PER_SOL } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
 
 type Props = {
   open: boolean
@@ -30,16 +30,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
   const { publicKey } = useWallet()
   
   const [amount, setAmount] = useState('')
-  const [userBalance, setUserBalance] = useState(0)
+  const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
+  const userBalance = balanceData?.balance ?? 0
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (open && publicKey) {
-      const conn = new Connection(endpoint, 'confirmed')
-      conn.getBalance(publicKey).then(b => setUserBalance(balance => b / LAMPORTS_PER_SOL))
-    }
-  }, [open, publicKey])
 
   const handleDeposit = async () => {
     if (!selectedVaultPda || !amount || parseFloat(amount) <= 0) return
@@ -309,4 +303,3 @@ export const DepositModal = ({ open, onClose }: Props) => {
     </AnimatePresence>
   )
 }
-
