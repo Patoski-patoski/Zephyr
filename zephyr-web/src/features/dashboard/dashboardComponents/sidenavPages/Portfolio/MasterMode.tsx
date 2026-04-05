@@ -23,7 +23,7 @@ const MasterMode = ({
   solPrice,
   onViewVault
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
+  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow, setClaimFeesOpen } =
     useGeneralContext()
   const [id] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -42,6 +42,11 @@ const MasterMode = ({
   const handleOpenWithdraw = (vaultPda: string) => {
     setSelectedVaultPda(vaultPda)
     setWithdrawOpen(true)
+  }
+
+  const handleOpenClaimFees = (vaultPda: string) => {
+    setSelectedVaultPda(vaultPda)
+    setClaimFeesOpen(true)
   }
 
   const handleViewVault = (vault: PinnedVault) => {
@@ -65,7 +70,7 @@ const MasterMode = ({
       sol: vault.totalBalanceSol.toString(),
       vaultAddress: vault.fullAddress
     }
-    openVaultFlow(1, traderData as any)
+    openVaultFlow(1, traderData)
   }
 
   const handleCopy = useCallback((text: string) => {
@@ -187,7 +192,7 @@ const MasterMode = ({
                     onClick={() => handleOpenWithdraw(vault.fullAddress)}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#6b8c8a] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition'
                   >
-                    Withdraw Fees
+                    Withdraw SOL
                   </button>
                   <button
                     onClick={() => handleOpenDeposit(vault.fullAddress)}
@@ -323,9 +328,12 @@ const MasterMode = ({
               </div>
             </div>
 
-            <button className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
+            <button 
+              onClick={() => handleOpenClaimFees(vault.fullAddress)}
+              className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'
+            >
               <span className='text-black font-[900] tracking-[0.15em]'>
-                CLAIM EARNING FEES
+                CLAIM PERFORMANCE FEES
               </span>
               <span
                 className='bg-cover bg-center w-[20px] h-[20px]'
