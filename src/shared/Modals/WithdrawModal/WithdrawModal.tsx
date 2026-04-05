@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { FiX, FiAlertTriangle } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
-import { Connection, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
 
 type Props = {
   open: boolean
@@ -25,32 +25,17 @@ const modal = {
 
 export const WithdrawModal = ({ open, onClose }: Props) => {
   const { selectedVaultPda } = useGeneralContext()
-  const { withdrawFromCopierVault, withdrawFromMasterVault, loading, error: opError } = useVaultOperations()
+  const { withdrawFromCopierVault, withdrawFromMasterVault, error: opError } = useVaultOperations()
   const { refetchAll, copierVaults, masterVault } = useUserVaults()
   
   const [amount, setAmount] = useState('')
-  const [vaultBalance, setVaultBalance] = useState(0)
+  const { data: balanceData } = useWalletBalance(selectedVaultPda ?? undefined)
+  const vaultBalance = balanceData?.balance ?? 0
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
 
   const isCopier = copierVaults?.some(v => v.vaultPda === selectedVaultPda)
   const isMaster = masterVault?.vaultPda === selectedVaultPda
-
-  useEffect(() => {
-    if (open && selectedVaultPda) {
-      console.log('Fetching balance for vault:', selectedVaultPda)
-      const conn = new Connection(endpoint, 'confirmed')
-      conn.getBalance(new PublicKey(selectedVaultPda))
-        .then(b => {
-          const sol = b / LAMPORTS_PER_SOL
-          console.log('Vault balance:', sol)
-          setVaultBalance(sol)
-        })
-        .catch(err => {
-          console.error('Failed to fetch vault balance:', err)
-        })
-    }
-  }, [open, selectedVaultPda])
 
   const handleWithdraw = async () => {
     console.log('Withdraw button clicked', { selectedVaultPda, amount, isCopier, isMaster })
