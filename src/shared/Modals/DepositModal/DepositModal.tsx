@@ -25,7 +25,7 @@ const modal = {
 
 export const DepositModal = ({ open, onClose }: Props) => {
   const { setDepositConfirm, selectedVaultPda } = useGeneralContext()
-  const { depositToCopierVault, depositToMasterVault, transferToVault, loading, error: opError } = useVaultOperations()
+  const { depositToCopierVault, depositToMasterVault, error: opError } = useVaultOperations()
   const { refetchAll, copierVaults } = useUserVaults()
   const { publicKey } = useWallet()
   
