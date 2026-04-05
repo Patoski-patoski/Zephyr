@@ -1,4 +1,4 @@
-import { useConnection, useWallet } from '@solana/wallet-adapter-react'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 // import { WalletMultiButton } from '@solana/wallet-adapter-react-ui'
 // import { Link, NavLink } from 'react-router-dom'
@@ -8,10 +8,10 @@ import { useWalletStore } from '../../features/wallet/wallet.store'
 // import { useAuthStore } from '../../features/auth/auth.store'
 import { useEffect, useState } from 'react'
 import { WalletMenu } from '../../features/dashboard/WalletMenu'
-import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 
 import { useGeneralContext } from '../../Context/GeneralContext'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
+import { useWalletBalance } from '../../features/wallet/useWalletQuery'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -28,8 +28,8 @@ const Navbar = () => {
   // const { authenticated, hydrated } = useAuthStore() // get auth state
 
   const [copied, setCopied] = useState(false)
-  const [balance, setBalance] = useState<number | null>(null)
-  const { connection } = useConnection()
+  const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
+  const balance = balanceData?.balance ?? null
 
   useEffect(() => {
     if (!publicKey) return
@@ -47,32 +47,6 @@ const Navbar = () => {
     setCopied(true)
     setTimeout(() => setCopied(false), 1200)
   }
-
-  useEffect(() => {
-    let cancelled = false
-
-    const fetchBalance = async () => {
-      if (!publicKey) {
-        if (!cancelled) setBalance(null)
-        return
-      }
-
-      try {
-        const lamports = await connection.getBalance(publicKey)
-        if (!cancelled) {
-          setBalance(lamports / LAMPORTS_PER_SOL)
-        }
-      } catch {
-        if (!cancelled) setBalance(null)
-      }
-    }
-
-    fetchBalance()
-
-    return () => {
-      cancelled = true
-    }
-  }, [publicKey, connection])
 
   const { setWalletModal } = useGeneralContext()
 
