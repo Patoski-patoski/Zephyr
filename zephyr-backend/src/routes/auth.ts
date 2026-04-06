@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 
 import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "../utils/jwt";
 import { verifySignature, generateAuthMessage, extractNonceFromMessage } from "../utils/auth";
+import { getDefaultAvatar } from "../utils/user";
 import { authenticate } from "../middleware/auth";
 import { BadRequestError, UnauthorizedError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
@@ -100,6 +101,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
         data: {
           walletAddress,
           displayName: `User_${walletAddress.slice(0, 5)}`,
+          avatar: getDefaultAvatar(walletAddress),
         },
       });
     }
