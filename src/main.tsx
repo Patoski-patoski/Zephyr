@@ -17,6 +17,7 @@ import { WalletProviders } from './features/wallet/WalletProviders.tsx'
 // import AuthGuard from './features/auth/auth.guard.tsx'
 import Loader from './shared/Loader.tsx'
 import { GeneralProvider } from './Context/GeneralContext.tsx'
+import VisitorProfile from './Pages/Visistorview/VisitorProfile.tsx'
 
 // import DashboardView from './features/dashboard/dashboardComponents/sidenavPages/DashboardView/DashboardView.tsx'
 
@@ -88,7 +89,8 @@ const router = createBrowserRouter([
       { path: '/settings', element: <SettingsPage /> },
       { path: '/support', element: <Support /> },
       { path: '/docs', element: <Docs /> },
-      { path: '/profile', element: <Profile /> }
+      { path: '/profile', element: <Profile /> },
+      { path: '/profile/:address', element: <VisitorProfile /> }
       // { index: true, element: <Dashboard /> },
 
       // 🔐 PROTECTED ROUTES
