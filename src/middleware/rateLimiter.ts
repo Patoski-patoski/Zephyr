@@ -8,6 +8,7 @@ export const globalLimiter = rateLimit({
   limit: 100,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === "OPTIONS",
   message: {
     error: "RATE_LIMIT_EXCEEDED",
     message: "Too many requests. Please try again later.",
@@ -19,6 +20,7 @@ export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 10, // 10 auth attempts per 15 min
   skipSuccessfulRequests: true, // Don't count successful auths
+  skip: (req) => req.method === "OPTIONS",
   message: {
     error: "AUTH_RATE_LIMIT_EXCEEDED",
     message: "Too many authentication attempts. Please try again later.",
