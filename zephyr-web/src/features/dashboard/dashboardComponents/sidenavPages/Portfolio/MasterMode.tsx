@@ -17,13 +17,11 @@ interface MasterModeProps {
 
 const MasterMode = ({
   pinnedVaults,
-  // strategies,
   removeStrategy,
-  // setShowModal,
   solPrice,
   onViewVault
 }: MasterModeProps) => {
-  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow } =
+  const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow, setClaimFeesOpen } =
     useGeneralContext()
   const [id] = useState<string>('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -44,17 +42,22 @@ const MasterMode = ({
     setWithdrawOpen(true)
   }
 
+  const handleOpenClaimFees = (vaultPda: string) => {
+    setSelectedVaultPda(vaultPda)
+    setClaimFeesOpen(true)
+  }
+
   const handleViewVault = (vault: PinnedVault) => {
-    // Map PinnedVault to Trader type for the modal
     const traderData = {
       id: parseInt(vault.id) || 0,
       rank: 0,
       name: vault.name,
-      image: '/images/badgechek.svg',
+      // Pass the actual avatar URL from the vault or a fallback
+      image: vault.tier === 'TIER 3' ? '/images/master_avatar_v3.png' : '/images/badgechek.svg',
       tag: vault.tier,
       tiers: vault.tier,
       type: vault.tier,
-      pnl: 'N/A', // Calculated if needed
+      pnl: 'N/A', 
       aum: fmt(vault.totalBalanceUsd),
       winRate: 'N/A',
       drawdown: 'N/A',
@@ -65,7 +68,7 @@ const MasterMode = ({
       sol: vault.totalBalanceSol.toString(),
       vaultAddress: vault.fullAddress
     }
-    openVaultFlow(1, traderData as any)
+    openVaultFlow(1, traderData)
   }
 
   const handleCopy = useCallback((text: string) => {
@@ -111,19 +114,19 @@ const MasterMode = ({
           onClick={() => onViewVault?.(vault.fullAddress)}
         >
           <div className='bg-[#102221] border-2 border-[#009883] rounded-2xl p-6'>
-            {/* Top Section: Icon and Info/Actions */}
             <div className='flex gap-4 flex-col lg:flex-row mb-6'>
               <div className='flex justify-center items-center'>
                 <div className='p-3 bg-[#0a1414] rounded-2xl flex justify-center items-center w-[60px] h-[60px]'>
-                  <span
-                    className='bg-center bg-cover w-[32px] h-[32px] inline-block'
-                    style={{ backgroundImage: `url("/images/badgechek.svg")` }}
-                  ></span>
+                  {/* Dynamic Avatar */}
+                  <img
+                    src={vault.tier === 'TIER 3' ? '/images/master_avatar_v3.png' : '/images/badgechek.svg'}
+                    alt="Master Vault"
+                    className='w-[32px] h-[32px] rounded-full object-cover'
+                  />
                 </div>
               </div>
 
               <div className='flex-1 flex flex-col lg:flex-row justify-between gap-6'>
-                {/* Stats Row */}
                 <div className='flex flex-col md:flex-row lg:items-center gap-8 flex-1'>
                   <div className='bg-[#0a1414] justify-center rounded-lg flex items-center gap-2 w-fit px-3 py-1.5'>
                     <span className='text-[#3c5250] text-[10px] font-mono font-bold'>
@@ -139,7 +142,7 @@ const MasterMode = ({
                               : '/images/copy.svg'
                           }")`
                         }}
-                        onClick={() => handleCopy(vault.fullAddress)}
+                        onClick={(e) => { e.stopPropagation(); handleCopy(vault.fullAddress) }}
                       ></span>
                     </div>
                   </div>
@@ -175,22 +178,21 @@ const MasterMode = ({
                   </div>
                 </div>
 
-                {/* Right Actions */}
                 <div className='flex items-center gap-3 w-full lg:w-auto'>
                   <button
-                    onClick={() => handleViewVault(vault)}
+                    onClick={(e) => { e.stopPropagation(); handleViewVault(vault)}}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#009883] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition flex items-center gap-2'
                   >
                     <span className='text-[14px]'>📊</span> Explore Performance
                   </button>
                   <button
-                    onClick={() => handleOpenWithdraw(vault.fullAddress)}
+                    onClick={(e) => { e.stopPropagation(); handleOpenWithdraw(vault.fullAddress)}}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#0a1414] border border-[#1e3530] rounded-xl text-[#6b8c8a] text-[11px] font-[900] uppercase tracking-wider hover:border-[#009883]/40 transition'
                   >
-                    Withdraw Fees
+                    Withdraw SOL
                   </button>
                   <button
-                    onClick={() => handleOpenDeposit(vault.fullAddress)}
+                    onClick={(e) => { e.stopPropagation(); handleOpenDeposit(vault.fullAddress)}}
                     className='flex-1 lg:flex-none px-6 py-2.5 bg-[#009883] rounded-xl text-white text-[11px] font-[900] uppercase tracking-wider shadow-[0_0_20px_rgba(0,152,131,0.3)] hover:brightness-110 transition'
                   >
                     Deposit SOL
@@ -199,7 +201,6 @@ const MasterMode = ({
               </div>
             </div>
 
-            {/* Performance Stats Grid */}
             <div className='grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6 pt-6 border-t border-[#1a3530]'>
               <div>
                 <p className='text-[9px] text-[#2c4041] font-[900] uppercase tracking-widest mb-1.5'>
@@ -230,40 +231,9 @@ const MasterMode = ({
                       Entry:{' '}
                       {(vault.currentPosition.entryPrice / 1e6).toFixed(2)} USD
                     </p>
-                    <p className='text-[10px] font-bold uppercase'>
-                      {(() => {
-                        const entryPriceUsd =
-                          vault.currentPosition.entryPrice / 1e6
-                        const currentPositionSol =
-                          vault.currentPosition.size / LAMPORTS_PER_SOL
-                        const currentMarketValueUsd =
-                          currentPositionSol * solPrice
-                        const unrealizedPnlUsd =
-                          currentMarketValueUsd -
-                          entryPriceUsd * currentPositionSol
-                        return (
-                          <span
-                            className={
-                              unrealizedPnlUsd >= 0
-                                ? 'text-[#00ffa3]'
-                                : 'text-[#FA6938]'
-                            }
-                          >
-                            PnL: {fmt(unrealizedPnlUsd)}
-                          </span>
-                        )
-                      })()}
-                    </p>
                   </>
                 ) : (
-                  <>
-                    <p className='text-[16px] text-white font-bold tracking-tight'>
-                      0
-                    </p>
-                    <p className='text-[10px] text-[#00ffa3] font-bold uppercase'>
-                      No Active Trades
-                    </p>
-                  </>
+                  <p className='text-[16px] text-white font-bold tracking-tight'>0</p>
                 )}
               </div>
 
@@ -286,9 +256,6 @@ const MasterMode = ({
                 <p className='text-[16px] text-white font-bold tracking-tight'>
                   {fmtSol(vault.historicalClaimedSol)}
                 </p>
-                <p className='text-[10px] text-[#3c5250] font-bold'>
-                  Lifetime Earnings
-                </p>
               </div>
 
               <div className='col-span-2 md:col-span-1 flex items-center justify-end md:justify-start lg:justify-end'>
@@ -303,29 +270,23 @@ const MasterMode = ({
               </div>
             </div>
           </div>
-          {/* 🔥 EARNINGS SECTION (YOUR BUTTON WILL SHOW HERE) */};
+          
           <div className='flex justify-between items-center border rounded-xl p-5 bg-[#102221]'>
             <div>
               <p className='text-[#FE9A00] font-bold'>
                 Earning Performance Fees
               </p>
               <p className='text-white text-[24px] font-[900]'>
-                55 SOL Available
+                {fmtSol(vault.availableFeesSol)} SOL Available
               </p>
-              <div className='flex items-center gap-4'>
-                <p className='text-[10px] font-[900] text-[#546462]'>
-                  Since: 2 days ago
-                </p>
-
-                <span className='text-[8px] font-[900] text-[#C27AFF] uppercase py-[1px] px-2 rounded-md bg-veriris'>
-                  Elite Alpha Tier
-                </span>
-              </div>
             </div>
 
-            <button className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2 w-full lg:w-auto md:w-[80%]'>
+            <button 
+              onClick={(e) => { e.stopPropagation(); handleOpenClaimFees(vault.fullAddress)}}
+              className='bg-[#FE9A00] shadow-[0_6px_12px_rgba(254,154,0,0.6)] lg:px-8 md:px-5 py-3 px-3 rounded-xl hover:brightness-110 transition flex items-center gap-2'
+            >
               <span className='text-black font-[900] tracking-[0.15em]'>
-                CLAIM EARNING FEES
+                CLAIM PERFORMANCE FEES
               </span>
               <span
                 className='bg-cover bg-center w-[20px] h-[20px]'

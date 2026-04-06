@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { FiX, FiAlertTriangle } from 'react-icons/fi'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { Connection, LAMPORTS_PER_SOL } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
+import { useFeeEstimation, useSolPrice } from '../../../features/wallet/useFeeEstimation'
 
 type Props = {
   open: boolean
@@ -23,23 +23,48 @@ const modal = {
   visible: { opacity: 1, scale: 1, y: 0 }
 }
 
+// Fixed fee buffer for SOL transfers (0.005 is safe)
+const FEE_BUFFER = 0.005
+
 export const DepositModal = ({ open, onClose }: Props) => {
   const { setDepositConfirm, selectedVaultPda } = useGeneralContext()
-  const { depositToCopierVault, transferToVault, loading, error: opError } = useVaultOperations()
-  const { refetchAll, copierVaults } = useUserVaults()
+  const { depositToCopierVault, depositToMasterVault, error: opError } = useVaultOperations()
+  const { refetchAll, copierVaults, masterVault } = useUserVaults()
   const { publicKey } = useWallet()
   
   const [amount, setAmount] = useState('')
-  const [userBalance, setUserBalance] = useState(0)
+  const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
+  const userBalance = balanceData?.balance ?? 0
+  
+  const { data: networkFee = 0.000005 } = useFeeEstimation()
+  const { data: solPrice = 150 } = useSolPrice()
+  
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (open && publicKey) {
-      const conn = new Connection(endpoint, 'confirmed')
-      conn.getBalance(publicKey).then(b => setUserBalance(balance => b / LAMPORTS_PER_SOL))
-    }
-  }, [open, publicKey])
+  const handleMaxAmount = () => {
+    // Subtract buffer to leave enough SOL for transaction fees
+    const maxSafe = Math.max(0, userBalance - FEE_BUFFER)
+    setAmount(maxSafe.toFixed(4))
+  }
+
+  // Find the selected vault's balance to calculate impact
+  const targetVault = useMemo(() => {
+    if (masterVault?.vaultPda === selectedVaultPda) return masterVault
+    return copierVaults?.find(v => v.vaultPda === selectedVaultPda)
+  }, [selectedVaultPda, masterVault, copierVaults])
+
+  const estimatedImpact = useMemo(() => {
+    const inputVal = parseFloat(amount) || 0
+    if (inputVal === 0) return '<0.01%'
+    
+    // For impact calculation: (new deposit / current total pool)
+    // We'll use the target vault's on-chain balance
+    const currentPool = (targetVault as any)?.balance ?? (targetVault as any)?.actualBalance ?? 1
+    const impact = (inputVal / (currentPool + inputVal)) * 100
+    
+    return impact < 0.01 ? '<0.01%' : `${impact.toFixed(2)}%`
+  }, [amount, targetVault])
 
   const handleDeposit = async () => {
     if (!selectedVaultPda || !amount || parseFloat(amount) <= 0) return
@@ -54,8 +79,8 @@ export const DepositModal = ({ open, onClose }: Props) => {
       if (isCopier) {
         await depositToCopierVault(selectedVaultPda, parseFloat(amount))
       } else {
-        // Fallback to simple transfer for Master vault
-        await transferToVault(selectedVaultPda, parseFloat(amount))
+        // Use the proper depositMaster instruction now
+        await depositToMasterVault(parseFloat(amount))
       }
 
       setStatus('success')
@@ -215,7 +240,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
                   />
 
                   <button
-                    onClick={() => setAmount(userBalance.toString())}
+                    onClick={handleMaxAmount}
                     className='
                     ml-3
                     text-[10px]
@@ -261,14 +286,14 @@ export const DepositModal = ({ open, onClose }: Props) => {
               >
                 <div className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
                   <span className=''>Estimated Impact</span>
-                  <span className='text-white'>&lt;0.01%</span>
+                  <span className='text-white'>{estimatedImpact}</span>
                 </div>
 
                 <div className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
                   <span className='flex justify-between text-[10px] font-[900] leading-[15px] tracking-[1px] text-[#B0E4DD33]'>
                     Network Fee
                   </span>
-                  <span className='text-white'>~0.00004 SOL</span>
+                  <span className='text-white'>~{networkFee.toFixed(6)} SOL (~${(networkFee * solPrice).toFixed(4)})</span>
                 </div>
               </div>
 
@@ -309,4 +334,3 @@ export const DepositModal = ({ open, onClose }: Props) => {
     </AnimatePresence>
   )
 }
-
