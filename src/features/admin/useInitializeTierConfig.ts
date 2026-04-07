@@ -60,8 +60,8 @@ export const useInitializeTierConfig = () => {
       setTxSignature(tx);
       setSuccess(true);
       return tx;
-    } catch (err: any) {
-      const errorMsg = err.message || 'Failed to initialize TierConfig';
+    } catch (err: unknown) {
+      const errorMsg = (err as Error).message || 'Failed to initialize TierConfig';
       console.error('❌ Error initializing TierConfig:', err);
       setError(errorMsg);
       throw err;

@@ -3,13 +3,21 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 type StepFourProps = {
   onClose: () => void
   onGoPortfolio: () => void
-  form: any
+  form: {
+    vaultPda?: string
+    depositAmount?: string
+    maxVaultDrawdown?: number
+    maxTradeSize?: number
+    takeProfitTriggerBps?: number
+  }
 }
 
 export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
   const { selectedTrader } = useGeneralContext()
-  
-  const displayPda = form.vaultPda ? `${form.vaultPda.slice(0, 4)}...${form.vaultPda.slice(-4)}` : 'N/A'
+
+  const displayPda = form.vaultPda
+    ? `${form.vaultPda.slice(0, 4)}...${form.vaultPda.slice(-4)}`
+    : 'N/A'
 
   return (
     <div>
@@ -100,7 +108,9 @@ export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
                   TAKE PROFIT
                 </p>
                 <p className='text-[#10b981] font-semibold text-[14px]'>
-                  {form.takeProfitTriggerBps ? `+${form.takeProfitTriggerBps}%` : 'None Set'}
+                  {form.takeProfitTriggerBps
+                    ? `+${form.takeProfitTriggerBps}%`
+                    : 'None Set'}
                 </p>
               </div>
             </div>
