@@ -536,8 +536,8 @@ class LeaderboardService {
         // totalRealizedProfit is stored in micro-USD on-chain
         pnlUsd: toNum(vault.totalRealizedProfit) / 1_000_000,
         roiPct:
-          toNum(vault.totalDeposits) > 0
-            ? (toNum(vault.totalRealizedProfit) / (toNum(vault.totalDeposits) * 1_000_000)) * 100
+          toNum(vault.totalDeposits) > 100_000 // min $100k deposit to compute ROI
+            ? (toNum(vault.totalRealizedProfit) / 1_000_000 / toNum(vault.totalDeposits)) * 100
             : 0,
         activeCopiers: vault._count?.copierVaults ?? 0,
         totalTrades: vault.totalTrades ?? 0,
@@ -571,6 +571,7 @@ class LeaderboardService {
 
     // PnL: use all-time vault value (see module comment)
     const pnlUsd = toNum(vault.totalRealizedProfit) / 1_000_000;
+    const totalDepositsUsd = toNum(vault.totalDeposits) || aumUsd; // default to AUM if no deposits recorded
 
     return {
       volumeUsd,
@@ -578,7 +579,7 @@ class LeaderboardService {
       maxDrawdownPct: maxDrawdownBps / 100,
       aumUsd,
       pnlUsd,
-      roiPct: aumUsd > 0 ? (pnlUsd / aumUsd) * 100 : 0,
+      roiPct: totalDepositsUsd > 100_000 ? (pnlUsd / totalDepositsUsd) * 100 : 0,
       activeCopiers: vault._count?.copierVaults ?? 0,
       totalTrades,
       copierRetentionPct: copierRetentionBps / 100,
