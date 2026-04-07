@@ -27,16 +27,16 @@ router.get("/trending", async (req, res, next) => {
 /**
  * GET /api/market/price/sol
  * 
- * Returns current SOL/USD price from our Redis cache.
- * Refresh every 20s in background.
+ * Returns current SOL/USD price and 24h change from our Redis cache.
+ * Refreshes every 60s in background.
  * No rate limit - served from Redis cache.
  */
 router.get("/price/sol", async (req, res, next) => {
   try {
-    const price = await marketDataService.getSolPrice();
+    const priceData = await marketDataService.getSolPrice();
     res.json({
       success: true,
-      data: { price },
+      data: priceData,
     });
   } catch (error) {
     logger.error("Failed to serve SOL price", error);
