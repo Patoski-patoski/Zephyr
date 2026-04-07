@@ -21,7 +21,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { z } from "zod";
 import { authenticate } from "../middleware/auth";
-import { globalLimiter, walletAddressLimiter } from "../middleware/rateLimiter";
+import { walletAddressLimiter } from "../middleware/rateLimiter";
 import { tierService } from "../services/TierService";
 import { solanaService } from "@zephyr/core";
 import { ForbiddenError, NotFoundError, BadRequestError } from "@zephyr/core";
@@ -141,7 +141,6 @@ router.post("/initialize", async (req, res, next) => {
 
 router.get(
   "/masters/:address/tier",
-  globalLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { address } = masterAddressParams.parse(req.params);
@@ -165,7 +164,6 @@ router.get(
 
 router.get(
   "/masters/:address/tier/history",
-  globalLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { address } = masterAddressParams.parse(req.params);
@@ -196,7 +194,6 @@ router.get(
 
 router.get(
   "/masters/:address/performance",
-  globalLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { address } = masterAddressParams.parse(req.params);
@@ -226,7 +223,7 @@ router.get(
 // Response is cached lightly via the service layer (no in-memory cache here —
 // the on-chain config changes rarely and this is a cheap read).
 
-router.get("/config", globalLimiter, async (_req: Request, res: Response, next: NextFunction) => {
+router.get("/config", async (_req: Request, res: Response, next: NextFunction) => {
   try {
     const config = await tierService.getProtocolTierConfig();
     res.json({

@@ -41,9 +41,14 @@ class MasterVaultRepository {
    */
   public async findMasterVaultByWallet(
     masterWallet: string,
-  ): Promise<MasterExecutionVaultModel | null> {
+  ): Promise<any | null> {
     return prisma.masterExecutionVault.findUnique({
       where: { masterWallet },
+      include: {
+        _count: {
+          select: { copierVaults: true },
+        },
+      },
     });
   }
 

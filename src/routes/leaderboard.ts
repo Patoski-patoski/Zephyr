@@ -15,7 +15,6 @@ import { z } from "zod";
 
 import { leaderboardService, Period, SortField } from "../services/LeaderboardService";
 
-import { globalLimiter } from "../middleware/rateLimiter";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt, logger } from "@zephyr/core";
 import { publicKeySchema } from "./schema";
@@ -63,7 +62,7 @@ const roiAddressSchema = z.object({ address: publicKeySchema });
 //     }
 //   }
 
-router.get("/", globalLimiter, async (req: Request, res: Response, next: NextFunction) => {
+router.get("/", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const query = leaderboardQuerySchema.parse(req.query);
 
@@ -106,7 +105,6 @@ router.get("/", globalLimiter, async (req: Request, res: Response, next: NextFun
 
 router.get(
   "/spotlight",
-  globalLimiter,
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await leaderboardService.getSpotlight();
@@ -140,7 +138,6 @@ router.get(
 
 router.get(
   "/alpha-signals",
-  globalLimiter,
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
       const result = await leaderboardService.getAlphaSignals();
@@ -176,7 +173,6 @@ router.get(
 
 router.get(
   "/traders/:address/roi",
-  globalLimiter,
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { address } = roiAddressSchema.parse(req.params);

@@ -62,12 +62,13 @@ class Server {
       cors({
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
+          "https://zephyr-web-liard.vercel.app",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
           "http://localhost:3000",
           "http://127.0.0.1:3000",
-          "http://localhost:3002",
-          "http://127.0.0.1:3002",
+          "http://localhost:3001",
+          "http://127.0.0.1:3001",
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
@@ -75,8 +76,6 @@ class Server {
       }),
     );
 
-    // 3. Global rate limiter (skips OPTIONS via skip option)
-    this.app.use(globalLimiter);
     this.app.use(express.json());
     this.app.use(cookieParser());
 
