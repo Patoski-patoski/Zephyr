@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../../core/query/authClient";
 import type { Trader, Risk } from "./traders.types";
 
@@ -59,39 +59,71 @@ export function useLeaderboard() {
     return `$${aum.toFixed(0)}`;
   };
 
-  const fetchLeaderboard = async () => {
+  // const fetchLeaderboard = async () => {
+  //   try {
+  //     setLoading(true);
+  //     // Fetch 30d period by default, limit to top 10 for the home page table
+  //     const response = await authFetch<LeaderboardResponse>(
+  //       "/api/leaderboard?period=30d&sort=pnl&limit=10"
+  //     );
+
+  //     if (response.success) {
+  //       const mappedTraders: Trader[] = response.data.traders.map((entry) => ({
+  //         id: entry.rank,
+  //         name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
+  //         memberSince: 2024, // Backend doesn't provide this yet, using 2024 as default
+  //         roi7d: parseFloat(entry.metrics.roiPct.toFixed(1)),
+  //         winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
+  //         risk: mapRisk(entry.metrics.maxDrawdownPct),
+  //         aum: formatAUM(entry.metrics.aumUsd),
+  //         walletAddress: entry.masterWallet, // Useful for linking to profile
+  //         vaultPda: entry.vaultPda,
+  //       }));
+  //       setTraders(mappedTraders);
+  //     }
+  //   } catch (err: unknown) {
+  //     console.error("Failed to fetch leaderboard:", err);
+  //     setError((err as Error).message || "Failed to fetch leaderboard");
+  //   } finally {
+  //     setLoading(false);
+  //   }
+  // };
+  const fetchLeaderboard = useCallback(async () => {
     try {
       setLoading(true);
-      // Fetch 30d period by default, limit to top 10 for the home page table
+
       const response = await authFetch<LeaderboardResponse>(
-        "/api/leaderboard?period=30d&sort=pnl&limit=10"
+        "/api/leaderboard?period=30d&sort=pnl&limit=10",
       );
 
       if (response.success) {
         const mappedTraders: Trader[] = response.data.traders.map((entry) => ({
           id: entry.rank,
-          name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
-          memberSince: 2024, // Backend doesn't provide this yet, using 2024 as default
+          name:
+            entry.user.displayName ||
+            `Trader ${entry.masterWallet.slice(0, 4)}`,
+          memberSince: 2024,
           roi7d: parseFloat(entry.metrics.roiPct.toFixed(1)),
           winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
           risk: mapRisk(entry.metrics.maxDrawdownPct),
           aum: formatAUM(entry.metrics.aumUsd),
-          walletAddress: entry.masterWallet, // Useful for linking to profile
+          walletAddress: entry.masterWallet,
           vaultPda: entry.vaultPda,
         }));
+
         setTraders(mappedTraders);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to fetch leaderboard:", err);
-      setError(err.message || "Failed to fetch leaderboard");
+      setError((err as Error).message || "Failed to fetch leaderboard");
     } finally {
       setLoading(false);
     }
-  };
-
+  }, []); // add deps if mapRisk/formatAUM ever become dynamic
   useEffect(() => {
     fetchLeaderboard();
-  }, []);
+
+  }, [fetchLeaderboard]);
 
   return { traders, loading, error, refetch: fetchLeaderboard };
 }

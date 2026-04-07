@@ -81,10 +81,10 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
         setStatus('idle')
         setAmount('')
       }, 2000)
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Withdraw flow failed:', err)
       setStatus('error')
-      setLocalError(err.message || 'Transaction failed')
+      setLocalError((err as Error).message || 'Transaction failed')
     }
   }
 

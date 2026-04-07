@@ -6,21 +6,20 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../../features/master/useUserVaults'
 
-type  StepThreeProps = {
+type StepThreeProps = {
   onBack: () => void
   onNext: () => void
   form: {
-    depositAmount?: string,
+    depositAmount?: string
     vaultPda?: string
   }
-  setForm: (form: (prev: StepThreeProps['form']) => StepThreeProps['form']) => void
+  setForm: (
+    form: (prev: StepThreeProps['form']) => StepThreeProps['form']
+  ) => void
 }
 
 export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
-  const {
-    depositConfirmed,
-    setDepositConfirm
-  } = useGeneralContext()
+  const { depositConfirmed, setDepositConfirm } = useGeneralContext()
 
   const { depositToCopierVault, loading, error } = useVaultOperations()
   const { refetchAll } = useUserVaults()
@@ -35,9 +34,7 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
     setDepositConfirm(false)
   }, [depositConfirmed, onNext, setDepositConfirm])
 
-  const assets = [
-    { symbol: 'SOL', name: 'Solana' }
-  ]
+  const assets = [{ symbol: 'SOL', name: 'Solana' }]
 
   const [selectedAsset, setSelectedAsset] = useState('SOL')
 
@@ -55,15 +52,15 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
     try {
       setLocalError(null)
       await depositToCopierVault(form.vaultPda, parseFloat(form.depositAmount))
-      
+
       // Refresh user's vaults to show the new balance
       await refetchAll()
-      
+
       setDepositConfirm(true)
       onNext()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Deposit failed:', err)
-      setLocalError(err.message || 'Deposit failed')
+      setLocalError((err as Error).message || 'Deposit failed')
     }
   }
 
@@ -126,7 +123,7 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
 
             {/* Copy Icon Button */}
             <div className='flex items-center gap-2'>
-              <span onClick={handleCopy} className="cursor-pointer">
+              <span onClick={handleCopy} className='cursor-pointer'>
                 <MdOutlineContentCopy className='h-[20px] w-[14px]' />
               </span>
               <span>
@@ -218,7 +215,12 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
                 type='number'
                 placeholder='0.00'
                 value={form.depositAmount}
-                onChange={(e) => setForm((prev: any) => ({ ...prev, depositAmount: e.target.value }))}
+                onChange={e =>
+                  setForm((prev: StepThreeProps['form']) => ({
+                    ...prev,
+                    depositAmount: e.target.value
+                  }))
+                }
                 className='bg-transparent outline-none text-white w-full'
               />
 
@@ -228,7 +230,9 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
             </div>
 
             {(error || localError) && (
-              <p className="text-red-400 text-[10px] mt-1">{error || localError}</p>
+              <p className='text-red-400 text-[10px] mt-1'>
+                {error || localError}
+              </p>
             )}
 
             <div className='flex justify-between text-[11px] text-gray-500 mt-2'>

@@ -24,9 +24,10 @@ export function useAlphaSignals() {
   return useQuery({
     queryKey: ["alpha-signals"],
     queryFn: async () => {
-      const response = await authFetch<{ success: boolean; data: AlphaSignals }>(
-        "/api/leaderboard/alpha-signals"
-      );
+      const response = await authFetch<{
+        success: boolean;
+        data: AlphaSignals;
+      }>("/api/leaderboard/alpha-signals");
       return response.data;
     },
     refetchInterval: 60000,
@@ -37,9 +38,10 @@ export function useTrendingTokens() {
   return useQuery({
     queryKey: ["trending-tokens"],
     queryFn: async () => {
-      const response = await authFetch<{ success: boolean; data: TrendingToken[] }>(
-        "/api/market/trending"
-      );
+      const response = await authFetch<{
+        success: boolean;
+        data: TrendingToken[];
+      }>("/api/market/trending");
       return response.data;
     },
     refetchInterval: 300000, // 5 mins
@@ -49,28 +51,28 @@ export function useTrendingTokens() {
 export function useMarketStats() {
   const { data: solPriceData, isLoading: solLoading } = useSolPrice();
   const { data: alphaSignals, isLoading: alphaLoading } = useAlphaSignals();
-  const { data: trendingTokens, isLoading: trendingLoading } = useTrendingTokens();
+  const { data: trendingTokens, isLoading: trendingLoading } =
+    useTrendingTokens();
 
   // Force a re-render every 6 seconds to rotate the token
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setTick(t => t + 1), 6000);
+    const timer = setInterval(() => setTick((t) => t + 1), 6000);
     return () => clearInterval(timer);
   }, []);
 
   // DETERMINISTIC SYNC-ROTATION
-  // Every 6 seconds, we switch to the next token. 
+  // Every 6 seconds, we switch to the next token.
   // Using Date.now() ensures all users see the same token at the same time.
-  const rotationInterval = 6000;
-  const currentIndex = trendingTokens?.length 
-    ? Math.floor(Date.now() / rotationInterval) % trendingTokens.length 
+  const currentIndex = trendingTokens?.length
+    ? tick % trendingTokens.length
     : 0;
-  
+
   const activeToken = trendingTokens?.[currentIndex];
 
   return {
     solPrice: solPriceData?.price,
-    solChange: solPriceData?.change24h ?? 0, 
+    solChange: solPriceData?.change24h ?? 0,
     networkVolume: alphaSignals?.protocolVolumeUsd30d,
     volumeChange: 0.8,
     trendingToken: activeToken?.symbol || "Loading...",
