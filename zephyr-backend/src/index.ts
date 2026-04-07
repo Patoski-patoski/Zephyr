@@ -3,8 +3,7 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
-import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { Connection } from "@solana/web3.js";
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
@@ -25,13 +24,16 @@ import TierRoutes from "./routes/tier";
 import leaderboardRoutes from "./routes/leaderboard";
 import chartRoutes from "./routes/chart";
 import socialRoutes from "./routes/social";
+import MarketRoutes from "./routes/market";
 
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
-import { IDL, Zephyr } from "@zephyr/program";
+import { IDL } from "@zephyr/program";
+import { connectRedis } from "./config/redis";
+import { marketDataService } from "./services/MarketDataService";
 
 class Server {
   private app: express.Application;
@@ -52,31 +54,28 @@ class Server {
     this.app.set("trust proxy", 1);
     this.app.disable("x-powered-by");
 
-    this.app.use(globalLimiter);
+    // 1. Log every request first for debugging
     this.app.use(requestLogger);
-    const allowedOrigins = process.env.ALLOWED_ORIGINS
-      ? process.env.ALLOWED_ORIGINS.split(",")
-      : [
+
+    // 2. CORS first - so OPTIONS preflight always gets headers
+    this.app.use(
+      cors({
+        origin: [
           "https://zephyr-frontend-phi.vercel.app",
           "https://zephyr-web-liard.vercel.app",
-          "https://zephyr-np09.onrender.com",
-          "https://zephyr-np08.onrender.com",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
           "http://localhost:3000",
           "http://127.0.0.1:3000",
-          "http://localhost:3002",
-          "http://127.0.0.1:3002",
-        ];
-
-    this.app.use(
-      cors({
-        origin: allowedOrigins,
+          "http://localhost:3001",
+          "http://127.0.0.1:3001",
+        ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
         credentials: true,
       }),
     );
+
     this.app.use(express.json());
     this.app.use(cookieParser());
 
@@ -128,6 +127,7 @@ class Server {
           tier: "/api/tier",
           leaderboard: "/api/leaderboard",
           social: "/api/social",
+          market: "/api/market",
         },
       });
     });
@@ -155,6 +155,7 @@ class Server {
     this.app.use("/api/profit-take", profitTakeRoutes);
     this.app.use("/api/social", socialRoutes);
     this.app.use("/api/chart", chartRoutes);
+    this.app.use("/api/market", MarketRoutes);
   }
 
   private initializeErrorHandling() {
@@ -168,6 +169,9 @@ class Server {
     });
 
     this.app.use((req, res, next) => {
+      if (req.method === "OPTIONS") {
+        return next();
+      }
       next(new NotFoundError(`Route ${req.method} ${req.originalUrl} does not exist`));
     });
 
@@ -202,17 +206,53 @@ class Server {
   }
 
   public async start() {
+    try {
+      // Connect to Redis and start background market data refresh
+      await connectRedis();
+      marketDataService.startBackgroundRefresh();
+    } catch (err) {
+      logger.error("Failed to initialize background services:", err);
+    }
+
     const httpServer = this.app.listen(this.port, async () => {
       logger.info(`🚀 Zephyr backend running on port ${this.port}`);
       logger.info(`📡 Program ID: ${process.env.PROGRAM_ID}`);
       logger.info(`📡 Health: http://localhost:${this.port}/health`);
     });
 
+    // Set a reasonable server timeout (e.g., 60 seconds)
+    // to prevent hanging connections from blocking the event loop indefinitely.
+    httpServer.setTimeout(60000);
+
     webSocketService.initialize(httpServer);
 
+    // Global lifecycle and error management
+    process.on("uncaughtException", (error) => {
+      logger.error("❌ UNCAUGHT EXCEPTION! Shutting down...", error);
+      process.exit(1);
+    });
+
+    process.on("unhandledRejection", (reason) => {
+      logger.error("❌ UNHANDLED REJECTION! Shutting down...", reason);
+      process.exit(1);
+    });
+
     process.on("SIGTERM", () => {
-      logger.info("\n🛑 Shutting down aggressively...");
-      process.exit(0);
+      logger.info("\n🛑 SIGTERM received. Shutting down gracefully...");
+      webSocketService.shutdown();
+      httpServer.close(() => {
+        logger.info("👋 Server closed.");
+        process.exit(0);
+      });
+    });
+
+    process.on("SIGINT", () => {
+      logger.info("\n🛑 SIGINT (Ctrl+C) received. Shutting down gracefully...");
+      webSocketService.shutdown();
+      httpServer.close(() => {
+        logger.info("👋 Server closed.");
+        process.exit(0);
+      });
     });
   }
 }
