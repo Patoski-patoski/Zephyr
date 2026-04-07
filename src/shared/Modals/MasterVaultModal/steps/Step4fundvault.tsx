@@ -1,14 +1,16 @@
 import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { FiArrowRight } from 'react-icons/fi'
-
 import { MdOutlineAccountBalanceWallet } from 'react-icons/md'
+import { useUserVaults } from '../../../../features/master/useUserVaults'
+import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
 interface Props {
   onNext: () => void
   onBack: () => void
+  vaultAddress: string
 }
 
 // ─── CONSTANTS ────────────────────────────────────────────────────────────────
@@ -109,8 +111,17 @@ const TransferDiagram = () => (
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-const Step4FundVault: React.FC<Props> = ({ onNext }) => {
+const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
+  const { refetchAll, copierVaults } = useUserVaults()
+
+  const {
+    depositToCopierVault,
+    depositToMasterVault,
+    error: opError
+  } = useVaultOperations()
   const [amount, setAmount] = useState('')
+  const [success, setSuccess] = useState(false)
+  const [loading, setLoading] = useState(false)
 
   const numericAmount = parseFloat(amount) || 0
   const usdValue = (numericAmount * SOL_USD_RATE).toFixed(2)
@@ -120,6 +131,49 @@ const Step4FundVault: React.FC<Props> = ({ onNext }) => {
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     if (val === '' || /^\d*\.?\d*$/.test(val)) setAmount(val)
+  }
+
+  const handleDeposit = async () => {
+    if (!vaultAddress || !amount || parseFloat(amount) <= 0) return
+
+    setLoading(true) // ✅ START loading
+
+    try {
+      const parsedAmount = parseFloat(amount)
+
+      const isCopier = copierVaults?.some(v => v.vaultPda === vaultAddress)
+
+      if (isCopier) {
+        await depositToCopierVault(vaultAddress, parsedAmount)
+      } else {
+        await depositToMasterVault(parsedAmount)
+      }
+
+      setSuccess(true)
+
+      refetchAll()
+
+      setTimeout(() => {
+        refetchAll()
+      }, 3000)
+
+      setTimeout(() => {
+        setAmount('')
+        setSuccess(false)
+        setLoading(false) // ✅ STOP loading here
+        onNext()
+      }, 2000)
+    } catch (err: unknown) {
+      setLoading(false) // ✅ STOP loading on error
+
+      console.error('Deposit flow failed:', err)
+
+      if (err instanceof Error) {
+        console.error(err.message)
+      } else {
+        console.error('Unknown error occurred')
+      }
+    }
   }
 
   return (
@@ -221,10 +275,26 @@ const Step4FundVault: React.FC<Props> = ({ onNext }) => {
       <TransferDiagram />
 
       {/* Actions */}
-      <div className='flex gap-3 mt-2'>
+      <div className='flex flex-col gap-3 mt-2'>
         {/* Used this back button as a skip for next flow. so clicking this take user to nex flow, not back! */}
-        <BackButton onClick={onNext} />
-        <PrimaryButton onClick={onNext} label='DEPOSIT FUNDS' />
+        {success && (
+          <p className='text-[#00d4a8] text-[13px] font-[700] mb-2'>
+            Deposit successful!
+          </p>
+        )}
+        {opError && (
+          <p className='text-red-400 text-[13px] font-[700] mb-2'>{opError}</p>
+        )}
+
+        <div className='flex items-center gap-3'>
+          <PrimaryButton
+            onClick={() => {
+              if (!loading) handleDeposit()
+            }}
+            label={loading ? 'PROCESSING...' : 'DEPOSIT FUNDS'}
+          />
+          <BackButton onClick={onNext} />
+        </div>
       </div>
     </motion.div>
   )

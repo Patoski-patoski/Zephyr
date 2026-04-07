@@ -3,9 +3,10 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useUserProfile } from '../../features/users/useUserProfile'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useGeneralContext } from '../../Context/GeneralContext'
 import { getTimeAgo } from '../../utils/dateHelpers'
+import { Link } from 'react-router-dom'
 
 export default function ProfileHeader () {
   const { masterMode, toggleMasterMode } = useTradingModeStore()
@@ -15,11 +16,18 @@ export default function ProfileHeader () {
 
   const walletAddress = publicKey?.toBase58() || ''
   const { data: userProfile } = useUserProfile(walletAddress)
+  useEffect(()=>{
+    console.log("User Profile:", userProfile)
+  },[walletAddress, userProfile])
 
   const masterVaultAddress = masterVault?.vaultPda || ''
-  
-  const displayAddress = masterMode && masterVaultAddress ? masterVaultAddress : walletAddress
-  const addressSnippet = `${displayAddress.slice(0, 5)}...${displayAddress.slice(-5)}`
+
+  const displayAddress =
+    masterMode && masterVaultAddress ? masterVaultAddress : walletAddress
+  const addressSnippet = `${displayAddress.slice(
+    0,
+    5
+  )}...${displayAddress.slice(-5)}`
 
   const joinedDate = useMemo(() => {
     if (!userProfile?.createdAt) return 'N/A'
@@ -40,9 +48,15 @@ export default function ProfileHeader () {
         <div className='flex flex-col gap-10 lg:gap-14  items-center md:items-start '>
           <div className='w-[96px] h-[96px] rounded-lg flex items-center justify-center  font-[900] text-[30px] leading-[36px] text-white bg-gradient-to-b from-[#009883] to-[#00A991]'>
             {userProfile?.avatar ? (
-              <img src={userProfile.avatar} alt='Avatar' className='w-full h-full rounded-lg object-cover' />
+              <img
+                src={userProfile.avatar}
+                alt='Avatar'
+                className='w-full h-full rounded-lg object-cover'
+              />
+            ) : publicKey ? (
+              walletAddress.slice(0, 2).toUpperCase()
             ) : (
-              publicKey ? walletAddress.slice(0, 2).toUpperCase() : '??'
+              '??'
             )}
           </div>
 
@@ -64,7 +78,8 @@ export default function ProfileHeader () {
           <div className='flex items-center gap-3'>
             <div>
               <h2 className=' text-[24px] font-[900] leading-[32px]'>
-                {userProfile?.displayName || (masterMode ? 'Master Trader' : 'Copier Account')}
+                {userProfile?.displayName ||
+                  (masterMode ? 'Master Trader' : 'Copier Account')}
               </h2>
             </div>
 
@@ -97,11 +112,11 @@ export default function ProfileHeader () {
             ></span>
           </div>
           <p className='text-sm text-teal-200/60 max-w-md'>
-            {userProfile?.bio 
+            {userProfile?.bio
               ? userProfile.bio
-              : masterMode 
-                ? 'Algorithmic trader specializing in high-conviction momentum strategies.'
-                : 'Following top performing traders with automated risk management.'}
+              : masterMode
+              ? 'Algorithmic trader specializing in high-conviction momentum strategies.'
+              : 'Following top performing traders with automated risk management.'}
           </p>
           <div className='flex items-center gap-4'>
             <div className='prion  border-r-[1px] border-r-[#33564a] pr-4'>
@@ -117,7 +132,9 @@ export default function ProfileHeader () {
                 Last Active
               </p>
               <p className='text-[#22C55E] text-[14px] font-[700] leading-[20px]'>
-                {userProfile?.updatedAt ? getTimeAgo(userProfile.updatedAt) : 'JUST NOW'}
+                {userProfile?.updatedAt
+                  ? getTimeAgo(userProfile.updatedAt)
+                  : 'JUST NOW'}
               </p>
             </div>
           </div>
@@ -125,15 +142,18 @@ export default function ProfileHeader () {
       </div>
 
       <div className='flex flex-col gap-2'>
-        <button className='btns px-4 py-2 rounded-lg bg-teal-500 text-black text-sm font-semibold flex items-center gap-2'>
+        <Link
+          to={'/settings'}
+          className='btns px-4 py-2 rounded-lg bg-teal-500 text-black text-sm font-semibold flex items-center gap-2'
+        >
           <span
             style={{ backgroundImage: `url("/images/edit3.svg")` }}
             className='bg-center bg-cover h-[16px] w-[16px] inline-block cursor-pointer '
           ></span>
           <span>EDIT PROFILE</span>
-        </button>
+        </Link>
 
-        <button 
+        <button
           onClick={() => {
             if (!masterMode && !hasMaterVault) {
               setMasterTraderOpen(true)
@@ -150,13 +170,13 @@ export default function ProfileHeader () {
           <span>{masterMode ? 'SWITCH TO COPIER' : 'SWITCH TO MASTER'}</span>
         </button>
 
-        <button className='btns px-4 py-2 rounded-lg bg-profile_btn border border-[#23483b] text-sm flex items-center gap-2'>
+        <Link to={"/portfolio"} className='btns px-4 py-2 rounded-lg bg-profile_btn border border-[#23483b] text-sm flex items-center gap-2'>
           <span
             style={{ backgroundImage: `url("/images/activity.svg")` }}
             className='bg-center bg-cover h-[16px] w-[16px] inline-block cursor-pointer '
           ></span>
           <span>VIEW PORTFOLIO</span>
-        </button>
+        </Link>
         {masterMode && (
           <button className=' btns px-4 py-2 rounded-lg border border-medal_border bg-medal  text-sm  flex items-center gap-2'>
             <span
