@@ -164,7 +164,7 @@ export default function Portfolio () {
   const [showModal, setShowModal] = useState(false)
   const [lastWalletState, setLastWalletState] = useState<string | null>(null)
 
-  const currentPrice = solPrice || 150
+  const currentPrice = solPrice?.price ?? 79
 
   // ─── Handle viewing a vault (same as "View Vault" button) ───
   const handleViewVault = useCallback(async (vaultPda: string) => {
