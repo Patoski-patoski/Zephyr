@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
-import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
+import { fmtSol } from '../../../../../utils/currencyHelpers'
 import type { Strategy } from './portfolio.types'
 
 interface CopierModeProps {
@@ -8,16 +8,24 @@ interface CopierModeProps {
   strategies: Strategy[]
   removeStrategy: (id: string) => void
   setShowModal: (show: boolean) => void
+  onViewVault?: (vaultPda: string) => void
 }
 
 const CopierMode = ({
   strategies,
   removeStrategy,
-  setShowModal
+  onViewVault
 }: CopierModeProps) => {
   const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm, setSelectedVaultPda } =
     useGeneralContext()
   const [id, setId] = useState<string>('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedId(text)
+    setTimeout(() => setCopiedId(null), 2000)
+  }
 
   useEffect(() => {
     if (stopCopyConfirm) {
@@ -60,17 +68,17 @@ const CopierMode = ({
             return (
               <div
                 key={strategy.id}
-                className='bg-[#102221] border border-[#162030] rounded-xl flex items-center justify-between  overflow-hidden hover:border-[#1e3040] transition-colors p-4'
+                className='bg-[#102221] border border-[#162030] rounded-xl flex items-center justify-between overflow-hidden hover:border-[#1e3040] transition-colors p-4 cursor-pointer'
+                onClick={() => onViewVault?.(strategy.fullAddress)}
               >
-                <div className='flex gap-6 lg:gap-0 items-center justify-between  py-5  w-full flex-col md:flex-row  flex-wrap lg:flex-nowrap'>
+                <div className='flex gap-6 lg:gap-0 items-center justify-between py-5 w-full flex-col md:flex-row flex-wrap lg:flex-nowrap'>
                   <div className='flex items-center gap-2 min-w-[230px] md:min-w-[300px]'>
                     <div className='rounded-lg bg-[#0a1414] p-2 flex justify-center items-center'>
-                      <span
-                        className='h-[32px] w-[32px] inline-block bg-center bg-cover'
-                        style={{
-                          backgroundImage: `url("/images/thunder.svg")`
-                        }}
-                      ></span>
+                      <img
+                        src={'/images/thunder.svg'}
+                        alt="Copy Vault"
+                        className='w-[32px] h-[32px] rounded-full object-cover'
+                      />
                     </div>
                       <div className='flex flex-col gap-4 '>
                         <p className='text-[14px] md:text-[18px]  font-[900] leading-[28px] tracking-[-0.45px] text-white  m-0 whitespace-pre-line'>
@@ -100,13 +108,17 @@ const CopierMode = ({
                                 {strategy.masterVaultAddress.slice(0, 4)}...{strategy.masterVaultAddress.slice(-4)}
                               </span>
                               <span
-                                onClick={() => {
-                                  navigator.clipboard.writeText(strategy.masterVaultAddress!)
-                                  alert('Master Vault Address copied!')
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleCopy(strategy.masterVaultAddress!)
                                 }}
                                 className='h-[10px] w-[10px] inline-block bg-center bg-cover cursor-pointer hover:opacity-80'
                                 style={{
-                                  backgroundImage: `url("/images/copy.svg")`
+                                  backgroundImage: `url("${
+                                    copiedId === strategy.masterVaultAddress
+                                      ? '/images/copycheck.svg'
+                                      : '/images/copy.svg'
+                                  }")`
                                 }}
                               ></span>
                             </div>
@@ -119,9 +131,17 @@ const CopierMode = ({
                           {strategy.walletSnippet}
                         </span>
                         <span
-                          className='h-[7px] w-[7px] inline-block bg-center bg-cover'
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleCopy(strategy.fullAddress)
+                          }}
+                          className='h-[10px] w-[10px] inline-block bg-center bg-cover cursor-pointer hover:opacity-80'
                           style={{
-                            backgroundImage: `url("/images/copy.svg")`
+                            backgroundImage: `url("${
+                              copiedId === strategy.fullAddress
+                                ? '/images/copycheck.svg'
+                                : '/images/copy.svg'
+                            }")`
                           }}
                         ></span>
                       </div>
@@ -136,9 +156,6 @@ const CopierMode = ({
                       <span className='md:text-[16px] text-[10px] font-[900] text-white tracking-wide'>
                         {fmtSol(strategy.balanceSol)} SOL
                       </span>
-                      <span className='text-[11px] text-[#546462] font-[700]'>
-                        {fmt(strategy.balanceUsd)}
-                      </span>
                     </div>
                     <div className='flex flex-col gap-0.5'>
                       <span className='text-[9px] text-[#546462] tracking-[0.18em] uppercase font-[900] mb-0.5'>
@@ -150,15 +167,7 @@ const CopierMode = ({
                         }`}
                       >
                         {pnlPos ? '+' : ''}
-                        {fmt(strategy.unrealizedPnlUsd)}
-                      </span>
-                      <span
-                        className={`text-[11px] font-[700] ${
-                          pnlPos ? 'text-[#00c0a8]' : 'text-[#FA6938]'
-                        }`}
-                      >
-                        {pnlPos ? '+' : ''}
-                        {strategy.unrealizedPnlPct}% Total
+                        {fmtSol(strategy.unrealizedPnlUsd)}
                       </span>
                     </div>
                     <div className='flex flex-col gap-0.5'>
@@ -168,55 +177,35 @@ const CopierMode = ({
                       <span className='text-[16px] font-[900] text-white tracking-wide'>
                         TP: {strategy.riskRules.tp}%
                       </span>
-                      <span className='text-[11px] text-[#546462]  font-[700]'>
-                        SL: {strategy.riskRules.sl}%
-                      </span>
                     </div>
                   </div>
 
                   <div className='flex items-center gap-2 '>
                     <button 
-                      onClick={() => handleOpenDeposit(strategy.fullAddress)}
+                      onClick={(e) => { e.stopPropagation(); handleOpenDeposit(strategy.fullAddress)}}
                       className='border border-[#1f4d47] rounded-lg px-2 py-[5px] cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'
                     >
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{
-                          backgroundImage: `url("/images/plus.svg")`
-                        }}
-                      ></span>
                       <span className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'>
                         DEPOSIT
                       </span>
                     </button>
                     <button 
-                      onClick={() => handleOpenWithdraw(strategy.fullAddress)}
+                      onClick={(e) => { e.stopPropagation(); handleOpenWithdraw(strategy.fullAddress)}}
                       className='border border-[#1f4d47] rounded-lg px-2 py-[5px] cursor-pointer hover:bg-[#1f4d47]/10 hover:border-[#1f4d47]/70 transition-colors bg-transparent flex items-center gap-1.5 text-[#009883] text-[10px] font-bold tracking-[0.1em]'
                     >
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{
-                          backgroundImage: `url("/images/minus.svg")`
-                        }}
-                      ></span>
                       <span className='text-[8px] font-[900] tracking-[0.1em] text-[#009883]'>
                         WITHDRAW
                       </span>
                     </button>
                     <button
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation()
                         setId(strategy.id)
                         setOpenStopModal(true)
                       }}
-                      className='border bg-pad border-padborder  rounded-lg px-2 py-[5px]  cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5   tracking-[0.1em]'
+                      className='border bg-pad border-padborder rounded-lg px-2 py-[5px] cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5 tracking-[0.1em]'
                     >
-                      <span
-                        className='h-[10px] w-[10px] inline-block bg-center bg-cover'
-                        style={{
-                          backgroundImage: `url("/images/pad.svg")`
-                        }}
-                      ></span>
-                      <span className='text-[8px] font-[900]  tracking-[0.1em] text-[#FA6938]'>
+                      <span className='text-[8px] font-[900] tracking-[0.1em] text-[#FA6938]'>
                         STOP COPY
                       </span>
                     </button>
@@ -226,20 +215,6 @@ const CopierMode = ({
             )
           })}
         </div>
-        <button
-          onClick={() => setShowModal(true)}
-          className='border border-dashed border-[#162030] rounded-xl py-8 flex flex-col items-center gap-2 cursor-pointer hover:border-[#1e3040] transition-colors w-full bg-transparent  mt-5'
-        >
-          <span
-            className='h-[24px] w-[24px] inline-block bg-center bg-cover'
-            style={{
-              backgroundImage: `url("/images/deploy.svg")`
-            }}
-          ></span>
-          <span className='text-[10px] text-[#46514f] group-hover:text-[#3a4f60] tracking-[0.15em] uppercase transition-colors font-[900]'>
-            DEPLOY NEW STRATEGY VAULT
-          </span>
-        </button>
       </div>
     </div>
   )
