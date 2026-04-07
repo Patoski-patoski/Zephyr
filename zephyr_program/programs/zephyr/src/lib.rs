@@ -151,6 +151,16 @@ pub mod zephyr {
         instructions::withdraw::handler(ctx, amount)
     }
 
+    /// Deposit capital into master vault.
+    pub fn deposit_master(ctx: Context<DepositMaster>, amount: u64) -> Result<()> {
+        instructions::deposit_master::handler(ctx, amount)
+    }
+
+    /// Withdraw capital from master vault.
+    pub fn withdraw_master(ctx: Context<WithdrawMaster>, amount: u64) -> Result<()> {
+        instructions::withdraw_master::handler(ctx, amount)
+    }
+
     /// Claim/withdraw SOL from master vault.
     pub fn claim_fees(ctx: Context<ClaimFees>, amount: u64) -> Result<()> {
         instructions::claim_fees::handler(ctx, amount)
