@@ -18,7 +18,7 @@ interface MasterModeProps {
 const MasterMode = ({
   pinnedVaults,
   removeStrategy,
-  solPrice,
+  // solPrice,
   onViewVault
 }: MasterModeProps) => {
   const { setDepositOpen, setWithdrawOpen, stopCopyConfirm, setSelectedVaultPda, openVaultFlow, setClaimFeesOpen } =
@@ -219,6 +219,7 @@ const MasterMode = ({
                   Active Positions
                 </p>
                 {vault.currentPosition &&
+                typeof vault.currentPosition.state === 'string' &&
                 vault.currentPosition.state !== PositionState.Closed ? (
                   <>
                     <p className='text-[16px] text-white font-bold tracking-tight'>

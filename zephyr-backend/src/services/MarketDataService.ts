@@ -1,12 +1,40 @@
 import { redisClient } from "../config/redis";
 import { logger } from "@zephyr/core";
 
-const GECKOTERMINAL_API = "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=24h";
-const PYTH_HERMES_API = "https://hermes.pyth.network/v2/updates/price/latest?ids[]=ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
+const GECKOTERMINAL_API = process.env.GECKOTERMINAL_API;
+const PYTH_HERMES_API = process.env.PYTH_HERMES_API;
 
 const TRENDING_CACHE_KEY = "market:trending_tokens";
 const PRICE_CACHE_KEY = "market:sol_price";
 const CACHE_TTL = 3600; // 1 hour
+
+if (!GECKOTERMINAL_API || !PYTH_HERMES_API) {
+  logger.error("MarketDataService missing API endpoints in environment variables");
+}
+
+interface PythPriceData {
+  parsed: Array<{
+    price: {
+      price: string;
+      expo: number;
+    };
+  }>;
+}
+
+interface GeckoResponse {
+  data: Array<{
+    attributes: {
+      name: string;
+      base_token_price_usd: string;
+      price_change_percentage: {
+        h24?: string;
+      };
+      volume_usd: {
+        h24?: string;
+      };
+    };
+  }>;
+}
 
 export interface TrendingToken {
   symbol: string;
@@ -47,7 +75,7 @@ class MarketDataService {
       const response = await fetch(PYTH_HERMES_API);
       if (!response.ok) throw new Error(`Pyth API error: ${response.status}`);
       
-      const data = await response.json();
+      const data = (await response.json()) as PythPriceData;
       const priceData = data.parsed[0].price;
       const price = parseFloat(priceData.price) * Math.pow(10, priceData.expo);
 
@@ -72,12 +100,12 @@ class MarketDataService {
 
       if (!response.ok) throw new Error(`GeckoTerminal error: ${response.status}`);
       
-      const json = await response.json();
+      const json = (await response.json()) as GeckoResponse;
       const rawData = json.data;
 
       if (!Array.isArray(rawData)) throw new Error("Invalid response format from Gecko");
 
-      const processed: TrendingToken[] = rawData.slice(0, 10).map((item: any) => {
+      const processed: TrendingToken[] = rawData.slice(0, 10).map((item) => {
         const attr = item.attributes;
         const nameParts = attr.name.split(" / ");
         return {
@@ -99,21 +127,27 @@ class MarketDataService {
     }
   }
 
+  private parseRedisValue(value: string | Buffer | null): string | null {
+    if (!value) return null;
+    if (Buffer.isBuffer(value)) return value.toString("utf-8");
+    return value;
+  }
+
   public async getSolPrice(): Promise<number> {
-    const cached = await redisClient.get(PRICE_CACHE_KEY);
+    const cached = this.parseRedisValue(await redisClient.get(PRICE_CACHE_KEY));
     if (cached) return parseFloat(cached);
     
     await this.refreshSolPrice();
-    const fresh = await redisClient.get(PRICE_CACHE_KEY);
+    const fresh = this.parseRedisValue(await redisClient.get(PRICE_CACHE_KEY));
     return fresh ? parseFloat(fresh) : 150; // Fallback
   }
 
   public async getTrendingTokens(): Promise<TrendingToken[]> {
-    const cached = await redisClient.get(TRENDING_CACHE_KEY);
+    const cached = this.parseRedisValue(await redisClient.get(TRENDING_CACHE_KEY));
     if (cached) return JSON.parse(cached);
     
     await this.refreshTrendingData();
-    const fresh = await redisClient.get(TRENDING_CACHE_KEY);
+    const fresh = this.parseRedisValue(await redisClient.get(TRENDING_CACHE_KEY));
     return fresh ? JSON.parse(fresh) : [];
   }
 }

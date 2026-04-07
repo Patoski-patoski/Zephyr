@@ -24,7 +24,7 @@ const router = express.Router();
  * PUBLIC - no auth required (same as GET /api/vaults/:address)
  */
 
-router.get("/status/:vaultAddress", globalLimiter, async (req, res, next) => {
+router.get("/status/:vaultAddress", async (req, res, next) => {
   try {
     const { vaultAddress } = vaultAddressSchema.parse(req.params);
 
@@ -171,7 +171,7 @@ router.post("/trigger", authenticate, globalLimiter, async (req, res, next) => {
  *
  * PUBLIC - no auth required
  */
-router.get("/history/:vaultAddress", globalLimiter, async (req, res, next) => {
+router.get("/history/:vaultAddress", async (req, res, next) => {
   try {
     const { vaultAddress } = vaultAddressSchema.parse(req.params);
 
@@ -227,7 +227,7 @@ router.get("/history/:vaultAddress", globalLimiter, async (req, res, next) => {
  *
  * PUBLIC
  */
-router.get("/monitor/stats", globalLimiter, async (_req, res, next) => {
+router.get("/monitor/stats", async (_req, res, next) => {
   try {
     const { profitTakeMonitorService } = await import("../services/ProfitTakenMonitorService");
     const stats = await profitTakeMonitorService.getStats();
