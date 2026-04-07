@@ -3,7 +3,13 @@ import { useGeneralContext } from '../../../../Context/GeneralContext'
 type StepFourProps = {
   onClose: () => void
   onGoPortfolio: () => void
-  form: any
+  form: {
+    vaultPda?: string;
+    depositAmount?: string;
+    maxVaultDrawdown?: string | number;
+    maxTradeSize?: string | number;
+    takeProfitTriggerBps?: string | number;
+  }
 }
 
 export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
