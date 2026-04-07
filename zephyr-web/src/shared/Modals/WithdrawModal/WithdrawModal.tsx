@@ -40,7 +40,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   const isCopier = copierVaults?.some(v => v.vaultPda === selectedVaultPda)
   const isMaster = masterVault?.vaultPda === selectedVaultPda
 
-  const feeUsd = solPrice ? (NETWORK_FEE_SOL * solPrice).toFixed(4) : "0.00";
+  const feeUsd = solPrice ? (NETWORK_FEE_SOL * (solPrice.price ?? 79)).toFixed(4) : "0.00";
   const impactPct = amount ? ((parseFloat(amount) / (vaultBalance + parseFloat(amount))) * 100).toFixed(2) : "0.00";
 
   const handleWithdraw = async () => {
