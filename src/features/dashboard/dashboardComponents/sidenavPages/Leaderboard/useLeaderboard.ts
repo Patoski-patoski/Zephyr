@@ -51,19 +51,23 @@ export function useDashboardLeaderboard() {
     try {
       setLoading(true);
       const response = await authFetch<LeaderboardResponse>(
-        "/api/leaderboard?period=30d&sort=pnl&limit=10"
+        "/api/leaderboard?period=30d&sort=pnl&limit=10",
       );
 
       if (response.success) {
         const mappedLeaders: Trader[] = response.data.traders.map((entry) => ({
           id: entry.rank,
           rank: entry.rank,
-          name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
-          image: entry.user.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.masterWallet}`,
+          name:
+            entry.user.displayName ||
+            `Trader ${entry.masterWallet.slice(0, 4)}`,
+          image:
+            entry.user.avatar ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${entry.masterWallet}`,
           tag: entry.tierShortLabel,
           tiers: entry.tierLabel,
           type: "PRO",
-          pnl: `${entry.metrics.roiPct >= 0 ? '+' : ''}${entry.metrics.roiPct.toFixed(1)}%`,
+          pnl: `${entry.metrics.roiPct >= 0 ? "+" : ""}${entry.metrics.roiPct.toFixed(1)}%`,
           aum: `$${(entry.metrics.aumUsd / 1_000_000).toFixed(2)}M`,
           winRate: `${entry.metrics.winRatePct.toFixed(0)}%`,
           drawdown: `${entry.metrics.maxDrawdownPct.toFixed(1)}%`,
@@ -77,9 +81,14 @@ export function useDashboardLeaderboard() {
         }));
         setLeaders(mappedLeaders);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to fetch dashboard leaderboard:", err);
-      setError(err.message || "Failed to fetch dashboard leaderboard");
+
+      if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError("Failed to fetch dashboard leaderboard");
+      }
     } finally {
       setLoading(false);
     }
