@@ -136,19 +136,39 @@ class CopierVaultService {
 
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
+    let dbVault = null;
     try {
-      const dbVault = await copierVaultRepository.findCopierVaultByPda(vaultPda);
-      const onChainData = (await solanaService.getCopierVaultAccount(
-        vaultPda,
-      )) as CopierVaultAccount;
-      
-      if (!onChainData) {
+      dbVault = await copierVaultRepository.findCopierVaultByPda(vaultPda);
+    } catch (err) {
+      log.error(vaultPda, "Failed to fetch vault from DB:", err);
+      throw new Error(`Failed to fetch vault ${vaultPda} from DB`);
+    }
+
+    let onChainData;
+    try {
+      onChainData = (await solanaService.getCopierVaultAccount(vaultPda)) as CopierVaultAccount;
+    } catch (err) {
+      const errorMsg = (err as Error).message || "";
+      if (errorMsg.includes("Invalid account discriminator") || errorMsg.includes("cannot find account")) {
         if (!dbVault) {
-          throw new Error(`Vault ${vaultPda} not found on-chain and not in CopierVault DB.`);
+          log.warn(vaultPda, "Vault not found on-chain and not in DB. This may be stale data.");
+          return null;
         }
-        log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
+        log.warn(vaultPda, "Account exists at PDA but is not a CopierVault. Marking as orphaned/inactive.");
         return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
       }
+      log.error(vaultPda, "Unexpected error fetching on-chain vault:", err);
+      throw err;
+    }
+
+    if (!onChainData) {
+      if (!dbVault) {
+        log.warn(vaultPda, "Vault not found on-chain and not in DB.");
+        return null;
+      }
+      log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
+      return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
+    }
 
       const masterVaultPda = onChainData.masterVault.toString();
       const masterVault = await masterVaultService.getMasterVaultByPDA(masterVaultPda);
@@ -229,10 +249,6 @@ class CopierVaultService {
 
       log.info(vaultPda, "Successfully synced copier vault.");
       return updatedVault;
-    } catch (error) {
-      log.error(error, vaultPda, "Error syncing copier vault from chain.");
-      throw error;
-    }
   }
 
   /**
