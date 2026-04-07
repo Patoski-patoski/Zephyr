@@ -68,11 +68,12 @@ export function useLeaderboard() {
       );
 
       if (response.success) {
+        const MAX_DISPLAY = 99999;
         const mappedTraders: Trader[] = response.data.traders.map((entry) => ({
           id: entry.rank,
           name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
           memberSince: 2024, // Backend doesn't provide this yet, using 2024 as default
-          roi7d: parseFloat(entry.metrics.roiPct.toFixed(1)),
+          roi7d: Math.abs(entry.metrics.roiPct) > MAX_DISPLAY ? Math.sign(entry.metrics.roiPct) * MAX_DISPLAY : entry.metrics.roiPct,
           winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
           risk: mapRisk(entry.metrics.maxDrawdownPct),
           aum: formatAUM(entry.metrics.aumUsd),
