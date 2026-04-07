@@ -13,6 +13,8 @@ import { useGeneralContext } from '../../../Context/GeneralContext'
 const MasterTradingFlow: React.FC = () => {
   const { masterTradingFlowOpen, setMasterTradingFlowOpen } =
     useGeneralContext()
+  const [vaultAddress, setCreatedVaultAddress] = useState<string | null>(null)
+
   const [step, setStep] = useState(1)
 
   const onNext = () => {
@@ -58,8 +60,21 @@ const MasterTradingFlow: React.FC = () => {
               {step === 2 && (
                 <Step2ConfigureVault key='step-2' {...stepProps} />
               )}
-              {step === 3 && <Step3CreateVault key='step-3' {...stepProps} />}
-              {step === 4 && <Step4FundVault key='step-4' {...stepProps} />}
+              {step === 3 && (
+                <Step3CreateVault
+                  key='step-3'
+                  setCreatedVaultAddress={setCreatedVaultAddress}
+                  {...stepProps}
+                />
+              )}
+              {step === 4 && vaultAddress && (
+                <Step4FundVault
+                  vaultAddress={vaultAddress}
+                  key='step-4'
+                  {...stepProps}
+                />
+              )}
+
               {step === 5 && <Step5VaultLive key='step-5' {...stepProps} />}
             </AnimatePresence>
           </motion.div>
