@@ -36,6 +36,7 @@ export interface MasterVault {
   balance?: number; // In SOL
   positionCounter?: number;
   currentPosition?: PositionData;
+  totalRealizedProfit?: string; // <-- Added missing property
 }
 
 export interface CopierVault {
