@@ -1,15 +1,17 @@
-// ================= StatsGrid.tsx =================
+import type { Trader } from '../../../features/dashboard/dashboardComponents/sidenavPages/Leaderboard/leaderboar.types'
+import StatCard from './StatCard'
 
-import StatCard from "./StatCard";
+type StatsGridProps = {
+  trader: Trader
+}
 
-
-export default function StatsGrid () {
+export default function StatsGrid ({ trader }: StatsGridProps) {
   return (
     <div className='grid grid-cols-2 md:grid-cols-4 gap-4'>
-      <StatCard label='All-time PnL' value='+142.8%' positive />
-      <StatCard label='30d PnL' value='+8.3%' positive />
-      <StatCard label='Max Drawdown' value='-12.4%' negative />
-      <StatCard label='Win Rate' value='68.5%' />
+      <StatCard label='PnL' value={trader.pnl} highlight />
+      <StatCard label='Win Rate' value={trader.winRate} />
+      <StatCard label='Max DD' value={trader.drawdown} negative />
+      <StatCard label='Success Rate' value='68.5%' />
     </div>
   )
 }

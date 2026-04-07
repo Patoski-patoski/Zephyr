@@ -12,6 +12,7 @@ import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { getTier } from '../../../../../utils/Gettiter'
 import { useDashboardLeaderboard } from './useLeaderboard'
 import type { Trader } from './leaderboar.types'
+import { Link } from 'react-router-dom'
 
 // ─── Movement indicator ───────────────────────────────────────────────────────
 // Renders a small teal arrow (up) or red arrow (down) + the number of positions
@@ -59,13 +60,13 @@ const Leaderboard: React.FC = () => {
     { date: 'Day 30', roi: 60 }
   ]
 
-  const traderOfWeek: Trader | null = leaders.length > 0 ? leaders[0] : null;
+  const traderOfWeek: Trader | null = leaders.length > 0 ? leaders[0] : null
 
   // Map leaders to include movement
   const traders: (Trader & { movement: Movement })[] = leaders.map(leader => ({
     ...leader,
     movement: 'same' as Movement
-  }));
+  }))
 
   const [activePeriod, setPeriod] = useState<'7D' | '30D' | '90D' | 'ALLTIME'>(
     '30D'
@@ -98,20 +99,19 @@ const Leaderboard: React.FC = () => {
     }
   }, [])
 
-  const filteredTraders = traders
-    .filter(trader => {
-      const matchesSearch =
-        trader.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        trader.tag.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredTraders = traders.filter(trader => {
+    const matchesSearch =
+      trader.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      trader.tag.toLowerCase().includes(searchTerm.toLowerCase())
 
-      // Simple filter for demo - in production backend should handle these
-      const matchesTier =
-        activeTier === 'ALL TIERS'
-          ? true
-          : trader.tag === activeTier || trader.tiers === activeTier
+    // Simple filter for demo - in production backend should handle these
+    const matchesTier =
+      activeTier === 'ALL TIERS'
+        ? true
+        : trader.tag === activeTier || trader.tiers === activeTier
 
-      return matchesSearch && matchesTier
-    })
+    return matchesSearch && matchesTier
+  })
 
   return (
     <div className='min-h-screen bg-[#031b1f] text-white p-6 lg:p-10 mb-32 lg:mb-0 '>
@@ -224,18 +224,24 @@ const Leaderboard: React.FC = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={10} className="p-10 text-center text-gray-400">Loading traders...</td>
+                  <td colSpan={10} className='p-10 text-center text-gray-400'>
+                    Loading traders...
+                  </td>
                 </tr>
               ) : error ? (
                 <tr>
-                  <td colSpan={10} className="p-10 text-center text-red-400">Error: {error}</td>
+                  <td colSpan={10} className='p-10 text-center text-red-400'>
+                    Error: {error}
+                  </td>
                 </tr>
               ) : filteredTraders.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="p-10 text-center text-gray-500">No active master traders found.</td>
+                  <td colSpan={10} className='p-10 text-center text-gray-500'>
+                    No active master traders found.
+                  </td>
                 </tr>
               ) : (
-                filteredTraders.map((trader, index) => {
+                filteredTraders.map(trader => {
                   const displayRank = trader.rank
                   const tag = getTier(trader.tag)
 
@@ -257,7 +263,7 @@ const Leaderboard: React.FC = () => {
                                   : displayRank === 3
                                   ? 'bg-rank_3 border-[1.5px] border-rank_border_3 text-[#BB4D00]'
                                   : ''
-                              } h-[26px] w-[26px] text-[#19d3c5] rounded-full  min-w-[24px] text-center  flex justify-center items-center` }
+                              } h-[26px] w-[26px] text-[#19d3c5] rounded-full  min-w-[24px] text-center  flex justify-center items-center`}
                             >
                               {displayRank}
                             </span>
@@ -271,16 +277,19 @@ const Leaderboard: React.FC = () => {
                       </td>
 
                       <td className='pdd trader'>
-                        <span
+                        <Link
+                          to={`/profile/${trader.address}`}
                           className='bg-center bg-cover h-[32px] w-[32px] rounded-full relative'
                           style={{ backgroundImage: `url(${trader.image})` }}
                         >
                           <span className='absolute bottom-[1px] right-[1px] flex justify-center items-center h-[9.5px] w-[9.5px] border-[1.3px] rounded-full border-[#6A7282] bg-primary'>
                             <span className='animate-pulse h-[4px] w-[4px] bg-[#6A7282] rounded-full inline-block'></span>
                           </span>
-                        </span>
+                        </Link>
                         <div>
-                          <p className='font-[900] text-[14px]'>{trader.name}</p>
+                          <p className='font-[900] text-[14px]'>
+                            {trader.name}
+                          </p>
                           <span
                             className={`text-[8px] uppercase rounded-md font-medium ${tag?.text} ${tag?.bg} border-[1.1px] ${tag?.border} p-[4px]`}
                           >
@@ -324,7 +333,9 @@ const Leaderboard: React.FC = () => {
         </h2>
 
         {loading ? (
-          <div className="text-gray-500 text-center p-10">Loading spotlight...</div>
+          <div className='text-gray-500 text-center p-10'>
+            Loading spotlight...
+          </div>
         ) : traderOfWeek ? (
           <div className='grid lg:grid-cols-3 gap-6'>
             {/* MAIN SPOTLIGHT CARD */}
@@ -337,14 +348,17 @@ const Leaderboard: React.FC = () => {
                   @{traderOfWeek.name}
                 </h3>
                 <p className='text-xs text-[#7a9398] mt-3 max-w-xs'>
-                  Specializing in {traderOfWeek.tiers} strategies and professional-grade risk management.
+                  Specializing in {traderOfWeek.tiers} strategies and
+                  professional-grade risk management.
                 </p>
                 <div className='flex gap-4 mt-6'>
                   <div className='bg-[#0a1d20] px-4 py-3 rounded-xl text-center'>
                     <p className='text-[9px] text-[#5f7d84] uppercase'>
                       PNL (30D)
                     </p>
-                    <p className='text-[#19d3c5] font-bold text-sm'>{traderOfWeek.pnl}</p>
+                    <p className='text-[#19d3c5] font-bold text-sm'>
+                      {traderOfWeek.pnl}
+                    </p>
                   </div>
                   <div className='bg-[#0a1d20] px-4 py-3 rounded-xl text-center'>
                     <p className='text-[9px] text-[#5f7d84] uppercase'>
@@ -353,8 +367,12 @@ const Leaderboard: React.FC = () => {
                     <p className='font-bold text-sm'>{traderOfWeek.winRate}</p>
                   </div>
                   <div className='bg-[#0a1d20] px-4 py-3 rounded-xl text-center'>
-                    <p className='text-[9px] text-[#5f7d84] uppercase'>Max DD</p>
-                    <p className='text-red-400 font-bold text-sm'>-{traderOfWeek.drawdown}</p>
+                    <p className='text-[9px] text-[#5f7d84] uppercase'>
+                      Max DD
+                    </p>
+                    <p className='text-red-400 font-bold text-sm'>
+                      -{traderOfWeek.drawdown}
+                    </p>
                   </div>
                 </div>
                 <button
@@ -377,7 +395,13 @@ const Leaderboard: React.FC = () => {
                       margin={{ top: 10, right: 20, left: 5, bottom: 0 }}
                     >
                       <defs>
-                        <linearGradient id='colorRoi' x1='0' y1='0' x2='0' y2='1'>
+                        <linearGradient
+                          id='colorRoi'
+                          x1='0'
+                          y1='0'
+                          x2='0'
+                          y2='1'
+                        >
                           <stop
                             offset='0%'
                             stopColor='#19d3c5'
@@ -474,7 +498,9 @@ const Leaderboard: React.FC = () => {
             </div>
           </div>
         ) : (
-          <div className="text-gray-500 text-center p-10">No spotlight data available.</div>
+          <div className='text-gray-500 text-center p-10'>
+            No spotlight data available.
+          </div>
         )}
       </div>
     </div>
