@@ -109,7 +109,17 @@ export default {
         rank_border_2: 'rgba(144, 161, 185, 0.5)',
         rank_2: 'rgba(144, 161, 185, 0.2)',
         rank_border_3: 'rgba(187, 77, 0, 0.5)',
-        rank_3: 'rgba(187, 77, 0, 0.2)'
+        rank_3: 'rgba(187, 77, 0, 0.2)',
+        Community: 'rgba(34, 197, 94, 1)',
+        Communitybg: 'rgba(34, 197, 94, 0.1)',
+        rising: 'rgba(59, 130, 246, 1)',
+        risingbg: 'rgba(59, 130, 246, 0.1)',
+        verified: 'rgba(168, 85, 247, 1)',
+        verifiedbg: 'rgba(rgba(168, 85, 247, 0.1))',
+        elite:'rgba(234, 179, 8, 1)',
+        elitebg:'rgba(234, 179, 8, 0.1)',
+        institutional:'rgba(229, 231, 235, 1)',
+        institutionalbg:'rgba(255, 255, 255, 0.05)'
       }
     }
   },

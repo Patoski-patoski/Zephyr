@@ -5,7 +5,10 @@ import RiskCard from './Components/RiskCard'
 import StatCard from './Components/StatCard'
 import TierProgression from './Components/TierProgression/TierProgression'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { useMasterRoiChart, useMasterTierState } from '../features/master/useMasterTier'
+import {
+  useMasterRoiChart,
+  useMasterTierState
+} from '../features/master/useMasterTier'
 import { useUserVaults } from '../features/master/useUserVaults'
 
 export default function Profile () {
@@ -18,23 +21,23 @@ export default function Profile () {
   const tier_stats = [
     {
       time: 'All-Time PnL',
-      value: masterVault?.totalRealizedProfit ? parseFloat(masterVault.totalRealizedProfit) / 1_000_000 : 0,
+      value: parseFloat(masterVault?.totalRealizedProfit ?? '0') / 1_000_000,
       duration: 'Since Jan 2023'
     },
     {
       time: '30D PnL',
-      value: tierState?.metrics.rollingVolumeUsd ? parseFloat(tierState.metrics.rollingVolumeUsd) : 0,
+      value: parseFloat(tierState?.metrics.rollingVolumeUsd ?? '0'),
       duration: 'Last 30 days'
     },
     {
       time: 'Max Drawdown',
-      value: tierState?.metrics.maxDrawdownPct ? parseFloat(tierState.metrics.maxDrawdownPct) : 0,
+      value: parseFloat(tierState?.metrics.maxDrawdownPct ?? '0'),
       duration: 'Peak to trough'
     },
     {
       time: 'Win Rate',
-      value: tierState?.metrics.winRatePct ? parseFloat(tierState.metrics.winRatePct) : 0,
-      duration: `${tierState?.totalTrades || 0} total trades`
+      value: parseFloat(tierState?.metrics.winRatePct ?? '0'),
+      duration: `${tierState?.totalTrades ?? 0} total trades`
     }
   ]
 

@@ -9,6 +9,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 import { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
+
+import { Link } from 'react-router-dom'
 // import type { Trader } from '../Leaderboard/leaderboar.types'
 import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
 import { useMarketStats } from '../../../../../core/hooks/useMarketStats'
@@ -272,11 +274,17 @@ const DashboardView = () => {
                 </button>
 
                 {loading ? (
-                  <div className="flex items-center justify-center h-44 text-gray-500">Loading...</div>
+                  <div className='flex items-center justify-center h-44 text-gray-500'>
+                    Loading...
+                  </div>
                 ) : error ? (
-                  <div className="flex items-center justify-center h-44 text-red-500 text-xs">{error}</div>
+                  <div className='flex items-center justify-center h-44 text-red-500 text-xs'>
+                    {error}
+                  </div>
                 ) : leaders.length === 0 ? (
-                  <div className="flex items-center justify-center h-44 text-gray-500 text-xs">No traders</div>
+                  <div className='flex items-center justify-center h-44 text-gray-500 text-xs'>
+                    No traders
+                  </div>
                 ) : (
                   leaders.map((item, i) => (
                     <SwiperSlide
@@ -289,9 +297,12 @@ const DashboardView = () => {
                       >
                         <div className='absolute top-0 left-0 w-full h-full bg-gradient-to-tr from-lead to-transparent'></div>
                         <div className='relative z-10'>
-                          <span className='text-sm font-medium text-[12px] text-white'>
+                          <Link
+                            to={`/profile/${item.address}`}
+                            className='text-sm font-medium text-[12px] text-white'
+                          >
                             @{item.name}
-                          </span>
+                          </Link>
                           <p className='text-[10px] font-[900] text-[#22C55E]'>
                             ROI: {item.rio}%
                           </p>
@@ -333,11 +344,17 @@ const DashboardView = () => {
                 </h4>
                 <div className='mt-4 h-[295px] overflow-y-auto scrollbar-hide'>
                   {loading ? (
-                    <div className="p-4 text-gray-500 text-xs text-center">Loading...</div>
+                    <div className='p-4 text-gray-500 text-xs text-center'>
+                      Loading...
+                    </div>
                   ) : error ? (
-                    <div className="p-4 text-red-500 text-xs text-center">{error}</div>
+                    <div className='p-4 text-red-500 text-xs text-center'>
+                      {error}
+                    </div>
                   ) : leaders.length === 0 ? (
-                    <div className="p-4 text-gray-500 text-xs text-center">No active traders</div>
+                    <div className='p-4 text-gray-500 text-xs text-center'>
+                      No active traders
+                    </div>
                   ) : (
                     leaders.map((item, i) => (
                       <div
