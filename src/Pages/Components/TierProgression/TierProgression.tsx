@@ -122,7 +122,7 @@ export default function TierProgression () {
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           <RequirementBar
             title='Trade Count'
-            progress={tierState?.metrics.totalTrades && nextTierConfig?.minTrackRecordDays ? (tierState.metrics.totalTrades / nextTierConfig.minTrackRecordDays) * 100 : 0}
+            progress={tierState?.totalTrades && nextTierConfig?.minTrackRecordDays ? (tierState.totalTrades / nextTierConfig.minTrackRecordDays) * 100 : 0}
             value={`${tierState?.totalTrades || 0} / ${nextTierConfig?.minTrackRecordDays || 0}`}
             info={`${(nextTierConfig?.minTrackRecordDays || 0) - (tierState?.totalTrades || 0)} trades remaining`}
           />
