@@ -8,6 +8,7 @@ import { useMasterVault } from '../../../../features/master/useMasterVault'
 interface Props {
   onNext: () => void
   onBack: () => void
+  setCreatedVaultAddress: (address: string) => void
 }
 
 // ─── INNER COMPONENTS ─────────────────────────────────────────────────────────
@@ -45,7 +46,9 @@ const BackButton = ({
     whileTap={disabled ? {} : { scale: 0.97 }}
     onClick={onClick}
     disabled={disabled}
-    className={`flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] uppercase ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+    className={`flex-1 py-[13px] bg-transparent border border-[#1a3530] rounded-[10px] text-white  text-[14px] tracking-[0.5px] font-[900] leading-[21px] uppercase ${
+      disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+    }`}
   >
     BACK
   </motion.button>
@@ -76,16 +79,25 @@ const Spinner = ({
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
-  const { createMasterVault, initializeProgramConfig, loading, error } = useMasterVault()
+const Step3CreateVault: React.FC<Props> = ({
+  onNext,
+  onBack,
+  setCreatedVaultAddress
+}) => {
+  const { createMasterVault, initializeProgramConfig, loading, error } =
+    useMasterVault()
   const [internalLoading, setInternalLoading] = useState(false)
 
-  const isConfigError = error?.includes('config') && error?.includes('3012');
+  const isConfigError = error?.includes('config') && error?.includes('3012')
 
   const handleCreateVault = async () => {
     setInternalLoading(true)
     try {
-      await createMasterVault()
+      const vaultAddress = await createMasterVault()
+      if (vaultAddress) {
+        setCreatedVaultAddress(vaultAddress?.address)
+      }
+
       onNext()
     } catch (err) {
       console.error('Failed to create vault:', err)
@@ -128,8 +140,8 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
       value: isDeploying
         ? 'Deploying vault on-chain...'
         : error
-          ? 'Deployment Failed'
-          : 'Ready to deploy',
+        ? 'Deployment Failed'
+        : 'Ready to deploy',
       valueClass: error ? 'text-[#ff4a4a]' : 'text-[#6f9691]',
       icon: isDeploying ? <Spinner size={14} /> : null
     }
@@ -242,7 +254,7 @@ const Step3CreateVault: React.FC<Props> = ({ onNext, onBack }) => {
                 INITIALIZE PROGRAM CONFIG (ONE-TIME)
               </motion.button>
             )}
-            
+
             <motion.div
               key='action-btns'
               initial={{ opacity: 0 }}
