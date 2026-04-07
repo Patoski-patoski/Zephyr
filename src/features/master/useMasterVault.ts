@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { useProgram } from "../../core/solana/ProgramProvider";
+import { useProgram } from "../../core/solana/useProgram";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { authFetch } from "../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";

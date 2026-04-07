@@ -1,6 +1,6 @@
 // zephyr-web/src/features/master/useVaultOperations.ts
 import { useState, useCallback } from 'react';
-import { useProgram } from '../../core/solana/ProgramProvider';
+import { useProgram } from '../../core/solana/useProgram';
 import { PublicKey, SystemProgram, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { BN } from '@coral-xyz/anchor';

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, SystemProgram } from '@solana/web3.js';
-import { useProgram } from '../../core/solana/ProgramProvider';
+import { useProgram } from '../../core/solana/useProgram';
 
 /**
  * Hook to initialize the TierConfig on-chain (one-time setup)
@@ -60,8 +60,8 @@ export const useInitializeTierConfig = () => {
       setTxSignature(tx);
       setSuccess(true);
       return tx;
-    } catch (err: any) {
-      const errorMsg = err.message || 'Failed to initialize TierConfig';
+    } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Failed to initialize TierConfig';
       console.error('❌ Error initializing TierConfig:', err);
       setError(errorMsg);
       throw err;
