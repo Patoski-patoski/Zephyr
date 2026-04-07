@@ -19,6 +19,7 @@ class WebSocketService {
     this.wss.on("connection", (ws: WebSocket) => {
       log.info("Client connected via WebSocket");
 
+      // Initialize status
       (ws as any).isAlive = true;
 
       ws.on("pong", () => {
@@ -26,11 +27,15 @@ class WebSocketService {
       });
 
       ws.on("message", (message: string) => {
-        log.debug("Received message from client", { message: message.toString() });
+        try {
+          log.debug("Received message from client", { message: message.toString() });
+        } catch (err: any) {
+          log.warn("Error parsing WebSocket message", { error: err.message });
+        }
       });
 
-      ws.on("close", () => {
-        log.info("Client disconnected from WebSocket");
+      ws.on("close", (code, reason) => {
+        log.info("Client disconnected from WebSocket", { code, reason: reason.toString() });
       });
 
       ws.on("error", (error) => {
@@ -38,16 +43,26 @@ class WebSocketService {
       });
     });
 
+    // Clear any existing interval before starting a new one
+    if (this.heartbeatInterval) {
+      clearInterval(this.heartbeatInterval);
+    }
+
     this.heartbeatInterval = setInterval(() => {
       if (!this.wss) return;
 
       this.wss.clients.forEach((ws: any) => {
         if (ws.isAlive === false) {
-          log.debug("Terminating inactive client");
+          log.info("Terminating inactive WebSocket client");
           return ws.terminate();
         }
         ws.isAlive = false;
-        ws.ping();
+        // Ping is safe to call even if the client is already closing
+        try {
+          ws.ping();
+        } catch (e) {
+          ws.terminate();
+        }
       });
     }, 30000);
 
@@ -57,9 +72,15 @@ class WebSocketService {
   shutdown() {
     if (this.heartbeatInterval) {
       clearInterval(this.heartbeatInterval);
+      this.heartbeatInterval = null;
     }
     if (this.wss) {
+      log.info("Closing WebSocket server...");
+      this.wss.clients.forEach((client) => {
+        client.terminate();
+      });
       this.wss.close();
+      this.wss = null;
     }
   }
 

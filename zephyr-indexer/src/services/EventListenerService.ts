@@ -137,7 +137,7 @@ class EventListenerService {
    * copier vault balance in the database.
    */
   public async handleWithdrawal(event: VaultEvent) {
-    const { amount, newBalance, signature, withdrawer, vaultAddress } = event.data;
+    const { amount, newBalance, signature, withdrawer, vaultAddress, vaultType } = event.data;
 
     log.info("💸 Withdrawal Event Detected", {
       vaultAddress: vaultAddress,
@@ -149,14 +149,22 @@ class EventListenerService {
     await this.storeEvent(event);
 
     // update vault balance
-
-    await prisma.copierVault.update({
-      where: { vaultPda: vaultAddress },
-      data: {
-        balance: BigInt(newBalance),
-        updatedAt: new Date(),
-      },
-    });
+    if (vaultType === "MASTER") {
+      await prisma.masterExecutionVault.update({
+        where: { vaultPda: vaultAddress },
+        data: {
+          updatedAt: new Date(),
+        },
+      });
+    } else {
+      await prisma.copierVault.update({
+        where: { vaultPda: vaultAddress },
+        data: {
+          balance: BigInt(newBalance),
+          updatedAt: new Date(),
+        },
+      });
+    }
   }
 
   /**
@@ -178,6 +186,14 @@ class EventListenerService {
     });
 
     await this.storeEvent(event);
+
+    // Update Master Vault updatedAt
+    await prisma.masterExecutionVault.update({
+      where: { vaultPda: masterVault },
+      data: {
+        updatedAt: new Date(),
+      },
+    });
 
     // DUAL-COLUMN ACCOUNTING
     // 1. Raw BigInt (Lamports)
@@ -259,12 +275,18 @@ class EventListenerService {
     if (vaultType === "MASTER") {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
-        data: { isPaused: isPaused },
+        data: { 
+          isPaused: isPaused,
+          updatedAt: new Date(),
+        },
       });
     } else {
       await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress },
-        data: { isPaused: isPaused },
+        data: { 
+          isPaused: isPaused,
+          updatedAt: new Date(),
+        },
       });
     }
 
