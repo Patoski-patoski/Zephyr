@@ -2,6 +2,21 @@ import { useState, useEffect } from "react";
 import { authFetch } from "../../../../../core/query/authClient";
 import type { Trader } from "./leaderboar.types";
 
+const MAX_DISPLAY_PCT = 99999; // Cap display at 99,999%
+
+function formatRoiPct(roiPct: number): string {
+  // Cap extreme values for display
+  const capped = Math.abs(roiPct) > MAX_DISPLAY_PCT ? Math.sign(roiPct) * MAX_DISPLAY_PCT : roiPct;
+  return `${capped >= 0 ? "+" : ""}${capped.toFixed(1)}%`;
+}
+
+function formatCompactNumber(num: number): string {
+  if (Math.abs(num) >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1)}B`;
+  if (Math.abs(num) >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  if (Math.abs(num) >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+  return num.toFixed(0);
+}
+
 export interface TraderMetrics {
   volumeUsd: number;
   winRatePct: number;
@@ -67,8 +82,8 @@ export function useDashboardLeaderboard() {
           tag: entry.tierShortLabel,
           tiers: entry.tierLabel,
           type: "PRO",
-          pnl: `${entry.metrics.roiPct >= 0 ? "+" : ""}${entry.metrics.roiPct.toFixed(1)}%`,
-          aum: `$${(entry.metrics.aumUsd / 1_000_000).toFixed(2)}M`,
+          pnl: formatRoiPct(entry.metrics.roiPct),
+          aum: `$${formatCompactNumber(entry.metrics.aumUsd)}`,
           winRate: `${entry.metrics.winRatePct.toFixed(0)}%`,
           drawdown: `${entry.metrics.maxDrawdownPct.toFixed(1)}%`,
           trades: entry.metrics.totalTrades,
