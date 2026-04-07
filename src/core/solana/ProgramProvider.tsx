@@ -1,8 +1,9 @@
 import React, { useMemo } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { Program, AnchorProvider, type Idl } from '@coral-xyz/anchor';
+import { Program, AnchorProvider } from '@coral-xyz/anchor';
 import { PublicKey, Transaction, VersionedTransaction } from '@solana/web3.js';
 import idl from '../../idl/zephyr.json';
+import type { Zephyr } from '../../idl/zephyr';
 import { ProgramContext } from './ProgramContext';
 
 // Define the Anchor-compatible wallet interface locally to avoid versioning issues
@@ -29,11 +30,11 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
       preflightCommitment: 'processed',
     });
 
-    return new Program(idl as Idl, provider);
+    return new Program(idl as unknown as Zephyr, provider);
   }, [connection, wallet]);
 
   return (
-    <ProgramContext.Provider value={{ program }}>
+    <ProgramContext.Provider value={{ program: program as any }}>
       {children}
     </ProgramContext.Provider>
   );

@@ -63,7 +63,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
     let currentPool = 1;
     if (targetVault) {
       if ('balance' in targetVault && targetVault.balance !== undefined) {
-        currentPool = parseFloat(targetVault.balance);
+        currentPool = targetVault.balance ? parseFloat(targetVault.balance as string) : 0;
       } else if ('actualBalance' in targetVault && targetVault.actualBalance !== undefined) {
         currentPool = targetVault.actualBalance;
       }

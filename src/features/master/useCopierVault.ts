@@ -89,7 +89,7 @@ export const useCopierVault = () => {
 
       console.log('Initializing copier vault on-chain...', copierVaultPda.toString());
 
-      const tx = await program.methods
+      const tx = await (program.methods
         .initializeCopierVault(
           {
             maxLossPct: params.maxLossPct,
@@ -99,7 +99,7 @@ export const useCopierVault = () => {
           params.stopLossTriggerBps,
           params.stopLossSellBps,
           params.dailyLossLimitBps
-        )
+        ) as any)
         .accounts({
           copier: publicKey,
           masterWallet: masterWallet,
