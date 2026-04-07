@@ -5,6 +5,7 @@ import { masterVaultRepository } from "./repository/MasterVaultRepository";
 import { prisma } from "@zephyr/db";
 import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
+import { getDefaultAvatar } from "../utils/user";
 import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
 
 // Define expected structure from on-chain data (after IDL regeneration)
@@ -278,7 +279,11 @@ class MasterVaultService {
     const user = await prisma.user.findUnique({ where: { walletAddress } });
     if (!user) {
       await prisma.user.create({
-        data: { walletAddress, displayName: `User_${walletAddress.slice(0, 5)}` },
+        data: {
+          walletAddress,
+          displayName: `User_${walletAddress.slice(0, 5)}`,
+          avatar: getDefaultAvatar(walletAddress),
+        },
       });
     }
   }
