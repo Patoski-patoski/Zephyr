@@ -29,8 +29,8 @@ export const useVaultOperations = () => {
 
       console.log(`Depositing ${amountSol} SOL to vault ${vaultPda}...`);
 
-      const tx = await program.methods
-        .deposit(amountLamports)
+      const tx = await (program.methods
+        .deposit(amountLamports) as any)
         .accounts({
           copier: publicKey,
           vault: vaultPubkey,
@@ -92,8 +92,8 @@ export const useVaultOperations = () => {
 
       console.log(`Withdrawing ${amountSol} SOL from copier vault ${vaultPda}...`);
 
-      const tx = await program.methods
-        .withdraw(amountLamports)
+      const tx = await (program.methods
+        .withdraw(amountLamports) as any)
         .accounts({
           copier: publicKey,
           vault: vaultPubkey,
@@ -128,8 +128,8 @@ export const useVaultOperations = () => {
 
       console.log(`Depositing ${amountSol} SOL into master vault ${masterVaultPda.toBase58()}...`);
 
-      const tx = await program.methods
-        .depositMaster(amountLamports)
+      const tx = await (program.methods
+        .depositMaster(amountLamports) as any)
         .accounts({
           master: publicKey,
           masterVault: masterVaultPda,
@@ -164,8 +164,8 @@ export const useVaultOperations = () => {
 
       console.log(`Withdrawing ${amountSol} SOL from master vault capital ${masterVaultPda.toBase58()}...`);
 
-      const tx = await program.methods
-        .withdrawMaster(amountLamports)
+      const tx = await (program.methods
+        .withdrawMaster(amountLamports) as any)
         .accounts({
           master: publicKey,
           masterVault: masterVaultPda,
@@ -200,8 +200,8 @@ export const useVaultOperations = () => {
 
       console.log(`Claiming ${amountSol} SOL in fees from master vault ${masterVaultPda.toBase58()}...`);
 
-      const tx = await program.methods
-        .claimFees(amountLamports)
+      const tx = await (program.methods
+        .claimFees(amountLamports) as any)
         .accounts({
           master: publicKey,
           masterVault: masterVaultPda,
@@ -266,7 +266,7 @@ export const useVaultOperations = () => {
 
       // Get fee wallet from config (we might need to fetch this first or hardcode for now)
       // For now, let's fetch config account
-      const configAccount = await (program.account.config).fetch(configPda);
+      const configAccount = await program.account.config.fetch(configPda);
       const platformFeeWallet = configAccount.feeWallet;
 
       console.log('Executing callTrade on-chain...');
@@ -285,8 +285,8 @@ export const useVaultOperations = () => {
         copierRetentionBps: metrics.copierRetentionBps,
       };
 
-      const tx = await program.methods
-        .callTrade(tradeParams)
+      const tx = await (program.methods
+        .callTrade(tradeParams) as any)
         .accounts({
           master: publicKey,
           config: configPda,
@@ -316,8 +316,8 @@ export const useVaultOperations = () => {
     setError(null);
     try {
       const [tierConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('tier_config')], program.programId);
-      const tx = await program.methods
-        .initializeTierConfig(publicKey)
+      const tx = await (program.methods
+        .initializeTierConfig(publicKey) as any)
         .accounts({
           authority: publicKey,
           tierConfig: tierConfigPda,
@@ -344,7 +344,7 @@ export const useVaultOperations = () => {
     setError(null);
     try {
       const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('risk_config')], program.programId);
-      const tx = await program.methods
+      const tx = await (program.methods
         .initializeRiskConfig(
           80, // max_drawdown_cap_pct (80%)
           50, // max_trade_size_cap_pct (50%)
@@ -353,7 +353,7 @@ export const useVaultOperations = () => {
           1, // min_stop_loss_pct (1%)
           new BN(0.001 * LAMPORTS_PER_SOL), // min_vault_deposit_lamports
           publicKey // admin
-        )
+        ) as any)
         .accounts({
           authority: publicKey,
           riskConfig: riskConfigPda,
@@ -377,7 +377,7 @@ export const useVaultOperations = () => {
     setError(null);
     try {
       const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('risk_config')], program.programId);
-      const tx = await program.methods
+      const tx = await (program.methods
         .updateRiskConfig(
           80, // max_drawdown_cap_pct
           50, // max_trade_size_cap_pct
@@ -386,7 +386,7 @@ export const useVaultOperations = () => {
           1, // min_stop_loss_pct
           new BN(0.001 * LAMPORTS_PER_SOL), // min_vault_deposit_lamports
           publicKey // new admin
-        )
+        ) as any)
         .accounts({
           authority: publicKey,
           riskConfig: riskConfigPda,

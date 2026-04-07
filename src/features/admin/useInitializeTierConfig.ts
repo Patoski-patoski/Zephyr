@@ -45,8 +45,8 @@ export const useInitializeTierConfig = () => {
       console.log('   TierConfig PDA:', tierConfigPda.toBase58());
 
       // 2. Send initialization transaction
-      const tx = await program.methods
-        .initializeTierConfig(admin)
+      const tx = await (program.methods
+        .initializeTierConfig(admin) as any)
         .accounts({
           authority: publicKey,
           tierConfig: tierConfigPda,
