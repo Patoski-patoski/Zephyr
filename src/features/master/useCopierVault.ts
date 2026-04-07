@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { useProgram } from '../../core/solana/ProgramProvider';
+import { useProgram } from '../../core/solana/useProgram';
 import { PublicKey, SystemProgram } from '@solana/web3.js';
 import { authFetch } from '../../core/query/authClient';
 import { useWallet } from '@solana/wallet-adapter-react';
@@ -80,7 +80,7 @@ export const useCopierVault = () => {
       let masterVaultAccount;
       try {
         masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPubkey);
-      } catch (fetchErr: any) {
+      } catch (fetchErr: unknown) {
         console.error('Failed to fetch master vault account:', fetchErr);
         throw new Error(`Master vault account ${masterVaultPubkey.toString()} not found on-chain. Ensure the trader has initialized their vault.`);
       }
@@ -129,9 +129,9 @@ export const useCopierVault = () => {
 
       console.log('Backend sync successful');
       return { tx, vault: response.data };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error creating copier vault:', err);
-      setError(err.message || 'An unknown error occurred');
+      setError(err instanceof Error ? err.message : 'An unknown error occurred');
       throw err;
     } finally {
       setLoading(false);

@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react'
 import type { PinnedVault, Strategy } from './portfolio.types'
 import { fmt, fmtCompactCurrency } from '../../../../../utils/currencyHelpers'
 import MasterMode from './MasterMode'
@@ -162,12 +162,12 @@ export default function Portfolio () {
   const { data: solPrice } = useSolPrice()
   const [activeTab, setActiveTab] = useState<'vaults' | 'activity'>('vaults')
   const [showModal, setShowModal] = useState(false)
-  const [lastWalletState, setLastWalletState] = useState<string | null>(null)
+  const lastWalletState = useRef<string | null>(null)
 
   const currentPrice = solPrice?.price ?? 79
 
   // ─── Handle viewing a vault (same as "View Vault" button) ───
-  const handleViewVault = useCallback(async (vaultPda: string) => {
+  const handleViewVault = useCallback(async () => {
     try {
       // Trigger the same refetch as the "View Vault" button does
       await refetchAll()
@@ -181,13 +181,13 @@ export default function Portfolio () {
   useEffect(() => {
     const currentWalletState = publicKey?.toBase58() || 'disconnected'
     
-    if (lastWalletState !== currentWalletState) {
-      setLastWalletState(currentWalletState)
+    if (lastWalletState.current !== currentWalletState) {
+      lastWalletState.current = currentWalletState
       if (connected && publicKey) {
         refetchAll()
       }
     }
-  }, [connected, publicKey, lastWalletState, refetchAll])
+  }, [connected, publicKey, refetchAll])
 
   // Periodic refetch every 30 seconds to ensure data stays fresh
   useEffect(() => {
