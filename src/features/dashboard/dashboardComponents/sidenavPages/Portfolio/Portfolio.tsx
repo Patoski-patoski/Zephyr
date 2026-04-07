@@ -9,14 +9,26 @@ import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { useUserVaults } from '../../../../master/useUserVaults'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+// ─── Helpers 
 
 function formatAddress(address: string) {
   if (!address) return 'N/A'
   return `${address.slice(0, 4)}...${address.slice(-4)}`
 }
 
-// ─── Add Strategy Modal ───────────────────────────────────────────────────────
+function formatRelativeDate(dateString: string) {
+  if (!dateString) return 'N/A'
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffInSeconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+
+  if (diffInSeconds < 60) return 'JUST NOW'
+  if (diffInSeconds < 3600) return `${Math.floor(diffInSeconds / 60)}M AGO`
+  if (diffInSeconds < 86400) return `${Math.floor(diffInSeconds / 3600)}H AGO`
+  return `${Math.floor(diffInSeconds / 86400)}D AGO`
+}
+
+// ─── Add Strategy Modal 
 
 interface AddModalProps {
   onClose: () => void
@@ -139,31 +151,31 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
   )
 }
 
-// ─── Portfolio ────────────────────────────────────────────────────────────────
+// ─── Portfolio
 
 export default function Portfolio () {
   const { connected, publicKey } = useWallet()
   const { setWalletModal } = useGeneralContext()
   const { masterMode } = useTradingModeStore()
   
-  const { masterVault, copierVaults, isLoading, refetch } = useUserVaults()
+  const { masterVault, copierVaults, isLoading, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
   const [activeTab, setActiveTab] = useState<'vaults' | 'activity'>('vaults')
   const [showModal, setShowModal] = useState(false)
   const [lastWalletState, setLastWalletState] = useState<string | null>(null)
 
-  const currentPrice = solPrice || 150
+  const currentPrice = solPrice?.price ?? 79
 
-  // ─── NEW: Handle viewing a vault (same as "View Vault" button) ───
+  // ─── Handle viewing a vault (same as "View Vault" button) ───
   const handleViewVault = useCallback(async (vaultPda: string) => {
     try {
       // Trigger the same refetch as the "View Vault" button does
-      await refetch?.()
+      await refetchAll()
       // The data will populate in pinnedVaults/strategies automatically
     } catch (error) {
       console.error('Failed to load vault details:', error)
     }
-  }, [refetch])
+  }, [refetchAll])
 
   // Force refetch when wallet connects/disconnects
   useEffect(() => {
@@ -172,22 +184,21 @@ export default function Portfolio () {
     if (lastWalletState !== currentWalletState) {
       setLastWalletState(currentWalletState)
       if (connected && publicKey) {
-        refetch?.()
+        refetchAll()
       }
     }
-  }, [connected, publicKey, lastWalletState, refetch])
+  }, [connected, publicKey, lastWalletState, refetchAll])
 
   // Periodic refetch every 30 seconds to ensure data stays fresh
   useEffect(() => {
     if (!connected) return
     
     const interval = setInterval(() => {
-      refetch?.()
+      refetchAll()
     }, 30000)
     
     return () => clearInterval(interval)
-  }, [connected, refetch])
-
+  }, [connected, refetchAll])
   // Map MasterVault to PinnedVault format
   const pinnedVaults: PinnedVault[] = useMemo(() => {
     if (!masterVault) return []
@@ -196,8 +207,8 @@ export default function Portfolio () {
       name: 'MY MASTER VAULT',
       walletSnippet: formatAddress(masterVault.vaultPda),
       fullAddress: masterVault.vaultPda,
-      connectedCopiers: 0, 
-      lastExecution: 'N/A',
+      connectedCopiers: masterVault._count?.copierVaults || 0, 
+      lastExecution: formatRelativeDate(masterVault.updatedAt),
       totalBalanceSol: masterVault.balance || 0,
       totalBalanceUsd: (masterVault.balance || 0) * currentPrice, 
       activePositions: 0,
@@ -224,7 +235,7 @@ export default function Portfolio () {
       unrealizedPnlUsd: 0,
       unrealizedPnlPct: 0,
       riskRules: { tp: 0, sl: 0 },
-      lastActivityLabel: 'JUST NOW'
+      lastActivityLabel: formatRelativeDate(v.updatedAt)
     }))
   }, [copierVaults, currentPrice])
 
