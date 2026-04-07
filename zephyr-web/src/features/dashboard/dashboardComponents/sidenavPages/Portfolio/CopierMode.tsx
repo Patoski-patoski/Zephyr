@@ -19,6 +19,13 @@ const CopierMode = ({
   const { setDepositOpen, setWithdrawOpen, setOpenStopModal, stopCopyConfirm, setSelectedVaultPda } =
     useGeneralContext()
   const [id, setId] = useState<string>('')
+  const [copiedId, setCopiedId] = useState<string | null>(null)
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text)
+    setCopiedId(text)
+    setTimeout(() => setCopiedId(null), 2000)
+  }
 
   useEffect(() => {
     if (stopCopyConfirm) {
@@ -103,12 +110,15 @@ const CopierMode = ({
                               <span
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  navigator.clipboard.writeText(strategy.masterVaultAddress!)
-                                  alert('Master Vault Address copied!')
+                                  handleCopy(strategy.masterVaultAddress!)
                                 }}
                                 className='h-[10px] w-[10px] inline-block bg-center bg-cover cursor-pointer hover:opacity-80'
                                 style={{
-                                  backgroundImage: `url("/images/copy.svg")`
+                                  backgroundImage: `url("${
+                                    copiedId === strategy.masterVaultAddress
+                                      ? '/images/copycheck.svg'
+                                      : '/images/copy.svg'
+                                  }")`
                                 }}
                               ></span>
                             </div>
@@ -121,9 +131,17 @@ const CopierMode = ({
                           {strategy.walletSnippet}
                         </span>
                         <span
-                          className='h-[7px] w-[7px] inline-block bg-center bg-cover'
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            handleCopy(strategy.fullAddress)
+                          }}
+                          className='h-[10px] w-[10px] inline-block bg-center bg-cover cursor-pointer hover:opacity-80'
                           style={{
-                            backgroundImage: `url("/images/copy.svg")`
+                            backgroundImage: `url("${
+                              copiedId === strategy.fullAddress
+                                ? '/images/copycheck.svg'
+                                : '/images/copy.svg'
+                            }")`
                           }}
                         ></span>
                       </div>

@@ -6,16 +6,18 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { endpoint } from "../../core/config/solanaWallet";
 import { useGeneralContext } from "../../Context/GeneralContext";
 
-export enum PositionState {
-  Closed = "Closed",
-  Open = "Open",
-  PartialClosed = "PartialClosed",
-}
+export const PositionState = {
+  Open: "Open",
+  Closed: "Closed",
+  PartialClosed: "PartialClosed",
+} as const;
+
+
 
 export interface PositionData {
   id: number;
   assetMint: string;
-  state: PositionState;
+  state: typeof PositionState;
   entryPrice: number;
   size: number;
   realizedProfit: number;
@@ -36,6 +38,10 @@ export interface MasterVault {
   balance?: number; // In SOL
   positionCounter?: number;
   currentPosition?: PositionData;
+  updatedAt: string;
+  _count?: {
+    copierVaults: number;
+  };
 }
 
 export interface CopierVault {
@@ -47,6 +53,7 @@ export interface CopierVault {
   totalDeposited: string; // BigInt from backend
   isPaused: boolean;
   actualBalance?: number; // In SOL (on-chain)
+  updatedAt: string;
 }
 
 export function useUserVaults() {

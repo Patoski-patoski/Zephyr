@@ -9,7 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 
 import { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
-import type { Trader } from '../Leaderboard/leaderboar.types'
+// import type { Trader } from '../Leaderboard/leaderboar.types'
 import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
 import { useMarketStats } from '../../../../../core/hooks/useMarketStats'
 
