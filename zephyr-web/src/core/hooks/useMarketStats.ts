@@ -47,7 +47,7 @@ export function useTrendingTokens() {
 }
 
 export function useMarketStats() {
-  const { data: solPrice, isLoading: solLoading } = useSolPrice();
+  const { data: solPriceData, isLoading: solLoading } = useSolPrice();
   const { data: alphaSignals, isLoading: alphaLoading } = useAlphaSignals();
   const { data: trendingTokens, isLoading: trendingLoading } = useTrendingTokens();
 
@@ -69,8 +69,8 @@ export function useMarketStats() {
   const activeToken = trendingTokens?.[currentIndex];
 
   return {
-    solPrice,
-    solChange: 2.4, 
+    solPrice: solPriceData?.price,
+    solChange: solPriceData?.change24h ?? 0, 
     networkVolume: alphaSignals?.protocolVolumeUsd30d,
     volumeChange: 0.8,
     trendingToken: activeToken?.symbol || "Loading...",
