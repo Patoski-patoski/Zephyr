@@ -10,8 +10,10 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useState } from 'react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 
-import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
 import { Link } from 'react-router-dom'
+// import type { Trader } from '../Leaderboard/leaderboar.types'
+import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
+import { useMarketStats } from '../../../../../core/hooks/useMarketStats'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 type SortDir = 'asc' | 'desc'
@@ -19,6 +21,14 @@ type SortDir = 'asc' | 'desc'
 const DashboardView = () => {
   const { openVaultFlow } = useGeneralContext()
   const { leaders, loading, error } = useDashboardLeaderboard()
+  const { solPrice, solChange, networkVolume, volumeChange, trendingToken, trendingChange } = useMarketStats()
+
+  const formatVolume = (val?: number) => {
+    if (val === undefined || val === 0) return '$0.00'
+    if (val >= 1e9) return `$${(val / 1e9).toFixed(2)}B`
+    if (val >= 1e6) return `$${(val / 1e6).toFixed(2)}M`
+    return `$${val.toLocaleString()}`
+  }
 
   const [search, setSearch] = useState('')
   const [range, setRange] = useState<TimeRange>('ALL')
@@ -191,22 +201,47 @@ const DashboardView = () => {
             <p className='text-white text-[10.5px]'>View All Markets</p>
           </div>
           <div className='grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4'>
-            {['SOL/USD', 'Network Volume', 'Trending Token'].map((title, i) => (
-              <div
-                key={i}
-                className='bg-[#0f1a18] border-[1px] border-[#23483B] rounded-md p-4 flex flex-col gap-2'
-              >
-                <span className='text-xs text-[#B0E4DD]'>{title}</span>
-                <span className='text-xl font-semibold text-white'>
-                  {i === 0 && '$142.50'}
-                  {i === 1 && '$4.21B'}
-                  {i === 2 && '$BONK'}
-                </span>
-                <span className='text-xs text-green-400'>
-                  +12.4% <span className='text-white'>24h</span>
-                </span>
-              </div>
-            ))}
+            {['SOL/USD', 'Network Volume', 'Trending Token'].map((title, i) => {
+              const changeValue = i === 0 ? solChange : i === 1 ? volumeChange : trendingChange;
+              return (
+                <div
+                  key={i}
+                  className='bg-[#0f1a18] border-[1px] border-[#23483B] rounded-md p-4 flex flex-col gap-2'
+                >
+                  <span className='text-xs text-[#B0E4DD]'>{title}</span>
+                <div className='h-8 overflow-hidden relative'>
+                  <AnimatePresence mode='wait'>
+                    <motion.span
+                      key={i === 2 ? trendingToken : 'static'}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.3 }}
+                      className='text-xl font-semibold text-white absolute inset-0'
+                    >
+                      {i === 0 && (solPrice ? `$${solPrice.toFixed(2)}` : 'Loading...')}
+                      {i === 1 && formatVolume(networkVolume)}
+                      {i === 2 && trendingToken}
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+
+                <div className='h-4 overflow-hidden relative'>
+                  <AnimatePresence mode='wait'>
+                    <motion.span
+                      key={i === 2 ? trendingToken : 'static-change'}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className={`text-xs absolute inset-0 ${changeValue >= 0 ? 'text-green-400' : 'text-red-400'}`}
+                    >
+                      {changeValue >= 0 ? '+' : ''}{changeValue.toFixed(1)}% <span className='text-white ml-1'>24h</span>
+                    </motion.span>
+                  </AnimatePresence>
+                </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
@@ -219,7 +254,7 @@ const DashboardView = () => {
             <div className='flex flex-col gap-8 mt-4'>
               <Swiper
                 modules={[Navigation, Autoplay]}
-                loop
+                loop={leaders.length >= 6}
                 speed={1400}
                 navigation={{ prevEl: '.swiper-prev', nextEl: '.swiper-next' }}
                 autoplay={{ delay: 3000, disableOnInteraction: false }}
@@ -277,7 +312,7 @@ const DashboardView = () => {
                         <div className='flex gap-6 lg:gap-2'>
                           <div className='flex flex-col gap-3 w-[50%]'>
                             <p className='text-[#B0E4DD] text-[9px] font-[400]'>
-                              Win Rate: 78%
+                              Win Rate: {item.winRate}
                             </p>
                             <button
                               onClick={() => openVaultFlow(1, item)}
