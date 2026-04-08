@@ -4,11 +4,11 @@ type StepFourProps = {
   onClose: () => void
   onGoPortfolio: () => void
   form: {
-    vaultPda?: string
-    depositAmount?: string
-    maxVaultDrawdown?: number
-    maxTradeSize?: number
-    takeProfitTriggerBps?: number
+    vaultPda?: string;
+    depositAmount?: string;
+    maxVaultDrawdown?: string | number;
+    maxTradeSize?: string | number;
+    takeProfitTriggerBps?: string | number;
   }
 }
 

@@ -54,18 +54,22 @@ export function useMarketStats() {
   const { data: trendingTokens, isLoading: trendingLoading } =
     useTrendingTokens();
 
-  // Force a re-render every 6 seconds to rotate the token
-  const [tick, setTick] = useState(0);
+  const rotationInterval = 6000;
+  // Initialize with consistent time-based index
+  const [tick, setTick] = useState(() => Math.floor(Date.now() / rotationInterval));
+
   useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 6000);
+    const timer = setInterval(() => {
+      setTick(Math.floor(Date.now() / rotationInterval));
+    }, 1000); // Check every second for transition
     return () => clearInterval(timer);
   }, []);
 
   // DETERMINISTIC SYNC-ROTATION
-  // Every 6 seconds, we switch to the next token.
-  // Using Date.now() ensures all users see the same token at the same time.
-  const currentIndex = trendingTokens?.length
-    ? tick % trendingTokens.length
+  // Every 6 seconds, we switch to the next token. 
+  // Using tick ensures all users see the same token at the same time and render is pure.
+  const currentIndex = trendingTokens?.length 
+    ? tick % trendingTokens.length 
     : 0;
 
   const activeToken = trendingTokens?.[currentIndex];

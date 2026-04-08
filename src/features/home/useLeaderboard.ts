@@ -59,35 +59,6 @@ export function useLeaderboard() {
     return `$${aum.toFixed(0)}`;
   };
 
-  // const fetchLeaderboard = async () => {
-  //   try {
-  //     setLoading(true);
-  //     // Fetch 30d period by default, limit to top 10 for the home page table
-  //     const response = await authFetch<LeaderboardResponse>(
-  //       "/api/leaderboard?period=30d&sort=pnl&limit=10"
-  //     );
-
-  //     if (response.success) {
-  //       const mappedTraders: Trader[] = response.data.traders.map((entry) => ({
-  //         id: entry.rank,
-  //         name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
-  //         memberSince: 2024, // Backend doesn't provide this yet, using 2024 as default
-  //         roi7d: parseFloat(entry.metrics.roiPct.toFixed(1)),
-  //         winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
-  //         risk: mapRisk(entry.metrics.maxDrawdownPct),
-  //         aum: formatAUM(entry.metrics.aumUsd),
-  //         walletAddress: entry.masterWallet, // Useful for linking to profile
-  //         vaultPda: entry.vaultPda,
-  //       }));
-  //       setTraders(mappedTraders);
-  //     }
-  //   } catch (err: unknown) {
-  //     console.error("Failed to fetch leaderboard:", err);
-  //     setError((err as Error).message || "Failed to fetch leaderboard");
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
   const fetchLeaderboard = useCallback(async () => {
     try {
       setLoading(true);
@@ -97,13 +68,12 @@ export function useLeaderboard() {
       );
 
       if (response.success) {
+        const MAX_DISPLAY = 99999;
         const mappedTraders: Trader[] = response.data.traders.map((entry) => ({
           id: entry.rank,
-          name:
-            entry.user.displayName ||
-            `Trader ${entry.masterWallet.slice(0, 4)}`,
-          memberSince: 2024,
-          roi7d: parseFloat(entry.metrics.roiPct.toFixed(1)),
+          name: entry.user.displayName || `Trader ${entry.masterWallet.slice(0, 4)}`,
+          memberSince: 2024, // Backend doesn't provide this yet, using 2024 as default
+          roi7d: Math.abs(entry.metrics.roiPct) > MAX_DISPLAY ? Math.sign(entry.metrics.roiPct) * MAX_DISPLAY : entry.metrics.roiPct,
           winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
           risk: mapRisk(entry.metrics.maxDrawdownPct),
           aum: formatAUM(entry.metrics.aumUsd),
@@ -115,14 +85,14 @@ export function useLeaderboard() {
       }
     } catch (err: unknown) {
       console.error("Failed to fetch leaderboard:", err);
-      setError((err as Error).message || "Failed to fetch leaderboard");
+      setError(err instanceof Error ? err.message : "Failed to fetch leaderboard");
     } finally {
       setLoading(false);
     }
-  }, []); // add deps if mapRisk/formatAUM ever become dynamic
+  }, []);
+
   useEffect(() => {
     fetchLeaderboard();
-
   }, [fetchLeaderboard]);
 
   return { traders, loading, error, refetch: fetchLeaderboard };

@@ -22,22 +22,26 @@ export default function Profile () {
     {
       time: 'All-Time PnL',
       value: parseFloat(masterVault?.totalRealizedProfit ?? '0') / 1_000_000,
-      duration: 'Since Jan 2023'
+      duration: 'Since Jan 2023',
+      unit: '$'
     },
     {
       time: '30D PnL',
       value: parseFloat(tierState?.metrics.rollingVolumeUsd ?? '0'),
-      duration: 'Last 30 days'
+      duration: 'Last 30 days',
+      unit: '$'
     },
     {
       time: 'Max Drawdown',
       value: parseFloat(tierState?.metrics.maxDrawdownPct ?? '0'),
-      duration: 'Peak to trough'
+      duration: 'Peak to trough',
+      unit: '%'
     },
     {
       time: 'Win Rate',
       value: parseFloat(tierState?.metrics.winRatePct ?? '0'),
-      duration: `${tierState?.totalTrades ?? 0} total trades`
+      duration: `${tierState?.totalTrades ?? 0} total trades`,
+      unit: '%'
     }
   ]
 
@@ -60,6 +64,7 @@ export default function Profile () {
                 label={`${item.time}`}
                 color={`${item.value < 0 ? 'text-[red]' : 'text-emerald-400'}`}
                 duration={item.duration}
+                unit={item.unit}
                 indicator={indicator}
               />
             </div>
