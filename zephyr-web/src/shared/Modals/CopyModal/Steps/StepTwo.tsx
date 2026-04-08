@@ -20,8 +20,9 @@ type StepTwoProps = {
     takeProfitTriggerBps?: string
     maxEntrySlippage?: string
     vaultPda?: string
+    depositAmount?: string
   }
-  setForm: (form: (prev: StepTwoProps['form']) => StepTwoProps['form']) => void
+  setForm: React.Dispatch<React.SetStateAction<StepTwoProps['form']>>
 }
 
 export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
