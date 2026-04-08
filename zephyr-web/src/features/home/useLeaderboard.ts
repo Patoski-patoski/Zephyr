@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../../core/query/authClient";
 import type { Trader, Risk } from "./traders.types";
 
@@ -59,7 +59,7 @@ export function useLeaderboard() {
     return `$${aum.toFixed(0)}`;
   };
 
-  const fetchLeaderboard = async () => {
+  const fetchLeaderboard = useCallback(async () => {
     try {
       setLoading(true);
       // Fetch 30d period by default, limit to top 10 for the home page table
@@ -82,17 +82,17 @@ export function useLeaderboard() {
         }));
         setTraders(mappedTraders);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Failed to fetch leaderboard:", err);
-      setError(err.message || "Failed to fetch leaderboard");
+      setError(err instanceof Error ? err.message : "Failed to fetch leaderboard");
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchLeaderboard();
-  }, []);
+  }, [fetchLeaderboard]);
 
   return { traders, loading, error, refetch: fetchLeaderboard };
 }
