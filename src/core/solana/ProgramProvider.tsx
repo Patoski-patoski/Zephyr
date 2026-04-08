@@ -1,10 +1,13 @@
 import React, { useMemo } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { Program, AnchorProvider } from '@coral-xyz/anchor';
+import { Program, AnchorProvider} from '@coral-xyz/anchor';
+import type {Idl } from '@coral-xyz/anchor';
 import { PublicKey, Transaction, VersionedTransaction } from '@solana/web3.js';
 import idl from '../../idl/zephyr.json';
 import type { Zephyr } from '../../idl/zephyr';
 import { ProgramContext } from './ProgramContext';
+
+
 
 // Define the Anchor-compatible wallet interface locally to avoid versioning issues
 interface AnchorWallet {
