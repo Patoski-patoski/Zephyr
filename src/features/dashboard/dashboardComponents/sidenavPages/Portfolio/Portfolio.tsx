@@ -162,7 +162,7 @@ export default function Portfolio () {
   const { data: solPrice } = useSolPrice()
   const [activeTab, setActiveTab] = useState<'vaults' | 'activity'>('vaults')
   const [showModal, setShowModal] = useState(false)
-
+  const lastWalletState = useRef<string | null>(null)
 
   const currentPrice = solPrice?.price ?? 79
 
@@ -178,20 +178,16 @@ export default function Portfolio () {
   }, [refetchAll])
 
   // Force refetch when wallet connects/disconnects
-  const lastWalletRef = useRef<string | null>(null)
-
-useEffect(() => {
-  const currentWalletState = publicKey?.toBase58() || 'disconnected'
-
-  if (lastWalletRef.current !== currentWalletState) {
-    lastWalletRef.current = currentWalletState
-
-    if (connected && publicKey) {
-      refetchAll()
+  useEffect(() => {
+    const currentWalletState = publicKey?.toBase58() || 'disconnected'
+    
+    if (lastWalletState.current !== currentWalletState) {
+      lastWalletState.current = currentWalletState
+      if (connected && publicKey) {
+        refetchAll()
+      }
     }
-  }
-}, [connected, publicKey, refetchAll])
-
+  }, [connected, publicKey, refetchAll])
 
   // Periodic refetch every 30 seconds to ensure data stays fresh
   useEffect(() => {
