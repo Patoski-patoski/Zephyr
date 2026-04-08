@@ -60,13 +60,14 @@ export const DepositModal = ({ open, onClose }: Props) => {
     
     // For impact calculation: (new deposit / current total pool)
     // We'll use the target vault's on-chain balance
-    const currentPool =
-  (targetVault as { balance?: number; actualBalance?: number } | undefined)
-    ?.balance ??
-  (targetVault as { balance?: number; actualBalance?: number } | undefined)
-    ?.actualBalance ??
-  1
-
+    let currentPool = 1;
+    if (targetVault) {
+      if ('balance' in targetVault && targetVault.balance !== undefined) {
+        currentPool = targetVault.balance ? parseFloat(targetVault.balance as string) : 0;
+      } else if ('actualBalance' in targetVault && targetVault.actualBalance !== undefined) {
+        currentPool = targetVault.actualBalance;
+      }
+    }
     const impact = (inputVal / (currentPool + inputVal)) * 100
     
     return impact < 0.01 ? '<0.01%' : `${impact.toFixed(2)}%`
@@ -108,7 +109,7 @@ export const DepositModal = ({ open, onClose }: Props) => {
     } catch (err: unknown) {
       console.error('Deposit flow failed:', err)
       setStatus('error')
-      setLocalError((err as Error).message || 'Transaction failed')
+      setLocalError(err instanceof Error ? err.message : 'Transaction failed')
     }
   }
 

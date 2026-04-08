@@ -9,11 +9,9 @@ const dropdown = {
 }
 
 interface OptionalProfitParametersProps {
-  form: {
-    takeProfitTriggerBps: string
-    stopLossTriggerBps: string
-  }
-  setForm: (form: { takeProfitTriggerBps: string; stopLossTriggerBps: string }) => void
+  form: { [key: string]: string }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  setForm: any
 }
 
 export default function OptionalProfitParameters ({ form, setForm }: OptionalProfitParametersProps) {

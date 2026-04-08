@@ -5,6 +5,7 @@ interface StatCardProps {
   label: string
   color?: string
   duration: string
+  unit?: string
 
   indicator: {
     alert: string
@@ -18,8 +19,15 @@ export default function StatCard ({
   label,
   color = 'text-white',
   duration,
+  unit = '%',
   indicator
 }: StatCardProps) {
+  const formattedValue = unit === '$' 
+    ? `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : unit === 'SOL'
+    ? `${value.toFixed(4)} SOL`
+    : `${value < 0 ? value : `+${value}`}${unit}`
+
   return (
     <Card className='p-5'>
       <div className='flex justify-between'>
@@ -41,7 +49,7 @@ export default function StatCard ({
       </div>
 
       <div className={`text-2xl font-semibold ${color} mt-3`}>
-        {value < 0 ? value : `+${value}`}%
+        {formattedValue}
       </div>
 
       <p className=' text-[12px] font-[400] leading-[16px] tracking-[1.2px] uppercase text-[#6e8885]'>
