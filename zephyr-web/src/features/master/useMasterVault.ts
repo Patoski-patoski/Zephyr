@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { useProgram } from "../../core/solana/ProgramProvider";
+import { useProgram } from "../../core/solana/useProgram";
 import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { authFetch } from "../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -51,13 +51,13 @@ export const useMasterVault = () => {
           masterVaultPda.toString(),
         );
 
-        tx = await program.methods
+        tx = await (program.methods
           .initializeMasterVault(
             2000, // success_fee_percent
             50, // volume_fee_percent
             1000, // take_profit_trigger_bps (must be > 0)
             1000, // take_profit_sell_bps (must be > 0)
-          )
+          ) as any)
           .accounts({
             master: publicKey,
             masterVault: masterVaultPda,
@@ -127,7 +127,7 @@ export const useMasterVault = () => {
         configPda.toString(),
       );
 
-      const tx = await program.methods
+      const tx = await (program.methods
         .initializeConfig(
           500, // platform_fee_bps (5%)
           9500, // trader_fee_bps (95%) - Sum must be 10000
@@ -138,7 +138,7 @@ export const useMasterVault = () => {
           1000, // atomic_threshold
           10, // slot_grace_window
           1, // protocol_version
-        )
+        ) as any)
         .accounts({
           authority: publicKey,
           config: configPda,

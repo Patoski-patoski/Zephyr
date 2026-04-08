@@ -3,7 +3,6 @@ import RemainingCard from './components/RemainingCard'
 import RequirementBar from './components/RequirementBar'
 import TierStep from './components/TierStep'
 import { useMasterTierState, useProtocolTierConfig } from '../../../features/master/useMasterTier'
-import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useWallet } from '@solana/wallet-adapter-react'
 
 const TIER_LABELS: Record<number, string> = {
@@ -17,7 +16,6 @@ const TIER_LABELS: Record<number, string> = {
 
 export default function TierProgression () {
   const { publicKey } = useWallet()
-  const { masterVault } = useUserVaults()
   const masterWalletAddress = publicKey?.toBase58()
   const { data: tierState } = useMasterTierState(masterWalletAddress)
   const { data: protocolTierConfig } = useProtocolTierConfig()
@@ -50,7 +48,6 @@ export default function TierProgression () {
   const currentTierConfig = protocolTierConfig?.tiers.find(t => t.tierIndex === currentTier)
   const currentTierTraderFeePct = currentTierConfig?.traderFeePct || 'N/A'
   const currentTierPlatformFeePct = currentTierConfig ? (100 - parseFloat(currentTierConfig.traderFeePct)).toFixed(1) : 'N/A'
-  const currentTierRevenueSplit = currentTierConfig ? `${currentTierTraderFeePct}% Trader / ${currentTierPlatformFeePct}% Protocol` : 'N/A'
 
   return (
     <div className='bg-gradient-to-br from-[#071b1b] to-[#041010] border border-teal-900/30 rounded-2xl p-6 space-y-6'>
@@ -125,7 +122,7 @@ export default function TierProgression () {
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
           <RequirementBar
             title='Trade Count'
-            progress={tierState?.metrics.totalTrades && nextTierConfig?.minTrackRecordDays ? (tierState.metrics.totalTrades / nextTierConfig.minTrackRecordDays) * 100 : 0}
+            progress={tierState?.totalTrades && nextTierConfig?.minTrackRecordDays ? (tierState.totalTrades / nextTierConfig.minTrackRecordDays) * 100 : 0}
             value={`${tierState?.totalTrades || 0} / ${nextTierConfig?.minTrackRecordDays || 0}`}
             info={`${(nextTierConfig?.minTrackRecordDays || 0) - (tierState?.totalTrades || 0)} trades remaining`}
           />
