@@ -13,7 +13,7 @@ type  StepThreeProps = {
     depositAmount?: string,
     vaultPda?: string
   }
-  setForm: (form: (prev: StepThreeProps['form']) => StepThreeProps['form']) => void
+  setForm: React.Dispatch<React.SetStateAction<StepThreeProps['form']>>
 }
 
 export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
@@ -61,9 +61,9 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
       
       setDepositConfirm(true)
       onNext()
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Deposit failed:', err)
-      setLocalError(err.message || 'Deposit failed')
+      setLocalError(err instanceof Error ? err.message : 'Deposit failed')
     }
   }
 
@@ -218,7 +218,8 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
                 type='number'
                 placeholder='0.00'
                 value={form.depositAmount}
-                onChange={(e) => setForm((prev: any) => ({ ...prev, depositAmount: e.target.value }))}
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                onChange={(e: any) => setForm((prev: { [key: string]: string }) => ({ ...prev, depositAmount: e.target.value }))}
                 className='bg-transparent outline-none text-white w-full'
               />
 

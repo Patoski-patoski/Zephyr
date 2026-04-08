@@ -79,7 +79,7 @@ export function useUserVaults() {
           return { ...res.data, balance: balance / 1e9 };
         }
         return null;
-      } catch (e) {
+      } catch {
         return null;
       }
     },

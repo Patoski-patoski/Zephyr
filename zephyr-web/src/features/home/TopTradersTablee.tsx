@@ -1,6 +1,7 @@
 import { useLeaderboard } from './useLeaderboard'
 import { useGeneralContext } from '../../Context/GeneralContext'
 import type { Trader as ContextTrader } from '../dashboard/dashboardComponents/sidenavPages/Leaderboard/leaderboar.types'
+import type { Trader } from './traders.types'
 
 const riskStyle = {
   LOW: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
@@ -12,7 +13,7 @@ export default function TopTradersTable () {
   const { traders, loading, error } = useLeaderboard()
   const { openVaultFlow } = useGeneralContext()
 
-  const handleCopy = (trader: any) => {
+  const handleCopy = (trader: Trader) => {
     // Map home Trader to Context Trader
     const contextTrader: ContextTrader = {
       id: trader.id,

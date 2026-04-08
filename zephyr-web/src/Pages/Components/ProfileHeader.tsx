@@ -33,7 +33,7 @@ export default function ProfileHeader () {
     if (!userProfile?.createdAt) return 'N/A'
     const date = new Date(userProfile.createdAt)
     return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
-  }, [userProfile?.createdAt, userProfile])
+  }, [userProfile])
 
   const handleCopy = () => {
     if (displayAddress && displayAddress !== 'Disconnected') {
