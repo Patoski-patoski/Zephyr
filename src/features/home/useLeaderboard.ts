@@ -62,9 +62,9 @@ export function useLeaderboard() {
   const fetchLeaderboard = useCallback(async () => {
     try {
       setLoading(true);
-      // Fetch 30d period by default, limit to top 10 for the home page table
+
       const response = await authFetch<LeaderboardResponse>(
-        "/api/leaderboard?period=30d&sort=pnl&limit=10"
+        "/api/leaderboard?period=30d&sort=pnl&limit=10",
       );
 
       if (response.success) {
@@ -77,9 +77,10 @@ export function useLeaderboard() {
           winRate: parseFloat(entry.metrics.winRatePct.toFixed(1)),
           risk: mapRisk(entry.metrics.maxDrawdownPct),
           aum: formatAUM(entry.metrics.aumUsd),
-          walletAddress: entry.masterWallet, // Useful for linking to profile
+          walletAddress: entry.masterWallet,
           vaultPda: entry.vaultPda,
         }));
+
         setTraders(mappedTraders);
       }
     } catch (err: unknown) {
