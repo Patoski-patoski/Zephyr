@@ -212,14 +212,14 @@ const DashboardView = () => {
                 <div className='h-8 overflow-hidden relative'>
                   <AnimatePresence mode='wait'>
                     <motion.span
-                      key={i === 2 ? trendingToken : 'static'}
+                      key={`price-${i === 0 ? solPrice : i === 1 ? networkVolume : trendingToken}`}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
                       transition={{ duration: 0.3 }}
                       className='text-xl font-semibold text-white absolute inset-0'
                     >
-                      {i === 0 && (solPrice ? `$${solPrice.toFixed(2)}` : 'Loading...')}
+                      {i === 0 && (solPrice !== undefined ? `$${solPrice.toFixed(2)}` : 'Loading...')}
                       {i === 1 && formatVolume(networkVolume)}
                       {i === 2 && trendingToken}
                     </motion.span>
@@ -229,7 +229,7 @@ const DashboardView = () => {
                 <div className='h-4 overflow-hidden relative'>
                   <AnimatePresence mode='wait'>
                     <motion.span
-                      key={i === 2 ? trendingToken : 'static-change'}
+                      key={`change-${i === 0 ? solChange : i === 1 ? volumeChange : trendingChange}`}
                       initial={{ opacity: 0 }}
                       animate={{ opacity: 1 }}
                       exit={{ opacity: 0 }}
