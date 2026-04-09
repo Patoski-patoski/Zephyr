@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "VaultEventType" ADD VALUE 'DEPOSIT_MASTER';
