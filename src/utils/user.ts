@@ -8,5 +8,5 @@
 export function getDefaultAvatar(walletAddress: string): string {
   // Using 'identicon' or 'multiavatar' from DiceBear
   // encodeURIComponent is used to ensure the wallet address is safe in the URL
-  return `https://api.dicebear.com/7.x/identicon/svg?seed=${encodeURIComponent(walletAddress)}`;
+  return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(walletAddress)}`;
 }
