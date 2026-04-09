@@ -1,6 +1,7 @@
 // smart_contract/programs/zephyr/src/instructions/withdraw.rs
 
 use crate::errors::VaultError;
+use crate::instructions::WithdrawalEvent;
 use crate::state::copier_vault::CopierVault;
 use anchor_lang::prelude::*;
 
@@ -51,6 +52,8 @@ pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
 
     require_gte!(available_balance, amount, VaultError::InsufficientBalance);
 
+    let clock: Clock = Clock::get()?;
+
     // Transfer SOL from vault PDA to copier
     **vault.to_account_info().try_borrow_mut_lamports()? = vault
         .to_account_info()
@@ -69,6 +72,15 @@ pub fn handler(ctx: Context<Withdraw>, amount: u64) -> Result<()> {
         .balance
         .checked_sub(amount)
         .ok_or(VaultError::MathOverflow)?;
+
+    // Emit withdrawal event
+    emit!(WithdrawalEvent {
+        vault: vault.key(),
+        withdrawer: copier.key(),
+        amount,
+        new_balance: vault.balance,
+        timestamp: clock.unix_timestamp,
+    });
 
     msg!(
         "Withdrew {} lamports from vault. Remaining balance: {}",
