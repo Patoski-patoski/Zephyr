@@ -1,6 +1,42 @@
 import type { VaultActivityItem } from "./Portfolio"
+import { useVaultActivities, formatVaultActivity } from "./useVaultActivities"
 
-export function VaultActivity ({ activities }: { activities: VaultActivityItem[] }) {
+interface VaultActivityProps {
+  activities?: VaultActivityItem[]
+  vaultAddress?: string | null
+}
+
+export function VaultActivity ({ activities, vaultAddress }: VaultActivityProps) {
+  const { activities: fetchedActivities, isLoading } = useVaultActivities(vaultAddress ?? null, 15)
+
+  const displayActivities = activities && activities.length > 0
+    ? activities
+    : fetchedActivities.map(formatVaultActivity)
+
+  if (isLoading) {
+    return (
+      <div className='flex items-center justify-center h-40 text-[#5f7d84] font-mono text-xs uppercase tracking-widest'>
+        <div className='animate-pulse'>Loading activities...</div>
+      </div>
+    )
+  }
+
+  if (displayActivities.length === 0) {
+    return (
+      <div className='flex flex-col items-center justify-center h-40 gap-3'>
+        <div className='h-12 w-12 rounded-full bg-[#102221] flex items-center justify-center'>
+          <span
+            className='h-6 w-6 bg-center bg-cover opacity-40'
+            style={{ backgroundImage: `url("/images/refresh.svg")` }}
+          ></span>
+        </div>
+        <p className='text-[#5f7d84] text-xs font-mono uppercase tracking-widest'>
+          No vault activities yet
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className='min-h-screen text-white w-full'>
       <div className='w-full overflow-x-auto'>
@@ -15,7 +51,7 @@ export function VaultActivity ({ activities }: { activities: VaultActivityItem[]
             </tr>
           </thead>
           <tbody>
-            {activities.map(item => {
+            {displayActivities.map(item => {
               const isPositive = item.amount.startsWith('+')
               const isNegative = item.amount.startsWith('-')
 
@@ -68,15 +104,26 @@ export function VaultActivity ({ activities }: { activities: VaultActivityItem[]
                     </div>
                   </td>
                   <td className='py-5 px-6 text-right'>
-                    <button className='inline-flex items-center gap-2 px-4 py-2 bg-[#0a1414] border border-[#23483b] rounded-lg hover:border-[#23483b]/70 transition'>
-                      <span className='text-[10px] font-[400] text-[#546462]'>
-                        {item.tx}
+                    {item.signature && item.signature !== 'N/A' ? (
+                      <a
+                        href={`https://solscan.io/tx/${item.signature}?cluster=devnet`}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className='inline-flex items-center gap-2 px-4 py-2 bg-[#0a1414] border border-[#23483b] rounded-lg hover:border-[#19d3c5]/40 hover:bg-[#0f2525] transition'
+                      >
+                        <span className='text-[10px] font-[400] text-[#546462]'>
+                          {item.tx}
+                        </span>
+                        <span
+                          className='bg-center bg-cover h-[12px] w-[12px]'
+                          style={{ backgroundImage: `url("/images/redirr.svg")` }}
+                        ></span>
+                      </a>
+                    ) : (
+                      <span className='text-[10px] font-[400] text-[#546462]/50'>
+                        N/A
                       </span>
-                      <span
-                        className='bg-center bg-cover h-[12px] w-[12px]'
-                        style={{ backgroundImage: `url("/images/redirr.svg")` }}
-                      ></span>
-                    </button>
+                    )}
                   </td>
                 </tr>
               )

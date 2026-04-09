@@ -278,7 +278,7 @@ const Leaderboard: React.FC = () => {
 
                       <td className='pdd trader'>
                         <Link
-                          to={`/profile/${trader.address}`}
+                          to={`/profile/${trader.vaultAddress}`}
                           className='bg-center bg-cover h-[32px] w-[32px] rounded-full relative'
                           style={{ backgroundImage: `url(${trader.image})` }}
                         >
@@ -288,7 +288,7 @@ const Leaderboard: React.FC = () => {
                         </Link>
                         <div>
                           <Link
-                            to={`/profile/${trader.address}`}
+                            to={`/profile/${trader.vaultAddress}`}
                             className='font-[900] text-[14px]'
                           >
                             {trader.name}
