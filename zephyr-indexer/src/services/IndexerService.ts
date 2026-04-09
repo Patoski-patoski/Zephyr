@@ -18,6 +18,7 @@ import { Buffer } from "buffer"; // Added Buffer import
 import { handleTradeExecutedEvent } from "../events/handleTradeExecutedEvent";
 import { handleVaultCreatedEvent } from "../events/handleVaultCreatedEvent";
 import { handleDepositEvent } from "../events/handleDepositEvent";
+import { handleDepositMasterEvent } from "../events/handleDepositMasterEvent";
 import { handleWithdrawalEvent } from "../events/handleWithdrawalEvent";
 import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
 
@@ -220,6 +221,14 @@ class SolanaIndexer {
                   break;
                 case "depositevent":
                   await handleDepositEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "depositmasterevent":
+                  await handleDepositMasterEvent(
                     event,
                     tx,
                     this.eventListener,
