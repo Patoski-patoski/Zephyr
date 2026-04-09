@@ -4,7 +4,7 @@
 
 You're seeing this error every time the backend tries to fetch tier configuration:
 
-```
+```zsh
 [error]: Failed to fetch protocol TierConfig {"module":"TierService","service":"zephyr-backend","env":"development","err":"Account does not exist or has no data 8KDyhGb7bnfXLfipPLFvdpZCpSzWDscdqCyy1hfXaDbs"}
 [warn]: TierConfig has not been initialised on-chain yet. Run initialize_tier_config first.
 ```
