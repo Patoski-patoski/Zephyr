@@ -1,0 +1,38 @@
+import { ParsedTransactionWithMeta } from "@solana/web3.js";
+import { VaultEvent } from "../services/EventListenerService";
+import { VaultEventType } from "@zephyr/db";
+import EventListenerService from "../services/EventListenerService";
+import { Logger } from "winston";
+
+interface DepositMasterEventData {
+  vault: { toBase58: () => string };
+  master: { toBase58: () => string };
+  amount: { toString: () => string };
+  newTotalDeposits: { toString: () => string };
+  timestamp?: { toNumber: () => number };
+}
+
+export async function handleDepositMasterEvent(
+  event: { name: string; data: any },
+  tx: ParsedTransactionWithMeta,
+  eventListener: EventListenerService,
+  log: Logger,
+): Promise<void> {
+  const depositMasterEventData = event.data as DepositMasterEventData;
+
+  const vaultEvent: VaultEvent = {
+    type: VaultEventType.DEPOSIT_MASTER,
+    vaultAddress: depositMasterEventData.vault.toBase58(),
+    timestamp: new Date(depositMasterEventData.timestamp?.toNumber() * 1000 || Date.now()),
+    signature: tx.transaction.signatures[0],
+    data: {
+      depositor: depositMasterEventData.master?.toBase58(),
+      amount: depositMasterEventData.amount?.toString(),
+      newBalance: depositMasterEventData.newTotalDeposits?.toString(),
+      vaultType: "MASTER",
+    },
+  };
+
+  await eventListener.handleDeposit(vaultEvent);
+  log.info("Deposit Master Event Handled", { signature: tx.transaction.signatures[0] });
+}
