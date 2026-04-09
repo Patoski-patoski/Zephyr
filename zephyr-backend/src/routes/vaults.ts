@@ -6,6 +6,7 @@ import { ForbiddenError, NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { masterVaultCreateSchema, copierVaultCreateSchema, copierVaultSyncSchema, vaultAddressSchema } from "./schema";
 import { serializeBigInt } from "@zephyr/core";
+import { prisma } from "@zephyr/db";
 
 const router = express.Router();
 
@@ -256,6 +257,36 @@ router.get("/:vaultAddress", async (req, res, next) => {
       success: true,
       vaultType,
       data: serializeBigInt(vault),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+// ============================================
+// VAULT ACTIVITY ROUTES
+// ============================================
+
+/**
+ * GET /api/vaults/:vaultAddress/activities
+ * Get recent vault activities (events) for a specific vault.
+ * Limited to 15 most recent events by default.
+ */
+router.get("/:vaultAddress/activities", async (req, res, next) => {
+  try {
+    const { vaultAddress } = vaultAddressSchema.parse(req.params);
+    const limit = Math.min(parseInt(req.query.limit as string) || 15, 15);
+
+    const activities = await prisma.vaultEvent.findMany({
+      where: { vaultAddress },
+      orderBy: { timestamp: "desc" },
+      take: limit,
+    });
+
+    res.json({
+      success: true,
+      data: activities,
     });
   } catch (error) {
     handleZodError(error, next);
