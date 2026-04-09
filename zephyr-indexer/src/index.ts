@@ -59,9 +59,16 @@ async function start() {
   await observerIndexer.start();
 
   const program = initializeAnchorProgram();
-  // await riskService.startRiskEventListeners(program);
+  
+  // Log program info
+  logger.info("📋 IDL Information", { 
+    programId: program.programId.toString(),
+    hasCoder: !!program.coder,
+    hasEvents: !!program.coder?.events,
+  });
 
   logger.info("✅ Zephyr Indexer fully started");
+  logger.info("🎯 Listening for events on program: " + (program.programId?.toString() || "unknown"));
 
   process.on("SIGINT", async () => {
     logger.info("Shutting down indexer...");

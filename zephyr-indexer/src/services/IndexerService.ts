@@ -108,8 +108,17 @@ class SolanaIndexer {
    */
   private async processLogs(logs: any, _context: any) {
     try {
-      const { signature } = logs;
-      log.info("Processing transaction", { signature });
+      const { signature, logs: logMessages } = logs;
+      log.debug("📥 Received logs for transaction", { signature, logCount: logMessages?.length });
+
+      // Debug: Log all raw messages to see what's coming in
+      if (logMessages) {
+        for (const msg of logMessages) {
+          if (msg.includes("Program data:") || msg.includes("Program log:")) {
+            log.debug("🔍 Raw program message", { signature, msg: msg.substring(0, 100) });
+          }
+        }
+      }
 
       const tx = await this.connection.getParsedTransaction(signature, {
         commitment: "confirmed",
@@ -149,78 +158,100 @@ class SolanaIndexer {
 
       // Event Parse Logs for Event
       if (tx.meta && tx.meta.logMessages) {
+        log.debug("Processing log messages", { 
+          signature: tx.transaction.signatures[0], 
+          logCount: tx.meta.logMessages.length 
+        });
+
         for (const logMessage of tx.meta.logMessages) {
-          // Anchor event logs start with "Program log: "
+          // Anchor event logs start with "Program data: "
           if (logMessage.startsWith("Program data: ")) {
             const eventDataB64 = logMessage.substring("Program data: ".length);
+            log.debug("📡 Found event data", { 
+              signature: tx.transaction.signatures[0],
+              dataLength: eventDataB64.length 
+            });
+
             try {
               // Decode the base64 encoded event data
               const eventDataBuffer = Buffer.from(eventDataB64, "base64");
+
+              log.debug("🔓 Attempting to decode event", { 
+                bufferLength: eventDataBuffer.length 
+              });
 
               const event = this.anchorProgram.coder.events.decode(
                 eventDataBuffer as any,
               );
 
-              if (!event) continue;
-
-              if (event) {
-                log.info("🎯 Event decoded", {
-                  eventName: event.name,
-                  data: event.data,
+              if (!event) {
+                log.warn("⚠️ Event decode returned null", { 
+                  signature: tx.transaction.signatures[0] 
                 });
+                continue;
+              }
 
-                // Dispatch event to appropriate handler
-                switch (event.name) {
-                  case "TradeExecutedEvent":
-                    await handleTradeExecutedEvent(
-                      event,
-                      tx,
-                      this.eventListener,
-                      log,
-                    );
-                    break;
-                  case "VaultCreatedEvent":
-                    await handleVaultCreatedEvent(
-                      event,
-                      tx,
-                      this.eventListener,
-                      log,
-                    );
-                    break;
-                  case "DepositEvent":
-                    await handleDepositEvent(
-                      event,
-                      tx,
-                      this.eventListener,
-                      log,
-                    );
-                    break;
-                  case "WithdrawalEvent":
-                    await handleWithdrawalEvent(
-                      event,
-                      tx,
-                      this.eventListener,
-                      log,
-                    );
-                    break;
-                  case "StatusChanged":
-                  case "VaultResumedEvent": // Both handled by the same function
-                    await handleStatusChangedEvent(
-                      event,
-                      tx,
-                      this.eventListener,
-                      log,
-                    );
-                    break;
-                  default:
-                    log.warn(`Unhandled event type: ${event.name}`, {
-                      eventName: event.name,
-                      data: event.data,
-                    });
-                }
+              log.info("🎯 Event decoded successfully", {
+                eventName: event.name,
+                data: JSON.stringify(event.data).substring(0, 200),
+              });
+
+              // Dispatch event to appropriate handler
+              // Normalize event name to handle both PascalCase (Rust) and camelCase (Anchor serialization)
+              const eventName = event.name.toLowerCase();
+              
+              switch (eventName) {
+                case "tradeexecutedevent":
+                case "jupiterswapevent":
+                  await handleTradeExecutedEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "vaultcreatedevent":
+                  await handleVaultCreatedEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "depositevent":
+                  await handleDepositEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "withdrawalevent":
+                case "with drawevent": // Handle potential spacing issues
+                  await handleWithdrawalEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "statuschanged":
+                case "vaultresumedevent":
+                case "vaultpausedevent":
+                  await handleStatusChangedEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                default:
+                  log.warn(`Unhandled event type: ${event.name}`, {
+                    eventName: event.name,
+                    data: event.data,
+                  });
               }
             } catch (e) {
-              // Log parsing errors at debug level - not all "Program data:" logs are events
               log.debug("Log parsing skipped", { msg: e.message });
             }
           }
