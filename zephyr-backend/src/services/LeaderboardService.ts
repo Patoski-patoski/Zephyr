@@ -90,6 +90,7 @@ export interface AlphaSignals {
   totalActiveMasters: number;
   totalActiveCopiers: number;
   protocolVolumeUsd30d: number;
+  protocolVolumeUsdAllTime: number;
 }
 
 // ── Constants
@@ -431,6 +432,7 @@ class LeaderboardService {
           winRateBps: true,
           maxDrawdownBps: true,
           rollingVolumeUsd: true,
+          totalVolume: true,
         },
       }),
 
@@ -494,6 +496,9 @@ class LeaderboardService {
     // ── 30-day Protocol Volume
     const protocolVolumeUsd30d = vaults.reduce((sum, v) => sum + toFloat(v.rollingVolumeUsd), 0);
 
+    // ── All-time Protocol Volume
+    const protocolVolumeUsdAllTime = vaults.reduce((sum, v) => sum + toFloat(v.totalVolume), 0);
+
     return {
       riskAdjustedRatio: {
         value: parseFloat(avgRiskRatio.toFixed(1)),
@@ -514,6 +519,7 @@ class LeaderboardService {
       totalActiveMasters: vaults.length,
       totalActiveCopiers: allCopierVaults.length,
       protocolVolumeUsd30d: parseFloat(protocolVolumeUsd30d.toFixed(0)),
+      protocolVolumeUsdAllTime: parseFloat(protocolVolumeUsdAllTime.toFixed(0)),
     };
   }
 
