@@ -114,21 +114,12 @@ class EventListenerService {
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
           balance: BigInt(event.data.newBalance),
+          totalDeposited: { increment: BigInt(amount) },
           updatedAt: new Date(),
+          peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
         },
       });
     }
-
-    await prisma.copierVault.update({
-      where: { vaultPda: vaultAddress },
-      data: {
-        balance: BigInt(newBalance),
-        totalDeposited: { increment: BigInt(amount) },
-        updatedAt: new Date(),
-        // Peak balance is handled by the contract, but we can sync it here if exposed
-        peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
-      },
-    });
   }
 
   /**
@@ -363,6 +354,7 @@ class EventListenerService {
           await this.handleVaultCreated(event);
           break;
         case VaultEventType.DEPOSIT:
+        case VaultEventType.DEPOSIT_MASTER:
           await this.handleDeposit(event);
           break;
         case VaultEventType.WITHDRAWAL:
