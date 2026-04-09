@@ -43,6 +43,7 @@ export interface VaultActivityItem {
   amount: string
   status: 'success'
   tx: string
+  signature: string
 }
 
 function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
@@ -257,55 +258,6 @@ export default function Portfolio () {
   const total24hChange = 0
   const changePositive = total24hChange >= 0
 
-
-  const ACTIVITIES: VaultActivityItem[] = [
-    {
-      id: '1',
-      type: 'EXECUTION',
-      time: '12m ago',
-      token: 'SOL',
-      amount: '+2.50',
-      status: 'success',
-      tx: '5K2b...9ZL1'
-    },
-    {
-      id: '2',
-      type: 'DEPOSIT',
-      time: '1h ago',
-      token: 'USDC',
-      amount: '500.00',
-      status: 'success',
-      tx: '2A7x...4mP9'
-    },
-    {
-      id: '3',
-      type: 'TP EXECUTION',
-      time: '3h ago',
-      token: 'JUP',
-      amount: '+1,200',
-      status: 'success',
-      tx: '9L1v...2qW8'
-    },
-    {
-      id: '4',
-      type: 'FEE CLAIM',
-      time: '1d ago',
-      token: 'SOL',
-      amount: '0.42',
-      status: 'success',
-      tx: '3Hsb...7fR4'
-    },
-    {
-      id: '5',
-      type: 'WITHDRAWAL',
-      time: '2d ago',
-      token: 'SOL',
-      amount: '-15.00',
-      status: 'success',
-      tx: '1V9x...6mP2'
-    }
-  ]
-
   const stats = [
     {
       tittle: 'Total Balance',
@@ -500,7 +452,9 @@ export default function Portfolio () {
             )}
           </>
         ) : (
-          <VaultActivity activities={ACTIVITIES} />
+          <VaultActivity
+            vaultAddress={masterMode ? masterVault?.vaultPda : copierVaults?.[0]?.vaultPda ?? null}
+          />
         )}
 
         <div className='flex justify-center gap-3 items-center flex-col md:flex-row mt-10'>
