@@ -563,11 +563,9 @@ const DashboardView = () => {
             <div className=' bg-[#0f1a18] rounded-xl'>
               <div className=' p-4 flex flex-col mt-4 gap-8'>
                 {socials.map((item, i) => {
-                  if (item.action.toLocaleLowerCase().includes('swapped')) {
-                    console.log('img:', item.img)
-
-                    return (
-                      <div key={i} className='flex justify-between '>
+                    if (item.action.toLocaleLowerCase().includes('swapped')) {
+                      return (
+                        <div key={i} className='flex justify-between '>
                         <div className='flex justify-center items-center h-[28px] w-[28px] border-[1px] border-[#112968] rounded-full'>
                           <span
                             style={{
