@@ -3,6 +3,15 @@ use crate::state::master_vault::MasterExecutionVault;
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
 
+#[event]
+pub struct DepositMasterEvent {
+    pub vault: Pubkey,
+    pub master: Pubkey,
+    pub amount: u64,
+    pub new_total_deposits: u64,
+    pub timestamp: i64,
+}
+
 #[derive(Accounts)]
 pub struct DepositMaster<'info> {
     #[account(mut)]
@@ -46,10 +55,21 @@ pub fn handler(ctx: Context<DepositMaster>, amount: u64) -> Result<()> {
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
 
+    let clock: Clock = Clock::get()?;
+    let new_total = vault.total_deposits;
+
+    emit!(DepositMasterEvent {
+        vault: vault.key(),
+        master: ctx.accounts.master.key(),
+        amount,
+        new_total_deposits: new_total,
+        timestamp: clock.unix_timestamp,
+    });
+
     msg!(
         "Deposited {} lamports to master vault. New tracking balance: {}",
         amount,
-        vault.total_deposits
+        new_total
     );
 
     Ok(())
