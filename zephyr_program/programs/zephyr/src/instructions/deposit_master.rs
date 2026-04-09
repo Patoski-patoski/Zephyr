@@ -46,7 +46,11 @@ pub fn handler(ctx: Context<DepositMaster>, amount: u64) -> Result<()> {
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
 
-    msg!("Deposited {} lamports to master vault. New tracking balance: {}", amount, vault.total_deposits);
+    msg!(
+        "Deposited {} lamports to master vault. New tracking balance: {}",
+        amount,
+        vault.total_deposits
+    );
 
     Ok(())
 }
