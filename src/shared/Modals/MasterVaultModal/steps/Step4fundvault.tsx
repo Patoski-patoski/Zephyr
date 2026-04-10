@@ -218,7 +218,7 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
           {connected && balance !== null && (
             <button
               onClick={() => setShowUsdc(!showUsdc)}
-              className='text-[11px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'
+              className='flex items-center gap-2 text-[14px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'
             >
               <span
                 style={{
