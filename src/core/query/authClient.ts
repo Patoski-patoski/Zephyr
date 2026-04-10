@@ -1,7 +1,7 @@
 import { useAuthStore } from "../../features/auth/auth.store";
 
-export const API_BASE = "http://localhost:3002";
-// export const API_BASE = "https://zephyr-np09.onrender.com";
+// export const API_BASE = "http://localhost:3002";
+export const API_BASE = "https://zephyr-np09.onrender.com";
 
 
 export async function authFetch<T>(
