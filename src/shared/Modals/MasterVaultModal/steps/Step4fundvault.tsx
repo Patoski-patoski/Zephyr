@@ -129,6 +129,12 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
   const [amount, setAmount] = useState('')
   const [success, setSuccess] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [showUsdc, setShowUsdc] = useState(false)
+  const { publicKey, connected } = useWallet()
+  const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
+  const balance = balanceData?.balance ?? null
+  const { data: solPriceData } = useSolPrice()
+  const solPrice = solPriceData?.price ?? 0
 
   const numericAmount = parseFloat(amount) || 0
   const usdValue = (numericAmount * solUsdRate).toFixed(2)
