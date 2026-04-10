@@ -1,7 +1,7 @@
 // zephyr-web/src/App.tsx
 
 import { useEffect, useState } from 'react'
-// import { useWallet } from '@solana/wallet-adapter-react'
+import { useWallet } from '@solana/wallet-adapter-react'
 // import { useAuthLogin } from './features/auth/useAuthLogin'
 import { useAuthStore } from './features/auth/auth.store'
 import { useWalletAuthSync } from './core/hooks/useWalletAuthSync'
@@ -40,6 +40,7 @@ import { useUserVaults } from './features/master/useUserVaults'
 
 
 function App () {
+  const { connected } = useWallet()
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
   useWalletPersistSync()
@@ -246,7 +247,7 @@ function App () {
   return (
     <div className='bg-primary relative'>
       <MobileBottomNav />
-      {masterMode && (
+      {masterMode && connected && (
         <div
           onClick={() => {
             // hasMaterVault ? masterTraderOpen : setOpenCallTrade(true)
