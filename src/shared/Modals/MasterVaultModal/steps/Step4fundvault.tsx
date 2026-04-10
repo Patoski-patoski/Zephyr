@@ -218,11 +218,25 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
               WALLET BALANCE
             </span>
           </div>
-          <p className='text-[11px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'>
-            <span className='text-[20px] font-[900] leading-[30px] text-white'>
-              {walletBalance.toFixed(2)} SOL
-            </span>
-          </p>
+
+          {connected && balance !== null && (
+            <button
+              onClick={() => setShowUsdc(!showUsdc)}
+              className='flex items-center gap-2 text-[14px] font-[700] leading-[16.5px] uppercase tracking-[0.08em] text-[#6e8885]'
+            >
+              <span
+                style={{
+                  backgroundImage: `url("/images/${
+                    showUsdc ? 'usdc.svg' : 'solana.svg'
+                  }")`
+                }}
+                className='inline-block bg-enter bg-cover h-[16px] w-[16px]'
+              ></span>
+              {showUsdc
+                ? `${(balance * solPrice).toFixed(2)} USDC`
+                : `${balance.toFixed(2)} SOL`}
+            </button>
+          )}
         </div>
 
         {/* Vault Balance */}
