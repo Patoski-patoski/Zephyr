@@ -19,15 +19,38 @@ import { TierChangeType } from "@zephyr/db";
 
 const log = logger.child({ module: "TierService" });
 
+// ─── Helper functions ─────────────────────────────────────────────────────────
+
+// On-chain values are stored in microdollars (USD * 1_000_000)
+// Convert to actual USD for API responses
+function microUsdToUsd(microUsd: bigint | number | string | null | undefined): string {
+  if (!microUsd) return "0";
+  const num = typeof microUsd === "bigint" 
+    ? Number(microUsd) 
+    : typeof microUsd === "string" 
+      ? parseInt(microUsd) 
+      : microUsd;
+  return (num / 1_000_000).toString();
+}
+
 // ─── Tier metadata (mirrors tier_index constants in state/tier_config.rs) ────
 
 export const TIER_LABELS: Record<number, string> = {
-  0: "Unranked",
+  0: "Community Trader", // New vaults start here; Tier 0 deprecated
   1: "Community Trader",
   2: "Rising Trader",
   3: "Verified Alpha",
   4: "Elite Alpha",
   5: "Institutional Alpha",
+};
+
+export const TIER_SHORT_LABELS: Record<number, string> = {
+  0: "Community", // New vaults start here; Tier 0 deprecated
+  1: "Community",
+  2: "Rising",
+  3: "Verified",
+  4: "Elite",
+  5: "Institutional",
 };
 
 // ─── verified_flags bitmask constants (mirrors verified_flags module in SC) ──
@@ -112,10 +135,10 @@ class TierService {
       masterWallet: vault.masterWallet,
       // ── Tier state
       currentTier: vault.currentTier,
-      currentTierLabel: TIER_LABELS[vault.currentTier] ?? "Unknown",
+      currentTierLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unknown",
       pendingDowngradeTier: vault.pendingDowngradeTier,
       pendingDowngradeTierLabel:
-        vault.pendingDowngradeTier > 0 ? TIER_LABELS[vault.pendingDowngradeTier] : null,
+        vault.pendingDowngradeTier > 0 ? TIER_SHORT_LABELS[vault.pendingDowngradeTier] : null,
       hasPendingDowngrade: vault.pendingDowngradeTier > 0,
       tierConfirmedSlot: vault.tierConfirmedSlot.toString(),
       // ── Verified flags (decoded)
@@ -239,11 +262,12 @@ class TierService {
       log.info("Successfully fetched protocol TierConfig", { tierConfigPda: tierConfigPda.toBase58() });
 
       // Map the individual named fields into the unified array format
+      // Note: On-chain values are stored in microdollars (USD * 1e6), convert to USD
       const tiers = [
         {
           tierIndex: 1,
           label: TIER_LABELS[1],
-          minVolumeUsd: config.communityMinVolumeUsd?.toString() ?? "0",
+          minVolumeUsd: microUsdToUsd(config.communityMinVolumeUsd),
           minAumUsd: "0",
           maxDrawdownBps: config.communityMaxDrawdownBps ?? 0,
           maxDrawdownPct: ((config.communityMaxDrawdownBps ?? 0) / 100).toFixed(2),
@@ -257,8 +281,8 @@ class TierService {
         {
           tierIndex: 2,
           label: TIER_LABELS[2],
-          minVolumeUsd: config.risingMinVolumeUsd?.toString() ?? "0",
-          minAumUsd: config.risingMinAumUsd?.toString() ?? "0",
+          minVolumeUsd: microUsdToUsd(config.risingMinVolumeUsd),
+          minAumUsd: microUsdToUsd(config.risingMinAumUsd),
           maxDrawdownBps: config.risingMaxDrawdownBps ?? 0,
           maxDrawdownPct: ((config.risingMaxDrawdownBps ?? 0) / 100).toFixed(2),
           minTrackRecordDays: config.risingMinTrackRecordDays ?? 0,
@@ -271,8 +295,8 @@ class TierService {
         {
           tierIndex: 3,
           label: TIER_LABELS[3],
-          minVolumeUsd: config.verifiedMinVolumeUsd?.toString() ?? "0",
-          minAumUsd: config.verifiedMinAumUsd?.toString() ?? "0",
+          minVolumeUsd: microUsdToUsd(config.verifiedMinVolumeUsd),
+          minAumUsd: microUsdToUsd(config.verifiedMinAumUsd),
           maxDrawdownBps: config.verifiedMaxDrawdownBps ?? 0,
           maxDrawdownPct: ((config.verifiedMaxDrawdownBps ?? 0) / 100).toFixed(2),
           minTrackRecordDays: config.verifiedMinTrackRecordDays ?? 0,
@@ -285,8 +309,8 @@ class TierService {
         {
           tierIndex: 4,
           label: TIER_LABELS[4],
-          minVolumeUsd: config.eliteMinVolumeUsd?.toString() ?? "0",
-          minAumUsd: config.eliteMinAumUsd?.toString() ?? "0",
+          minVolumeUsd: microUsdToUsd(config.eliteMinVolumeUsd),
+          minAumUsd: microUsdToUsd(config.eliteMinAumUsd),
           maxDrawdownBps: config.eliteMaxDrawdownBps ?? 0,
           maxDrawdownPct: ((config.eliteMaxDrawdownBps ?? 0) / 100).toFixed(2),
           minTrackRecordDays: config.eliteMinTrackRecordDays ?? 0,
@@ -299,8 +323,8 @@ class TierService {
         {
           tierIndex: 5,
           label: TIER_LABELS[5],
-          minVolumeUsd: config.institutionalMinVolumeUsd?.toString() ?? "0",
-          minAumUsd: config.institutionalMinAumUsd?.toString() ?? "0",
+          minVolumeUsd: microUsdToUsd(config.institutionalMinVolumeUsd),
+          minAumUsd: microUsdToUsd(config.institutionalMinAumUsd),
           maxDrawdownBps: config.institutionalMaxDrawdownBps ?? 0,
           maxDrawdownPct: ((config.institutionalMaxDrawdownBps ?? 0) / 100).toFixed(2),
           minTrackRecordDays: config.institutionalMinTrackRecordDays ?? 0,
