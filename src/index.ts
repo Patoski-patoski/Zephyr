@@ -34,6 +34,7 @@ import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
 import { IDL } from "@zephyr/program";
 import { connectRedis } from "./config/redis";
 import { marketDataService } from "./services/MarketDataService";
+import { nonceCleanupService } from "./services/NonceCleanupService";
 
 class Server {
   private app: express.Application;
@@ -212,6 +213,7 @@ class Server {
       // Connect to Redis and start background market data refresh
       await connectRedis();
       marketDataService.startBackgroundRefresh();
+      nonceCleanupService.start();
     } catch (err) {
       logger.error("Failed to initialize background services:", err);
     }
@@ -241,6 +243,7 @@ class Server {
 
     process.on("SIGTERM", () => {
       logger.info("\n🛑 SIGTERM received. Shutting down gracefully...");
+      nonceCleanupService.stop();
       webSocketService.shutdown();
       httpServer.close(() => {
         logger.info("👋 Server closed.");
@@ -250,6 +253,7 @@ class Server {
 
     process.on("SIGINT", () => {
       logger.info("\n🛑 SIGINT (Ctrl+C) received. Shutting down gracefully...");
+      nonceCleanupService.stop();
       webSocketService.shutdown();
       httpServer.close(() => {
         logger.info("👋 Server closed.");
