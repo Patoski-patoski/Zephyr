@@ -58,7 +58,7 @@ pub struct MasterExecutionVault {
     /// Only the TierConfig admin can modify via `set_verified_flags`.
     pub verified_flags: u8,
 
-    /// Master's currently active tier (0 = Unranked, 1–5).
+    /// Master's currently active tier (1–5, starts at 1 = Community Trader).
     /// Updated immediately on upgrade; only updated after admin approval on downgrade.
     pub current_tier: u8,
 

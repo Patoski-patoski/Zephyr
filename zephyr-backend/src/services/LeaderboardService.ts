@@ -49,7 +49,7 @@ export interface LeaderboardEntry {
     isVerified: boolean;
   };
   currentTier: number;
-  tierLabel: string;
+    tierLabel: string; // Short label for display
   tierShortLabel: string;
   metrics: TraderMetrics;
   /** Internal composite score (0–100). Useful for "score bar" in the UI. */
@@ -221,7 +221,7 @@ class LeaderboardService {
         vaultPda: vault.vaultPda,
         user: vault.user,
         currentTier: vault.currentTier,
-        tierLabel: TIER_LABELS[vault.currentTier] ?? "Unranked",
+        tierLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
         tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
         metrics,
         compositeScore,
@@ -317,7 +317,7 @@ class LeaderboardService {
       vaultPda: top.vault.vaultPda,
       user: top.vault.user,
       currentTier: top.vault.currentTier,
-      tierLabel: TIER_LABELS[top.vault.currentTier] ?? "Unranked",
+      tierLabel: TIER_SHORT_LABELS[top.vault.currentTier] ?? "Unranked",
       tierShortLabel: TIER_SHORT_LABELS[top.vault.currentTier] ?? "Unranked",
       metrics: m,
       compositeScore: top.score,
