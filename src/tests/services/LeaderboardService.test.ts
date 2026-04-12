@@ -77,8 +77,8 @@ describe("LeaderboardService", () => {
       expect(prisma.masterExecutionVault.findMany).toHaveBeenCalled();
       expect(result.traders).toHaveLength(1);
       expect(result.traders[0].masterWallet).toBe(MOCK_WALLET);
+      expect(result.traders[0].tierLabel).toBe("Verified");
       expect(result.traders[0].rank).toBe(1);
-      expect(result.traders[0].tierLabel).toBe("Verified Alpha");
     });
 
     it("filters by tier if provided", async () => {
