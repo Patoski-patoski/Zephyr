@@ -61,7 +61,7 @@ class EventListenerService {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          isPaused: true,
+          isPaused: false,
         },
       });
     } else {
@@ -69,7 +69,6 @@ class EventListenerService {
         where: { vaultPda: event.vaultAddress },
         data: {
           isPaused: false, // Mark as active
-          // We can also sync initial deposit here if included in the event
         },
       });
     }
@@ -97,27 +96,28 @@ class EventListenerService {
 
     await this.storeEvent(event);
 
-    // Update Copier Vault Balance
-    // We use BigInt for Precision
+    // Determine vault type by checking database
+    const copierVault = await prisma.copierVault.findUnique({
+      where: { vaultPda: event.vaultAddress },
+      select: { id: true },
+    });
 
-    // update vault balance in database
-    if (event.data && event.data.vaultType === "MASTER") {
-      await prisma.masterExecutionVault.update({
-        where: { vaultPda: event.vaultAddress.toString() },
-        data: {
-          // track deposit if needed
-          updatedAt: new Date(),
-        },
-      });
-    } else {
+    if (copierVault) {
+      // Copier vault - update balance
       await prisma.copierVault.update({
-        where: { vaultPda: event.vaultAddress.toString() },
+        where: { vaultPda: event.vaultAddress },
         data: {
-          balance: BigInt(event.data.newBalance),
+          balance: BigInt(newBalance),
           totalDeposited: { increment: BigInt(amount) },
           updatedAt: new Date(),
           peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
         },
+      });
+    } else {
+      // Master vault - just update timestamp
+      await prisma.masterExecutionVault.update({
+        where: { vaultPda: event.vaultAddress },
+        data: { updatedAt: new Date() },
       });
     }
   }

@@ -20,9 +20,10 @@ export async function handleVaultCreatedEvent(
   const data = event.data as VaultCreatedEventData;
 
   // Determine type based on which field is "Some" (not null)
-  // In Anchor TS, Option<T> is usually null or the value
-  const isMaster = data.masterVault !== null;
-  const vaultAddress = isMaster ? data.masterVault : data.copierVault;
+  // Master vault creation: copier_vault = None, copier_wallet = None
+  // Copier vault creation: copier_vault = Some(address), copier_wallet = Some(address)
+  const isCopierVault = data.copierVault !== null;
+  const vaultAddress = isCopierVault ? data.copierVault : data.masterVault;
 
   // Check which field exists in the event to determine type
   if (vaultAddress) {
@@ -32,7 +33,7 @@ export async function handleVaultCreatedEvent(
       timestamp: new Date(data.timestamp.toNumber() * 1000),
       signature: tx.transaction.signatures[0],
       data: {
-        vaultType: isMaster ? "MASTER" : "COPIER",
+        vaultType: isCopierVault ? "COPIER" : "MASTER",
         masterWallet: data.masterWallet?.toBase58(),
         copierWallet: data.copierWallet?.toBase58(),
         // Linkage
