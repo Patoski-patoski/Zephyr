@@ -8,6 +8,7 @@
 //     GET  /                       — paginated, filtered, sorted trader rankings
 //     GET  /spotlight               — Trader of the Week section
 //     GET  /alpha-signals           — protocol-wide signal grid
+//     GET  /trader/:vaultAddress    — single trader profile by vault address
 //     GET  /traders/:address/roi    — ROI chart data at [3,7,14,22,30] day intervals
 
 import { Router, Request, Response, NextFunction } from "express";
@@ -143,6 +144,38 @@ router.get(
       const result = await leaderboardService.getAlphaSignals();
       res.json({ success: true, data: serializeBigInt(result) });
     } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// ── GET /api/leaderboard/trader/:vaultAddress
+//
+// Returns a single trader profile by vault PDA address.
+//
+// :vaultAddress — the vault's on-chain PDA (base58)
+//
+// Response shape:
+//   {
+//     success: true,
+//     data: LeaderboardEntry
+//   }
+
+router.get(
+  "/trader/:vaultAddress",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { vaultAddress } = z.object({ vaultAddress: publicKeySchema }).parse(req.params);
+      const trader = await leaderboardService.getTraderByVaultAddress(vaultAddress);
+
+      if (!trader) {
+        res.status(404).json({ success: false, error: "Trader not found" });
+        return;
+      }
+
+      res.json({ success: true, data: serializeBigInt(trader) });
+    } catch (error) {
+      handleZodError(error, next);
       next(error);
     }
   },
