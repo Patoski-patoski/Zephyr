@@ -14,9 +14,12 @@
 //   column to PerformanceSnapshot in a future migration would improve accuracy.
 
 import { prisma } from "@zephyr/db";
-import { logger } from "@zephyr/core";
+import { PublicKey } from "@solana/web3.js";
+import { logger, fetchPythPrice, solanaService } from "@zephyr/core";
 
 const log = logger.child({ module: "LeaderboardService" });
+
+const SOL_USD_FEED_ID = "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
 
 // ── Types
 
@@ -47,12 +50,13 @@ export interface LeaderboardEntry {
     displayName: string | null;
     avatar: string | null;
     isVerified: boolean;
+    createdAt: string;
+    updatedAt: string;
   };
   currentTier: number;
-    tierLabel: string; // Short label for display
+  tierLabel: string;
   tierShortLabel: string;
   metrics: TraderMetrics;
-  /** Internal composite score (0–100). Useful for "score bar" in the UI. */
   compositeScore: number;
 }
 
@@ -95,7 +99,7 @@ export interface AlphaSignals {
 
 // ── Constants
 const TIER_LABELS: Record<number, string> = {
-  0: "Unranked",
+  0: "Community Trader",
   1: "Community Trader",
   2: "Rising Trader",
   3: "Verified Alpha",
@@ -105,7 +109,7 @@ const TIER_LABELS: Record<number, string> = {
 
 /** Short labels that match Figma filter pills */
 const TIER_SHORT_LABELS: Record<number, string> = {
-  0: "Unranked",
+  0: "Community",
   1: "Community",
   2: "Rising",
   3: "Verified",
@@ -210,9 +214,14 @@ class LeaderboardService {
       },
     });
 
+    // Fetch live AUM for all vaults (query directly from copier vault balances)
+    const vaultIds = vaults.map((v) => v.id);
+    const copierVaultsByMasterId = await this.getLiveAumByVaultIds(vaultIds);
+
     // Compute metrics for every vault and assign composite score
     const entries: LeaderboardEntry[] = vaults.map((vault) => {
-      const metrics = this.computeMetrics(vault, period, startDate);
+      const liveAumUsd = copierVaultsByMasterId.get(vault.id);
+      const metrics = this.computeMetrics(vault, period, startDate, liveAumUsd);
       const compositeScore = this.computeCompositeScore(metrics);
 
       return {
@@ -300,10 +309,15 @@ class LeaderboardService {
       return { trader: null, week: currentWeekLabel(), highlights: [] };
     }
 
+    // Fetch live AUM for spotlight
+    const vaultIds = vaults.map((v) => v.id);
+    const liveAumByVaultId = await this.getLiveAumByVaultIds(vaultIds);
+
     // Rank vaults by 7-day composite score
     const scored = vaults
       .map((vault) => {
-        const metrics = this.computeMetrics(vault, "7d", startDate);
+        const liveAumUsd = liveAumByVaultId.get(vault.id);
+        const metrics = this.computeMetrics(vault, "7d", startDate, liveAumUsd);
         return { vault, metrics, score: this.computeCompositeScore(metrics) };
       })
       .sort((a, b) => b.score - a.score);
@@ -523,6 +537,66 @@ class LeaderboardService {
     };
   }
 
+  // ── 5. Single trader by vault address ──────────────────────────────────────
+
+  async getTraderByVaultAddress(vaultPda: string): Promise<LeaderboardEntry | null> {
+    const vault = await prisma.masterExecutionVault.findUnique({
+      where: { vaultPda },
+      include: {
+        user: {
+          select: {
+            walletAddress: true,
+            displayName: true,
+            avatar: true,
+            isVerified: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
+        _count: { select: { copierVaults: true } },
+        performanceSnapshots: {
+          orderBy: { snapshotDate: "desc" },
+          take: 100,
+          select: {
+            snapshotDate: true,
+            dailyVolumeUsd: true,
+            dailyTrades: true,
+            dailyWinningTrades: true,
+            maxDrawdownBps: true,
+            rolling30dAumUsd: true,
+            copierRetentionBps: true,
+            dailyFeesEarnedRaw: true,
+          },
+        },
+      },
+    });
+
+    if (!vault) return null;
+
+    // Fetch live AUM for single trader
+    const liveAumByVaultId = await this.getLiveAumByVaultIds([vault.id]);
+    const liveAumUsd = liveAumByVaultId.get(vault.id);
+
+    const metrics = this.computeMetrics(vault, "all", null, liveAumUsd);
+    const compositeScore = this.computeCompositeScore(metrics);
+
+    return {
+      rank: 0,
+      masterWallet: vault.masterWallet,
+      vaultPda: vault.vaultPda,
+      user: {
+        ...vault.user,
+        createdAt: vault.user.createdAt.toISOString(),
+        updatedAt: vault.user.updatedAt.toISOString(),
+      },
+      currentTier: vault.currentTier,
+      tierLabel: TIER_LABELS[vault.currentTier] ?? "Unranked",
+      tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
+      metrics,
+      compositeScore,
+    };
+  }
+
   // ── Private helpers ────────────────────────────────────────────────────────
 
   /**
@@ -532,13 +606,16 @@ class LeaderboardService {
    * Period    → aggregate from PerformanceSnapshot rows for that window.
    *             PnL is the all-time value because the schema has no per-snapshot PnL column yet.
    */
-  private computeMetrics(vault: any, period: Period, startDate: Date | null): TraderMetrics {
+  private computeMetrics(vault: any, period: Period, startDate: Date | null, liveAumUsd?: number): TraderMetrics {
     if (period === "all" || !startDate) {
+      // Use live AUM if available, fallback to cached
+      const cachedAumUsd = toFloat(vault.rollingAumUsd);
+      const displayAumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
       return {
         volumeUsd: toFloat(vault.rollingVolumeUsd),
         winRatePct: vault.winRateBps / 100,
         maxDrawdownPct: vault.maxDrawdownBps / 100,
-        aumUsd: toFloat(vault.rollingAumUsd),
+        aumUsd: displayAumUsd,
         // totalRealizedProfit is stored in micro-USD on-chain
         pnlUsd: toNum(vault.totalRealizedProfit) / 1_000_000,
         roiPct:
@@ -569,9 +646,10 @@ class LeaderboardService {
         ? Math.max(...snaps.map((s) => s.maxDrawdownBps ?? 0))
         : (vault.maxDrawdownBps ?? 0);
 
-    // AUM: most recent snapshot
+    // AUM: use live if available, fallback to snapshot/cached
     const latestSnap = snaps[0]; // ordered desc
-    const aumUsd = latestSnap ? toFloat(latestSnap.rolling30dAumUsd) : toFloat(vault.rollingAumUsd);
+    const cachedAumUsd = latestSnap ? toFloat(latestSnap.rolling30dAumUsd) : toFloat(vault.rollingAumUsd);
+    const aumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
 
     const copierRetentionBps = latestSnap?.copierRetentionBps ?? vault.copierRetentionBps ?? 0;
 
@@ -600,15 +678,106 @@ class LeaderboardService {
    *   40% — win rate       (performance quality)
    *   25% — log(volume)    (scale / market activity)
    *   20% — log(copiers)   (social proof / trust)
-   *   15% — drawdown penalty (risk control)
+  /**
+   * Composite score (0-100) weighting:
+   *   25% — PnL (profitability in USD)
+   *   20% — ROI (return on investment)
+   *   20% — Win Rate (trading skill)
+   *   15% — Volume (platform activity)
+   *   10% — Copiers (social proof)
+   *   10% — Consistency (drawdown penalty)
    */
   private computeCompositeScore(m: TraderMetrics): number {
-    const winScore = (m.winRatePct / 100) * 40;
-    const volumeScore = Math.log1p(m.volumeUsd / 10_000) * 0.25 * 25;
-    const copierScore = Math.log1p(m.activeCopiers) * 0.2 * 20;
-    const drawdownPenalty = (m.maxDrawdownPct / 100) * 15;
+    const maxPnL = 1_000_000;
+    const pnlScore = Math.min(100, (Math.max(0, m.pnlUsd) / maxPnL) * 100) * 0.25;
 
-    return Math.max(0, winScore + volumeScore + copierScore - drawdownPenalty);
+    const maxRoi = 100;
+    const roiScore = Math.min(100, Math.max(0, m.roiPct + 50) / maxRoi * 100) * 0.2;
+
+    const winScore = (m.winRatePct / 100) * 100 * 0.2;
+
+    const volumeScore = Math.min(100, Math.log1p(m.volumeUsd / 1_000) * 20) * 0.15;
+
+    const copierScore = Math.min(100, Math.log1p(m.activeCopiers) * 30) * 0.1;
+
+    const drawdownPenalty = Math.min(10, (m.maxDrawdownPct / 100) * 100) * 0.1;
+
+    return Math.max(0, Math.min(100, pnlScore + roiScore + winScore + volumeScore + copierScore - drawdownPenalty));
+  }
+
+  /**
+   * Fetch live AUM directly from copier vault balances.
+   * First tries DB balances, falls back to on-chain if needed.
+   * Returns a map of masterExecutionVaultId -> total AUM in USD.
+   */
+  private async getLiveAumByVaultIds(vaultIds: string[]): Promise<Map<string, number>> {
+    if (vaultIds.length === 0) return new Map();
+
+    try {
+      // Get SOL price from oracle
+      const solPrice = await fetchPythPrice(SOL_USD_FEED_ID);
+      const solPriceUsd = Number(solPrice.microUsd) / 1_000_000; // Convert micro-USD to USD
+
+      // Collect all copier balances grouped by master vault
+      const copierVaults = await prisma.copierVault.findMany({
+        where: {
+          masterExecutionVaultId: { in: vaultIds },
+          isPaused: false,
+        },
+        select: {
+          masterExecutionVaultId: true,
+          vaultPda: true,
+          balance: true,
+        },
+      });
+
+      // Get on-chain balances for vaults that need updating
+      // Fetch directly from connection to bypass any caching
+      const connection = solanaService.getConnection();
+      
+      // Use getMultipleAccountsInfo for efficiency if we have many vaults
+      const vaultPdas = copierVaults.map(cv => new PublicKey(cv.vaultPda));
+      const accountsInfo = await connection.getMultipleAccountsInfo(vaultPdas, "confirmed");
+
+      const balances = copierVaults.map((cv, idx) => {
+        const info = accountsInfo[idx];
+        if (info && info.data) {
+          try {
+            // Anchor accounts have an 8-byte discriminator, but we only need the balance
+            // which is at a specific offset in the CopierVault account.
+            // CopierVault layout: discriminator(8) + copier(32) + 
+            // master_vault(32) + balance(8) + ...
+            // Balance is at offset 8 + 32 + 32 = 72
+            const balance = info.data.readBigUInt64LE(72);
+            return {
+              masterExecutionVaultId: cv.masterExecutionVaultId,
+              balance: Number(balance),
+            };
+          } catch (e) {
+            log.warn("Failed to decode live balance, falling back to DB", { vaultPda: cv.vaultPda });
+          }
+        }
+        return {
+          masterExecutionVaultId: cv.masterExecutionVaultId,
+          balance: Number(cv.balance),
+        };
+      });
+
+      // Aggregate balances by master
+      const aumByVault = new Map<string, number>();
+      for (const cv of balances) {
+        const current = aumByVault.get(cv.masterExecutionVaultId) || 0;
+        const lamports = cv.balance;
+        const sol = lamports / 1_000_000_000; // lamports to SOL
+        const usd = sol * solPriceUsd;
+        aumByVault.set(cv.masterExecutionVaultId, current + usd);
+      }
+
+      return aumByVault;
+    } catch (err) {
+      log.warn("Failed to fetch live AUM, falling back to cached", { error: err });
+      return new Map();
+    }
   }
 }
 
