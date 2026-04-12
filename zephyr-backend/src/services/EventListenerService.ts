@@ -55,22 +55,23 @@ class EventListenerService {
     // usually happens via the API when the user initiates the transaction.
     // This handler CONFIRMS it.
 
-    if (event.data.vaultType === "MASTER") {
-      await prisma.masterExecutionVault.update({
-        where: { vaultPda: event.vaultAddress },
-        data: {
-          isPaused: true,
-        },
-      });
-    } else {
-      await prisma.copierVault.update({
-        where: { vaultPda: event.vaultAddress },
-        data: {
-          isPaused: false, // Mark as active
-          // We can also sync initial deposit here if included in the event
-        },
-      });
-    }
+    await prisma.masterExecutionVault.update({
+      where: { vaultPda: event.vaultAddress },
+      data: {
+        isPaused: false, // Mark as active when events are received
+      },
+    }).catch(() => {
+      // Vault might not exist yet, ignore error
+    });
+
+    await prisma.copierVault.update({
+      where: { vaultPda: event.vaultAddress },
+      data: {
+        isPaused: false, // Mark as active
+      },
+    }).catch(() => {
+      // Vault might not exist yet, ignore error
+    });
 
     // We could trigger additional actions here:
     // - Send notification to master trader
