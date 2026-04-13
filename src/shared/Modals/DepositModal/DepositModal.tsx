@@ -48,14 +48,14 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
   useEffect(() => {
     if (open) {
-      setAmount('')
-      setStatus('idle')
-      setLocalError(null)
-      setSuccessMessage(null)
-      // Small timeout to ensure the modal animation has started and element is focusable
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        setAmount('')
+        setStatus('idle')
+        setLocalError(null)
+        setSuccessMessage(null)
         inputRef.current?.focus()
-      }, 150)
+      }, 0)
+      return () => clearTimeout(timer)
     }
   }, [open])
 
