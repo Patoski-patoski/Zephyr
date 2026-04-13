@@ -125,9 +125,12 @@ const copierVaultSyncSchema = z.object({
 // user schema
 
 const updateUserBodySchema = z.object({
-  displayName: z.string().min(1).optional(),
-  bio: z.string().min(1).optional(),
+  displayName: z.string().min(1).max(50).optional(),
+  bio: z.string().max(160).optional(),
   avatar: z.string().url().optional(),
+  twitter: z.string().max(100).optional(),
+  discord: z.string().max(100).optional(),
+  telegram: z.string().max(100).optional(),
 });
 
 const userAddressSchema = z.object({
