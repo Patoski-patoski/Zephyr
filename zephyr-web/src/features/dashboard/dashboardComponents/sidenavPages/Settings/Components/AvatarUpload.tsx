@@ -3,10 +3,11 @@ import { HiArrowUpTray } from 'react-icons/hi2'
 
 interface AvatarUploadProps {
   avatar?: string | null
+  seed?: string
   onAvatarChange?: (url: string) => void
 }
 
-export default function AvatarUpload({ avatar, onAvatarChange }: AvatarUploadProps) {
+export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUploadProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<string | null>(avatar || null)
   const [error, setError] = useState<string | null>(null)
@@ -15,6 +16,8 @@ export default function AvatarUpload({ avatar, onAvatarChange }: AvatarUploadPro
     const timer = setTimeout(() => {
       if (avatar) {
         setPreview(avatar)
+      } else {
+        setPreview(null)
       }
     }, 0)
     return () => clearTimeout(timer)
@@ -65,6 +68,12 @@ export default function AvatarUpload({ avatar, onAvatarChange }: AvatarUploadPro
         {preview ? (
           <img
             src={preview}
+            alt='avatar'
+            className='w-full h-full object-cover'
+          />
+        ) : seed ? (
+          <img
+            src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`}
             alt='avatar'
             className='w-full h-full object-cover'
           />

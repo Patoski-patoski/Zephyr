@@ -28,9 +28,25 @@ export default function Account() {
     return () => clearTimeout(timer)
   }, [profile])
 
+  const isSocialCooldownActive = false;
+  const daysUntilSocialUnlock = 0;
+
   const handleSave = async () => {
     if (!connected) return
     setSaveStatus('idle')
+
+    const socialsChanged = 
+      (twitter !== (profile?.twitter || '')) ||
+      (discord !== (profile?.discord || '')) ||
+      (telegram !== (profile?.telegram || ''));
+
+    if (socialsChanged) {
+      const confirmed = window.confirm(
+        'Are you sure you want to update your social links? Once saved, you will not be able to edit them again for 14 days.'
+      );
+      if (!confirmed) return;
+    }
+
     try {
       await updateProfile({ displayName, bio, twitter, discord, telegram })
       setSaveStatus('success')
@@ -125,7 +141,7 @@ export default function Account() {
         '
       >
         {/* Avatar Upload */}
-        <AvatarUpload avatar={profile?.avatar} />
+        <AvatarUpload avatar={profile?.avatar} seed={profile?.walletAddress} />
 
         {/* Form */}
         <div className='space-y-5 mt-6'>
@@ -189,6 +205,11 @@ export default function Account() {
             <p className='text-[11px] tracking-wide text-textMuted'>
               SOCIAL LINKS
             </p>
+            {isSocialCooldownActive && (
+              <p className='text-[10px] text-amber-500'>
+                Social links are locked. You can update them again in {daysUntilSocialUnlock} days.
+              </p>
+            )}
 
             {/* Twitter */}
             <div className='flex items-center gap-2'>
@@ -210,7 +231,9 @@ export default function Account() {
                 text-sm
                 outline-none
                 focus:border-accent
+                disabled:opacity-50 disabled:cursor-not-allowed
                 '
+                disabled={isSocialCooldownActive}
               />
             </div>
 
@@ -234,7 +257,9 @@ export default function Account() {
                 text-sm
                 outline-none
                 focus:border-accent
+                disabled:opacity-50 disabled:cursor-not-allowed
                 '
+                disabled={isSocialCooldownActive}
               />
             </div>
 
@@ -258,7 +283,9 @@ export default function Account() {
                 text-sm
                 outline-none
                 focus:border-accent
+                disabled:opacity-50 disabled:cursor-not-allowed
                 '
+                disabled={isSocialCooldownActive}
               />
             </div>
           </div>

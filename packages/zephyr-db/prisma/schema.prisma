@@ -81,6 +81,7 @@ model User {
   discord       String?
   telegram      String?
   refreshToken  String? @map("refresh_token")
+  lastSocialsUpdate DateTime? @map("last_socials_update")
 
   isMaster   Boolean @default(false) @map("is_master")
   isVerified Boolean @default(false) @map("is_verified")
