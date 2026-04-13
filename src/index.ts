@@ -63,8 +63,6 @@ class Server {
       cors({
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
-          "https://zephyr-web-liard.vercel.app",
-          "https://zephyr-web-six.vercel.app/",
           "https://zephyr-web-sable.vercel.app",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
