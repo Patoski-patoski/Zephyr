@@ -29,7 +29,10 @@ router.get("/:address", async (req, res, next) => {
         twitter: true,
         discord: true,
         telegram: true,
+        lastSocialsUpdate: true,
+        isVerified: true,
         createdAt: true,
+        updatedAt: true,
       },
     });
 
@@ -64,10 +67,41 @@ router.put(
 
       const validatedBody = updateUserBodySchema.parse(req.body);
 
+      // Fetch user to check cooldown
+      const existingUser = await prisma.user.findUnique({
+        where: { walletAddress: address },
+        select: { twitter: true, discord: true, telegram: true, lastSocialsUpdate: true }
+      });
+      if (!existingUser) throw new NotFoundError("User not found");
+
+      // Check if any specific social fields have changed
+      const socialFieldsChanged = 
+        (validatedBody.twitter !== undefined && validatedBody.twitter !== existingUser.twitter) ||
+        (validatedBody.discord !== undefined && validatedBody.discord !== existingUser.discord) ||
+        (validatedBody.telegram !== undefined && validatedBody.telegram !== existingUser.telegram);
+
+      if (socialFieldsChanged && existingUser.lastSocialsUpdate) {
+        const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+        const now = new Date();
+        const lastUpdated = new Date(existingUser.lastSocialsUpdate);
+        if (now.getTime() - lastUpdated.getTime() < FOURTEEN_DAYS_MS) {
+          return res.status(429).json({
+            success: false,
+            error: "Social links can only be updated once every 14 days."
+          });
+        }
+      }
+
+      // If social fields changed, update the timestamp
+      const dataToUpdate = { ...validatedBody };
+      if (socialFieldsChanged) {
+        (dataToUpdate as any).lastSocialsUpdate = new Date();
+      }
+
       // update user
       const updatedUser = await prisma.user.update({
         where: { walletAddress: address },
-        data: validatedBody,
+        data: dataToUpdate,
         select: {
           id: true,
           walletAddress: true,
@@ -77,6 +111,7 @@ router.put(
           twitter: true,
           discord: true,
           telegram: true,
+          lastSocialsUpdate: true,
           updatedAt: true,
         },
       });
