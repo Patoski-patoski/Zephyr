@@ -418,9 +418,14 @@ class LeaderboardService {
 
   // ── 4. ROI Chart
 
-  async getTraderRoiChart(masterWallet: string): Promise<{ intervals: any[] }> {
-    const vault = await prisma.masterExecutionVault.findUnique({
-      where: { masterWallet },
+  async getTraderRoiChart(identifier: string): Promise<{ intervals: any[] }> {
+    const vault = await prisma.masterExecutionVault.findFirst({
+      where: {
+        OR: [
+          { masterWallet: identifier },
+          { vaultPda: identifier }
+        ]
+      },
       select: { id: true, totalRealizedProfit: true, totalDeposits: true, rollingAumUsd: true },
     });
 
@@ -461,8 +466,18 @@ class LeaderboardService {
   // ── 5. Single trader by vault address ──────────────────────────────────────
 
   async getTraderByVaultAddress(vaultPda: string): Promise<LeaderboardEntry | null> {
-    const vault = await prisma.masterExecutionVault.findUnique({
-      where: { vaultPda },
+    const cleanId = vaultPda.trim();
+    log.debug("Fetching trader profile", { identifier: cleanId });
+
+    // 1. Attempt to find directly in MasterExecutionVault
+    let vault = await prisma.masterExecutionVault.findFirst({
+      where: {
+        OR: [
+          { vaultPda: cleanId },
+          { masterWallet: cleanId },
+          { id: cleanId }
+        ]
+      },
       include: {
         user: {
           select: {
@@ -492,7 +507,52 @@ class LeaderboardService {
       },
     });
 
-    if (!vault) return null;
+    // 2. If not found, maybe it's a CopierVault PDA? Resolve to its Master.
+    if (!vault) {
+      log.debug("Identifier not found in MasterExecutionVault, checking CopierVault", { identifier: cleanId });
+      const copier = await prisma.copierVault.findUnique({
+        where: { vaultPda: cleanId },
+        select: { masterExecutionVaultId: true }
+      });
+
+      if (copier) {
+        vault = await prisma.masterExecutionVault.findUnique({
+          where: { id: copier.masterExecutionVaultId },
+          include: {
+            user: {
+              select: {
+                walletAddress: true,
+                displayName: true,
+                avatar: true,
+                isVerified: true,
+                createdAt: true,
+                updatedAt: true,
+              },
+            },
+            _count: { select: { copierVaults: true } },
+            performanceSnapshots: {
+              orderBy: { snapshotDate: "desc" },
+              take: 100,
+              select: {
+                snapshotDate: true,
+                dailyVolumeUsd: true,
+                dailyTrades: true,
+                dailyWinningTrades: true,
+                maxDrawdownBps: true,
+                rolling30dAumUsd: true,
+                copierRetentionBps: true,
+                dailyFeesEarnedRaw: true,
+              },
+            },
+          },
+        });
+      }
+    }
+
+    if (!vault) {
+      log.warn("Trader not found for identifier", { identifier: cleanId });
+      return null;
+    }
 
     // Get current SOL price (cached)
     const solPriceMicroUsd = await this.getCachedSolPrice();

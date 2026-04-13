@@ -48,30 +48,70 @@ class EventListenerService {
       data: event.data,
     });
 
-    // Store event in database for monitoring dashboard
     await this.storeEvent(event);
 
-    // Note: The actual creation of the Vault row in the DB
-    // usually happens via the API when the user initiates the transaction.
-    // This handler CONFIRMS it.
-
-    await prisma.masterExecutionVault.update({
-      where: { vaultPda: event.vaultAddress },
-      data: {
-        isPaused: false, // Mark as active when events are received
-      },
-    }).catch(() => {
-      // Vault might not exist yet, ignore error
-    });
-
-    await prisma.copierVault.update({
-      where: { vaultPda: event.vaultAddress },
-      data: {
-        isPaused: false, // Mark as active
-      },
-    }).catch(() => {
-      // Vault might not exist yet, ignore error
-    });
+    if (event.data.vaultType === "MASTER") {
+      const masterWallet = event.data.masterWallet as string;
+      await prisma.masterExecutionVault.upsert({
+        where: { vaultPda: event.vaultAddress },
+        update: { isPaused: false },
+        create: {
+          vaultPda: event.vaultAddress,
+          masterWallet,
+          programId: this.programId.toString(),
+          bump: event.data.bump ?? 1,
+          user: {
+            connectOrCreate: {
+              where: { walletAddress: masterWallet },
+              create: {
+                walletAddress: masterWallet,
+                displayName: `User_${masterWallet.slice(0, 5)}`,
+                avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${masterWallet}`,
+              },
+            },
+          },
+        },
+      });
+    } else {
+      const copierWallet = event.data.copierWallet as string;
+      const masterVaultPda = event.data.masterVaultPda as string;
+      const masterVault = await prisma.masterExecutionVault.findUnique({
+        where: { vaultPda: masterVaultPda },
+        select: { id: true },
+      });
+      if (masterVault) {
+        await prisma.copierVault.upsert({
+          where: { vaultPda: event.vaultAddress },
+          update: { isPaused: false },
+          create: {
+            vaultPda: event.vaultAddress,
+            copierWallet,
+            masterExecutionVaultId: masterVault.id,
+            masterExecutionVaultPda: masterVaultPda,
+            programId: this.programId.toString(),
+            bump: event.data.bump ?? 1,
+            maxLossPct: event.data.maxLossPct ?? 0,
+            maxTradeSizePct: event.data.maxTradeSizePct ?? 100,
+            maxDrawdownPct: event.data.maxDrawdownPct ?? 0,
+            user: {
+              connectOrCreate: {
+                where: { walletAddress: copierWallet },
+                create: {
+                  walletAddress: copierWallet,
+                  displayName: `User_${copierWallet.slice(0, 5)}`,
+                  avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${copierWallet}`,
+                },
+              },
+            },
+          },
+        });
+      } else {
+        log.warn("Copier vault event received but master vault not found", {
+          vaultAddress: event.vaultAddress,
+          masterVaultPda,
+        });
+      }
+    }
 
     // We could trigger additional actions here:
     // - Send notification to master trader

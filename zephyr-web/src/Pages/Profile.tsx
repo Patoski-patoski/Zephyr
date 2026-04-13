@@ -11,6 +11,12 @@ import {
 } from '../features/master/useMasterTier'
 import { useUserVaults } from '../features/master/useUserVaults'
 
+function formatSinceDate(dateStr: string | undefined): string {
+  if (!dateStr) return 'Since Jan 2023';
+  const date = new Date(dateStr);
+  return `Since ${date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`;
+}
+
 export default function Profile () {
   const { publicKey } = useWallet()
   const { masterVault } = useUserVaults()
@@ -22,7 +28,7 @@ export default function Profile () {
     {
       time: 'All-Time PnL',
       value: parseFloat(masterVault?.totalRealizedProfit ?? '0') / 1_000_000,
-      duration: 'Since Jan 2023',
+      duration: formatSinceDate(masterVault?.createdAt),
       unit: '$'
     },
     {
