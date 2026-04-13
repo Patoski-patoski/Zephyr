@@ -113,8 +113,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     try {
       await loginMutation.mutateAsync({ publicKey: publicKey.toBase58(), signMessage })
       setLocalError(null)
-    } catch (err: any) {
-      setLocalError('Sign in failed: ' + err.message)
+    } catch (err: unknown) {
+      setLocalError('Sign in failed: ' + (err instanceof Error ? err.message : 'Unknown error'))
     }
   }
 
@@ -165,10 +165,24 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
         setAmount('')
       }, 2000)
     } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Transaction failed'
+      
+      // If the error indicates the transaction already landed, treat as success
+      if (errorMsg.includes('Transaction confirmed') || errorMsg.includes('already processed')) {
+        setStatus('success')
+        setLocalError(errorMsg) // Show the friendly confirmation message
+        refetchAll()
+        setTimeout(() => {
+          onClose()
+          setStatus('idle')
+          setAmount('')
+        }, 4000)
+        return
+      }
+
       console.error('Withdraw flow failed:', err)
       setStatus('error')
       
-      const errorMsg = err instanceof Error ? err.message : 'Transaction failed'
       const errorCode = extractErrorCode(errorMsg)
       
       switch (errorCode) {
