@@ -46,12 +46,13 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
   useEffect(() => {
     if (open) {
-      setAmount('')
-      setStatus('idle')
-      setLocalError(null)
-      setTimeout(() => {
+      const timer = setTimeout(() => {
+        setAmount('')
+        setStatus('idle')
+        setLocalError(null)
         inputRef.current?.focus()
-      }, 100)
+      }, 0)
+      return () => clearTimeout(timer)
     }
   }, [open])
 
@@ -120,9 +121,25 @@ export const DepositModal = ({ open, onClose }: Props) => {
         setAmount('')
       }, 2000)
     } catch (err: unknown) {
+      const errorMsg = err instanceof Error ? err.message : 'Transaction failed'
+
+      // If the error indicates the transaction already landed, treat as success
+      if (errorMsg.includes('Transaction confirmed') || errorMsg.includes('already processed')) {
+        setStatus('success')
+        setLocalError(errorMsg) // Show the friendly confirmation message
+        refetchAll()
+        setTimeout(() => {
+          onClose()
+          setDepositConfirm(true)
+          setStatus('idle')
+          setAmount('')
+        }, 4000)
+        return
+      }
+
       console.error('Deposit flow failed:', err)
       setStatus('error')
-      setLocalError(err instanceof Error ? err.message : 'Transaction failed')
+      setLocalError(errorMsg)
     }
   }
 

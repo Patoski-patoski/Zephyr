@@ -39,6 +39,7 @@ export interface MasterVault {
   positionCounter?: number;
   currentPosition?: PositionData;
   totalRealizedProfit?: string; // <-- Added missing property
+  createdAt: string;
   updatedAt: string;
   _count?: {
     copierVaults: number;

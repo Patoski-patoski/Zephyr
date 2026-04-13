@@ -65,6 +65,10 @@ function parseSolanaError(err: unknown): string {
     return 'Transaction was rejected in your wallet. No action was taken.';
   }
   
+  if (message.includes('already processed') || message.includes('already been processed')) {
+    return 'Transaction confirmed. It appears this was a duplicate request, but your transaction has already landed on-chain.';
+  }
+  
   if (message.includes('Failed to fetch') || message.includes('network')) {
     return 'Network error. Please check your connection and try again.';
   }
