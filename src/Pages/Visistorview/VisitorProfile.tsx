@@ -14,8 +14,8 @@ type Params = {
 
 export default function VisitorProfile () {
   const { address } = useParams<Params>()
-const { trader, loading, error } = useTraderProfile(address)
 
+  const { trader, loading, error } = useTraderProfile(address)
 
   if (loading) return <ProfileSkeleton />
   if (error) return <div className='text-white'>{error}</div>
