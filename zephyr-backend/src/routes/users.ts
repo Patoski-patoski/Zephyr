@@ -26,6 +26,9 @@ router.get("/:address", async (req, res, next) => {
         displayName: true,
         bio: true,
         avatar: true,
+        twitter: true,
+        discord: true,
+        telegram: true,
         createdAt: true,
       },
     });
@@ -71,6 +74,9 @@ router.put(
           displayName: true,
           bio: true,
           avatar: true,
+          twitter: true,
+          discord: true,
+          telegram: true,
           updatedAt: true,
         },
       });
