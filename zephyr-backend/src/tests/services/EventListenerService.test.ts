@@ -23,10 +23,17 @@ jest.mock("@zephyr/db", () => ({
       create: jest.fn(),
     },
     masterExecutionVault: {
-      update: jest.fn(),
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
     },
     copierVault: {
+      findUnique: jest.fn(),
+      upsert: jest.fn(),
       update: jest.fn(),
+    },
+    user: {
+      findUnique: jest.fn(),
+      create: jest.fn(),
     },
     trade: {
       create: jest.fn(),
@@ -53,42 +60,52 @@ describe("EventListenerService", () => {
   });
 
   describe("handleVaultCreated", () => {
-    it("updates master vault when type is MASTER", async () => {
+    it("creates master vault when type is MASTER", async () => {
       const event: VaultEvent = {
         type: VaultEventType.VAULT_CREATED,
         vaultAddress: "vault-1",
         signature: "sig-1",
         timestamp: new Date(),
-        data: { vaultType: "MASTER" },
+        data: { vaultType: "MASTER", masterWallet: "wallet-1", bump: 1 },
       };
 
       (prisma.vaultEvent.findUnique as jest.Mock).mockResolvedValue(null);
 
       await service.handleVaultCreated(event);
 
-      expect(prisma.masterExecutionVault.update).toHaveBeenCalledWith({
+      expect(prisma.masterExecutionVault.upsert).toHaveBeenCalledWith({
         where: { vaultPda: "vault-1" },
-        data: { isPaused: true },
+        update: { isPaused: false },
+        create: expect.objectContaining({
+          vaultPda: "vault-1",
+          masterWallet: "wallet-1",
+        }),
       });
       expect(prisma.vaultEvent.create).toHaveBeenCalled();
     });
 
-    it("updates copier vault when type is COPIER", async () => {
+    it("creates copier vault when type is COPIER and master vault exists", async () => {
       const event: VaultEvent = {
         type: VaultEventType.VAULT_CREATED,
-        vaultAddress: "vault-1",
+        vaultAddress: "copier-vault-1",
         signature: "sig-1",
         timestamp: new Date(),
-        data: { vaultType: "COPIER" },
+        data: { vaultType: "COPIER", copierWallet: "copier-wallet", masterVaultPda: "master-vault-1", bump: 1 },
       };
 
       (prisma.vaultEvent.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue({ id: "master-id-1" });
 
       await service.handleVaultCreated(event);
 
-      expect(prisma.copierVault.update).toHaveBeenCalledWith({
-        where: { vaultPda: "vault-1" },
-        data: { isPaused: false },
+      expect(prisma.copierVault.upsert).toHaveBeenCalledWith({
+        where: { vaultPda: "copier-vault-1" },
+        update: { isPaused: false },
+        create: expect.objectContaining({
+          vaultPda: "copier-vault-1",
+          copierWallet: "copier-wallet",
+          masterExecutionVaultId: "master-id-1",
+        }),
       });
     });
   });
