@@ -53,8 +53,7 @@ function App () {
   
   const authReady = useAuthReady()
   const mismatch = useWalletMismatch()
-  const { accessToken, logout} = useAuthStore()
-  // const { accessToken, logout, user: authUser } = useAuthStore()
+  const { accessToken, logout, user: authUser } = useAuthStore()
 
   if (authUser && profile && authUser.id !== profile.id) {
     console.warn(`⚠️ Wallet mismatch detected: Auth user ID does not match profile user ID. 
