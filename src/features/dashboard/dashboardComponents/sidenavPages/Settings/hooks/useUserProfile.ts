@@ -12,6 +12,7 @@ export interface UserProfile {
   twitter: string | null
   discord: string | null
   telegram: string | null
+  lastSocialsUpdate: string | null
   createdAt: string
   updatedAt?: string
 }
