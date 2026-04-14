@@ -137,8 +137,9 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     setLocalError(null)
     setSuccessMessage(null)
 
+    const freshOnChain = await checkOnChainBalance()
+
     try {
-      const freshOnChain = await checkOnChainBalance()
       setOnChainBalance(freshOnChain)
 
       if (withdrawAmount > freshOnChain) {
