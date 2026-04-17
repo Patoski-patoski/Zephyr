@@ -75,6 +75,23 @@ router.get("/master/:masterWallet", async (req, res, next) => {
   }
 });
 
+/**
+ * GET /api/vaults/master/:masterWallet/copiers
+ * Get all copier vaults for a specific master vault.
+ */
+router.get("/master/:masterWallet/copiers", async (req, res, next) => {
+  try {
+    const { masterWallet } = req.params;
+    const copiers = await copierVaultService.getCopierVaultsForMaster(masterWallet);
+    res.json({
+      success: true,
+      data: serializeBigInt(copiers),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // ============================================
 // COPIER VAULT ROUTES
 // ============================================

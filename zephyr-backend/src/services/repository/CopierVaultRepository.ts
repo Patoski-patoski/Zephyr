@@ -78,6 +78,21 @@ class CopierVaultRepository {
   }
 
   /**
+   * Find all active (non-paused) copier vaults linked to a particular master.
+   * Required for the on-chain atomic fan-out path in call_trade.
+   */
+  public async findActiveCopierVaultsByMasterVault(
+    masterExecutionVaultId: string,
+  ): Promise<CopierVaultModel[]> {
+    return prisma.copierVault.findMany({
+      where: {
+        masterExecutionVaultId,
+        isPaused: false,
+      },
+    });
+  }
+
+  /**
    * Update a copier vault identified by its PDA.
    * It applies the provided changes and returns the updated vault record.
    */

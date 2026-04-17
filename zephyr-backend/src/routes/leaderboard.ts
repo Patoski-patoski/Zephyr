@@ -29,7 +29,7 @@ const router = Router();
  * Query params for GET /api/leaderboard
  *
  * period  — time window for aggregated metrics  (7d | 30d | 90d | all)
- * tier    — tier index filter  0=Unranked … 5=Institutional  (omit for all)
+ * tier    — tier index filter  1=Community … 5=Institutional  (omit for all)
  * sort    — ranking field
  * page    — 1-based page number
  * limit   — rows per page (max 100)

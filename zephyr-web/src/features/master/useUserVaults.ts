@@ -86,6 +86,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
+    refetchInterval: 10000,
   });
 
   // Sync hasMaterVault state with context
@@ -123,6 +124,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
+    refetchInterval: 10000,
   });
 
   const refetchAll = useCallback(async () => {
