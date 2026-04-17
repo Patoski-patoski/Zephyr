@@ -124,20 +124,14 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       data: { refreshToken: hashedRefreshToken },
     });
 
+    const isProduction = process.env.NODE_ENV === "production";
+    
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
+      secure: isProduction,
       path: "/",
-      sameSite: "lax", // ✅ Explicit SameSite
-      maxAge: 14 * 24 * 60 * 60 * 1000, // 14 days in ms
-      // secure: true,        // Uncomment when on HTTPS/production
-    });
-
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      path: "/",
-      sameSite: "none", // ✅ Changed from 'lax' — required for cross-site
-      secure: true, // ✅ Required whenever sameSite=none; ngrok is HTTPS so this works
-      maxAge: 14 * 24 * 60 * 60 * 1000,
+      sameSite: isProduction ? "none" : "lax",
+      maxAge: 14 * 24 * 60 * 60 * 1000, // 14 days
     });
 
     log.info("Verify: Cookie set");
@@ -236,6 +230,13 @@ router.post("/refresh", authLimiter, async (req, res, next) => {
     res.json({
       success: true,
       accessToken: newAccessToken,
+      user: {
+        id: user.id,
+        walletAddress: user.walletAddress,
+        displayName: user.displayName,
+        bio: user.bio,
+        avatar: user.avatar,
+      },
     });
   } catch (error) {
     // Clear the cookie on any refresh error to prevent reuse of invalid tokens
