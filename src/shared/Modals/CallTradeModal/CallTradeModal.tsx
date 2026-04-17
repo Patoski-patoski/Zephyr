@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react'
+import { useState, useEffect, type FC } from 'react'
 import { BsChevronDown } from 'react-icons/bs'
 import { HiLightningBolt, HiOutlineLightningBolt } from 'react-icons/hi'
 import { HiOutlineUsers } from 'react-icons/hi2'
@@ -34,6 +34,17 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const { callTrade, initializeTierConfig, initializeRiskConfig, error: opError } = useVaultOperations()
   const { masterVault, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
+
+  // Reset state when modal opens
+  useEffect(() => {
+    if (open) {
+      setStatus('idle')
+      setLocalError(null)
+      setManualBootstrap(false)
+      setAmount('10')
+      setTradeType('Buy')
+    }
+  }, [open])
 
   const isTierConfigError = manualBootstrap || (opError?.includes('tier_config') && opError?.includes('3012')) || opError?.includes('initialize_tier_config');
   const isRiskConfigError = opError?.includes('risk_config') && opError?.includes('3012');
