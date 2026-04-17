@@ -30,7 +30,7 @@ test-ledger/
 # Editor backups
 *~
 
-
+.env
 zephy_tracker.md
 concepts.md
 reports.md

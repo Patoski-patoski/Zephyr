@@ -18,6 +18,8 @@ enum VaultEventType {
   DEPOSIT_MASTER
   WITHDRAWAL
   TRADE_EXECUTED
+  TRADE_MIRRORED
+  FEE_COLLECTED
   STATUS_CHANGED
 }
 
@@ -288,6 +290,9 @@ model Trade {
   executedAt  DateTime  @default(now()) @map("executed_at")
   confirmedAt DateTime? @map("confirmed_at")
 
+  feesCollectedRaw     BigInt?   @map("fees_collected_raw")
+  feesCollectedDecimal Decimal?  @map("fees_collected_decimal") @db.Decimal(20, 8)
+
   masterExecutionVault MasterExecutionVault? @relation(fields: [masterExecutionVaultId], references: [id], onDelete: SetNull)
   copierVault          CopierVault?          @relation(fields: [copierVaultId], references: [id], onDelete: SetNull)
   masterTrade          Trade?                @relation("CopiedTrades", fields: [masterTradeId], references: [id], onDelete: SetNull)
@@ -312,20 +317,20 @@ model VaultEvent {
   type         VaultEventType @map("event_type")
   vaultAddress String         @map("vault_address")
 
-  signature String?  @unique @map("tx_signature")
-  timestamp DateTime @default(now())
+  signature String?  @map("tx_signature")
+  timestamp DateTime @default(now()) @map("timestamp")
 
   data Json?
 
-  processed Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  processed Boolean  @default(false) @map("processed")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([vaultAddress])
   @@index([type])
   @@index([timestamp])
   @@index([processed])
-  @@map("vault_events")
+  @@unique([signature, vaultAddress, type])
 }
 
 // ============================================

@@ -91,7 +91,7 @@ mod tests {
             bump: 0,
             admin: Pubkey::default(),
             atomic_threshold: 25,
-            slot_grace_window: 4,
+            slot_grace_window: 50,
             protocol_version: 1,
         };
 
@@ -110,7 +110,7 @@ mod tests {
             bump: 0,
             admin: Pubkey::default(),
             atomic_threshold: 25,
-            slot_grace_window: 4,
+            slot_grace_window: 50,
             protocol_version: 1,
         };
 

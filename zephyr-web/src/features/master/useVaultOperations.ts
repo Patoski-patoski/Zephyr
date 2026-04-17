@@ -107,17 +107,27 @@ export const useVaultOperations = () => {
 
       console.log(`Depositing ${amountSol} SOL to vault ${vaultPda}...`);
 
-      const tx = await (program.methods
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .deposit(amountLamports) as any)
-        .accounts({
-          copier: publicKey,
-          vault: vaultPubkey,
-          config: configPda,
-          riskConfig: riskConfigPda,
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc();
+      let tx: string | null = null;
+      try {
+        tx = await (program.methods
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .deposit(amountLamports) as any)
+          .accounts({
+            copier: publicKey,
+            vault: vaultPubkey,
+            config: configPda,
+            riskConfig: riskConfigPda,
+            systemProgram: SystemProgram.programId,
+          })
+          .rpc();
+      } catch (txErr: any) {
+        const msg = txErr?.message || String(txErr);
+        if (msg.includes('already processed') || msg.includes('already been processed')) {
+          console.log('Deposit transaction was already processed. Treating as success.');
+        } else {
+          throw txErr;
+        }
+      }
 
       console.log('Deposit successful:', tx);
       return tx;
@@ -353,25 +363,133 @@ export const useVaultOperations = () => {
         program.programId
       );
 
-      // Get fee wallet from config (we might need to fetch this first or hardcode for now)
-      // For now, let's fetch config account
+      // Get fee wallet from config
       const configAccount = await program.account.config.fetch(configPda);
       const platformFeeWallet = configAccount.feeWallet;
+      const atomicThreshold = Number(configAccount.atomicThreshold) || 0;
 
-      console.log('Executing callTrade on-chain...');
+      // Fetch master vault to get on-chain activeCopierCount
+      const masterVaultAccount = await program.account.masterExecutionVault.fetch(masterVaultPda);
+      const onChainActiveCopierCount = Number(masterVaultAccount.activeCopierCount) || 0;
+
+      // Decide execution path based on on-chain state
+      let remainingAccounts: { pubkey: PublicKey; isWritable: boolean; isSigner: boolean }[] = [];
+
+      if (onChainActiveCopierCount > 0 && onChainActiveCopierCount <= atomicThreshold) {
+        console.log(`Fetching ${onChainActiveCopierCount} copiers for atomic fan-out via RPC...`);
+        
+        // Fetch directly from on-chain to ensure perfect synchronisation 
+        const allCopiers = await program.account.copierVault.all([
+          {
+            memcmp: {
+              offset: 40, // 8 byte discriminator + 32 byte copier pubkey
+              bytes: masterVaultPda.toBase58(),
+            },
+          },
+        ]);
+        
+        // Filter out paused copiers exactly as the smart contract does
+        const activeCopiers = allCopiers.filter(c => !c.account.isPaused);
+        
+        remainingAccounts = activeCopiers.map(c => ({
+          pubkey: c.publicKey,
+          isWritable: true,
+          isSigner: false,
+        }));
+        
+        console.log(`Prepared ${remainingAccounts.length} copier accounts for atomic fan-out (Found ${allCopiers.length} total)`);
+      } else {
+        console.log(`Slot-based execution: ${onChainActiveCopierCount} copiers > threshold (${atomicThreshold}) or no copiers`);
+      }
+
+      // Check network type for Jupiter API availability
+      // Jupiter API works on: mainnet-beta, local validator with mainnet fork
+      // Jupiter API does NOT work on: devnet, testnet
+      const rpcUrl = program.provider.connection.rpcEndpoint;
+      const isDevnetOrTestnet = rpcUrl.includes('devnet') || rpcUrl.includes('testnet');
+      
+      let quote = null;
+      const jupiterRemainingAccounts: { pubkey: PublicKey; isWritable: boolean; isSigner: boolean }[] = [];
+      
+      if (isDevnetOrTestnet) {
+        console.log('DEVNET/TESTNET MODE: Skipping Jupiter API calls - using mock amounts');
+        console.log('For real Jupiter swaps, use mainnet-beta or local validator with mainnet fork');
+        // On devnet/testnet, use mock amounts for testing
+        quote = {
+          inAmount: params.amountIn.toString(),
+          outAmount: Math.floor(params.amountIn * 0.99).toString(),
+        };
+      } else {
+        // On mainnet-beta or local validator (mainnet fork), use real Jupiter
+        console.log('Using Jupiter for swap...');
+        
+        // Fetch Jupiter quote and build instructions
+        const jupiterQuoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${params.tokenIn}&outputMint=${params.tokenOut}&amount=${params.amountIn}&slippageBps=100`;
+        const quoteRes = await fetch(jupiterQuoteUrl);
+        quote = await quoteRes.json();
+        
+        if (!quote || !quote.inAmount) {
+          throw new Error('Failed to get Jupiter quote');
+        }
+        
+        // Fetch swap instructions from Jupiter
+        const jupiterBuildUrl = 'https://quote-api.jup.ag/v6/swap-instructions';
+        const buildRes = await fetch(jupiterBuildUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            quoteResponse: quote,
+            userPublicKey: publicKey.toBase58(),
+            wrapAndUnwrapSol: true,
+          }),
+        });
+        const swapInstructions = await buildRes.json();
+        
+        // Convert Jupiter instructions to remaining accounts format
+        if (swapInstructions.setupInstructions) {
+          for (const ix of swapInstructions.setupInstructions) {
+            for (const account of ix.accounts) {
+              jupiterRemainingAccounts.push({
+                pubkey: new PublicKey(account.pubkey),
+                isWritable: account.isWritable,
+                isSigner: account.isSigner,
+              });
+            }
+          }
+        }
+        
+        if (swapInstructions.swapInstruction) {
+          jupiterRemainingAccounts.push({
+            pubkey: new PublicKey(swapInstructions.swapInstruction.accountKey),
+            isWritable: true,
+            isSigner: false,
+          });
+        }
+      }
+      
+      console.log('Executing callTrade on-chain with Jupiter swap...');
+
+      // Frontend IDL uses lowercase enum variants
+      const tradeTypeEnum = {
+        'Buy': 'buy',
+        'Sell': 'sell',
+        'PartialSell': 'partialSell',
+      } as const;
+
+      const rollingAumUsd = metrics.rollingAumUsd ? parseFloat(metrics.rollingAumUsd) : 0;
 
       const tradeParams = {
         tokenIn: new PublicKey(params.tokenIn),
         tokenOut: new PublicKey(params.tokenOut),
-        amountIn: new BN(params.amountIn),
-        minAmountOut: new BN(params.minAmountOut),
+        amountIn: new BN(quote.inAmount),
+        minAmountOut: new BN(quote.outAmount),
         oraclePrice: new BN(params.oraclePrice),
-        tradeType: { [params.tradeType.toLowerCase()]: {} },
-        daysActive: metrics.daysActive,
-        winRateBps: metrics.winRateBps,
-        maxDrawdownBps: metrics.maxDrawdownBps,
-        rollingAumUsd: new BN(metrics.rollingAumUsd),
-        copierRetentionBps: metrics.copierRetentionBps,
+        tradeType: { [tradeTypeEnum[params.tradeType]]: {} },
+        daysActive: metrics.daysActive || 0,
+        winRateBps: metrics.winRateBps || 0,
+        maxDrawdownBps: metrics.maxDrawdownBps || 0,
+        rollingAumUsd: new BN(Math.floor(rollingAumUsd)),
+        copierRetentionBps: metrics.copierRetentionBps || 0,
       };
 
       const tx = await (program.methods
@@ -387,6 +505,7 @@ export const useVaultOperations = () => {
           systemProgram: SystemProgram.programId,
           jupiterProgram: new PublicKey('JUP6LkbZbjS1jKKccwgwsS1iUCszzuSps7is8Z9vpk7'),
         })
+        .remainingAccounts([...remainingAccounts, ...jupiterRemainingAccounts])
         .rpc();
 
       console.log('Trade execution successful:', tx);
@@ -394,6 +513,13 @@ export const useVaultOperations = () => {
     } catch (err: unknown) {
       console.error('Trade failed:', err);
       const friendlyError = parseSolanaError(err);
+      
+      // If the error indicates success (transaction confirmed on chain), treat it as success
+      if (friendlyError.includes('Transaction confirmed successfully')) {
+        console.log('Trade simulation error handled as success:', friendlyError);
+        return;
+      }
+      
       setError(friendlyError);
       throw new Error(friendlyError);
     } finally {

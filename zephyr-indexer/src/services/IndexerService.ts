@@ -21,6 +21,8 @@ import { handleDepositEvent } from "../events/handleDepositEvent";
 import { handleDepositMasterEvent } from "../events/handleDepositMasterEvent";
 import { handleWithdrawalEvent } from "../events/handleWithdrawalEvent";
 import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
+import { handleTradeMirroredEvent } from "../events/handleTradeMirroredEvent";
+import { handleFeeCollectedEvent } from "../events/handleFeeCollectedEvent";
 
 const log = logger.child({ module: "IndexerService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
@@ -205,6 +207,22 @@ class SolanaIndexer {
                 case "tradeexecutedevent":
                 case "jupiterswapevent":
                   await handleTradeExecutedEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "trademirroredevent":
+                  await handleTradeMirroredEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "feecollectedevent":
+                  await handleFeeCollectedEvent(
                     event,
                     tx,
                     this.eventListener,
