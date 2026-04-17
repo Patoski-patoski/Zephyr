@@ -21,12 +21,15 @@ export async function handleDepositEvent(
 ): Promise<void> {
   const depositEventData = event.data as DepositEventData;
 
+  const vaultAddress = depositEventData.vault.toBase58();
+
   const vaultEvent: VaultEvent = {
     type: VaultEventType.DEPOSIT,
-    vaultAddress: depositEventData.vault.toBase58(),
+    vaultAddress,
     timestamp: new Date(depositEventData.timestamp?.toNumber() * 1000 || Date.now()),
     signature: tx.transaction.signatures[0],
     data: {
+      vaultAddress,
       depositor: depositEventData.depositor?.toBase58(),
       amount: depositEventData.amount?.toString(),
       newBalance: depositEventData.newBalance?.toString(),
