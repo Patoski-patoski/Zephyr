@@ -154,8 +154,8 @@ class CopierVaultService {
           log.warn(vaultPda, "Vault not found on-chain and not in DB. This may be stale data.");
           return null;
         }
-        log.warn(vaultPda, "Account exists at PDA but is not a CopierVault. Marking as orphaned/inactive.");
-        return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
+        log.warn(vaultPda, "Account exists at PDA but is not a CopierVault. Keeping existing status.");
+        return dbVault;
       }
       log.error(vaultPda, "Unexpected error fetching on-chain vault:", err);
       throw err;
@@ -166,8 +166,8 @@ class CopierVaultService {
         log.warn(vaultPda, "Vault not found on-chain and not in DB.");
         return null;
       }
-      log.warn(vaultPda, "Copier vault not found on-chain. Marking as inactive.");
-      return copierVaultRepository.updateCopierVault(vaultPda, { isPaused: true });
+      log.warn(vaultPda, "Copier vault not found on-chain. Keeping existing status.");
+      return dbVault;
     }
 
       const masterVaultPda = onChainData.masterVault.toString();
@@ -342,6 +342,18 @@ class CopierVaultService {
       throw new NotFoundError("Master Execution Vault not found");
     }
     return copierVaultRepository.findCopierVaultsByMasterVault(masterVault.id);
+  }
+
+  /**
+   * Get all active (not paused) copier vaults that follow a given master wallet.
+   * Required for the on-chain atomic fan-out path in call_trade.
+   */
+  async getActiveCopierVaultsForMaster(masterWallet: string) {
+    const masterVault = await masterVaultService.getMasterVaultByWallet(masterWallet);
+    if (!masterVault) {
+      throw new NotFoundError("Master Execution Vault not found");
+    }
+    return copierVaultRepository.findActiveCopierVaultsByMasterVault(masterVault.id);
   }
 
   /**

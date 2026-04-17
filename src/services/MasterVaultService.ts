@@ -65,8 +65,8 @@ class MasterVaultService {
             `Vault ${vaultPda} not found on-chain and not in MasterExecutionVault DB.`,
           );
         }
-        log.warn("Vault not found on-chain. Marking as inactive for now.", { vaultPda });
-        return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
+        log.warn("Vault not found on-chain. Keeping existing status.", { vaultPda });
+        return dbVault;
       }
 
       if (onChainVaultResponse.type !== "MASTER") {
@@ -75,8 +75,8 @@ class MasterVaultService {
             `Vault ${vaultPda} is not a Master Vault on-chain and not in MasterExecutionVault DB.`,
           );
         }
-        log.warn("Vault is not a Master Vault. Marking as inactive for now.", { vaultPda });
-        return masterVaultRepository.updateMasterVault(vaultPda, { isPaused: true });
+        log.warn("Vault is not a Master Vault. Keeping existing status.", { vaultPda });
+        return dbVault;
       }
 
       // Now we know it's a Master type with the 'type' property
@@ -110,6 +110,7 @@ class MasterVaultService {
         takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
         takeProfitSellBps: onChainData.takeProfitSellBps,
         highWaterMark: BigInt(onChainData.highWaterMark),
+        isPaused: onChainData.isPaused,
       };
 
       const updatedVault = await prisma.masterExecutionVault.upsert({
