@@ -1,28 +1,18 @@
-import { useState } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useLiveTradeStore } from './useLiveTradeStore'
 import { ExitPositionModal } from './ExitPositionModal'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
-// import { useAuthStore } from '../../../../auth/auth.store'
-// import { p } from 'framer-motion/client'
-// import { useTradingModeStore } from './useTradingModeStore'
+import { useRecentTrades, useCopierTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
+
+const SOLSCAN_BASE_URL = `https://solscan.io/tx`
 
 type Stat = {
   label: string
   value: string
   sub: string
   green?: boolean
-}
-
-type Trader = {
-  name: string
-  tyter: string
-  trade: string
-  amout: string
-  wallet: string
-  action: 'BUY' | 'SELL'
-  time: string
 }
 
 type CallTradeMeta = {
@@ -61,178 +51,140 @@ type Position = {
 // )
 
 const LiveTrade = () => {
-  const { connected } = useWallet()
+  const { connected, publicKey } = useWallet()
   const { setWalletModal } = useGeneralContext()
-  // const authenticated = useAuthStore(state => state.authenticated)
 
   const { activeTab, setActiveTab } = useLiveTradeStore()
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
     null
   )
 
+  const { trades: recentTrades, refetch: refetchRecent } = useRecentTrades(20)
+  const { trades: copierTrades, refetch: refetchCopier } = useCopierTrades(
+    publicKey?.toBase58() || '',
+    50
+  )
+
+  const refreshTrades = useCallback(() => {
+    refetchRecent()
+    if (publicKey) {
+      refetchCopier()
+    }
+  }, [refetchRecent, refetchCopier, publicKey])
+
+  useEffect(() => {
+    const interval = setInterval(refreshTrades, 10000)
+    return () => clearInterval(interval)
+  }, [refreshTrades])
+
+  const formatWallet = (wallet: string) => {
+    if (!wallet || wallet.length < 10) return wallet
+    return `${wallet.slice(0, 4)}...${wallet.slice(-4)}`
+  }
+
+  const formatTimeAgo = (dateString: string) => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const seconds = Math.floor((now.getTime() - date.getTime()) / 1000)
+    if (seconds < 60) return `${seconds}s ago`
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`
+    return `${Math.floor(seconds / 86400)}d ago`
+  }
+
+  const getTokenSymbol = (tokenAddress: string) => {
+    const symbols: Record<string, string> = {
+      So11111111111111111111111111111111111111112: 'SOL',
+      '11111111111111111111111111111111': 'SOL',
+      EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1: 'USDC',
+      Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr: 'USDC',
+      '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU': 'JUP',
+    }
+    return symbols[tokenAddress] || tokenAddress.slice(0, 8)
+  }
+
+  const toNumber = (val: unknown): number => {
+    if (typeof val === 'number') return val
+    if (typeof val === 'string') return parseFloat(val)
+    return 0
+  }
+
+  const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
+
+  const liveTraders = recentTrades.map((trade: Trade) => {
+    const isMaster = trade.vaultType === 'MASTER'
+    const trader = isMaster
+      ? trade.masterExecutionVault?.user?.displayName || formatWallet(trade.masterExecutionVault?.masterWallet || '')
+      : trade.copierVault?.copier?.displayName || formatWallet(trade.copierVault?.copier?.walletAddress || '')
+    
+    const tierLabel = getTierLabel(trade.masterExecutionVault?.currentTier)
+    const pair = `${getTokenSymbol(trade.tokenIn)}/${getTokenSymbol(trade.tokenOut)}`
+    
+    const action = trade.status === 'CONFIRMED' 
+      ? (getTokenSymbol(trade.tokenOut) === 'SOL' ? 'BUY' : 'SELL')
+      : 'PENDING'
+    
+    const tokenInSymbol = getTokenSymbol(trade.tokenIn)
+    const amountStr = `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`
+    
+    return {
+      name: trader,
+      tier: tierLabel,
+      pair,
+      action: action as 'BUY' | 'SELL' | 'PENDING',
+      amount: amountStr,
+      status: trade.status === 'CONFIRMED' ? 'EXECUTED' : trade.status === 'PENDING' ? 'PENDING' : 'FAILED',
+      time: formatTimeAgo(trade.executedAt),
+      signature: trade.signature,
+    }
+  })
+
+  const positions: Position[] = copierTrades.map((trade: Trade) => ({
+    pair: `${getTokenSymbol(trade.tokenIn)}/${getTokenSymbol(trade.tokenOut)}`,
+    type: 'BUY' as const,
+    mirror: trade.masterTradeId ? formatWallet(trade.masterTradeId) : '@you',
+    entry: `$${formatAmount(trade.amountInDecimal)}`,
+    current: `$${formatAmount(trade.amountOutDecimal || trade.amountInDecimal)}`,
+    allocation: `${formatAmount(trade.amountInDecimal)} ${getTokenSymbol(trade.tokenIn)}`,
+    pnl: trade.status === 'CONFIRMED' ? '+$0.00' : '$0.00',
+    pnlPercent: '+0.0%',
+    drawdown: '0.0%',
+    tp: '0.00',
+    sl: '0.00',
+    opened: formatTimeAgo(trade.executedAt),
+    mode: 'copier' as const,
+    callTrade: {
+      active: false,
+      openedAt: formatTimeAgo(trade.executedAt),
+      masterTrader: trade.masterTradeId || '',
+      protectionActive: false
+    }
+  }))
+
+  const activeAllocation = copierTrades.reduce((acc, t) => acc + Number(t.amountInDecimal), 0)
+  const totalPnl = copierTrades.filter(t => t.status === 'CONFIRMED').length * 0
+  
   const stats: Stat[] = [
     {
       label: 'ACTIVE ALLOCATION',
-      value: '4.25 SOL',
-      sub: '~$612.50 USD'
+      value: `${activeAllocation.toFixed(2)} SOL`,
+      sub: `~$${(activeAllocation * 150).toFixed(2)} USD`
     },
     {
       label: 'UNREALIZED PNL',
-      value: '+$32.40',
-      sub: '+1.2% Total',
-      green: true
+      value: totalPnl >= 0 ? `+$${totalPnl.toFixed(2)}` : `-$${Math.abs(totalPnl).toFixed(2)}`,
+      sub: '+0.0% Total',
+      green: totalPnl >= 0
     },
     {
       label: 'MAX DRAWDOWN',
-      value: '3.2%',
+      value: '0.0%',
       sub: 'Current Session'
     },
-
     {
       label: 'ACTIVE POSITIONS',
-      value: '2',
+      value: String(copierTrades.length),
       sub: '0 Pending Exits'
-    }
-  ]
-
-  const positions: Position[] = [
-    {
-      pair: 'SOL / USDC',
-      type: 'BUY',
-      mirror: '@sol_whale',
-      entry: '$142.20',
-      current: '$148.50',
-      allocation: '2.50 SOL',
-      pnl: '+$15.75',
-      pnlPercent: '+4.4%',
-      drawdown: '0.0%',
-      tp: '160.00',
-      sl: '135.00',
-      opened: '14m ago',
-      mode: 'copier',
-      callTrade: {
-        active: false,
-        openedAt: '14m ago',
-        masterTrader: '@sol_whale',
-        protectionActive: true
-      }
-    },
-    {
-      pair: 'JUP / USDC',
-      type: 'BUY',
-      mirror: ' @alpha_seeker',
-      entry: '$1.12',
-      current: '$1.09',
-      allocation: '500.00 JUP',
-      pnl: '-$15.00',
-      pnlPercent: '-2.6%',
-      drawdown: '3.2%',
-      tp: '1.45',
-      sl: '1.05',
-      opened: '6m ago',
-      mode: 'master',
-      callTrade: {
-        active: false,
-        openedAt: '6m ago',
-        masterTrader: '@you',
-        protectionActive: false
-      }
-    },
-    {
-      pair: 'JUP / USDC',
-      type: 'BUY',
-      mirror: '@ 212k Market Cap',
-      entry: '$1.12',
-      current: '$1.09',
-      allocation: '500.00 JUP',
-      pnl: '-$15.00',
-      pnlPercent: '-2.6%',
-      drawdown: '3.2%',
-      tp: '1.45',
-      sl: '1.05',
-      opened: '6m ago',
-      mode: 'master',
-      callTrade: {
-        active: true,
-        openedAt: '6m ago',
-        masterTrader: '@you',
-        protectionActive: false
-      }
-    }
-  ]
-
-  const liveTraders: Trader[] = [
-    {
-      name: '@sol_whale',
-      tyter: 'Elite',
-      trade: 'SOL/USDC',
-      amout: '142.50 SOL',
-      wallet: '5K2b...9zL1',
-      action: 'BUY',
-      time: '12s ago'
-    },
-    {
-      name: '@alpha_seeker',
-      tyter: 'Verified',
-      trade: 'SOL/USDC',
-      amout: '25,000 JUP',
-      wallet: '2A7x...4mP9',
-      action: 'BUY',
-      time: '45s ago'
-    },
-    {
-      name: '@zephyr_mod',
-      tyter: 'Rising',
-      trade: 'BONK/SOL',
-      amout: '4.2B BONK',
-      wallet: '9L1v...2qW8',
-      action: 'SELL',
-      time: '1m ago'
-    },
-    {
-      name: '@degenslayer',
-      tyter: 'Community',
-      trade: 'BONK/SOL',
-      amout: '1,200 PYTH',
-      wallet: '3H5b...7fR4',
-      action: 'SELL',
-      time: '2m ago'
-    },
-    {
-      name: '@macro_king',
-      tyter: 'Elite',
-      trade: 'SOL/USDC',
-      amout: '85.00 SOL',
-      wallet: '8M2k...1tY3',
-      action: 'BUY',
-      time: '3m ago'
-    },
-    {
-      name: '@onchain_guru',
-      tyter: 'Institutional',
-      trade: 'WIF/SOL',
-      amout: '450.20 WIF',
-      wallet: '8M2k...1tY3',
-      action: 'BUY',
-      time: '5m ago'
-    },
-    {
-      name: '@smart_money',
-      tyter: 'Verified',
-      trade: 'DRIFT/USDC',
-      amout: '15,000 DRIFT',
-      wallet: '1Z3m...5uI9',
-      action: 'SELL',
-      time: '8m ago'
-    },
-    {
-      name: '@velocity_cap',
-      tyter: 'Elite',
-      trade: 'SOL/USDC',
-      amout: '200.00 SOL',
-      wallet: '1Z3m...5uI9',
-      action: 'BUY',
-      time: '8m ago'
     }
   ]
 
@@ -323,7 +275,7 @@ const LiveTrade = () => {
                         <p className='font-semibold text-sm md:text-base'>
                           {trader.name}
                         </p>
-                        <TierBadge tierLabel={trader.tyter} size='sm' />
+                        <TierBadge tierLabel={trader.tier} size='sm' />
                       </div>
                     </div>
 
@@ -331,31 +283,43 @@ const LiveTrade = () => {
                     <div>
                       <div className='flex items-center gap-2'>
                         <span className='font-semibold text-sm'>
-                          {trader.trade}
+                          {trader.pair}
                         </span>
                         <span
                           className={`text-[10px] px-2 py-1 rounded ${
                             trader.action === 'BUY'
                               ? 'bg-green-600/20 text-green-400'
-                              : 'bg-red-600/20 text-red-400'
+                              : trader.action === 'SELL'
+                              ? 'bg-red-600/20 text-red-400'
+                              : 'bg-yellow-600/20 text-yellow-400'
                           }`}
                         >
                           {trader.action}
                         </span>
                       </div>
-                      <p className='text-sm text-gray-400'>{trader.amout}</p>
+                      <p className='text-sm text-gray-400'>{trader.amount}</p>
                     </div>
 
                     {/* Execution */}
                     <div>
-                      <div className='text-green-400 font-semibold text-sm flex items-center gap-2'>
+                      <div className={`font-semibold text-sm flex items-center gap-2 ${
+                        trader.status === 'EXECUTED' 
+                          ? 'text-green-400' 
+                          : trader.status === 'FAILED'
+                          ? 'text-red-400'
+                          : 'text-yellow-400'
+                      }`}>
                         <span
                           className='bg-center bg-cover h-[16px] w-[16px]'
                           style={{
-                            backgroundImage: `url("/images/greencheck.svg")`
+                            backgroundImage: trader.status === 'EXECUTED' 
+                              ? `url("/images/greencheck.svg")` 
+                              : trader.status === 'FAILED'
+                              ? `url("/images/redx.svg")`
+                              : `url("/images/pending.svg")`
                           }}
                         ></span>
-                        <span className='italic'>EXECUTED</span>
+                        <span className='italic capitalize'>{trader.status}</span>
                       </div>
 
                       <div className='text-xs text-gray-400 flex items-center gap-2'>
@@ -369,21 +333,24 @@ const LiveTrade = () => {
                       </div>
                     </div>
 
-                    {/* Wallet */}
+                    {/* Verification */}
                     <div className='flex justify-end'>
-                      <div
+                      <a
+                        href={`${SOLSCAN_BASE_URL}/${trader.signature}?cluster=devnet`}
+                        target='_blank'
+                        rel='noopener noreferrer'
                         className='flex items-center gap-3 px-3 py-1 
               bg-[#00000066] rounded-lg text-xs text-gray-300 
-              border border-teal-800 whitespace-nowrap'
+              border border-teal-800 whitespace-nowrap hover:text-teal-400 transition'
                       >
-                        <p>{trader.wallet}</p>
+                        <p>{formatWallet(trader.signature)}</p>
                         <span
                           className='bg-center bg-cover h-[12px] w-[12px] cursor-pointer'
                           style={{
                             backgroundImage: `url("/images/redirectlive.svg")`
                           }}
                         ></span>
-                      </div>
+                      </a>
                     </div>
                   </div>
                 ))}

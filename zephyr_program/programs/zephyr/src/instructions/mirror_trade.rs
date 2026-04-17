@@ -87,22 +87,34 @@ pub struct MirrorTradeParams {
     pub master_price: u64,
 }
 
-/// Raw mirror logic on CopierVault (used by call_trade atomic path with manual account (de)serialize).
-pub fn apply_mirror_to_copier_raw(
-    copier_vault: &mut CopierVault,
+/// Apply mirror logic to a single copier vault (used by mirror_trade and by call_trade atomic path).
+pub fn apply_mirror_to_copier(
+    copier_vault_account: &mut Account<'_, CopierVault>,
     master_total_volume: u64,
     params: &MirrorTradeParams,
     timestamp: i64,
 ) -> Result<(u64, u64, u16, PositionState, PositionState)> {
+    let copier_capital = if copier_vault_account.balance > 0 {
+        copier_vault_account.balance
+    } else {
+        // Use account info from the account wrapper
+        copier_vault_account.to_account_info().lamports()
+    };
+
+    let copier_vault = &mut **copier_vault_account;
     let old_state = copier_vault.current_position.state;
 
     // Reset daily window if needed
     RiskChecker::sync_daily_loss(copier_vault, timestamp);
 
+    if copier_capital == 0 {
+        return Err(VaultError::InvalidTradeAmount.into());
+    }
+
     let proportional_amount = calculate_proportional_amount(
         params.master_amount,
         master_total_volume,
-        copier_vault.balance,
+        copier_capital,
     )?;
     RiskChecker::validate_trade(copier_vault, proportional_amount)?;
     let (filled_amount, slippage_bps) = match params.trade_type {
@@ -143,16 +155,6 @@ pub fn apply_mirror_to_copier_raw(
     ))
 }
 
-/// Apply mirror logic to a single copier vault (used by mirror_trade and by call_trade atomic path).
-pub fn apply_mirror_to_copier(
-    copier_vault: &mut Account<'_, CopierVault>,
-    master_total_volume: u64,
-    params: &MirrorTradeParams,
-    timestamp: i64,
-) -> Result<(u64, u64, u16, PositionState, PositionState)> {
-    apply_mirror_to_copier_raw(copier_vault, master_total_volume, params, timestamp)
-}
-
 /// Handler for mirror_trade instruction
 pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {
     let copier_vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
@@ -189,6 +191,21 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         VaultError::SlotGraceWindowExceeded
     );
 
+    // Skip copiers with zero balance - no funds to mirror with
+    let copier_capital = if copier_vault.balance > 0 {
+        copier_vault.balance
+    } else {
+        copier_vault.to_account_info().lamports()
+    };
+
+    if copier_capital == 0 {
+        msg!(
+            "⚠️ Skipping copier {} - zero balance, no funds to mirror",
+            copier_vault.key()
+        );
+        return Ok(()); // Early return instead of error - this is expected for empty vaults
+    }
+
     msg!(
         "🔄 Mirroring trade from master vault {}",
         master_vault.key()
@@ -203,10 +220,16 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         grace_window
     );
 
+    let master_capital = if master_vault.total_deposits > 0 {
+        master_vault.total_deposits
+    } else {
+        master_vault.to_account_info().lamports()
+    }.max(1);
+
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
         apply_mirror_to_copier(
             copier_vault,
-            master_vault.total_volume,
+            master_capital,
             &params,
             clock.unix_timestamp,
         )?;
@@ -248,7 +271,7 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
 }
 
 /// handle mirroring a buy trade
-fn handle_mirror_buy(
+pub fn handle_mirror_buy(
     vault: &mut CopierVault,
     amount: u64,
     price: u64,
@@ -286,7 +309,7 @@ fn handle_mirror_buy(
 }
 
 /// Handle mirroring a full sell trade
-fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> Result<(u64, u16)> {
+pub fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> Result<(u64, u16)> {
     require!(
         vault.current_position.state != PositionState::Closed,
         VaultError::TradeFromWalletNotAllowed
@@ -331,7 +354,7 @@ fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> Resul
 }
 
 // Handle mirroring a partial sell trade
-fn handle_mirror_partial_sell(
+pub fn handle_mirror_partial_sell(
     vault: &mut CopierVault,
     amount: u64,
     price: u64,
@@ -373,7 +396,7 @@ fn handle_mirror_partial_sell(
 }
 
 /// Calculate proportional amount based on capital ratio
-fn calculate_proportional_amount(
+pub fn calculate_proportional_amount(
     master_amount: u64,
     master_capital: u64,
     copier_capital: u64,

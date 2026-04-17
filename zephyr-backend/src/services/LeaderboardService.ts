@@ -70,7 +70,6 @@ export interface AlphaSignals {
 
 // ── Constants
 const TIER_LABELS: Record<number, string> = {
-  0: "Community Trader",
   1: "Community Trader",
   2: "Rising Trader",
   3: "Verified Alpha",
@@ -80,7 +79,6 @@ const TIER_LABELS: Record<number, string> = {
 
 /** Short labels that match Figma filter pills */
 const TIER_SHORT_LABELS: Record<number, string> = {
-  0: "Community",
   1: "Community",
   2: "Rising",
   3: "Verified",
@@ -304,8 +302,8 @@ class LeaderboardService {
         vaultPda: vault.vaultPda,
         user: vault.user,
         currentTier: vault.currentTier,
-        tierLabel: TIER_LABELS[vault.currentTier] ?? "Unranked",
-        tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
+        tierLabel: TIER_LABELS[vault.currentTier] ?? "Community",
+        tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Community",
         metrics,
         compositeScore: winner.score,
       },
