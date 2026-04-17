@@ -453,10 +453,11 @@ export default function Portfolio () {
           </>
         ) : (
           <AllVaultsActivity
-            masterVaultPda={masterMode ? masterVault?.vaultPda : undefined}
-            copierVaultsPdas={!masterMode ? (copierVaults?.map(v => v.vaultPda) ?? []) : []}
+          masterVaultPda={masterMode ? masterVault?.vaultPda : undefined}
+          copierVaultsPdas={!masterMode ? (copierVaults?.map(v => v.vaultPda) ?? []) : []}
           />
         )}
+        
 
         <div className='flex justify-center gap-3 items-center flex-col md:flex-row mt-10'>
           <div

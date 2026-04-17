@@ -2,7 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
-import { VaultEventType, VaultType } from "@zephyr/db";
+import { VaultEventType, VaultType, TradeStatus } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { ohlcService } from "./OHLCService";
 
@@ -127,13 +127,15 @@ class EventListenerService {
    * or master vault balances in the database.
    */
   public async handleDeposit(event: VaultEvent) {
-    const { amount, vaultAddress, newBalance, signature, depositor } = event.data;
+    const { vaultAddress: dataVaultAddress, amount, newBalance, signature, depositor } = event.data;
 
     log.info("💰 Deposit Event Detected", {
-      vaultAddress: vaultAddress,
+      vaultAddress: event.vaultAddress,
+      dataVaultAddress,
       amount: amount,
       depositor: depositor,
       signature: signature,
+      eventType: event.type,
     });
 
     await this.storeEvent(event);
@@ -170,13 +172,15 @@ class EventListenerService {
    * copier vault balance in the database.
    */
   public async handleWithdrawal(event: VaultEvent) {
-    const { amount, newBalance, signature, withdrawer, vaultAddress, vaultType } = event.data;
+    const { amount, newBalance, signature, withdrawer, vaultAddress: dataVaultAddress, vaultType } = event.data;
 
     log.info("💸 Withdrawal Event Detected", {
-      vaultAddress: vaultAddress,
+      vaultAddress: event.vaultAddress,
+      dataVaultAddress,
       amount: amount,
       withdrawer: withdrawer,
       signature: signature,
+      eventType: event.type,
     });
 
     await this.storeEvent(event);
@@ -184,14 +188,14 @@ class EventListenerService {
     // update vault balance
     if (vaultType === "MASTER") {
       await prisma.masterExecutionVault.update({
-        where: { vaultPda: vaultAddress },
+        where: { vaultPda: event.vaultAddress },
         data: {
           updatedAt: new Date(),
         },
       });
     } else {
       await prisma.copierVault.update({
-        where: { vaultPda: vaultAddress },
+        where: { vaultPda: event.vaultAddress },
         data: {
           balance: BigInt(newBalance),
           updatedAt: new Date(),
@@ -207,18 +211,33 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature } = event.data;
+    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, vaultAddress } = event.data;
+    const signature = event.signature;
 
     log.info("🔄 Trade Executed Event Detected", {
+      vaultAddress: event.vaultAddress,
+      dataVaultAddress: vaultAddress,
       masterVault: masterVault,
       tokenIn: tokenIn,
       tokenOut: tokenOut,
       amountIn: amountIn,
       minAmountOut: minAmountOut,
       signature: signature,
+      eventType: event.type,
     });
 
     await this.storeEvent(event);
+
+    // Look up the master execution vault to get its ID (for relation)
+    const masterVaultRecord = await prisma.masterExecutionVault.findUnique({
+      where: { vaultPda: masterVault },
+      select: { id: true, masterWallet: true },
+    });
+
+    if (!masterVaultRecord) {
+      log.error("Master execution vault not found for trade", { vaultPda: masterVault, signature });
+      return;
+    }
 
     // Update Master Vault updatedAt
     await prisma.masterExecutionVault.update({
@@ -231,27 +250,39 @@ class EventListenerService {
     // DUAL-COLUMN ACCOUNTING
     // 1. Raw BigInt (Lamports)
     const amountInRaw = BigInt(amountIn);
-    const amountOutRaw = BigInt(minAmountOut); // Calculate amountOutRaw
+    const amountOutRaw = BigInt(minAmountOut);
 
-    // 2. Decimal (Human Readable) - Assuming 9 decimals for SOL (You should fetch actual token decimals)
+    // 2. Decimal (Human Readable) - Assuming 9 decimals for SOL
     const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
-    const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
+    const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000);
 
-    // Create the Trade Record
-    const trade = await prisma.trade.create({
-      data: {
+    // Create the Trade Record (idempotent - use upsert to handle duplicates)
+    await prisma.trade.upsert({
+      where: { signature },
+      create: {
         signature: signature,
-        vaultPda: masterVault, // The master vault that executed it
+        vaultPda: masterVault,
         vaultType: VaultType.MASTER,
+        masterExecutionVaultId: masterVaultRecord.id,
         tokenIn: tokenIn,
         tokenOut: tokenOut,
 
-        // critical: Storing both formats
         amountInRaw: amountInRaw,
-        amountOutRaw: amountOutRaw, // Store amountOutRaw
-        amountInDecimal: amountInDecimal, // Store amountInDecimal
-        amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
-        slippage: new Decimal(0), // Added default slippage
+        amountOutRaw: amountOutRaw,
+        amountInDecimal: amountInDecimal,
+        amountOutDecimal: amountOutDecimal,
+        slippage: new Decimal(0),
+        status: TradeStatus.CONFIRMED,
+      },
+      update: {
+        amountInRaw: amountInRaw,
+        amountOutRaw: amountOutRaw,
+        amountInDecimal: amountInDecimal,
+        amountOutDecimal: amountOutDecimal,
+        vaultPda: masterVault,
+        tokenIn: tokenIn,
+        tokenOut: tokenOut,
+        status: TradeStatus.CONFIRMED,
       },
     });
 
@@ -274,20 +305,23 @@ class EventListenerService {
       timestamp: event.timestamp,
     }).catch(err => log.error("Failed to record OHLC", { err: err.message }));
 
-    // 🎯 TRIGGER COPY TRADING (Milestone 2)
-    // This is where you would push a job to a Redis queue
-    // to trigger the Copy bots.
-    log.info("🚀 Triggering Copy Bots for Master:", { masterVault });
-    // For now, just log which copiers should execute this trade
-    log.info("📊 This trade should be copied by all copiers of:", {
-      masterVault: event.data.masterVault,
-      // In M2: Query copier vaults and execute mirror trades
+    // Copy trading fan-out is handled by ObserverPatternIndexer which subscribes
+    // to the same TradeExecutedEvent via program.addEventListener and calls
+    // mirror_trade on-chain for each active copier vault.
+    const activeCopiers = await prisma.copierVault.count({
+      where: {
+        masterExecutionVaultPda: masterVault,
+        isPaused: false,
+        copyActive: true,
+      },
     });
-    // this is where milestone 2 will trigger copy trades
-    // for now, we just log it
-    log.info("📊 Copiers listening to this master:", {
-      masterVault: event.data.masterVault,
-      // in M2, we'll query copier vaults here and execute mirror trades
+    log.info("Trade indexed successfully", {
+      masterVault,
+      activeCopiers,
+      note: activeCopiers > 0
+        ? "ObserverPatternIndexer will fan-out mirror_trade for each copier"
+        : "No active copiers — nothing to mirror",
+      signature,
     });
   }
 
@@ -331,24 +365,34 @@ class EventListenerService {
    * This ensures events are recorded once, serializing payloads
    * safely for database storage.
    */
-  private async storeEvent(event: VaultEvent) {
+  public async storeEvent(event: VaultEvent) {
     try {
-      //. simple logging table for monitoring
-
-      // For now, i'll use winston logger which can also be configured to
-      // - write to files
-      // - Send to external services (logRocket, Sentry)
-      // - display in a simple admin dashboard
-
-      const existingEvent = await prisma.vaultEvent.findUnique({
-        where: { signature: event.signature },
-      });
-
-      if (existingEvent) {
-        log.debug("Event already stored, skipping", {
-          signature: event.signature,
-        });
+      if (!event.vaultAddress) {
+        log.error("❌ Cannot store event: missing vaultAddress", { event });
         return;
+      }
+
+      // Deduplicate on (signature + vaultAddress + type) so that two different
+      // events emitted in the same transaction (e.g. jupiterSwapEvent and
+      // tradeExecutedEvent) are both persisted even though they share a signature.
+      if (event.signature) {
+        const existingEvent = await prisma.vaultEvent.findFirst({
+          where: {
+            signature: event.signature,
+            vaultAddress: event.vaultAddress,
+            type: event.type,
+          },
+          select: { id: true },
+        });
+
+        if (existingEvent) {
+          log.debug("Event already stored, skipping", {
+            signature: event.signature,
+            vaultAddress: event.vaultAddress,
+            type: event.type,
+          });
+          return;
+        }
       }
 
       // Handle BigInt serialization for the JSON 'data' column
@@ -358,12 +402,29 @@ class EventListenerService {
         ),
       );
 
-      // store in database
-      await prisma.vaultEvent.create({
+      // If a row with this exact signature already exists for a *different*
+      // vault/type pair, store this event with a null signature to avoid the
+      // unique-signature constraint violation while still preserving the record.
+      let signatureToStore: string | null = event.signature;
+      if (event.signature) {
+        const sigConflict = await prisma.vaultEvent.findFirst({
+          where: {
+            signature: event.signature,
+            vaultAddress: { not: event.vaultAddress },
+          },
+          select: { id: true },
+        });
+        if (sigConflict) {
+          // Only set to null if it's a different vault (real conflict)
+          signatureToStore = null;
+        }
+      }
+
+      const created = await prisma.vaultEvent.create({
         data: {
           type: event.type,
           vaultAddress: event.vaultAddress,
-          signature: event.signature,
+          signature: signatureToStore,
           data: sanitizedData,
           timestamp: event.timestamp,
           processed: true,
@@ -371,6 +432,7 @@ class EventListenerService {
       });
 
       log.info("📝 Event Stored in Database", {
+        eventId: created.id,
         type: event.type,
         vaultAddress: event.vaultAddress,
         timestamp: event.timestamp,
@@ -378,8 +440,14 @@ class EventListenerService {
       });
     } catch (error) {
       log.error("❌ Failed to store event in database", {
-        error,
-        event,
+        error: error instanceof Error ? error.message : String(error),
+        errorStack: error instanceof Error ? error.stack : undefined,
+        event: {
+          type: event.type,
+          vaultAddress: event.vaultAddress,
+          signature: event.signature,
+          timestamp: event.timestamp,
+        },
       });
     }
   }
@@ -404,6 +472,14 @@ class EventListenerService {
           break;
         case VaultEventType.TRADE_EXECUTED:
           await this.handleTradeExecuted(event);
+          break;
+        case VaultEventType.TRADE_MIRRORED:
+          log.info("📝 Trade Mirrored", { vaultAddress: event.vaultAddress, signature: event.signature });
+          await this.storeEvent(event);
+          break;
+        case VaultEventType.FEE_COLLECTED:
+          log.info("💰 Fee Collected", { vaultAddress: event.vaultAddress, signature: event.signature });
+          await this.storeEvent(event);
           break;
         case VaultEventType.STATUS_CHANGED:
           log.info("⏸️ Vault Status Changed", event);

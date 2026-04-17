@@ -55,8 +55,17 @@ async function start() {
     logger.error("Initial vault sync failed, continuing", err);
   }
 
-  const observerIndexer = initializeObserverPatternIndexer();
-  await observerIndexer.start();
+  let observerIndexer: ReturnType<typeof initializeObserverPatternIndexer> | null = null;
+  try {
+    observerIndexer = initializeObserverPatternIndexer();
+    await observerIndexer.start();
+  } catch (err: any) {
+    logger.error(
+      "ObserverPatternIndexer failed to start — copy trading will be unavailable. " +
+        "Ensure EXECUTOR_PRIVATE_KEY is set in .env.",
+      { error: err.message },
+    );
+  }
 
   const program = initializeAnchorProgram();
   
@@ -73,13 +82,13 @@ async function start() {
   process.on("SIGINT", async () => {
     logger.info("Shutting down indexer...");
     indexer.stop();
-    await observerIndexer.stop();
+    if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
 
   process.on("SIGTERM", async () => {
     indexer.stop();
-    await observerIndexer.stop();
+    if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
 }

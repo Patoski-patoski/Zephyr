@@ -36,7 +36,6 @@ function microUsdToUsd(microUsd: bigint | number | string | null | undefined): s
 // ─── Tier metadata (mirrors tier_index constants in state/tier_config.rs) ────
 
 export const TIER_LABELS: Record<number, string> = {
-  0: "Community Trader", // New vaults start here; Tier 0 deprecated
   1: "Community Trader",
   2: "Rising Trader",
   3: "Verified Alpha",
@@ -45,7 +44,6 @@ export const TIER_LABELS: Record<number, string> = {
 };
 
 export const TIER_SHORT_LABELS: Record<number, string> = {
-  0: "Community", // New vaults start here; Tier 0 deprecated
   1: "Community",
   2: "Rising",
   3: "Verified",

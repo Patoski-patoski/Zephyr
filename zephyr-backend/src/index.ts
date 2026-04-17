@@ -25,6 +25,7 @@ import leaderboardRoutes from "./routes/leaderboard";
 import chartRoutes from "./routes/chart";
 import socialRoutes from "./routes/social";
 import MarketRoutes from "./routes/market";
+import tradeRoutes from "./routes/trades";
 
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
@@ -152,12 +153,13 @@ class Server {
     this.app.use("/api/users", UserRoutes);
     this.app.use("/internal", internalRoutes);
     this.app.use("/api/vaults", VaultRoutes);
+    this.app.use("/api/trades", tradeRoutes);
     this.app.use("/api/risk", RiskRoutes);
     this.app.use("/api/leaderboard", leaderboardRoutes);
     this.app.use("/api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
     this.app.use("/api/social", socialRoutes);
-    this.app.use("/api/chart", chartRoutes);
+    this.app.use("/api", chartRoutes);
     this.app.use("/api/market", MarketRoutes);
   }
 
