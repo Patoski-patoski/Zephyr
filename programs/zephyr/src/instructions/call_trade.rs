@@ -2,7 +2,8 @@
 
 use crate::errors::VaultError;
 use crate::instructions::mirror_trade::{
-    apply_mirror_to_copier_raw, MirrorTradeParams, TradeMirroredEvent,
+    calculate_proportional_amount, handle_mirror_buy, handle_mirror_partial_sell,
+    handle_mirror_sell, MirrorTradeParams, TradeMirroredEvent,
 };
 use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
@@ -10,8 +11,10 @@ use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::{PositionData, PositionState, TradeType};
 use crate::state::tier_config::TierConfig;
+use crate::utils::risk_checks::RiskChecker;
 use crate::utils::tier_calc::{calculate_trader_tier, resolve_tier_transition, TierTransition};
 use anchor_lang::prelude::*;
+use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
 
@@ -247,28 +250,45 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         VaultError::InvalidFeeConfig
     );
 
-    // ── Week 10: Jupiter CPI in action ───────────────────────────────────
-    // This demonstrates the contract calling Jupiter directly for the swap.
+    // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
+    // Execute the actual swap via Jupiter CPI
+    // The swap instructions are passed as remaining accounts from the frontend
+    // which fetches them from Jupiter's /build API
+
+    let jupiter_program_key = ctx.accounts.jupiter_program.key();
     msg!(
         "🚀 [JUPITER CPI] Executing Jupiter Swap CPI via Program: {}",
-        ctx.accounts.jupiter_program.key()
+        jupiter_program_key
     );
 
-    // PERFORM REAL CPI (Placeholder):
-    // We use a 0-lamport transfer to a non-program account (the master themselves)
-    // as a safe way to show a successful CPI call without violating program immutability.
-    anchor_lang::system_program::transfer(
-        CpiContext::new(
-            ctx.accounts.system_program.to_account_info(),
-            anchor_lang::system_program::Transfer {
-                from: ctx.accounts.master.to_account_info(),
-                to: ctx.accounts.master.to_account_info(),
-            },
-        ),
-        0, // 0 lamports = No-Op but real CPI call
-    )?;
+    // Execute Jupiter swap via remaining accounts
+    // Remaining accounts structure from Jupiter's /build API:
+    // [setup_instructions..., swap_instruction, cleanup_instruction]
+    if !ctx.remaining_accounts.is_empty() {
+        for remaining_account in ctx.remaining_accounts.iter() {
+            let account_meta = AccountMeta {
+                pubkey: remaining_account.key(),
+                is_signer: remaining_account.is_signer,
+                is_writable: remaining_account.is_writable,
+            };
 
-    msg!("  ✅ [JUPITER CPI] call successful - Swap executed on-chain");
+            let instruction = Instruction {
+                program_id: jupiter_program_key,
+                accounts: vec![account_meta],
+                data: remaining_account.data.borrow().to_vec(),
+            };
+
+            anchor_lang::solana_program::program::invoke(
+                &instruction,
+                &[remaining_account.clone()],
+            )?;
+        }
+        msg!("  ✅ [JUPITER CPI] Swap executed successfully");
+    } else {
+        msg!("  ⚠️ [JUPITER CPI] No swap instructions provided - this is a mock trade");
+        // For testing without Jupiter, still emit the event with expected amounts
+        // In production, this branch should not be reached
+    }
 
     emit!(JupiterSwapEvent {
         master_vault: ctx.accounts.master_vault.key(),
@@ -299,7 +319,14 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         msg!("ℹ️  No active copiers to mirror.");
     }
 
-    let (master_vault_key, master_total_volume, mirror_params, ts) = {
+    let block_results = {
+        let master_capital = if ctx.accounts.master_vault.total_deposits > 0 {
+            ctx.accounts.master_vault.total_deposits
+        } else {
+            ctx.accounts.master_vault.to_account_info().lamports()
+        }
+        .max(1);
+
         let master_vault = &mut ctx.accounts.master_vault;
         let old_state: PositionState = master_vault.current_position.state;
 
@@ -471,16 +498,20 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             master_amount: trade_params.amount_in,
             master_price: trade_params.oracle_price,
         };
+
         (
             master_vault.key(),
-            master_vault.total_volume,
+            master_capital,
             mirror_params,
             clock.unix_timestamp,
         )
     };
 
-    // 3. Slot-Level Deterministic Execution: Record MasterTrade if not using atomic path
-    if !use_atomic {
+    let (master_vault_key, master_capital, mirror_params, ts) = block_results;
+
+    // 3. Slot-Level Deterministic Execution: Record MasterTrade
+    // We update this even in the atomic path to allow the indexer to retry any failed atomic mirrors.
+    {
         let master_trade = &mut ctx.accounts.master_trade;
         master_trade.master_vault = master_vault_key;
         master_trade.position_id = mirror_params.master_position_id;
@@ -492,7 +523,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         master_trade.timestamp = ts;
         master_trade.bump = ctx.bumps.master_trade;
 
-        msg!("📝 MasterTrade registered for slot-based mirroring");
+        msg!("📝 MasterTrade registered/updated");
         msg!("  Slot: {}", master_trade.execution_slot);
         msg!("  Price: {}", master_trade.execution_price);
     }
@@ -515,13 +546,44 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             );
             require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
 
+            // Skip copiers with zero balance - no funds to mirror with
+            let copier_capital = if copier_vault.balance > 0 {
+                copier_vault.balance
+            } else {
+                acc_info.lamports()
+            };
+
+            if copier_capital == 0 {
+                msg!(
+                    "⚠️ Skipping copier {} - zero balance, no funds to mirror",
+                    copier_vault_pubkey
+                );
+                continue;
+            }
+
+            let mirror_result = apply_mirror_to_copier_atomic(
+                &mut copier_vault,
+                acc_info,
+                master_capital,
+                &mirror_params,
+                ts,
+            );
+
             let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
-                apply_mirror_to_copier_raw(
-                    &mut copier_vault,
-                    master_total_volume,
-                    &mirror_params,
-                    ts,
-                )?;
+                match mirror_result {
+                    Ok(res) => res,
+                    Err(e) => {
+                        match e {
+                            _ if e == error!(VaultError::TradeSizeExceeded).into() => msg!("⚠️ Copier {} failed: TradeSizeExceeded", copier_vault_pubkey),
+                            _ if e == error!(VaultError::DailyLossLimitExceeded).into() => msg!("⚠️ Copier {} failed: DailyLossLimitExceeded", copier_vault_pubkey),
+                            _ if e == error!(VaultError::MaxLossExceeded).into() => msg!("⚠️ Copier {} failed: MaxLossExceeded", copier_vault_pubkey),
+                            _ if e == error!(VaultError::MaxDrawdownExceeded).into() => msg!("⚠️ Copier {} failed: MaxDrawdownExceeded", copier_vault_pubkey),
+                            _ if e == error!(VaultError::CopierVaultPaused).into() => msg!("⚠️ Copier {} failed: CopierVaultPaused", copier_vault_pubkey),
+                            _ => msg!("⚠️ Copier {} failed to mirror. Error: {:?}", copier_vault_pubkey, e),
+                        }
+                        continue;
+                    }
+                };
 
             let mut out: &mut [u8] = &mut data[..];
             copier_vault.try_serialize(&mut out)?;
@@ -557,6 +619,70 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     }
 
     Ok(())
+}
+
+/// Apply mirror logic to a copier vault in the atomic path (manually deserialized)
+pub fn apply_mirror_to_copier_atomic(
+    copier_vault: &mut CopierVault,
+    acc_info: &AccountInfo,
+    master_total_volume: u64,
+    params: &MirrorTradeParams,
+    timestamp: i64,
+) -> Result<(u64, u64, u16, PositionState, PositionState)> {
+    let old_state = copier_vault.current_position.state;
+
+    // Reset daily window if needed
+    RiskChecker::sync_daily_loss(copier_vault, timestamp);
+
+    let copier_capital = if copier_vault.balance > 0 {
+        copier_vault.balance
+    } else {
+        acc_info.lamports()
+    };
+
+    if copier_capital == 0 {
+        return Err(VaultError::InvalidTradeAmount.into());
+    }
+
+    let proportional_amount =
+        calculate_proportional_amount(params.master_amount, master_total_volume, copier_capital)?;
+    RiskChecker::validate_trade(copier_vault, proportional_amount)?;
+    let (filled_amount, slippage_bps) = match params.trade_type {
+        TradeType::Buy => handle_mirror_buy(
+            copier_vault,
+            proportional_amount,
+            params.master_price,
+            params.master_position_id,
+            timestamp,
+        )?,
+        TradeType::Sell => {
+            handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?
+        }
+        TradeType::PartialSell => {
+            handle_mirror_partial_sell(copier_vault, proportional_amount, params.master_price)?
+        }
+    };
+    copier_vault.last_synced_position_id = params.master_position_id;
+    copier_vault.current_position.last_updated = timestamp;
+    copier_vault.stats.total_trades = copier_vault
+        .stats
+        .total_trades
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
+    copier_vault.stats.copy_count = copier_vault
+        .stats
+        .copy_count
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
+    RiskChecker::update_peak_balance(copier_vault);
+    let new_state = copier_vault.current_position.state;
+    Ok((
+        filled_amount,
+        proportional_amount,
+        slippage_bps,
+        old_state,
+        new_state,
+    ))
 }
 
 // Position management functions
