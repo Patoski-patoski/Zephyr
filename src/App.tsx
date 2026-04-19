@@ -7,7 +7,7 @@ import { useAuthStore } from './features/auth/auth.store'
 import { useWalletAuthSync } from './core/hooks/useWalletAuthSync'
 import { useAuthRefresh } from './features/auth/useAuthRefresh' // ← NEW
 import ErrorBoundary from './shared/components/ErrorBoundary'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useWalletPersistSync } from './features/wallet/useWalletPersistSync'
 import { useTradingModeStore } from './features/dashboard/useTradingModeStore'
 
@@ -38,7 +38,8 @@ import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
 import { ClaimFeesModal } from './shared/Modals/ClaimFeesModal/ClaimFeesModal'
 import { useUserVaults } from './features/master/useUserVaults'
 import Onboarding from './shared/Modals/OnboardingModal/Onboarding'
-
+import { FaInstagram, FaTelegram } from 'react-icons/fa'
+import { FaXTwitter } from 'react-icons/fa6'
 
 function App () {
   const { connected } = useWallet()
@@ -259,6 +260,25 @@ function App () {
       <ErrorBoundary>
         <div className='flex w-full'>
           <aside className='h-screen w-[16%] bg-[#102221] sticky top-0 left-0 hidden lg:block '>
+            {/* Social icons */};
+            <div className='flex items-start gap-2 self-center sm:self-start absolute bottom-[1rem]   left-4'>
+              {[
+                { Icon: FaInstagram, label: 'Instagram', path: '' },
+                { Icon: FaXTwitter, label: 'X / Twitter', path: '' },
+                { Icon: FaTelegram, label: 'Telegram', path: 'https://t.me/zephyrlabscommunity' }
+              ].map(({ Icon, label, path }) => (
+                <Link
+                  key={label}
+                 to={path}
+                  aria-label={label}
+                  className='flex items-center justify-center w-[34px] h-[34px] rounded-lg
+                                 bg-[#1a1a24] border border-[#2a2a38] text-[#c0c0d0]
+                                 hover:bg-[#222232] hover:text-white transition-colors duration-150'
+                >
+                  <Icon size={15} />
+                </Link>
+              ))}
+            </div>
             <div className='h-[70%] side p-3 lg:flex flex-col gap-6  w-full overflow-y-auto '>
               <div className='flex items-center gap-4'>
                 <span
@@ -350,7 +370,6 @@ function App () {
           onClose={() => setClaimFeesOpen(false)}
         />
 
-     
         {showOnboarding && (
           <Onboarding
             onComplete={() => {
