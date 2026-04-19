@@ -59,6 +59,25 @@ const MasterMode = ({
     setClaimFeesOpen(true)
   }
 
+  const parameters = [
+    {
+      title: 'Total Volume',
+      val: 0
+    },
+    {
+      title: 'Realized Profit',
+      val: 0
+    },
+    {
+      title: 'AUM',
+      val: 0
+    },
+    {
+      title: 'Copiers Retention',
+      val: 0
+    }
+  ]
+
   // const handleViewVault = (vault: PinnedVault) => {
   //   const formatCompact = (num: number): string => {
   //     if (Math.abs(num) >= 1_000_000_000)
@@ -139,7 +158,7 @@ const MasterMode = ({
             className='bg-[#102221] border-2 border-[#009883] rounded-2xl p-6
 '
           >
-            <div className='flex gap-6 lg:gap-10 flex-col lg:flex-row mb-6'>
+            <div className='flex gap-6 lg:gap-10 flex-col lg:flex-row mb-6 '>
               {/* Left */}
               <div className='flex gap-3 '>
                 <div className='flex justify-center '>
@@ -154,10 +173,11 @@ const MasterMode = ({
                       alt='Master Vault'
                       className='w-[32px] h-[32px] rounded-full object-cover'
                     /> */}
-                    
-                   <span style={{backgroundImage:`url("${user?.avatar}")`}} className='h-[32px] w-[32px] bg-center bg-cover inline-block'>
 
-                   </span>
+                    <span
+                      style={{ backgroundImage: `url("${user?.avatar}")` }}
+                      className='h-[32px] w-[32px] bg-center bg-cover inline-block'
+                    ></span>
                   </div>
                 </div>
 
@@ -320,7 +340,18 @@ const MasterMode = ({
               </div>
             </div>
           </div>
-
+          
+          <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4'>
+            {parameters.map((item, i) => (
+              <div
+                key={i}
+                className='rounded-lg p-4 flex flex-col gap-2 text-white bg-[#102221]'
+              >
+                <p className='text-[#345253] font-semibold text-sm'>{item?.title}</p>
+                <p>{item?.val}</p>
+              </div>
+            ))}
+          </div>
           <div className='flex justify-between items-center border rounded-xl p-5 bg-[#102221]'>
             <div>
               <p className='text-[#FE9A00] font-bold'>

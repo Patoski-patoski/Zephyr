@@ -10,6 +10,7 @@ import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { Link } from 'react-router-dom'
 
 type Props = {
   open: boolean
@@ -24,19 +25,30 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [amountType, setAmountType] = useState('percent')
   const [slippage, setSlippage] = useState('0.5%')
   const [showImpact, setShowImpact] = useState(false)
-  
+
   const [amount, setAmount] = useState('10')
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [status, setStatus] = useState<
+    'idle' | 'loading' | 'success' | 'error'
+  >('idle')
   const [localError, setLocalError] = useState<string | null>(null)
   const [manualBootstrap, setManualBootstrap] = useState(false)
 
-  const { callTrade, initializeTierConfig, initializeRiskConfig, error: opError } = useVaultOperations()
+  const {
+    callTrade,
+    initializeTierConfig,
+    initializeRiskConfig,
+    error: opError
+  } = useVaultOperations()
   const { masterVault, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-  const isTierConfigError = manualBootstrap || (opError?.includes('tier_config') && opError?.includes('3012')) || opError?.includes('initialize_tier_config');
-  const isRiskConfigError = opError?.includes('risk_config') && opError?.includes('3012');
+  const isTierConfigError =
+    manualBootstrap ||
+    (opError?.includes('tier_config') && opError?.includes('3012')) ||
+    opError?.includes('initialize_tier_config')
+  const isRiskConfigError =
+    opError?.includes('risk_config') && opError?.includes('3012')
 
   const currentPrice = solPrice?.price ?? 79
 
@@ -54,7 +66,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       }
       setStatus('idle')
     } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : 'Bootstrap failed'
+      const errorMessage =
+        err instanceof Error ? err.message : 'Bootstrap failed'
       setLocalError(errorMessage)
       setStatus('error')
     }
@@ -62,7 +75,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
   const handleExecuteTrade = async () => {
     if (!masterVault) return
-    
+
     setStatus('loading')
     setLocalError(null)
 
@@ -70,7 +83,9 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       // Calculate amount in lamports
       let amountIn = 0
       if (amountType === 'percent') {
-        const vaultBalanceLamports = masterVault.balance ? masterVault.balance * LAMPORTS_PER_SOL : 0
+        const vaultBalanceLamports = masterVault.balance
+          ? masterVault.balance * LAMPORTS_PER_SOL
+          : 0
         amountIn = Math.floor((parseFloat(amount) / 100) * vaultBalanceLamports)
       } else {
         amountIn = Math.floor(parseFloat(amount) * LAMPORTS_PER_SOL)
@@ -83,22 +98,22 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         tokenOut: tradeType === 'Buy' ? SOL_MINT : USDC_MINT,
         amountIn,
         minAmountOut: Math.floor(amountIn * 0.99), // 1% slippage hardcoded for simplicity in params
-        oraclePrice: Math.floor(currentPrice * 1e6), 
-        tradeType: tradeType as 'Buy' | 'Sell',
+        oraclePrice: Math.floor(currentPrice * 1e6),
+        tradeType: tradeType as 'Buy' | 'Sell'
       }
 
       await callTrade(params)
-      
+
       setStatus('success')
-      
+
       // Immediate refresh for on-chain state
       refetchAll()
-      
+
       // Start polling for backend indexing (trade record, position state)
       const interval = setInterval(() => {
         refetchAll()
       }, 3000)
-      
+
       // Clear interval after 15 seconds
       setTimeout(() => clearInterval(interval), 15000)
 
@@ -109,7 +124,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     } catch (err: unknown) {
       console.error('Trade flow failed:', err)
       setStatus('error')
-      const errorMessage = err instanceof Error ? err.message : 'Trade execution failed'
+      const errorMessage =
+        err instanceof Error ? err.message : 'Trade execution failed'
       setLocalError(errorMessage)
     }
   }
@@ -139,15 +155,23 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             <div className='flex justify-between items-center mb-1'>
               <h2 className='text-[16px] font-[900] tracking-wide flex items-center gap-2'>
                 <HiLightningBolt className='text-[#FE9A00]' size={18} />
-                Call Trade {masterVault ? `(◎ ${masterVault.balance?.toFixed(2)})` : ''}
+                Call Trade{' '}
+                {masterVault ? `(◎ ${masterVault.balance?.toFixed(2)})` : ''}
               </h2>
 
-              <button
-                onClick={onClose}
-                className='text-[#7DAAA4] hover:text-white'
-              >
-                ✕
-              </button>
+              <div className='flex items-center gap-3'>
+                <Link
+                  to={'https://t.me/ZephyrAssist'}
+                  style={{ backgroundImage: `url("/images/support.svg")` }}
+                  className='bg-center bg-cover h-3 w-3 block'
+                ></Link>
+                <button
+                  onClick={onClose}
+                  className='text-[#7DAAA4] hover:text-white'
+                >
+                  ✕
+                </button>
+              </div>
             </div>
 
             <div className='flex flex-col gap-2 mb-4 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
@@ -155,13 +179,16 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 <FiAlertTriangle /> Protocol Admin Controls
               </p>
               <p className='text-[10px] text-yellow-200/60'>
-                If you see "TierConfig" errors, the protocol needs to be initialized.
+                If you see "TierConfig" errors, the protocol needs to be
+                initialized.
               </p>
-              <button 
+              <button
                 onClick={() => setManualBootstrap(prev => !prev)}
-                className="text-[10px] bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-500 py-1 px-2 rounded border border-yellow-500/30 transition-colors w-fit"
+                className='text-[10px] bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-500 py-1 px-2 rounded border border-yellow-500/30 transition-colors w-fit'
               >
-                {manualBootstrap ? 'Hide Initialization' : 'Show Initialization Buttons'}
+                {manualBootstrap
+                  ? 'Hide Initialization'
+                  : 'Show Initialization Buttons'}
               </button>
             </div>
 
@@ -208,9 +235,15 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 />
               </div>
               {/* DIRECTION */}
-              <button 
-                onClick={() => setTradeType(t => t === 'Buy' ? 'Sell' : 'Buy')}
-                className={`w-full ${tradeType === 'Buy' ? 'bg-dir text-[#00C896] border-dirborder' : 'bg-red-900/20 text-red-500 border-red-500/30'} border py-3 rounded-2xl mb-4 font-medium transition-colors`}
+              <button
+                onClick={() =>
+                  setTradeType(t => (t === 'Buy' ? 'Sell' : 'Buy'))
+                }
+                className={`w-full ${
+                  tradeType === 'Buy'
+                    ? 'bg-dir text-[#00C896] border-dirborder'
+                    : 'bg-red-900/20 text-red-500 border-red-500/30'
+                } border py-3 rounded-2xl mb-4 font-medium transition-colors`}
               >
                 <span className='text-[13px] font-[900] flex items-center justify-center gap-2'>
                   <HiLightningBolt size={16} />
@@ -257,7 +290,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 <input
                   type='number'
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={e => setAmount(e.target.value)}
                   className='w-full bg-[#062421] font-[900] border border-[#123F3A] p-3 rounded-lg text-[20px] outline-none'
                 />
               </div>
@@ -293,9 +326,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
             {/* ERROR MESSAGE */}
             {(localError || opError) && (
-              <div className="bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2 mb-4">
-                <FiAlertTriangle className="text-red-500 shrink-0 mt-0.5" size={14} />
-                <p className="text-[11px] text-red-200 leading-tight">
+              <div className='bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2 mb-4'>
+                <FiAlertTriangle
+                  className='text-red-500 shrink-0 mt-0.5'
+                  size={14}
+                />
+                <p className='text-[11px] text-red-200 leading-tight'>
                   {localError || opError}
                 </p>
               </div>
@@ -371,27 +407,35 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 onClick={handleBootstrap}
                 className='mb-4 w-full bg-[#d4a800] text-black font-[900] py-3 rounded-xl shadow-[0_0_20px_rgba(212,168,0,0.35)] hover:brightness-110 transition-all text-[12px] tracking-[1px]'
               >
-                BOOTSTRAP PROGRAM {isTierConfigError ? 'TIERS' : 'RISK'} (ONE-TIME)
+                BOOTSTRAP PROGRAM {isTierConfigError ? 'TIERS' : 'RISK'}{' '}
+                (ONE-TIME)
               </button>
             )}
 
             {/* BUTTON */}
-            <button 
+            <button
               disabled={status === 'loading' || !masterVault}
               onClick={handleExecuteTrade}
               className={`mt-4 w-full py-3 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all font-semibold
-                ${status === 'loading' ? 'bg-orange-900/50 cursor-not-allowed text-orange-200' : 
-                  status === 'success' ? 'bg-green-500 text-black' :
-                  'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black hover:brightness-110'}`}
+                ${
+                  status === 'loading'
+                    ? 'bg-orange-900/50 cursor-not-allowed text-orange-200'
+                    : status === 'success'
+                    ? 'bg-green-500 text-black'
+                    : 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black hover:brightness-110'
+                }`}
             >
               <span className='flex items-center justify-center gap-2'>
-                {status === 'loading' ? 'EXECUTING TRADE...' : 
-                 status === 'success' ? 'TRADE SUCCESSFUL!' : 
-                 <>
-                   <HiOutlineLightningBolt size={16} />
-                   EXECUTE {tradeType.toUpperCase()} CALL
-                 </>
-                }
+                {status === 'loading' ? (
+                  'EXECUTING TRADE...'
+                ) : status === 'success' ? (
+                  'TRADE SUCCESSFUL!'
+                ) : (
+                  <>
+                    <HiOutlineLightningBolt size={16} />
+                    EXECUTE {tradeType.toUpperCase()} CALL
+                  </>
+                )}
               </span>
             </button>
 
