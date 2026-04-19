@@ -12,8 +12,6 @@ export const PositionState = {
   PartialClosed: "PartialClosed",
 } as const;
 
-
-
 export interface PositionData {
   id: number;
   assetMint: string;
@@ -78,6 +76,8 @@ export function useUserVaults() {
           const balance = await connection.getBalance(
             new PublicKey(res.data.vaultPda),
           );
+          // const result = { ...res.data, balance: balance / 1e9 };
+          // console.log("vaults:", result);
           return { ...res.data, balance: balance / 1e9 };
         }
         return null;
