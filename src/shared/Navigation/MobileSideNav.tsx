@@ -50,7 +50,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         {/* HEADER */}
         <div className='flex items-center justify-between px-5 py-6'>
           <div className='flex items-center gap-2'>
-            <img src='/images/zeflogo.png' className='h-[30px] w-[30px]' />
+            <img src='/images/zeflogo.png' className='h-[40px] w-[50px]' />
             <span className='text-white text-[15px] font-semibold'>Zephyr</span>
           </div>
 

@@ -39,6 +39,7 @@ import { ClaimFeesModal } from './shared/Modals/ClaimFeesModal/ClaimFeesModal'
 import { useUserVaults } from './features/master/useUserVaults'
 import Onboarding from './shared/Modals/OnboardingModal/Onboarding'
 
+
 function App () {
   const { connected } = useWallet()
   useWalletAuthSync()
@@ -50,7 +51,7 @@ function App () {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  
+
   const authReady = useAuthReady()
   const mismatch = useWalletMismatch()
   const { accessToken, logout, user: authUser } = useAuthStore()
@@ -118,21 +119,30 @@ function App () {
 
       if (!res.ok) {
         const text = await res.text()
-        
+
         // Handling session expiration/invalid tokens
-        if (res.status === 401 || res.status === 403 || text.toLowerCase().includes('expired') || text.toLowerCase().includes('invalid')) {
-          console.warn('⚠️ Authentication check failed: Session expired or invalid token. Redirecting to login state.')
+        if (
+          res.status === 401 ||
+          res.status === 403 ||
+          text.toLowerCase().includes('expired') ||
+          text.toLowerCase().includes('invalid')
+        ) {
+          console.warn(
+            '⚠️ Authentication check failed: Session expired or invalid token. Redirecting to login state.'
+          )
           logout()
           return
         }
-        
+
         throw new Error(`Auth check failed: ${text || res.statusText}`)
       }
 
       const contentType = res.headers.get('content-type')
       if (!contentType?.includes('application/json')) {
         const text = await res.text()
-        throw new Error(`Expected JSON response, but received: ${text.slice(0, 100)}`)
+        throw new Error(
+          `Expected JSON response, but received: ${text.slice(0, 100)}`
+        )
       }
 
       const data = await res.json()
@@ -205,7 +215,9 @@ function App () {
   if (loading && !profile) {
     return (
       <div className='h-screen '>
-        <div className={`absolute top-0 left-0 bg-primary z-50 w-full h-full flex flex-col justify-center items-center gap-8`}>
+        <div
+          className={`absolute top-0 left-0 bg-primary z-50 w-full h-full flex flex-col justify-center items-center gap-8`}
+        >
           <div className='w-24 h-24 border-r-[4px] bg-primary border-white flex justify-center items-center rounded-full animate-spin'>
             <span className="bg-[url('/images/logo.png')] bg-cover bg-center h-16 w-16 animate-spin-slow animate-spin-reverse"></span>
           </div>
@@ -219,13 +231,7 @@ function App () {
 
   // If there's a fatal error (not auth-related), show it
   if (error && accessToken) {
-    return (
-      <StateScreen 
-        title='System Error' 
-        description={error} 
-        tone='error' 
-      />
-    )
+    return <StateScreen title='System Error' description={error} tone='error' />
   }
 
   return (
@@ -285,7 +291,9 @@ function App () {
                     }
                   >
                     <img src={item.icon} alt={item.title} className='w-5 h-5' />
-                    <span className='uppercase tracking-widest text-[10px] font-bold'>{item.title}</span>
+                    <span className='uppercase tracking-widest text-[10px] font-bold'>
+                      {item.title}
+                    </span>
                   </NavLink>
                 ))}
               </nav>
@@ -341,6 +349,8 @@ function App () {
           open={claimFeesOpen}
           onClose={() => setClaimFeesOpen(false)}
         />
+
+     
         {showOnboarding && (
           <Onboarding
             onComplete={() => {
