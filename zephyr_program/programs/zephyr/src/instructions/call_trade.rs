@@ -122,6 +122,11 @@ pub struct TradeParams {
     pub oracle_price: u64,   // oracle price for position tracking
     pub trade_type: TradeType,
 
+    /// Serialized Jupiter swap instruction data (base64-decoded).
+    /// Populated from Jupiter's /v6/swap-instructions response.
+    /// Empty vec signals mock/devnet mode — no real swap is executed.
+    pub jupiter_instruction_data: Vec<u8>,
+
     // ── M3: Per-trade stats for tier calculation ──────────────────────────
     // These values are computed off-chain by the backend and passed in.
     // The backend mirrors the same calculate_trader_tier() logic in TypeScript.
@@ -261,33 +266,43 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         jupiter_program_key
     );
 
-    // Execute Jupiter swap via remaining accounts
-    // Remaining accounts structure from Jupiter's /build API:
-    // [setup_instructions..., swap_instruction, cleanup_instruction]
-    if !ctx.remaining_accounts.is_empty() {
-        for remaining_account in ctx.remaining_accounts.iter() {
-            let account_meta = AccountMeta {
-                pubkey: remaining_account.key(),
-                is_signer: remaining_account.is_signer,
-                is_writable: remaining_account.is_writable,
-            };
+    // Execute Jupiter swap via CPI.
+    //
+    // remaining_accounts must contain every account listed in Jupiter's swapInstruction.accounts[],
+    // in the same order Jupiter returned them. The frontend passes these directly from the
+    // /v6/swap-instructions response.  trade_params.jupiter_instruction_data holds the
+    // base64-decoded `swapInstruction.data` bytes.
+    //
+    // Empty instruction_data means devnet / mock mode — no real swap is attempted.
+    if !trade_params.jupiter_instruction_data.is_empty() {
+        require!(
+            !ctx.remaining_accounts.is_empty(),
+            VaultError::InvalidTradeAmount
+        );
 
-            let instruction = Instruction {
-                program_id: jupiter_program_key,
-                accounts: vec![account_meta],
-                data: remaining_account.data.borrow().to_vec(),
-            };
+        let accounts: Vec<AccountMeta> = ctx.remaining_accounts
+            .iter()
+            .map(|acc| AccountMeta {
+                pubkey: acc.key(),
+                is_signer: acc.is_signer,
+                is_writable: acc.is_writable,
+            })
+            .collect();
 
-            anchor_lang::solana_program::program::invoke(
-                &instruction,
-                &[remaining_account.clone()],
-            )?;
-        }
+        let swap_instruction = Instruction {
+            program_id: jupiter_program_key,
+            accounts,
+            data: trade_params.jupiter_instruction_data.clone(),
+        };
+
+        anchor_lang::solana_program::program::invoke(
+            &swap_instruction,
+            ctx.remaining_accounts,
+        )?;
+
         msg!("  ✅ [JUPITER CPI] Swap executed successfully");
     } else {
-        msg!("  ⚠️ [JUPITER CPI] No swap instructions provided - this is a mock trade");
-        // For testing without Jupiter, still emit the event with expected amounts
-        // In production, this branch should not be reached
+        msg!("  ⚠️ [JUPITER CPI] Mock mode — jupiter_instruction_data is empty, skipping real swap");
     }
 
     emit!(JupiterSwapEvent {
@@ -299,20 +314,41 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         timestamp: clock.unix_timestamp,
     });
 
-    // Execution Architecture: on-chain path decision (atomic vs slot)
+    // Execution Architecture: on-chain path decision (atomic vs slot).
+    //
+    // remaining_accounts layout (set by the frontend):
+    //   Atomic path:  [copier_vault_0, ..., copier_vault_N-1, jupiter_account_0, ...]
+    //   Slot path:    [jupiter_account_0, ...]
+    //
+    // The frontend always appends Jupiter accounts AFTER copier accounts.
+    // jupiter_instruction_data.is_empty() == true in mock/devnet mode (no Jupiter accounts).
+    let jupiter_account_count = if trade_params.jupiter_instruction_data.is_empty() {
+        0usize
+    } else {
+        // We cannot know the exact Jupiter account count here, but we only need to separate
+        // copier accounts (owned by this program) from Jupiter accounts (owned by Jupiter).
+        // The frontend sets remaining_accounts in the correct order; we slice off the tail.
+        ctx.remaining_accounts
+            .iter()
+            .rev()
+            .take_while(|acc| acc.owner != ctx.program_id)
+            .count()
+    };
+
     let atomic_threshold = config.atomic_threshold as u32;
     let use_atomic: bool = active_copier_count > 0 && active_copier_count <= atomic_threshold;
+    let copier_remaining_len = ctx.remaining_accounts.len().saturating_sub(jupiter_account_count);
 
     if use_atomic {
         msg!("⚡ [ATOMIC FAN-OUT] Active copiers ({}) <= threshold ({}). Executing immediate mirror.", active_copier_count, atomic_threshold);
         require!(
-            ctx.remaining_accounts.len() == active_copier_count as usize,
+            copier_remaining_len == active_copier_count as usize,
             VaultError::AtomicCopierCountMismatch
         );
     } else if active_copier_count > atomic_threshold {
         msg!("🕒 [DETERMINISTIC SLOT] Active copiers ({}) > threshold ({}). Registering MasterTrade for slot-based mirroring.", active_copier_count, atomic_threshold);
         require!(
-            ctx.remaining_accounts.is_empty(),
+            copier_remaining_len == 0,
             VaultError::AtomicCopierCountMismatch
         );
     } else {
@@ -530,7 +566,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     if use_atomic {
         let program_id = ctx.program_id;
-        for i in 0..ctx.remaining_accounts.len() {
+        for i in 0..copier_remaining_len {
             let acc_info = &ctx.remaining_accounts[i];
             let copier_vault_pubkey = acc_info.key();
             require!(
