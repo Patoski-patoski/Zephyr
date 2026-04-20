@@ -32,14 +32,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
 
 
-
   const [manualBootstrap, setManualBootstrap] = useState(false)
-
-
-
-
-
-
 
   const [tokenAddress, setTokenAddress] = useState('')
   const [tokenSymbol, setTokenSymbol] = useState<string | null>(null)
