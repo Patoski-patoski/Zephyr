@@ -23,6 +23,7 @@ import { handleWithdrawalEvent } from "../events/handleWithdrawalEvent";
 import { handleStatusChangedEvent } from "../events/handleStatusChangedEvents";
 import { handleTradeMirroredEvent } from "../events/handleTradeMirroredEvent";
 import { handleFeeCollectedEvent } from "../events/handleFeeCollectedEvent";
+import { handleFeeClaimedEvent } from "../events/handleFeeClaimedEvent";
 
 const log = logger.child({ module: "IndexerService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
@@ -223,6 +224,14 @@ class SolanaIndexer {
                   break;
                 case "feecollectedevent":
                   await handleFeeCollectedEvent(
+                    event,
+                    tx,
+                    this.eventListener,
+                    log,
+                  );
+                  break;
+                case "feeclaimedevent":
+                  await handleFeeClaimedEvent(
                     event,
                     tx,
                     this.eventListener,

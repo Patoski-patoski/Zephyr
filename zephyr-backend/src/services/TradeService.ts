@@ -32,7 +32,11 @@ class TradeService {
       where: { signature },
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
         },
         copierVault: {
           include: { copier: { select: { displayName: true, avatar: true } } },
@@ -46,7 +50,11 @@ class TradeService {
       where: { signature },
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
         },
         copierVault: {
           include: { copier: { select: { displayName: true, avatar: true } } },
@@ -63,7 +71,11 @@ class TradeService {
       skip: offset,
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
         },
         copierVault: {
           include: { copier: { select: { displayName: true, avatar: true } } },
@@ -92,7 +104,11 @@ class TradeService {
       skip: offset,
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
         },
       },
     });
@@ -122,7 +138,11 @@ class TradeService {
       take: limit,
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
         },
         copierVault: {
           include: { copier: { select: { displayName: true, avatar: true } } },
@@ -139,6 +159,7 @@ class TradeService {
         masterExecutionVault: {
           select: {
             masterWallet: true,
+            vaultPda: true,
             currentTier: true,
             user: { select: { displayName: true, avatar: true } },
           },
@@ -227,7 +248,11 @@ class TradeService {
       skip: offset,
       include: {
         masterExecutionVault: {
-          include: { user: { select: { displayName: true, avatar: true, walletAddress: true } } },
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            user: { select: { displayName: true, avatar: true, walletAddress: true } },
+          },
         },
       },
     });
