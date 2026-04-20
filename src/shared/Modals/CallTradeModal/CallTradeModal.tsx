@@ -119,6 +119,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const isTierConfigError = manualBootstrap || (opError?.includes('tier_config') && opError?.includes('3012')) || opError?.includes('initialize_tier_config');
   const isRiskConfigError = opError?.includes('risk_config') && opError?.includes('3012');
 
+
   const currentPrice = tokenPrice ?? solPrice?.price ?? 150
 
   const timeframes = ['1M', '5M', '15M', '1H', '4H']
