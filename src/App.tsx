@@ -28,6 +28,7 @@ import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
 import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
 import NotificationPanel from './shared/components/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
+import { ToastContainer } from './core/store/useToastStore'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
 import RiskAlertModal from './shared/Modals/AlertModal/RiskAlertModal'
 import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
@@ -379,6 +380,7 @@ function App () {
           />
         )}
       </ErrorBoundary>
+      <ToastContainer />
     </div>
   )
 }
