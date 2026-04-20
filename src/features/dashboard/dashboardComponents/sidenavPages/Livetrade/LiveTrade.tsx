@@ -21,6 +21,8 @@ type CallTradeMeta = {
   active: boolean
   openedAt: string
   masterTrader?: string
+  masterVaultPda?: string
+  vaultPda?: string
   protectionActive: boolean
 }
 
@@ -149,8 +151,8 @@ const LiveTrade = () => {
     
     // Simple PnL calculation if both are present and we are comparing tokens
     // For now, if amountOut > 0, we can show realized PnL of that trade
-    let pnl = 0
-    let pnlPct = 0
+    // let pnl = 0
+    // let pnlPct = 0
     if (amountOut > 0 && amountIn > 0) {
       // This is simplified; assumes tokenIn/tokenOut value parity for calculation if symbols match? 
       // Usually, it's tokenIn value vs tokenOut value.
