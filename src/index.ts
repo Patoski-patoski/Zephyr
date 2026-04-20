@@ -6,6 +6,7 @@ import dotenv from "dotenv";
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
 import { pricePollerService } from "./services/PricePollerService";
+import { candleCleanupService } from "./services/CandleCleanupService";
 import { logger } from "@zephyr/core";
 
 
@@ -88,10 +89,18 @@ async function start() {
     logger.error("Failed to start price poller", err);
   }
 
+  // Start database cleanup service
+  try {
+    candleCleanupService.start();
+  } catch (err) {
+    logger.error("Failed to start candle cleanup service", err);
+  }
+
   process.on("SIGINT", async () => {
     logger.info("Shutting down indexer...");
     indexer.stop();
     pricePollerService.stop();
+    candleCleanupService.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
@@ -99,6 +108,7 @@ async function start() {
   process.on("SIGTERM", async () => {
     indexer.stop();
     pricePollerService.stop();
+    candleCleanupService.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
