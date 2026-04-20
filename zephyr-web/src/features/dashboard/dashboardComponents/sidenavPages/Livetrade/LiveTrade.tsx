@@ -1,10 +1,12 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Link } from 'react-router-dom'
 import { useLiveTradeStore } from './useLiveTradeStore'
 import { ExitPositionModal } from './ExitPositionModal'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
+import { useSolPrice } from '../../../../../core/hooks/usePrice'
 
 const SOLSCAN_BASE_URL = `https://solscan.io/tx`
 
@@ -37,22 +39,17 @@ type Position = {
   opened: string
   mode: 'copier' | 'master'
   callTrade: CallTradeMeta
+  tokenInAddress: string
+  tokenOutAddress: string
+  masterVaultPda?: string
+  vaultPda: string
 }
-
-// const totalAllocation = positions.length
-
-// const totalPNL = positions.reduce((acc, pos) => {
-//   const number = parseFloat(pos.pnl.replace('$', ''))
-//   return acc + number
-// }, 0)
-
-// const totalDrawdown = Math.max(
-//   ...positions.map(pos => parseFloat(pos.drawdown))
-// )
 
 const LiveTrade = () => {
   const { connected, publicKey } = useWallet()
   const { setWalletModal } = useGeneralContext()
+  const { data: solPriceData } = useSolPrice()
+  const solPrice = solPriceData?.price ?? 150
 
   const { activeTab, setActiveTab } = useLiveTradeStore()
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
@@ -94,13 +91,17 @@ const LiveTrade = () => {
 
   const getTokenSymbol = (tokenAddress: string) => {
     const symbols: Record<string, string> = {
-      So11111111111111111111111111111111111111112: 'SOL',
+      'So11111111111111111111111111111111111111112': 'SOL',
       '11111111111111111111111111111111': 'SOL',
-      EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1: 'USDC',
-      Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr: 'USDC',
+      'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': 'USDC',
+      'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1': 'USDC',
+      'Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr': 'USDC',
       '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU': 'JUP',
+      'DezXAZ8z7Pnrn9vzct4XVkMHeJ3wi8SscLXvS9UfC5u' : 'BONK',
+      'hB9S95635Fve9feyVdvyYqG9Fv6xK6Jd3Zf7UuHuzmY' : 'BONK',
+      'HZ1JovZp2Vp87KqW2K7xS76KU2tV1PqH3MvM3Y7h6G7' : 'PYTH',
     }
-    return symbols[tokenAddress] || tokenAddress.slice(0, 8)
+    return symbols[tokenAddress] || tokenAddress.slice(0, 4) + '..' + tokenAddress.slice(-4)
   }
 
   const toNumber = (val: unknown): number => {
@@ -111,7 +112,7 @@ const LiveTrade = () => {
 
   const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
 
-  const liveTraders = recentTrades.map((trade: Trade) => {
+  const liveTraders = useMemo(() => recentTrades.map((trade: Trade) => {
     const isMaster = trade.vaultType === 'MASTER'
     const trader = isMaster
       ? trade.masterExecutionVault?.user?.displayName || formatWallet(trade.masterExecutionVault?.masterWallet || '')
@@ -137,43 +138,73 @@ const LiveTrade = () => {
       time: formatTimeAgo(trade.executedAt),
       signature: trade.signature,
     }
-  })
+  }), [recentTrades])
 
-  const positions: Position[] = copierTrades.map((trade: Trade) => ({
-    pair: `${getTokenSymbol(trade.tokenIn)}/${getTokenSymbol(trade.tokenOut)}`,
-    type: 'BUY' as const,
-    mirror: trade.masterTradeId ? formatWallet(trade.masterTradeId) : '@you',
-    entry: `$${formatAmount(trade.amountInDecimal)}`,
-    current: `$${formatAmount(trade.amountOutDecimal || trade.amountInDecimal)}`,
-    allocation: `${formatAmount(trade.amountInDecimal)} ${getTokenSymbol(trade.tokenIn)}`,
-    pnl: trade.status === 'CONFIRMED' ? '+$0.00' : '$0.00',
-    pnlPercent: '+0.0%',
-    drawdown: '0.0%',
-    tp: '0.00',
-    sl: '0.00',
-    opened: formatTimeAgo(trade.executedAt),
-    mode: 'copier' as const,
-    callTrade: {
-      active: false,
-      openedAt: formatTimeAgo(trade.executedAt),
-      masterTrader: trade.masterTradeId || '',
-      protectionActive: false
+  const positions: Position[] = useMemo(() => copierTrades.map((trade: Trade) => {
+    const tokenInSymbol = getTokenSymbol(trade.tokenIn)
+    const tokenOutSymbol = getTokenSymbol(trade.tokenOut)
+    
+    const amountIn = toNumber(trade.amountInDecimal)
+    const amountOut = toNumber(trade.amountOutDecimal)
+    
+    // Simple PnL calculation if both are present and we are comparing tokens
+    // For now, if amountOut > 0, we can show realized PnL of that trade
+    let pnl = 0
+    let pnlPct = 0
+    if (amountOut > 0 && amountIn > 0) {
+      // This is simplified; assumes tokenIn/tokenOut value parity for calculation if symbols match? 
+      // Usually, it's tokenIn value vs tokenOut value.
+      // If trade was SOL -> USDC, amountIn is SOL, amountOut is USDC.
+      // If we assume SOL was $150, then pnl = amountOut - (amountIn * 150).
+      // But we don't know the price at execution time easily here.
     }
-  }))
 
-  const activeAllocation = copierTrades.reduce((acc, t) => acc + Number(t.amountInDecimal), 0)
-  const totalPnl = copierTrades.filter(t => t.status === 'CONFIRMED').length * 0
+    return {
+      pair: `${tokenInSymbol}/${tokenOutSymbol}`,
+      type: tokenOutSymbol === 'SOL' ? 'BUY' as const : 'SELL' as const,
+      mirror: trade.masterExecutionVault?.user?.displayName || 
+             formatWallet(trade.masterExecutionVault?.masterWallet || ''),
+      entry: trade.tokenIn.includes('EPjFWdd5') ? `$${amountIn.toFixed(2)}` : `${amountIn.toFixed(2)} ${tokenInSymbol}`,
+      current: trade.tokenOut.includes('EPjFWdd5') ? `$${amountOut.toFixed(2)}` : `${amountOut.toFixed(2)} ${tokenOutSymbol}`,
+      allocation: `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`,
+      pnl: '+$0.00', // Still simplified until we have historic price context
+      pnlPercent: '0.0%',
+      drawdown: '0.0%',
+      tp: 'N/A',
+      sl: 'N/A',
+      opened: formatTimeAgo(trade.executedAt),
+      mode: 'copier' as const,
+      callTrade: {
+        active: false,
+        openedAt: formatTimeAgo(trade.executedAt),
+        masterTrader: trade.masterTradeId || '',
+        protectionActive: false
+      },
+      tokenInAddress: trade.tokenIn,
+      tokenOutAddress: trade.tokenOut,
+      masterVaultPda: trade.masterExecutionVault?.vaultPda,
+      vaultPda: trade.vaultPda
+    }
+  }), [copierTrades])
+
+  const activeAllocation = useMemo(() => copierTrades.reduce((acc, t) => {
+    // Sum up SOL allocation specifically for the stat
+    if (getTokenSymbol(t.tokenIn) === 'SOL') return acc + Number(t.amountInDecimal)
+    return acc
+  }, 0), [copierTrades])
+
+  const totalPnl = 0
   
-  const stats: Stat[] = [
+  const stats: Stat[] = useMemo(() => [
     {
       label: 'ACTIVE ALLOCATION',
       value: `${activeAllocation.toFixed(2)} SOL`,
-      sub: `~$${(activeAllocation * 150).toFixed(2)} USD`
+      sub: `~$${(activeAllocation * solPrice).toFixed(2)} USD`
     },
     {
       label: 'UNREALIZED PNL',
       value: totalPnl >= 0 ? `+$${totalPnl.toFixed(2)}` : `-$${Math.abs(totalPnl).toFixed(2)}`,
-      sub: '+0.0% Total',
+      sub: '0.0% Total',
       green: totalPnl >= 0
     },
     {
@@ -186,7 +217,7 @@ const LiveTrade = () => {
       value: String(copierTrades.length),
       sub: '0 Pending Exits'
     }
-  ]
+  ], [activeAllocation, solPrice, totalPnl, copierTrades.length])
 
   // 🔥 Filter based on active tab
   // const filteredTrades =
@@ -381,13 +412,7 @@ const LiveTrade = () => {
                     </div>
 
                     <h3 className='text-lg font-bold text-white'>
-                      {stat.label === 'ACTIVE ALLOCATION'
-                        ? '0.00 SOL'
-                        : stat.label === 'MAX DRAWDOWN'
-                        ? '0.0%'
-                        : stat.label === 'UNREALIZED PNL'
-                        ? '$0.00'
-                        : '0'}
+                      {stat.value}
                     </h3>
 
                     <p className='text-xs text-[#B0E4DD80]'>{stat.sub}</p>
@@ -478,10 +503,20 @@ const LiveTrade = () => {
                             </span>
                           </div>
                           <p className='text-sm text-[#B0E4DD66]'>
-                            {pos.callTrade.active ? `Called ` : 'Mirroring '}
+                            {pos.callTrade.active ? `Called ` : 'Mirroring: '}
 
-                            <span className='text-[#B0E4DD]'>{pos.mirror}</span>
+                            {pos.masterVaultPda ? (
+                              <Link 
+                                to={`/profile/${pos.masterVaultPda}`}
+                                className="text-[#B0E4DD] hover:text-teal-400 transition-colors"
+                              >
+                                {pos.mirror}
+                              </Link>
+                            ) : (
+                              <span className='text-[#B0E4DD]'>{pos.mirror}</span>
+                            )}
                           </p>
+
                         </div>
                       </div>
 
@@ -602,7 +637,7 @@ const LiveTrade = () => {
                       <p className='text-[10px] lg:text-xs'>{stat.label}</p>
                     </div>
 
-                    <h3 className='text-lg font-bold text-white'>0.00 SOL</h3>
+                    <h3 className='text-lg font-bold text-white'>{stat.value}</h3>
 
                     <p className='text-xs text-[#B0E4DD80]'>{stat.sub}</p>
                   </div>

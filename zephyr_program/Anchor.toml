@@ -19,3 +19,39 @@ wallet = "~/.config/solana/id.json"
 
 [scripts]
 test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 \"tests/**/*.ts\""
+
+[test.validator]
+url = "https://api.mainnet-beta.solana.com"
+
+[[test.validator.clone]]
+address = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+
+[[test.validator.clone]]
+address = "CAMMCzo5YL8w4VFF8KVHrK22GGUsp5VTaW7grrKgrWqK"
+
+[[test.validator.clone]]
+address = "EXHyQxMSttcvLPwjENnXCPZ8GmLjJYHtNBnAkcFeFKMn"
+
+[[test.validator.clone]]
+address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE"
+
+[[test.validator.clone]]
+address = "BZtgQEyS6eXUXicYPHecYQ7PybqodXQMvkjUbP4R8mUU"
+
+# [provider]
+# cluster = "localnet"
+# wallet = "~/.config/solana/id.json"
+
+
+[[test.validator.clone]]
+address = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
+
+[[test.validator.clone]]
+address = "JUPH1re1Jv1NDKFnobKXf4JL3tTqpxh4HXFEpTSoVLD"
+
+[[test.validator.clone]]
+address = "<your_pool_account>"
+
+[test]
+startup_wait = 10000  # ms — give the fork time to load
+

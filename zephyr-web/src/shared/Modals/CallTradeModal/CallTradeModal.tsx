@@ -4,20 +4,22 @@ import { HiLightningBolt, HiOutlineLightningBolt } from 'react-icons/hi'
 import { HiOutlineUsers } from 'react-icons/hi2'
 import { AnimatePresence, motion } from 'framer-motion'
 import { CiSearch } from 'react-icons/ci'
-import { FiAlertTriangle } from 'react-icons/fi'
+import { FiAlertTriangle, FiLoader } from 'react-icons/fi'
 import SolanaChart from './components/SolanaChart'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 
+const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
+
 type Props = {
   open: boolean
   onClose: () => void
 }
 
-const SOL_MINT = '11111111111111111111111111111111'
-const USDC_MINT = 'Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr' // Devnet USDC
+const SOL_MINT = 'So11111111111111111111111111111111111111112'  // wSOL mint
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v' // USDC mainnet
 
 const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [timeframe, setTimeframe] = useState('15M')
@@ -27,13 +29,76 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   
   const [amount, setAmount] = useState('10')
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
+  const [tokenAddress, setTokenAddress] = useState('')
+  const [tokenSymbol, setTokenSymbol] = useState<string | null>(null)
+  const [tokenPrice, setTokenPrice] = useState<number | null>(null)
+  const [tokenError, setTokenError] = useState<string | null>(null)
+  const [tokenLoading, setTokenLoading] = useState(false)
+  const [useCustomToken, setUseCustomToken] = useState(false)
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [localError, setLocalError] = useState<string | null>(null)
   const [manualBootstrap, setManualBootstrap] = useState(false)
 
   const { callTrade, initializeTierConfig, initializeRiskConfig, error: opError } = useVaultOperations()
-  const { masterVault, refetchAll } = useUserVaults()
+  const { masterVault, copierVaults, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
+
+  const copierCount = masterVault?._count?.copierVaults ?? 0
+  
+  const totalAumSol = copierVaults?.reduce((sum, v) => {
+    // useUserVaults hook provides actualBalance in SOL
+    const bal = v.actualBalance ?? 0
+    return sum + bal
+  }, 0) ?? 0
+  const totalAumUsd = totalAumSol * (solPrice?.price ?? 150)
+
+  const defaultChartPair = 'SOL/USDC'
+  const parsePairInput = (input: string) => {
+    const upper = input.toUpperCase().trim()
+    const parts = upper.split('/')
+    const symbol = parts[0].trim()
+    const quote = parts[1]?.trim() || 'USDC'
+    return { symbol, quote }
+  }
+  const { quote: inputQuote } = parsePairInput(tokenAddress)
+  const chartPair = useCustomToken && tokenSymbol && !tokenError ? `${tokenSymbol}/${inputQuote}` : defaultChartPair
+  const shouldShowChart = !useCustomToken || (useCustomToken && tokenSymbol && !tokenError)
+
+  useEffect(() => {
+    setTokenPrice(null)
+    setTokenError(null)
+    setTokenSymbol(null)
+    if (tokenAddress && tokenAddress.length >= 1) {
+      setTokenLoading(true)
+      const fetchToken = async () => {
+        const { symbol: querySymbol } = parsePairInput(tokenAddress)
+        try {
+          const res = await fetch(`${JUPITER_TOKEN_API}/search?query=${encodeURIComponent(querySymbol)}&limit=1`)
+          const data = await res.json()
+          if (data && data.length > 0) {
+            const jupiterSymbol = data[0].symbol?.toUpperCase() || data[0].name?.toUpperCase()
+            setTokenSymbol(jupiterSymbol || querySymbol.toUpperCase())
+            setTokenPrice(data[0].usdPrice || null)
+            setTokenError(null)
+          } else {
+            setTokenSymbol(null)
+            setTokenPrice(null)
+            setTokenError(`Token "${querySymbol}" not found on Jupiter`)
+          }
+        } catch {
+          setTokenSymbol(null)
+          setTokenPrice(null)
+          setTokenError('Search failed')
+        }
+        setTokenLoading(false)
+      }
+      const debounce = setTimeout(fetchToken, 500)
+      return () => clearTimeout(debounce)
+    } else {
+      setTokenSymbol(null)
+      setTokenPrice(null)
+    }
+  }, [tokenAddress])
 
   // Reset state when modal opens
   useEffect(() => {
@@ -49,7 +114,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const isTierConfigError = manualBootstrap || (opError?.includes('tier_config') && opError?.includes('3012')) || opError?.includes('initialize_tier_config');
   const isRiskConfigError = opError?.includes('risk_config') && opError?.includes('3012');
 
-  const currentPrice = solPrice?.price ?? 79
+  const currentPrice = tokenPrice ?? solPrice?.price ?? 150
 
   const timeframes = ['1M', '5M', '15M', '1H', '4H']
   const slippageOptions = ['0.3%', '0.5%', '1%']
@@ -89,9 +154,16 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
       if (amountIn <= 0) throw new Error('Invalid trade amount')
 
+      const tokenIn = useCustomToken && tokenAddress ? tokenAddress : (tradeType === 'Buy' ? USDC_MINT : SOL_MINT)
+      const tokenOut = useCustomToken && tokenAddress ? tokenAddress : (tradeType === 'Buy' ? SOL_MINT : USDC_MINT)
+
+      if (!tokenIn || !tokenOut) {
+        throw new Error('Please select a token to trade')
+      }
+
       const params = {
-        tokenIn: tradeType === 'Buy' ? USDC_MINT : SOL_MINT,
-        tokenOut: tradeType === 'Buy' ? SOL_MINT : USDC_MINT,
+        tokenIn,
+        tokenOut,
         amountIn,
         minAmountOut: Math.floor(amountIn * 0.99), // 1% slippage hardcoded for simplicity in params
         oraclePrice: Math.floor(currentPrice * 1e6), 
@@ -180,7 +252,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             <div className='bg-[#0A2B27] rounded-xl p-4 mb-4'>
               <div className='flex justify-between items-center mb-3'>
                 <span className='text-[12px] text-white font-[900]'>
-                  USDC → SOL{' '}
+                  {chartPair}{' '}
                   <span className='text-[#22C55E] font-[700]'>
                     ${currentPrice.toFixed(2)}
                   </span>
@@ -204,7 +276,13 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </div>
 
               {/* ✅ BIGGER CHART */}
-              <SolanaChart />
+              {shouldShowChart ? (
+                <SolanaChart pair={chartPair} interval={timeframe} />
+              ) : (
+                <div className='w-full h-40 flex items-center justify-center bg-[#0A2B27] rounded-lg'>
+                  <span className='text-[#607572] text-[12px]'>Enter a valid token to view chart</span>
+                </div>
+              )}
             </div>
 
             <div className='flex justify-between items-center gap-5'>
@@ -212,11 +290,52 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               <div className='relative w-full '>
                 <CiSearch className='absolute top-[40%] left-3 -translate-y-1/2 text-[#6B8F88] text-sm' />
 
-                <input
-                  readOnly
-                  value='Solana (SOL)'
-                  className='w-full bg-[#0a1414] border border-[#123F3A] pl-10 pr-3 py-3 rounded-2xl mb-3 text-[13px] outline-none text-[#E8F6F3]'
-                />
+                {useCustomToken ? (
+                  <>
+                    <input
+                      value={tokenAddress}
+                      onChange={(e) => setTokenAddress(e.target.value)}
+                      placeholder='BONK, BONK/USDC, WIF/SOL...'
+                      className='w-full bg-[#0a1414] border border-[#123F3A] pl-10 pr-3 py-3 rounded-xl mb-3 text-[13px] outline-none text-[#E8F6F3] font-mono text-[10px]'
+                    />
+                    {tokenLoading && (
+                      <span className='text-[10px] text-[#11C5A3] flex items-center gap-1'>
+                        <FiLoader className='animate-spin' size={10} />
+                        Searching...
+                      </span>
+                    )}
+                    {tokenError && (
+                      <span className='text-[10px] text-red-400'>{tokenError}</span>
+                    )}
+                    {tokenSymbol && !tokenLoading && !tokenError && (
+                      <span className='text-[10px] text-[#11C5A3]'>Chart: {chartPair}</span>
+                    )}
+                    <button
+                      onClick={() => {
+                        setUseCustomToken(false)
+                        setTokenAddress('')
+                        setTokenSymbol(null)
+                      }}
+                      className='text-[10px] text-[#607572] hover:text-white'
+                    >
+                      ← Back to SOL
+                    </button>
+                  </>
+                ) : (
+                  <input
+                    readOnly
+                    value='Solana (SOL)'
+                    className='w-full bg-[#0a1414] border border-[#123F3A] pl-10 pr-3 py-3 rounded-2xl mb-3 text-[13px] outline-none text-[#E8F6F3]'
+                  />
+                )}
+                {!useCustomToken && (
+                  <button
+                    onClick={() => setUseCustomToken(true)}
+                    className='text-[10px] text-[#11C5A3] hover:text-white'
+                  >
+                    + Search token
+                  </button>
+                )}
               </div>
               {/* DIRECTION */}
               <button 
@@ -325,10 +444,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
                 <div className='flex items-center gap-4'>
                   <span className='text-[#607572] text-[10px] font-[700] leading-[15px]'>
-                    0 COPIERS
+                    {copierCount} COPIERS
                   </span>
                   <span className='text-[#607572] text-[10px] font-[700]'>
-                    $0 AUM
+                    ${totalAumUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })} AUM
                   </span>
                   <BsChevronDown
                     className={`transition ${showImpact ? 'rotate-180' : ''}`}
