@@ -5,6 +5,7 @@ import dotenv from "dotenv";
 
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
+import { pricePollerService } from "./services/PricePollerService";
 import { logger } from "@zephyr/core";
 
 
@@ -79,15 +80,25 @@ async function start() {
   logger.info("✅ Zephyr Indexer fully started");
   logger.info("🎯 Listening for events on program: " + (program.programId?.toString() || "unknown"));
 
+  // Start price poller for chart candles
+  try {
+    pricePollerService.start();
+    logger.info("📊 Price poller started - will populate chart candles");
+  } catch (err) {
+    logger.error("Failed to start price poller", err);
+  }
+
   process.on("SIGINT", async () => {
     logger.info("Shutting down indexer...");
     indexer.stop();
+    pricePollerService.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
 
   process.on("SIGTERM", async () => {
     indexer.stop();
+    pricePollerService.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
