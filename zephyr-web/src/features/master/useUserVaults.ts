@@ -127,6 +127,34 @@ export function useUserVaults() {
     refetchInterval: 10000,
   });
 
+  const { data: managedCopierVaults, isLoading: loadingManaged } = useQuery({
+    queryKey: ["managed-copier-vaults", publicKey?.toBase58()],
+    queryFn: async () => {
+      if (!publicKey) return [];
+      try {
+        const res = await authFetch<{ success: boolean; data: CopierVault[] }>(
+          `/api/vaults/master/${publicKey.toBase58()}/copiers`,
+        );
+        if (res.success && res.data) {
+          const enrichedVaults = await Promise.all(
+            res.data.map(async (v) => {
+              const balance = await connection.getBalance(
+                new PublicKey(v.vaultPda),
+              );
+              return { ...v, actualBalance: balance / 1e9 };
+            }),
+          );
+          return enrichedVaults;
+        }
+        return [];
+      } catch {
+        return [];
+      }
+    },
+    enabled: !!publicKey,
+    refetchInterval: 10000,
+  });
+
   const refetchAll = useCallback(async () => {
     if (!publicKey) return;
     await Promise.all([
@@ -136,13 +164,17 @@ export function useUserVaults() {
       queryClient.invalidateQueries({
         queryKey: ["copier-vaults", publicKey.toBase58()],
       }),
+      queryClient.invalidateQueries({
+        queryKey: ["managed-copier-vaults", publicKey.toBase58()],
+      }),
     ]);
   }, [queryClient, publicKey]);
 
   return {
     masterVault,
     copierVaults,
-    isLoading: loadingMaster || loadingCopiers,
+    managedCopierVaults,
+    isLoading: loadingMaster || loadingCopiers || loadingManaged,
     refetchAll,
   };
 }

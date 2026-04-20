@@ -10,13 +10,14 @@ import {
 // ✅ Point these at your local backend
 const INDEXER_API = 'http://localhost:3002/api'
 const INDEXER_WS = 'ws://localhost:3002/ws'
+const JUPITER_API = 'https://api.jup.ag/tokens/v2'
 
 const intervalMap: Record<string, string> = {
   '1M': 'M1',
   '5M': 'M5',
   '15M': 'M15',
   '1H': 'H1',
-  '4H': 'H4' // Note: Backend schema says H1 then D1, but usually H4 exists in these systems. Let's stick to M15/H1 for now if H4 is missing.
+  '4H': 'H1' // Backend schema doesn't have H4, falling back to H1
 }
 
 type Props = {
@@ -210,24 +211,40 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
           console.warn('Failed to connect WebSocket', e)
         }
 
-        const fetchOraclePrice = () => {
-          fetch(`${INDEXER_API}/price?pair=${encodeURIComponent(pair)}`)
-            .then(res => res.json())
-            .then(res => {
-              if (cancelled) return
-              const data = res.data
-              if (data && data.price) {
-                oracleLine.update({
-                  time: Math.floor(Date.now() / 1000) as UTCTimestamp,
-                  value: Number(data.price)
-                })
+        const extractSymbol = (pairStr: string) => pairStr.replace('/USDC', '').replace('/SOL', '').replace('/', '')
+
+        const fetchOraclePrice = async () => {
+          let price = 0
+
+          try {
+            const res = await fetch(`${INDEXER_API}/price?pair=${encodeURIComponent(pair)}`)
+            const data = await res.json()
+            if (data?.data?.price && data.data.price > 0) {
+              price = data.data.price
+            }
+          } catch {}
+
+          if (price === 0) {
+            const symbol = extractSymbol(pair)
+            try {
+              const jupRes = await fetch(`${JUPITER_API}/search?query=${symbol}&limit=1`)
+              const jupData = await jupRes.json()
+              if (jupData && jupData[0]?.usdPrice) {
+                price = jupData[0].usdPrice
               }
+            } catch {}
+          }
+
+          if (!cancelled && price > 0) {
+            oracleLine.update({
+              time: Math.floor(Date.now() / 1000) as UTCTimestamp,
+              value: price
             })
-            .catch(() => {}) 
+          }
         }
 
         fetchOraclePrice()
-        oraclePoll = setInterval(fetchOraclePrice, 2000)
+        oraclePoll = setInterval(fetchOraclePrice, 5000)
       })
       .catch(err => {
         if (err.name === 'AbortError') return
