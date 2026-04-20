@@ -24,6 +24,7 @@ export interface Trade {
   masterExecutionVault?: {
     id: string;
     masterWallet: string;
+    vaultPda: string;
     currentTier?: number;
     user?: {
       displayName?: string;
