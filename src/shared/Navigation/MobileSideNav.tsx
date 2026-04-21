@@ -115,7 +115,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
                 >
                   <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
                   <p className='text-[12px] font-[600]   leading-[9.875px] tracking-[0.988px] text-[#FE9A00]'>
-                    Master Mode
+                    MASTER MODE
                   </p>
                 </div>
               ) : (
@@ -131,7 +131,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
                 >
                   <p className='h-[10px] w-[10px] rounded-full bg-[#00A991] animate-pulse'></p>
                   <p className='call_trade text-[12px] font-[600] leading-[9.875px] tracking-[0.988px] text-[#00a991]'>
-                    COPIER Mode
+                    COPIER MODE
                   </p>
                 </div>
               )}
