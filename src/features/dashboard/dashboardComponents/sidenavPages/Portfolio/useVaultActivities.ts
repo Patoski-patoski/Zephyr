@@ -114,11 +114,8 @@ export function formatVaultActivity(item: VaultActivity): {
   const typeLabel = formatEventType(item.type);
   const { token, amount } = extractTokenAndAmount(item.type, data);
   
-  // More defensive: check for null, undefined, or empty string
-  
   const sig = item.signature;
   const hasSignature = sig && typeof sig === 'string' && sig.length > 0;
-  const isSimulated = sig === "SIMULATED_TRADE" || !hasSignature;
   
   return {
     id: item.id,
@@ -127,7 +124,7 @@ export function formatVaultActivity(item: VaultActivity): {
     token,
     amount,
     status: "success" as const,
-    tx: isSimulated ? "INTERNAL" : formatAddress(sig),
+    tx: hasSignature ? formatAddress(sig) : "N/A",
     signature: hasSignature ? sig : "N/A",
   };
 }
