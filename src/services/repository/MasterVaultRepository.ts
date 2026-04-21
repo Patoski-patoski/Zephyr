@@ -28,9 +28,14 @@ class MasterVaultRepository {
    * Returns null when there is no master vault associated with
    * the provided address.
    */
-  public async findMasterVaultByPda(vaultPda: string): Promise<MasterExecutionVaultModel | null> {
+  public async findMasterVaultByPda(vaultPda: string): Promise<any | null> {
     return prisma.masterExecutionVault.findUnique({
       where: { vaultPda },
+      include: {
+        user: {
+          select: { walletAddress: true, displayName: true, avatar: true, isVerified: true },
+        },
+      },
     });
   }
 
