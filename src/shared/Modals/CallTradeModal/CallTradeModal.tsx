@@ -39,6 +39,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [tokenQuote, setTokenQuote] = useState<string>('USDC')
   const [tokenPrice, setTokenPrice] = useState<number | null>(null)
   const [tokenError, setTokenError] = useState<string | null>(null)
+  const [tokenLoading, setTokenLoading] = useState(false)
+  const [useCustomToken, setUseCustomToken] = useState(false)
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
