@@ -22,4 +22,6 @@ export {
   fetchPythPriceBatch,
   hermesToMicroUsd,
   microUsdToDisplay,
-} from "./utils/oracle";export { serializeBigInt } from "./utils/serialization";
+} from "./utils/oracle";
+export { getTokenMetadata, type TokenMetadata } from "./utils/token";
+export { serializeBigInt } from "./utils/serialization";
