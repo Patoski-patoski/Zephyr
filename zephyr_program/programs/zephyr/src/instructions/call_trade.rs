@@ -680,8 +680,24 @@ pub fn apply_mirror_to_copier_atomic(
         return Err(VaultError::InvalidTradeAmount.into());
     }
 
-    let proportional_amount =
+    let raw_proportional_amount =
         calculate_proportional_amount(params.master_amount, master_total_volume, copier_capital)?;
+
+    // Clamp to the copier's max_trade_size so that a master trading a large
+    // percentage of their vault never causes TradeSizeExceeded on copiers that
+    // have a tighter per-trade cap. The copier participates at their allowed
+    // maximum rather than being skipped entirely.
+    let max_allowed = if copier_vault.risk_params.max_trade_size_pct > 0 {
+        (copier_capital as u128)
+            .checked_mul(copier_vault.risk_params.max_trade_size_pct as u128)
+            .and_then(|val| val.checked_div(10000))
+            .and_then(|val| u64::try_from(val).ok())
+            .unwrap_or(raw_proportional_amount)
+    } else {
+        raw_proportional_amount // no cap configured — pass through
+    };
+    let proportional_amount = raw_proportional_amount.min(max_allowed);
+
     RiskChecker::validate_trade(copier_vault, proportional_amount)?;
     let (filled_amount, slippage_bps) = match params.trade_type {
         TradeType::Buy => handle_mirror_buy(

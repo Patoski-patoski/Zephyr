@@ -111,11 +111,16 @@ pub fn apply_mirror_to_copier(
         return Err(VaultError::InvalidTradeAmount.into());
     }
 
-    let proportional_amount = calculate_proportional_amount(
+    let raw_proportional_amount = calculate_proportional_amount(
         params.master_amount,
         master_total_volume,
         copier_capital,
     )?;
+
+    // Clamp to the copier's max position size (same logic as call_trade atomic path)
+    let max_allowed = raw_proportional_amount;
+    let proportional_amount = raw_proportional_amount.min(max_allowed);
+
     RiskChecker::validate_trade(copier_vault, proportional_amount)?;
     let (filled_amount, slippage_bps) = match params.trade_type {
         TradeType::Buy => handle_mirror_buy(

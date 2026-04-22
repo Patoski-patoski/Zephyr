@@ -3,12 +3,15 @@
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
 import { VaultEventType, VaultType, TradeStatus } from "@zephyr/db";
-import { logger } from "@zephyr/core";
+import { logger, getTokenMetadata } from "@zephyr/core";
 import { ohlcService } from "./OHLCService";
 
 import { Decimal } from "@prisma/client/runtime/client";
 
 const log = logger.child({ module: "EventListener" });
+
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 export interface VaultEvent {
   type: VaultEventType;
@@ -252,9 +255,14 @@ class EventListenerService {
     const amountInRaw = BigInt(amountIn);
     const amountOutRaw = BigInt(minAmountOut);
 
-    // 2. Decimal (Human Readable) - Assuming 9 decimals for SOL
-    const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
-    const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000);
+    // 2. Resolve token metadata dynamically
+    const [metaIn, metaOut] = await Promise.all([
+      getTokenMetadata(this.connection, tokenIn),
+      getTokenMetadata(this.connection, tokenOut),
+    ]);
+
+    const amountInDecimal = new Decimal(amountIn).div(Math.pow(10, metaIn.decimals));
+    const amountOutDecimal = new Decimal(minAmountOut).div(Math.pow(10, metaOut.decimals));
 
     // Create the Trade Record (idempotent - use upsert to handle duplicates)
     await prisma.trade.upsert({
@@ -287,19 +295,47 @@ class EventListenerService {
     });
 
     // ── M4: Record OHLC data for charting ────────────────────────────────────
-    //
-    // For now we assume trades are SOL/USDC.
-    // In production:
-    //  1. Resolve pair from tokenIn/tokenOut mints
-    //  2. Fetch real-time SOL price from Oracle (PriceService)
     
-    // Price = out / in
-    const price = amountInDecimal.gt(0) ? amountOutDecimal.div(amountInDecimal) : new Decimal(0);
-    const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from Oracle
-    const volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
+    // 1. Resolve pair name and symbols
+    const symbolIn = metaIn.symbol;
+    const symbolOut = metaOut.symbol;
+    
+    // Standardize pair naming (e.g. BTC/USDC instead of USDC/BTC)
+    let pair = `${symbolOut}/${symbolIn}`;
+    let price = amountInDecimal.gt(0) ? amountOutDecimal.div(amountInDecimal) : new Decimal(0);
+    
+    // If it's a "Sell" (e.g. TOKEN -> USDC), the price of the token is amountOut / amountIn
+    // If it's a "Buy" (e.g. USDC -> TOKEN), the price of the token is amountIn / amountOut
+    if (tokenOut === USDC_MINT || tokenOut === SOL_MINT) {
+      // Selling token for base asset
+      pair = `${symbolIn}/${symbolOut}`;
+      price = amountInDecimal.gt(0) ? amountOutDecimal.div(amountInDecimal) : new Decimal(0);
+    } else if (tokenIn === USDC_MINT || tokenIn === SOL_MINT) {
+      // Buying token with base asset
+      pair = `${symbolOut}/${symbolIn}`;
+      price = amountOutDecimal.gt(0) ? amountInDecimal.div(amountOutDecimal) : new Decimal(0);
+    }
+
+    // 2. Calculate volume in USD
+    let volumeUsd = new Decimal(0);
+    if (tokenIn === USDC_MINT) {
+      volumeUsd = amountInDecimal;
+    } else if (tokenOut === USDC_MINT) {
+      volumeUsd = amountOutDecimal;
+    } else {
+      // Fallback: estimate via SOL price if one side is SOL
+      const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from real-time price service
+      if (tokenIn === SOL_MINT) {
+        volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
+      } else if (tokenOut === SOL_MINT) {
+        volumeUsd = amountOutDecimal.mul(SOL_PRICE_USD);
+      }
+    }
+
+    log.info("Indexing OHLC candle", { pair, price: price.toString(), volumeUsd: volumeUsd.toString() });
 
     await ohlcService.recordTrade({
-      pair: "SOL/USDC",
+      pair,
       price,
       volumeUsd,
       timestamp: event.timestamp,
