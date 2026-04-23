@@ -59,8 +59,6 @@ class ChartService {
       const marketCandles = await this.fetchMarketData(pair, interval, limit);
       
       if (marketCandles.length > 0) {
-        // Optional: We could merge local and market data here
-        // For now, returning market data provides the "thick" chart experience
         return marketCandles;
       }
     } catch (err) {
@@ -83,20 +81,36 @@ class ChartService {
    * Requires resolving the pool address first.
    */
   private async fetchMarketData(pair: string, interval: CandleInterval, limit: number) {
-    // 1. Resolve token mint (e.g. ALIENPEPE/SOL -> ALIENPEPE mint)
-    const baseSymbol = pair.split("/")[0];
+    // 1. Parse pair (e.g. "INKCOIN/SOL" -> base: INKCOIN, quote: SOL)
+    const parts = pair.split("/");
+    const baseSymbol = parts[0].trim().toUpperCase();
+    const quoteSymbol = parts[1]?.trim().toUpperCase() || "USDC";
     
+    log.info("Fetching market data", { pair, baseSymbol, quoteSymbol });
+
     // 2. Get pool address from DexScreener
     const dexRes = await fetch(`https://api.dexscreener.com/latest/dex/search?q=${baseSymbol}`);
-    if (!dexRes.ok) return [];
-    const dexData = await dexRes.json();
+    if (!dexRes.ok) {
+      log.error("DexScreener search failed", { status: dexRes.status });
+      return [];
+    }
+    const dexData = await dexRes.json() as any;
     
-    // Filter for Solana pools only
-    const solanaPools = dexData.pairs?.filter((p: any) => p.chainId === "solana") || [];
-    if (solanaPools.length === 0) return [];
+    // Filter for Solana pools only - match both base and quote
+    const solanaPools = (dexData.pairs || []).filter((p: any) => 
+      p.chainId === "solana" && 
+      p.baseToken?.symbol?.toUpperCase() === baseSymbol &&
+      p.quoteToken?.symbol?.toUpperCase() === quoteSymbol
+    );
+    
+    if (solanaPools.length === 0) {
+      log.warn("No matching pool found", { baseSymbol, quoteSymbol, available: dexData.pairs?.length });
+      return [];
+    }
     
     const poolAddress = solanaPools[0].pairAddress;
-    
+    log.info("Found pool", { poolAddress, baseSymbol, quoteSymbol });
+
     // 3. Map interval to GeckoTerminal format
     const gtIntervalMap: Record<string, string> = {
       [CandleInterval.M1]: "minute",
@@ -122,20 +136,23 @@ class ChartService {
     // 4. Fetch OHLCV from GeckoTerminal
     const gtUrl = `https://api.geckoterminal.com/api/v2/networks/solana/pools/${poolAddress}/ohlcv/${type}?aggregate=${aggregate}&limit=${limit}`;
     const gtRes = await fetch(gtUrl);
-    if (!gtRes.ok) return [];
+    if (!gtRes.ok) {
+      log.error("GeckoTerminal request failed", { status: gtRes.status, poolAddress });
+      return [];
+    }
     
-    const gtData = await gtRes.json();
+    const gtData = await gtRes.json() as any;
     const ohlcvList = gtData.data?.attributes?.ohlcv_list || [];
 
     // GeckoTerminal returns: [timestamp, open, high, low, close, volume]
-    return ohlcvList.map((c: any[]) => ({
+    return ohlcvList.map((c: number[]) => ({
       time: c[0],
       open: c[1],
       high: c[2],
       low: c[3],
       close: c[4],
       volume: c[5],
-    })).sort((a: any, b: any) => a.time - b.time);
+    })).sort((a: { time: number }, b: { time: number }) => a.time - b.time);
   }
 }
 
