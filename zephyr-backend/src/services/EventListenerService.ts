@@ -5,8 +5,14 @@ import { prisma } from "@zephyr/db";
 import { VaultEventType, VaultType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
+import { jupiterService } from "./JupiterService";
 
 const log = logger.child({ module: "EventListener" });
+
+// Slippage Protection Constants
+const DEFAULT_SLIPPAGE_BPS = 50; // 0.5% default
+const SLIPPAGE_BUFFER_BPS = 50; // 0.5% buffer for network conditions
+const COPY_GUARD_THRESHOLD = 5; // 5% - block trades beyond this impact
 
 export interface VaultEvent {
   type: VaultEventType;
@@ -216,6 +222,67 @@ class EventListenerService {
       signature: signature,
     });
 
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 🛡️ SLIPPAGE PROTECTION - Dynamic slippage for copiers
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    let priceImpactPct = 0;
+    let copierSlippageBps = DEFAULT_SLIPPAGE_BPS;
+    let shouldSkipCopy = false;
+    let skipReason = "";
+
+    try {
+      // Get Jupiter quote to calculate price impact for the master's trade size
+      const quote = await jupiterService.getQuote(
+        tokenIn,
+        tokenOut,
+        amountIn,
+        0 // No slippage to get raw impact
+      );
+
+      if (quote) {
+        // priceImpactPct comes as string like "0.5" or "5.23"
+        priceImpactPct = parseFloat(quote.priceImpactPct || "0");
+        log.info("📊 Price Impact Analysis", {
+          masterVault,
+          priceImpactPct,
+          amountIn,
+        });
+
+        // Calculate dynamic slippage: (impact × 100) + buffer
+        // Example: 1.5% impact → 150 BPS + 50 buffer = 200 BPS (2%)
+        copierSlippageBps = Math.round(priceImpactPct * 100) + SLIPPAGE_BUFFER_BPS;
+
+        // Copy Guard: Block if impact exceeds threshold
+        if (priceImpactPct > COPY_GUARD_THRESHOLD) {
+          shouldSkipCopy = true;
+          skipReason = `Price impact ${priceImpactPct.toFixed(2)}% exceeds ${COPY_GUARD_THRESHOLD}% threshold`;
+          log.warn("🛑 COPY GUARD TRIGGERED", {
+            masterVault,
+            priceImpactPct: priceImpactPct.toFixed(2),
+            threshold: COPY_GUARD_THRESHOLD,
+            reason: skipReason,
+          });
+        }
+
+        log.info("🛡️ Slippage Protection Calculated", {
+          masterVault,
+          copierSlippageBps,
+          priceImpactPct: priceImpactPct.toFixed(2),
+          shouldSkipCopy,
+        });
+      }
+    } catch (error) {
+      // Fallback to default slippage if Jupiter quote fails
+      log.error("⚠️ Failed to get price impact, using default slippage", {
+        error: error instanceof Error ? error.message : "Unknown error",
+        masterVault,
+      });
+      copierSlippageBps = DEFAULT_SLIPPAGE_BPS;
+    }
+
+    // Store slippage metadata with the trade
+    const slippageDecimal = new Decimal(copierSlippageBps).div(10000);
+
     await this.storeEvent(event);
 
     // DUAL-COLUMN ACCOUNTING
@@ -227,7 +294,7 @@ class EventListenerService {
     const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
-    // Create the Trade Record
+    // Create the Trade Record with dynamic slippage
     await prisma.trade.create({
       data: {
         signature: signature,
@@ -241,25 +308,40 @@ class EventListenerService {
         amountOutRaw: amountOutRaw, // Store amountOutRaw
         amountInDecimal: amountInDecimal, // Store amountInDecimal
         amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
-        slippage: new Decimal(0), // Added default slippage
+        slippage: slippageDecimal, // 🛡️ Dynamic slippage from price impact
       },
     });
 
-    // 🎯 TRIGGER COPY TRADING (Milestone 2)
-    // This is where you would push a job to a Redis queue
-    // to trigger the Copy bots.
-    log.info("🚀 Triggering Copy Bots for Master:", { masterVault });
-    // For now, just log which copiers should execute this trade
-    log.info("📊 This trade should be copied by all copiers of:", {
-      masterVault: event.data.masterVault,
-      // In M2: Query copier vaults and execute mirror trades
-    });
-    // this is where milestone 2 will trigger copy trades
-    // for now, we just log it
-    log.info("📊 Copiers listening to this master:", {
-      masterVault: event.data.masterVault,
-      // in M2, we'll query copier vaults here and execute mirror trades
-    });
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    // 🎯 TRIGGER COPY TRADING WITH SLIPPAGE PROTECTION
+    // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    
+    if (shouldSkipCopy) {
+      // Copy Guard blocked this trade - log but don't execute copiers
+      log.warn("🛑 COPY GUARD BLOCKED", {
+        masterVault,
+        priceImpactPct: priceImpactPct.toFixed(2),
+        threshold: COPY_GUARD_THRESHOLD,
+        skipReason,
+        copiersAffected: "ALL", // Would query actual count in production
+      });
+    } else {
+      // Execute copy trades with dynamic slippage
+      log.info("🚀 Executing Copy Trades with Dynamic Slippage", {
+        masterVault,
+        copierSlippageBps,
+        priceImpactPct: priceImpactPct.toFixed(2),
+        bufferBps: SLIPPAGE_BUFFER_BPS,
+      });
+
+      // TODO: In Production - Query copier vaults and execute with calculated slippage
+      // const copiers = await prisma.copierVault.findMany({
+      //   where: { masterVault: { vaultPda: masterVault } }
+      // });
+      // for (const copier of copiers) {
+      //   await this.executeCopierTrade(copier, event.data, copierSlippageBps);
+      // }
+    }
   }
 
   /**
