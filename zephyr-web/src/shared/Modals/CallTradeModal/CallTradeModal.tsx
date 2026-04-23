@@ -297,7 +297,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               <h2 className='text-[16px] font-[900] tracking-wide flex items-center gap-2'>
                 <HiLightningBolt className='text-[#FE9A00]' size={18} />
                 Call Trade{' '}
-                {masterVault ? `(◎ ${masterVault.balance?.toFixed(2)})` : ''}
+                {/* {masterVault ? `(◎ ${masterVault.balance?.toFixed(2)})` : ''} */}
               </h2>
 
               <div className='flex items-center gap-3'>
