@@ -62,7 +62,8 @@ export default function NeedHelpSection () {
           {/* Buttons */}
           <div className='flex flex-col sm:flex-row gap-3 sm:gap-4 mt-6 justify-center lg:justify-start'>
             <Link
-              to={'https://t.me/zephyrlabscommunity'}
+              target='_blank'
+              to={'https://t.me/ZephyrAssist'}
               className='
               px-6
               py-3
@@ -82,7 +83,8 @@ export default function NeedHelpSection () {
             </Link>
 
             <Link
-            to={"https://t.me/zephyrlabscommunity"}
+              target='_blank'
+              to={'https://t.me/zephyrlabscommunity'}
               className='
               px-6
               py-3
