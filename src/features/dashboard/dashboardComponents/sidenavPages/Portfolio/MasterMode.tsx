@@ -94,16 +94,7 @@ const MasterMode = ({
         </span>
       </div>
       {pinnedVaults.map((vault, i) => {
-        const parameters = [
-          {
-            title: 'Copiers Retention',
-            val: vault.connectedCopiers ? `${vault.connectedCopiers}` : '0'
-          },
-          {
-            title: 'AUM',
-            val: vault.totalBalanceUsd ? `${fmt(vault.totalBalanceUsd)}` : '0'
-          }
-        ]
+        
         return (
           <div
             key={i}
