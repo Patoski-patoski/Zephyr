@@ -99,7 +99,7 @@ export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
                   POSITION SIZE
                 </p>
                 <p className='text-white font-semibold text-[14px]'>
-                  {form.maxTradeSize}% Max
+                  {form.maxTradeSize} SOL Max
                 </p>
               </div>
 
