@@ -7,6 +7,11 @@ import {
   type UTCTimestamp
 } from 'lightweight-charts'
 
+interface DexPool {
+  baseToken?: { symbol?: string }
+  priceUsd?: string
+}
+
 // ✅ Use environment variables for deployment (Render/Vercel)
 // const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
 const API_BASE_URL = 'https://zephyr-np09.onrender.com'
@@ -280,17 +285,23 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
           if (price === 0) {
             const symbol = extractSymbol(pair)
             try {
-              const dexRes = await fetch(`${DEXSCREENER_API}/pairs/solana?search=${symbol}`)
+              const dexRes = await fetch(
+                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
+              )
               const dexData = await dexRes.json()
               // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: any) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
+              // const matchingPool = dexData.pairs?.find((p: any) =>
+              //   p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
+              // )
+              const matchingPool = (dexData.pairs as DexPool[])?.find(
+                p => p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
               )
+
               if (matchingPool?.priceUsd) {
                 price = parseFloat(matchingPool.priceUsd)
               }
             } catch {
-              console.error('Failed to fetch price from DexScreener');
+              console.error('Failed to fetch price from DexScreener')
             }
           }
 
