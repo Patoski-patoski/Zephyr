@@ -24,6 +24,8 @@ pub enum VaultError {
     MasterFeeExceedsConfig,
 
     // --- Copier Vault Specific (Individual) ---
+    #[msg("You cannot copy your own vault")]
+    CannotCopySelf,
     #[msg("Copier Vault is currently paused")]
     CopierVaultPaused,
 
