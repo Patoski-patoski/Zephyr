@@ -4,7 +4,9 @@ import { Router } from "express";
 import { chartService } from "../services/ChartService";
 import { oraclePriceService } from "../services/OraclePriceService";
 import { CandleInterval } from "@zephyr/db";
+import { logger } from "@zephyr/core";
 
+const log = logger.child({ module: "chart" });
 const router = Router();
 
 /**
@@ -18,19 +20,22 @@ router.get("/chart", async (req, res, next) => {
       return res.status(400).json({ success: false, message: "Pair and interval are required." });
     }
 
-    // Basic validation of interval
-    if (!Object.values(CandleInterval).includes(interval as CandleInterval)) {
-      return res.status(400).json({ success: false, message: "Invalid interval." });
-    }
+    const intervalStr = String(interval);
+    
+    log.info("Chart request", { pair, interval: intervalStr });
+    console.log("Chart request received:", { pair, interval: intervalStr });
 
     const data = await chartService.getCandles({
       pair: String(pair),
-      interval: interval as CandleInterval,
+      interval: intervalStr,
       limit: limit ? parseInt(String(limit), 10) : 500,
     });
 
+    console.log("Chart data result:", { dataLength: data?.length });
     res.json({ success: true, data });
   } catch (err) {
+    console.log("Chart error:", err);
+    log.error("Chart endpoint error", { error: err instanceof Error ? err.message : err });
     next(err);
   }
 });
