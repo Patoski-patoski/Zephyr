@@ -28,7 +28,7 @@ interface RiskAnalysisResult {
 // Enhanced Risk Analysis Logic (from Trading.tsx/Settings)
 const analyzeRisk = (form: VaultFormData, masterVaultAddress?: string): RiskAnalysisResult => {
   let maxTradeSize = parseFloat(form.maxTradeSize || '0') || 0
-  let maxDrawdown = parseFloat(form.maxVaultDrawdown || '0') || 0
+  const maxDrawdown = parseFloat(form.maxVaultDrawdown || '0') || 0
   let maxEntrySlippage = parseFloat(form.maxEntrySlippage || '0') || 0
 
   const reasons: string[] = []
