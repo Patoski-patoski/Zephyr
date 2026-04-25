@@ -77,6 +77,12 @@ pub fn handler(
 ) -> Result<()> {
     let risk_config: &Account<'_, RiskConfig> = &ctx.accounts.risk_config;
 
+    // Prevent self-copying: copier cannot copy their own master vault
+    require!(
+        ctx.accounts.copier.key() != ctx.accounts.master_wallet.key(),
+        VaultError::CannotCopySelf
+    );
+
     // Validate risk parameters against RiskConfig (Week 7 caps)
     require!(
         risk_params.max_loss_pct > 0 && risk_params.max_loss_pct <= 100,

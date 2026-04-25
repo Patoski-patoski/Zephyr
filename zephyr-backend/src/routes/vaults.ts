@@ -105,6 +105,15 @@ router.post("/copier_vault", authenticate, async (req, res, next) => {
     const { masterWallet, riskParams, customName } = copierVaultCreateSchema.parse(req.body);
     const copierWallet = req.user!.walletAddress;
 
+    // Prevent self-copying
+    if (copierWallet === masterWallet) {
+      res.status(400).json({
+        success: false,
+        message: "You cannot copy your own vault. Please select a different master trader.",
+      });
+      return;
+    }
+
     const copierVault = await copierVaultService.createCopierVault(
       copierWallet,
       masterWallet,
