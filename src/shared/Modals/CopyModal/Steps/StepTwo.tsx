@@ -32,69 +32,53 @@ type StepTwoProps = {
 
 // Enhanced Risk Analysis Logic (ported from Trading.tsx/Settings)
 const analyzeRisk = (form: StepTwoProps['form'], masterVaultAddress?: string): RiskAnalysisResult => {
-  let maxTradeSize = parseInt(form.maxTradeSize || '0') || 0
-  let maxLoss = parseInt(form.stopLossTriggerBps || '0') || 0
-  let maxDrawdown = parseInt(form.maxVaultDrawdown || '0') || 0
+  let maxTradeSize = parseFloat(form.maxTradeSize || '0') || 0
+  let maxLoss = parseFloat(form.stopLossTriggerBps || '0') || 0
+  let maxDrawdown = parseFloat(form.maxVaultDrawdown || '0') || 0
 
   const reasons: string[] = []
   
-  // Validate inputs - sanitize to valid percentages
+  // Validate inputs
   const isInvalid = maxTradeSize === 0 && maxLoss === 0 && maxDrawdown === 0
   
   if (isInvalid) {
     return { 
       level: 'blocked', 
-      reasons: ['Invalid parameters - please enter numbers 0-100'] 
+      reasons: ['Invalid parameters - please enter values'] 
     }
   }
 
-  // Cap values at 100
-  if (maxTradeSize > 100) {
-    reasons.push(`Max trade size capped at 100% (you entered ${maxTradeSize}%)`)
-    maxTradeSize = 100
-  }
-  if (maxLoss > 100) {
-    reasons.push(`Max loss capped at 100% (you entered ${maxLoss}%)`)
-    maxLoss = 100
-  }
-  if (maxDrawdown > 100) {
-    reasons.push(`Max drawdown capped at 100% (you entered ${maxDrawdown}%)`)
-    maxDrawdown = 100
+  // Validate maxTradeSize as SOL amount
+  if (maxTradeSize < 0.01) {
+    reasons.push(`Max trade size (${maxTradeSize} SOL) is too low - may block trades`)
+  } else if (maxTradeSize > 50) {
+    reasons.push(`Max trade size capped at 50 SOL (you entered ${maxTradeSize} SOL)`)
+    maxTradeSize = 50
   }
 
-  // Check for restrictive values
-  if (maxTradeSize < 10) {
-    reasons.push(`Max trade size (${maxTradeSize}%) is too low - likely to block trades`)
-  } else if (maxTradeSize >= 10 && maxTradeSize < 50) {
-    reasons.push(`Max trade size (${maxTradeSize}%) may block larger trades`)
+  if (maxLoss < 1.0 && maxLoss > 0) {
+    reasons.push(`Max loss (${maxLoss} SOL) is aggressive - may stop prematurely`)
   }
 
-  if (maxLoss < 10 && maxLoss > 0) {
-    reasons.push(`Max loss (${maxLoss}%) is aggressive - may stop prematurely`)
-  }
-
-  if (maxDrawdown < 10) {
-    reasons.push(`Max drawdown (${maxDrawdown}%) is tight - may pause during volatility`)
+  if (maxDrawdown < 2.0 && maxDrawdown > 0) {
+    reasons.push(`Max drawdown (${maxDrawdown} SOL) is tight - may pause during volatility`)
   }
 
   if (maxDrawdown < maxLoss && maxDrawdown > 0) {
-    reasons.push(`Max drawdown (${maxDrawdown}%) < max loss (${maxLoss}%) - illogical`)
+    reasons.push(`Max drawdown (${maxDrawdown} SOL) < max loss (${maxLoss} SOL) - illogical`)
   }
 
   // Add master vault simulation if provided
   if (masterVaultAddress) {
     reasons.push(`Simulating with master: ${masterVaultAddress.slice(0, 6)}...${masterVaultAddress.slice(-4)}`)
-    if (maxTradeSize < 50) {
-      reasons.push(`If master executes large trades, you may be blocked with current ${maxTradeSize}% limit`)
-    }
   }
 
-  // Determine risk level based on combined factors
-  if (maxTradeSize >= 50 && maxDrawdown >= 20 && maxLoss >= 30) {
+  // Determine risk level based on absolute SOL amounts
+  if (maxDrawdown >= 10 && maxLoss >= 5) {
     return { level: 'safe', reasons: reasons.length ? reasons : ['All limits are permissive'] }
   }
 
-  if (maxTradeSize >= 20 && maxDrawdown >= 10) {
+  if (maxDrawdown >= 5) {
     return { level: 'warning', reasons: reasons.length ? reasons : ['Some limits are restrictive'] }
   }
 
@@ -147,16 +131,32 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
       return
     }
 
+    const maxTradeSizeSol = parseFloat(form.maxTradeSize ?? '0.5') || 0.5
+    const maxLossSol = parseFloat(form.stopLossTriggerBps ?? '1.0') || 1.0
+    const maxDrawdownSol = parseFloat(form.maxVaultDrawdown ?? '2.0') || 2.0
+    const depositAmount = parseFloat(form.depositAmount ?? '0') || 0
+    
+    // Convert SOL amount to percentage
+    let maxTradeSizePct = 5
+    let maxLossPct = 10
+    let maxDrawdownPct = 15
+
+    if (depositAmount > 0) {
+      maxTradeSizePct = Math.max(1, Math.min(100, Math.round((maxTradeSizeSol / depositAmount) * 100)))
+      maxLossPct = Math.max(1, Math.min(100, Math.round((maxLossSol / depositAmount) * 100)))
+      maxDrawdownPct = Math.max(1, Math.min(100, Math.round((maxDrawdownSol / depositAmount) * 100)))
+    }
+
     try {
       setLocalError(null)
       const res = await createCopierVault({
         masterVault: selectedTrader.vaultAddress,
-        maxLossPct: parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20,
-        maxTradeSizePct: parseInt(String(form.maxTradeSize ?? '5'), 10) || 5,
-        maxDrawdownPct: parseInt(String(form.maxVaultDrawdown ?? '20'), 10) || 20,
-        stopLossTriggerBps: (parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20) * 100,
-        stopLossSellBps: (parseInt(String(form.stopLossTriggerBps ?? '20'), 10) || 20) * 100,
-        dailyLossLimitBps: (parseInt(String(form.maxVaultDrawdown ?? '20'), 10) || 20) * 100,
+        maxLossPct: maxLossPct,
+        maxTradeSizePct: maxTradeSizePct,
+        maxDrawdownPct: maxDrawdownPct,
+        stopLossTriggerBps: maxLossPct * 100,
+        stopLossSellBps: (maxLossPct + 2) * 100,
+        dailyLossLimitBps: maxDrawdownPct * 100,
       })
 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -204,9 +204,9 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
         )}
 
         <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-            <Input label='Max Vault Drawdown %' value={form.maxVaultDrawdown || '20'} onChange={v => handleParamChange('maxVaultDrawdown', v)} />
-            <Input label='Max Trade Size %' value={form.maxTradeSize || '5'} onChange={v => handleParamChange('maxTradeSize', v)} />
-            <Input label='Stop Loss Trigger %' value={form.stopLossTriggerBps || '20'} onChange={v => handleParamChange('stopLossTriggerBps', v)} />
+            <Input label='Max Vault Drawdown (SOL)' value={form.maxVaultDrawdown || '2.0'} onChange={v => handleParamChange('maxVaultDrawdown', v)} />
+            <Input label='Max Trade Size (SOL)' value={form.maxTradeSize || '0.5'} onChange={v => handleParamChange('maxTradeSize', v)} />
+            <Input label='Stop Loss Trigger (SOL)' value={form.stopLossTriggerBps || '1.0'} onChange={v => handleParamChange('stopLossTriggerBps', v)} />
             <Input label='Entry Slippage %' value={form.maxEntrySlippage || '0.5'} onChange={v => handleParamChange('maxEntrySlippage', v)} />
         </div>
 
