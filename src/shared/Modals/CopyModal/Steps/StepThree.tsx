@@ -26,7 +26,7 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
   const { publicKey } = useWallet()
   const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
   const { data: solPriceData } = useSolPrice()
-  
+
   const walletBalance = balanceData?.balance ?? 0
   const solPrice = solPriceData?.price ?? 0
 
@@ -54,7 +54,8 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
 
   const handleMax = () => {
     const maxSafe = Math.max(0, walletBalance - FEE_BUFFER)
-    setForm((prev: any) => ({ ...prev, depositAmount: maxSafe.toFixed(4) }))
+    // setForm((prev: any) => ({ ...prev, depositAmount: maxSafe.toFixed(4) }))
+    setForm(prev => ({ ...prev, depositAmount: maxSafe.toFixed(4) }))
   }
 
   const handleDeposit = async () => {
@@ -119,7 +120,8 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
               <p className='text-[11px]'> vault initialized</p>
             </div>
             <p className='text-[10px] text-[#7DAAA4] font-medium'>
-              Wallet: <span className='text-white'>{walletBalance.toFixed(4)} SOL</span>
+              Wallet:{' '}
+              <span className='text-white'>{walletBalance.toFixed(4)} SOL</span>
             </p>
           </div>
         </div>
@@ -239,12 +241,20 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
                 type='number'
                 placeholder='0.00'
                 value={form.depositAmount}
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                onChange={(e: any) => setForm((prev: any) => ({ ...prev, depositAmount: e.target.value }))}
+              
+                // onChange={(e: any) =>
+                //   setForm((prev: any) => ({
+                //     ...prev,
+                //     depositAmount: e.target.value
+                //   }))
+                // }
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                  setForm(prev => ({ ...prev, depositAmount: e.target.value }))
+                }
                 className='bg-transparent outline-none text-white w-full'
               />
 
-              <button 
+              <button
                 onClick={handleMax}
                 className='text-teal-400 text-xs font-medium ml-4 hover:text-teal-300 transition-colors'
               >
@@ -261,7 +271,9 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
             <div className='flex justify-between text-[11px] text-gray-500 mt-2'>
               <div className='flex flex-col gap-0.5'>
                 <span>≈ ${usdValue} USD</span>
-                <span className='text-[9px]'>Balance: {walletBalance.toFixed(4)} SOL</span>
+                <span className='text-[9px]'>
+                  Balance: {walletBalance.toFixed(4)} SOL
+                </span>
               </div>
               <span>Est. Fee: 0.000005 SOL</span>
             </div>

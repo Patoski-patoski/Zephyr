@@ -55,7 +55,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const { masterVault, copierVaults, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-  const vaultBalance = masterVault?.actualBalance ?? (masterVault?.balance ? parseFloat(masterVault.balance as string) : 0)
+  // const vaultBalance =
+  //   masterVault?.actualBalance ??
+  //   (masterVault?.balance ? parseFloat(masterVault.balance as string) : 0)
+const vaultBalance = masterVault?.balance ?? 0
+
+
 
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))
