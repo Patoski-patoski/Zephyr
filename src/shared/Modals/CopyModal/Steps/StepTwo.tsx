@@ -26,6 +26,7 @@ type StepTwoProps = {
     maxEntrySlippage?: string
     vaultPda?: string
     depositAmount?: string
+    txSig?: string
   }
   setForm: React.Dispatch<React.SetStateAction<StepTwoProps['form']>>
 }
@@ -160,8 +161,10 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
       })
 
       const vaultPda = (res as any)?.vault?.vaultPda ?? (res as any)?.data?.vaultPda ?? (res as any)?.vaultPda;
+      const txSig = (res as any)?.tx;
+
       if (vaultPda) {
-        setForm((prev: StepTwoProps['form']) => ({ ...prev, vaultPda }));
+        setForm((prev: StepTwoProps['form']) => ({ ...prev, vaultPda, txSig }));
         onNext();
       } else {
         setLocalError('Failed to get vault address. Please refresh the page.');
