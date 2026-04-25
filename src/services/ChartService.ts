@@ -7,7 +7,7 @@ const log = logger.child({ module: "ChartService" });
 
 export interface ChartParams {
   pair: string;
-  interval: CandleInterval;
+  interval: string;
   limit?: number;
 }
 
@@ -21,28 +21,60 @@ class ChartService {
 
     log.debug("Fetching candles", { pair, interval, limit });
 
-    // 1. Fetch local candles (Zephyr trades)
-    const localCandles = await prisma.candle.findMany({
-      where: {
-        pair,
-        interval,
-      },
-      orderBy: {
-        timestamp: "desc",
-      },
-      take: limit,
-      select: {
-        timestamp: true,
-        open: true,
-        high: true,
-        low: true,
-        close: true,
-        volume: true,
-      },
-    });
+    // 1. Try to validate interval - only query DB for valid intervals
+    const validIntervals = ['M1', 'M5', 'M15', 'H1', 'D1'];
+    const intervalStr = String(interval);
+    const isValidEnum = validIntervals.includes(intervalStr);
+    
+    // Only query DB if interval is valid enum, otherwise skip to market data
+    let localCandles: any[] = [];
+    if (isValidEnum) {
+      localCandles = await prisma.candle.findMany({
+        where: {
+          pair,
+          interval: intervalStr as CandleInterval,
+        },
+        orderBy: {
+          timestamp: "desc",
+        },
+        take: limit,
+        select: {
+          timestamp: true,
+          open: true,
+          high: true,
+          low: true,
+          close: true,
+          volume: true,
+        },
+      });
 
-    // 2. If we have enough local data, return it
-    if (localCandles.length >= 100) {
+      // 2. If we have enough local data, return it
+      if (localCandles.length >= 100) {
+        return localCandles.reverse().map((c) => ({
+          time: Math.floor(c.timestamp.getTime() / 1000),
+          open: parseFloat(c.open.toString()),
+          high: parseFloat(c.high.toString()),
+          low: parseFloat(c.low.toString()),
+          close: parseFloat(c.close.toString()),
+          volume: parseFloat(c.volume.toString()),
+        }));
+      }
+    }
+
+    // 3. Fallback: Proxy market data from GeckoTerminal for custom intervals (H4, etc.)
+    try {
+      log.info("No local data or custom interval, fetching from market proxy", { pair, interval: intervalStr });
+      const marketCandles = await this.fetchMarketData(pair, intervalStr, limit);
+      
+      if (marketCandles.length > 0) {
+        return marketCandles;
+      }
+    } catch (err) {
+      log.error("Failed to fetch market proxy data", { pair, err: (err as Error).message });
+    }
+
+    // 4. Return whatever local data we have as absolute fallback
+    if (localCandles.length > 0) {
       return localCandles.reverse().map((c) => ({
         time: Math.floor(c.timestamp.getTime() / 1000),
         open: parseFloat(c.open.toString()),
@@ -53,34 +85,14 @@ class ChartService {
       }));
     }
 
-    // 3. Fallback: Proxy market data from GeckoTerminal
-    try {
-      log.info("Insufficient local data, fetching from market proxy", { pair });
-      const marketCandles = await this.fetchMarketData(pair, interval, limit);
-      
-      if (marketCandles.length > 0) {
-        return marketCandles;
-      }
-    } catch (err) {
-      log.error("Failed to fetch market proxy data", { pair, err: (err as Error).message });
-    }
-
-    // 4. Return whatever local data we have as absolute fallback
-    return localCandles.reverse().map((c) => ({
-      time: Math.floor(c.timestamp.getTime() / 1000),
-      open: parseFloat(c.open.toString()),
-      high: parseFloat(c.high.toString()),
-      low: parseFloat(c.low.toString()),
-      close: parseFloat(c.close.toString()),
-      volume: parseFloat(c.volume.toString()),
-    }));
+    return [];
   }
 
   /**
    * Fetch historical candles from GeckoTerminal API.
    * Requires resolving the pool address first.
    */
-  private async fetchMarketData(pair: string, interval: CandleInterval, limit: number) {
+  private async fetchMarketData(pair: string, interval: string, limit: number) {
     // 1. Parse pair (e.g. "INKCOIN/SOL" -> base: INKCOIN, quote: SOL)
     const parts = pair.split("/");
     const baseSymbol = parts[0].trim().toUpperCase();
@@ -113,46 +125,52 @@ class ChartService {
 
     // 3. Map interval to GeckoTerminal format
     const gtIntervalMap: Record<string, string> = {
-      [CandleInterval.M1]: "minute",
-      [CandleInterval.M5]: "minute",
-      [CandleInterval.M15]: "minute",
-      [CandleInterval.H1]: "hour",
-      [CandleInterval.H4]: "hour",
-      [CandleInterval.D1]: "day",
+      'M1': "minute",
+      'M5': "minute",
+      'M15': "minute",
+      'H1': "hour",
+      'H4': "hour",
+      'D1': "day",
     };
 
     const gtAggregateMap: Record<string, string> = {
-      [CandleInterval.M1]: "1",
-      [CandleInterval.M5]: "5",
-      [CandleInterval.M15]: "15",
-      [CandleInterval.H1]: "1",
-      [CandleInterval.H4]: "4",
-      [CandleInterval.D1]: "1",
+      'M1': "1",
+      'M5': "5",
+      'M15': "15",
+      'H1': "1",
+      'H4': "4",
+      'D1': "1",
     };
 
     const type = gtIntervalMap[interval] || "minute";
     const aggregate = gtAggregateMap[interval] || "15";
 
     // 4. Fetch OHLCV from GeckoTerminal
-    const gtUrl = `https://api.geckoterminal.com/api/v2/networks/solana/pools/${poolAddress}/ohlcv/${type}?aggregate=${aggregate}&limit=${limit}`;
-    const gtRes = await fetch(gtUrl);
-    if (!gtRes.ok) {
-      log.error("GeckoTerminal request failed", { status: gtRes.status, poolAddress });
+    try {
+      const gtUrl = `https://api.geckoterminal.com/api/v2/networks/solana/pools/${poolAddress}/ohlcv/${type}?aggregate=${aggregate}&limit=${limit}`;
+      log.info("Fetching from GeckoTerminal", { gtUrl, type, aggregate });
+      const gtRes = await fetch(gtUrl);
+      if (!gtRes.ok) {
+        log.error("GeckoTerminal request failed", { status: gtRes.status, poolAddress });
+        return [];
+      }
+      
+      const gtData = await gtRes.json() as any;
+      const ohlcvList = gtData.data?.attributes?.ohlcv_list || [];
+
+      // GeckoTerminal returns: [timestamp, open, high, low, close, volume]
+      return ohlcvList.map((c: number[]) => ({
+        time: c[0],
+        open: c[1],
+        high: c[2],
+        low: c[3],
+        close: c[4],
+        volume: c[5],
+      })).sort((a: { time: number }, b: { time: number }) => a.time - b.time);
+    } catch (err) {
+      log.error("GeckoTerminal fetch error", { error: (err as Error).message, poolAddress });
       return [];
     }
-    
-    const gtData = await gtRes.json() as any;
-    const ohlcvList = gtData.data?.attributes?.ohlcv_list || [];
-
-    // GeckoTerminal returns: [timestamp, open, high, low, close, volume]
-    return ohlcvList.map((c: number[]) => ({
-      time: c[0],
-      open: c[1],
-      high: c[2],
-      low: c[3],
-      close: c[4],
-      volume: c[5],
-    })).sort((a: { time: number }, b: { time: number }) => a.time - b.time);
   }
 }
 
