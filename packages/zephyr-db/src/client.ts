@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/prisma/client"; // ← path changed
+import { PrismaClient } from "./generated/prisma/client";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -13,10 +13,21 @@ const isLocal =
   connectionString.includes("localhost") ||
   connectionString.includes("127.0.0.1");
 
-  const poolConfig = {
-    connectionString,
-    ssl: isLocal ? false : { rejectUnauthorized: false },
-  };
-  
-  const adapter = new PrismaPg(poolConfig);
-  export const prisma = new PrismaClient({ adapter });
+// Configure pool with connection timeout for serverless DBs (Neon)
+const poolConfig = {
+  connectionString,
+  ssl: isLocal ? false : { rejectUnauthorized: false },
+  // Add timeouts to prevent ETIMEDOUT on idle connections
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 20000,
+};
+
+const adapter = new PrismaPg(poolConfig);
+export const prisma = new PrismaClient({
+  adapter,
+  log: [
+    { level: "warn", emit: "event" },
+    { level: "error", emit: "event" },
+  ],
+});
