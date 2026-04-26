@@ -72,8 +72,8 @@ export default function EditRiskModal () {
   const analyzeRisk = (params: typeof riskParams): RiskAnalysis => {
     const reasons: string[] = []
     let maxTradeSize = parseFloat(params.maxTradeSizePct.replace(/[^\d.]/g, '')) || 0
-    let maxLoss = parseFloat(params.maxLossPct.replace(/[^\d.]/g, '')) || 0
-    let maxDrawdown = parseFloat(params.maxDrawdownPct.replace(/[^\d.]/g, '')) || 0
+    const maxLoss = parseFloat(params.maxLossPct.replace(/[^\d.]/g, '')) || 0
+    const maxDrawdown = parseFloat(params.maxDrawdownPct.replace(/[^\d.]/g, '')) || 0
 
     const isInvalid = maxTradeSize === 0 && maxLoss === 0 && maxDrawdown === 0
     
@@ -116,6 +116,7 @@ export default function EditRiskModal () {
     return { level: 'blocked', reasons: reasons.length ? reasons : ['Risk params too restrictive'] }
   }
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   const riskAnalysis = useMemo(() => analyzeRisk(riskParams), [riskParams])
 
   const getRiskBadge = (level: RiskLevel) => {
