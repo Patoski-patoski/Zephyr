@@ -198,14 +198,9 @@ function App () {
 
   const { masterMode } = useTradingModeStore()
 
-  if (!authReady) {
-    return (
-      <StateScreen
-        title='Loading Zephyr…'
-        description='Restoring secure session'
-      />
-    )
-  }
+  // Note: We removed the "Loading Zephyr…" StateScreen here
+  // because the app now handles loading states via other UI components
+  // (e.g., "Synchronizing..." spinner, profile loading, etc.)
 
   if (mismatch) {
     return (
