@@ -55,7 +55,9 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const { masterVault, copierVaults, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-  const vaultBalance = masterVault?.actualBalance ?? (masterVault?.balance ? parseFloat(masterVault.balance as string) : 0)
+const vaultBalance = masterVault?.balance ?? 0
+
+
 
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))
@@ -72,9 +74,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const totalAumUsd = totalAumSol * (solPrice?.price ?? 150)
 
   const defaultChartPair = 'SOL/USDC'
-  const chartPair = tokenSymbol && !tokenError
-    ? `${tokenSymbol}/${tokenQuote}`
-    : defaultChartPair
+  const chartPair =
+    tokenSymbol && !tokenError
+      ? `${tokenSymbol}/${tokenQuote}`
+      : defaultChartPair
   const shouldShowChart = tokenSymbol && !tokenError
 
   useEffect(() => {
@@ -88,12 +91,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setTokenPrice(null)
       return
     }
-    
+
     if (trimmed.length < 2) return
-    
+
     let cancelled = false
     let timeoutId: ReturnType<typeof setTimeout> | null = null
-    
+
     if (trimmed.length >= 2) {
       const fetchToken = async () => {
         try {
@@ -102,15 +105,14 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             `${DEXSCREENER_API}/pairs/solana/${trimmed}`
           )
           const dexData = await dexRes.json()
-          
+
           if (cancelled) return
-          
+
           if (dexData?.pairs && dexData.pairs.length > 0) {
             const pair = dexData.pairs[0]
             const baseToken = pair.baseToken
             const quoteToken = pair.quoteToken
             const priceUsd = pair.priceUsd
-            
             setTokenSymbol(baseToken.symbol.toUpperCase())
             setTokenQuote(quoteToken.symbol.toUpperCase())
             setTokenPrice(parseFloat(priceUsd) || null)
@@ -121,18 +123,20 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             const jupRes = await fetch(
               `${JUPITER_TOKEN_API}/search?query=${encodeURIComponent(trimmed)}`
             )
-            
+
             if (cancelled) return
-            
+
             const jupData = await jupRes.json()
-            
+
             if (cancelled) return
-            
+
             const bestJup = jupData && jupData.length > 0 ? jupData[0] : null
             const jupAddress = bestJup?.id || bestJup?.address
 
             if (bestJup && jupAddress) {
-              setTokenSymbol(bestJup.symbol?.toUpperCase() || bestJup.name?.toUpperCase())
+              setTokenSymbol(
+                bestJup.symbol?.toUpperCase() || bestJup.name?.toUpperCase()
+              )
               setTokenQuote('USDC')
               setTokenPrice(bestJup.usdPrice || null)
               setResolvedMint(jupAddress)
@@ -152,7 +156,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
           setTokenError('Search failed')
         }
       }
-      
       // Debounce: wait 500ms after last keystroke before fetching
       timeoutId = setTimeout(() => {
         if (!cancelled) {
@@ -160,7 +163,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         }
       }, 500)
     }
-    
     return () => {
       cancelled = true
       if (timeoutId) clearTimeout(timeoutId)
@@ -369,7 +371,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
               {/* ✅ BIGGER CHART */}
               {shouldShowChart ? (
-                <SolanaChart key={chartPair} pair={chartPair} interval={timeframe} />
+                <SolanaChart
+                  key={chartPair}
+                  pair={chartPair}
+                  interval={timeframe}
+                />
               ) : (
                 <div className='w-full h-40 flex items-center justify-center bg-[#0A2B27] rounded-lg'>
                   <span className='text-[#607572] text-[12px]'>
