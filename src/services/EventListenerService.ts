@@ -238,9 +238,11 @@ class EventListenerService {
     });
 
     if (!masterVaultRecord) {
-      log.error("Master execution vault not found for trade", { vaultPda: masterVault, signature });
+      log.error("❌ Master execution vault not found for trade", { vaultPda: masterVault, signature });
       return;
     }
+
+    log.debug("Found master vault record", { masterVaultId: masterVaultRecord.id });
 
     // Update Master Vault updatedAt
     await prisma.masterExecutionVault.update({
@@ -261,38 +263,55 @@ class EventListenerService {
       getTokenMetadata(this.connection, tokenOut),
     ]);
 
+    log.debug("Token metadata resolved", { 
+      in: `${metaIn.symbol} (${metaIn.decimals} dec)`, 
+      out: `${metaOut.symbol} (${metaOut.decimals} dec)` 
+    });
+
     const amountInDecimal = new Decimal(amountIn).div(Math.pow(10, metaIn.decimals));
     const amountOutDecimal = new Decimal(minAmountOut).div(Math.pow(10, metaOut.decimals));
 
-    // Create the Trade Record (idempotent - use upsert to handle duplicates)
-    await prisma.trade.upsert({
-      where: { signature },
-      create: {
-        signature: signature,
-        vaultPda: masterVault,
-        vaultType: VaultType.MASTER,
-        masterExecutionVaultId: masterVaultRecord.id,
-        tokenIn: tokenIn,
-        tokenOut: tokenOut,
-
-        amountInRaw: amountInRaw,
-        amountOutRaw: amountOutRaw,
-        amountInDecimal: amountInDecimal,
-        amountOutDecimal: amountOutDecimal,
-        slippage: new Decimal(0),
-        status: TradeStatus.CONFIRMED,
-      },
-      update: {
-        amountInRaw: amountInRaw,
-        amountOutRaw: amountOutRaw,
-        amountInDecimal: amountInDecimal,
-        amountOutDecimal: amountOutDecimal,
-        vaultPda: masterVault,
-        tokenIn: tokenIn,
-        tokenOut: tokenOut,
-        status: TradeStatus.CONFIRMED,
-      },
+    log.debug("Decimals calculated", { 
+      in: amountInDecimal.toString(), 
+      out: amountOutDecimal.toString() 
     });
+
+    // Create the Trade Record (idempotent - use upsert to handle duplicates)
+    try {
+      await prisma.trade.upsert({
+        where: { signature },
+        create: {
+          signature: signature,
+          vaultPda: masterVault,
+          vaultType: VaultType.MASTER,
+          masterExecutionVaultId: masterVaultRecord.id,
+          tokenIn: tokenIn,
+          tokenOut: tokenOut,
+
+          amountInRaw: amountInRaw,
+          amountOutRaw: amountOutRaw,
+          amountInDecimal: amountInDecimal,
+          amountOutDecimal: amountOutDecimal,
+          slippage: new Decimal(0),
+          status: TradeStatus.CONFIRMED,
+          executedAt: event.timestamp || new Date(),
+        },
+        update: {
+          amountInRaw: amountInRaw,
+          amountOutRaw: amountOutRaw,
+          amountInDecimal: amountInDecimal,
+          amountOutDecimal: amountOutDecimal,
+          vaultPda: masterVault,
+          tokenIn: tokenIn,
+          tokenOut: tokenOut,
+          status: TradeStatus.CONFIRMED,
+        },
+      });
+      log.info("✅ Trade record upserted successfully", { signature });
+    } catch (err: any) {
+      log.error("❌ Failed to upsert trade record", { signature, error: err.message });
+      throw err;
+    }
 
     // ── M4: Record OHLC data for charting ────────────────────────────────────
     
