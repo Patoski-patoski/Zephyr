@@ -186,7 +186,6 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
     const maxLossSol = parseFloat(form.stopLossTriggerBps ?? '1.0') || 1.0
     const maxDrawdownSol = parseFloat(form.maxVaultDrawdown ?? '2.0') || 2.0
     const depositAmount = parseFloat(form.depositAmount ?? '0') || 0
-
     // Convert SOL amount to percentage
     let maxTradeSizePct = 5
     let maxLossPct = 10

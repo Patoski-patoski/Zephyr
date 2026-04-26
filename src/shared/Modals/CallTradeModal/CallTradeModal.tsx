@@ -55,9 +55,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const { masterVault, copierVaults, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-  // const vaultBalance =
-  //   masterVault?.actualBalance ??
-  //   (masterVault?.balance ? parseFloat(masterVault.balance as string) : 0)
 const vaultBalance = masterVault?.balance ?? 0
 
 
@@ -116,7 +113,6 @@ const vaultBalance = masterVault?.balance ?? 0
             const baseToken = pair.baseToken
             const quoteToken = pair.quoteToken
             const priceUsd = pair.priceUsd
-
             setTokenSymbol(baseToken.symbol.toUpperCase())
             setTokenQuote(quoteToken.symbol.toUpperCase())
             setTokenPrice(parseFloat(priceUsd) || null)
@@ -160,7 +156,6 @@ const vaultBalance = masterVault?.balance ?? 0
           setTokenError('Search failed')
         }
       }
-
       // Debounce: wait 500ms after last keystroke before fetching
       timeoutId = setTimeout(() => {
         if (!cancelled) {
@@ -168,7 +163,6 @@ const vaultBalance = masterVault?.balance ?? 0
         }
       }, 500)
     }
-
     return () => {
       cancelled = true
       if (timeoutId) clearTimeout(timeoutId)
