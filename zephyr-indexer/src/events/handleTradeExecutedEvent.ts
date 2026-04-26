@@ -22,34 +22,44 @@ export async function handleTradeExecutedEvent(
   eventListener: EventListenerService,
   log: Logger,
 ): Promise<void> {
-  const tradeExecutedEventData = event.data as TradeExecutedEventData;
+  const tradeExecutedEventData = event.data;
   
-  const tokenIn = tradeExecutedEventData.tokenIn ?? tradeExecutedEventData.inputMint;
-  const tokenOut = tradeExecutedEventData.tokenOut ?? tradeExecutedEventData.outputMint;
-  const masterWallet = tradeExecutedEventData.masterWallet;
+  // Support both camelCase (Anchor decode) and snake_case (IDL raw)
+  const tokenIn = tradeExecutedEventData.tokenIn ?? tradeExecutedEventData.token_in ?? tradeExecutedEventData.inputMint ?? tradeExecutedEventData.input_mint;
+  const tokenOut = tradeExecutedEventData.tokenOut ?? tradeExecutedEventData.token_out ?? tradeExecutedEventData.outputMint ?? tradeExecutedEventData.output_mint;
+  const masterWallet = tradeExecutedEventData.masterWallet ?? tradeExecutedEventData.master_wallet;
+  const masterVault = tradeExecutedEventData.masterVault ?? tradeExecutedEventData.master_vault;
+  const amountIn = tradeExecutedEventData.amountIn ?? tradeExecutedEventData.amount_in;
+  const minAmountOut = tradeExecutedEventData.minAmountOut ?? tradeExecutedEventData.min_amount_out;
+  const timestamp = tradeExecutedEventData.timestamp;
 
-  if (!tokenIn || !tokenOut) {
-    log.error("Missing token addresses in event", { eventName: event.name, data: tradeExecutedEventData });
+  if (!tokenIn || !tokenOut || !masterVault) {
+    log.error("❌ Missing critical fields in trade event", { 
+      eventName: event.name, 
+      hasTokenIn: !!tokenIn, 
+      hasTokenOut: !!tokenOut,
+      hasMasterVault: !!masterVault 
+    });
     return;
   }
 
-  const vaultAddress = tradeExecutedEventData.masterVault.toBase58();
+  const vaultAddress = typeof masterVault === 'string' ? masterVault : masterVault.toBase58();
 
   const vaultEvent: VaultEvent = {
     type: VaultEventType.TRADE_EXECUTED,
     vaultAddress,
-    timestamp: new Date(tradeExecutedEventData.timestamp.toNumber() * 1000),
+    timestamp: timestamp ? new Date(timestamp.toNumber() * 1000) : new Date(),
     signature: tx.transaction.signatures[0],
     data: {
       vaultAddress,
       masterVault: vaultAddress,
-      masterWallet: masterWallet?.toBase58() ?? vaultAddress,
-      tokenIn: tokenIn.toBase58(),
-      tokenOut: tokenOut.toBase58(),
-      amountIn: tradeExecutedEventData.amountIn.toString(),
-      minAmountOut: tradeExecutedEventData.minAmountOut.toString(),
+      masterWallet: masterWallet ? (typeof masterWallet === 'string' ? masterWallet : masterWallet.toBase58()) : vaultAddress,
+      tokenIn: typeof tokenIn === 'string' ? tokenIn : tokenIn.toBase58(),
+      tokenOut: typeof tokenOut === 'string' ? tokenOut : tokenOut.toBase58(),
+      amountIn: amountIn?.toString() ?? "0",
+      minAmountOut: minAmountOut?.toString() ?? "0",
     },
   };
   await eventListener.handleTradeExecuted(vaultEvent);
-  log.info("Trade Executed Event Handled", { signature: tx.transaction.signatures[0] });
+  log.info("✅ Trade Executed Event Handled", { signature: tx.transaction.signatures[0] });
 }

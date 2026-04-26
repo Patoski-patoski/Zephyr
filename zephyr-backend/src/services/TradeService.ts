@@ -132,8 +132,142 @@ class TradeService {
     });
   }
 
+  async getTopProfitableTrades(limit = 3) {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    // Phase 1: Get trades from master vaults
+    // We order by executedAt first to ensure we show RECENT activity, 
+    // and amountOutDecimal as a tie-breaker for "profitability"
+    let trades = await prisma.trade.findMany({
+      where: {
+        vaultType: VaultType.MASTER,
+        status: TradeStatus.CONFIRMED,
+        executedAt: { gte: twentyFourHoursAgo },
+      },
+      orderBy: [
+        { amountOutDecimal: "desc" },
+        { executedAt: "desc" }
+      ],
+      take: limit,
+      include: {
+        masterExecutionVault: {
+          select: {
+            masterWallet: true,
+            vaultPda: true,
+            currentTier: true,
+            user: { select: { displayName: true, avatar: true } },
+          },
+        },
+      },
+    });
+
+    // Fallback: If no trades in last 24h, get the most recent trades ever
+    if (trades.length === 0) {
+      trades = await prisma.trade.findMany({
+        where: {
+          vaultType: VaultType.MASTER,
+          status: TradeStatus.CONFIRMED,
+        },
+        orderBy: { executedAt: "desc" },
+        take: limit,
+        include: {
+          masterExecutionVault: {
+            select: {
+              masterWallet: true,
+              vaultPda: true,
+              currentTier: true,
+              user: { select: { displayName: true, avatar: true } },
+            },
+          },
+        },
+      });
+    }
+
+    return trades;
+  }
+
+  async getFirstCallers(limit = 10) {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    
+    // Find the first trade (earliest executedAt) for each tokenOut within the time window
+    // Raw query to get first caller per token
+    const firstCallers = await prisma.$queryRaw<{
+      tokenOut: string;
+      id: string;
+      vaultPda: string;
+      signature: string;
+      tokenIn: string;
+      amountInDecimal: string;
+      amountOutDecimal: string;
+      executedAt: Date;
+      masterWallet: string;
+      vaultPda2: string;
+      currentTier: number;
+      displayName: string | null;
+      avatar: string | null;
+    }>`
+      SELECT 
+        t.token_out as "tokenOut",
+        t.id,
+        t.vault_pda as "vaultPda",
+        t.signature,
+        t.token_in as "tokenIn",
+        t.amount_in_decimal as "amountInDecimal",
+        t.amount_out_decimal as "amountOutDecimal",
+        t.executed_at as "executedAt",
+        m.master_wallet as "masterWallet",
+        m.vault_pda as "vaultPda2",
+        m.current_tier as "currentTier",
+        u.display_name as "displayName",
+        u.avatar as "avatar"
+      FROM "Trade" t
+      JOIN "MasterExecutionVault" m ON m.id = t.master_execution_vault_id
+      LEFT JOIN "User" u ON u.id = m.user_id
+      WHERE t.vault_type = 'MASTER'::"VaultType"
+        AND t.status = 'CONFIRMED'::"TradeStatus"
+        AND t.executed_at >= ${twentyFourHoursAgo}
+        AND t.token_out = (
+          SELECT t2.token_out 
+          FROM "Trade" t2 
+          WHERE t2.vault_type = 'MASTER'::"VaultType" 
+            AND t2.status = 'CONFIRMED'::"TradeStatus"
+            AND t2.executed_at >= ${twentyFourHoursAgo}
+            AND t2.token_out = t.token_out
+          ORDER BY t2.executed_at ASC 
+          LIMIT 1
+        )
+      ORDER BY t.executed_at ASC
+      LIMIT ${limit}
+    `;
+
+    return firstCallers.map(trade => ({
+      id: trade.id,
+      vaultPda: trade.vaultPda,
+      signature: trade.signature,
+      tokenIn: trade.tokenIn,
+      tokenOut: trade.tokenOut,
+      amountInDecimal: trade.amountInDecimal,
+      amountOutDecimal: trade.amountOutDecimal,
+      executedAt: trade.executedAt,
+      isFirstCaller: true,
+      masterExecutionVault: {
+        masterWallet: trade.masterWallet,
+        vaultPda: trade.vaultPda2,
+        currentTier: trade.currentTier,
+        user: {
+          displayName: trade.displayName,
+          avatar: trade.avatar,
+        },
+      },
+    }));
+  }
+
   async getRecentTrades(limit = 20) {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     return prisma.trade.findMany({
+      where: {
+        executedAt: { gte: sevenDaysAgo },
+      },
       orderBy: { executedAt: "desc" },
       take: limit,
       include: {
@@ -152,7 +286,11 @@ class TradeService {
   }
 
   async getRecentTradesWithTier(limit = 20) {
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     return prisma.trade.findMany({
+      where: {
+        executedAt: { gte: sevenDaysAgo },
+      },
       orderBy: { executedAt: "desc" },
       take: limit,
       include: {

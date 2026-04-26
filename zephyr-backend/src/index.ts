@@ -36,6 +36,7 @@ import { IDL } from "@zephyr/program";
 import { connectRedis } from "./config/redis";
 import { marketDataService } from "./services/MarketDataService";
 import { nonceCleanupService } from "./services/NonceCleanupService";
+import { tradeCleanupService } from "./services/TradeCleanupService";
 
 class Server {
   private app: express.Application;
@@ -216,6 +217,7 @@ class Server {
       await connectRedis();
       marketDataService.startBackgroundRefresh();
       nonceCleanupService.start();
+      tradeCleanupService.start();
     } catch (err) {
       logger.error("Failed to initialize background services:", err);
     }
