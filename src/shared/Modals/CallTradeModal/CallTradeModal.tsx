@@ -85,7 +85,7 @@ const vaultBalance = masterVault?.balance ?? 0
     setTokenError(null)
     setTokenSymbol(null)
     const trimmed = tokenAddress.trim()
-    
+
     if (trimmed.length === 0) {
       setTokenSymbol(null)
       setTokenPrice(null)
@@ -169,7 +169,7 @@ const vaultBalance = masterVault?.balance ?? 0
     }
   }, [tokenAddress])
 
-// Reset state when modal opens
+  // Reset state when modal opens
   useEffect(() => {
     if (open) {
       setStatus('idle')
@@ -227,16 +227,26 @@ const vaultBalance = masterVault?.balance ?? 0
 
       if (amountIn <= 0) throw new Error('Invalid trade amount')
 
-      const isCustomToken = resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
-      const isActuallyCustom = isCustomToken && resolvedMint !== SOL_MINT && resolvedMint !== USDC_MINT
+      const isCustomToken =
+        resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
+      const isActuallyCustom =
+        isCustomToken && resolvedMint !== SOL_MINT && resolvedMint !== USDC_MINT
 
       const tokenIn = isActuallyCustom
-        ? (tradeType === 'Buy' ? SOL_MINT : resolvedMint)
-        : (tradeType === 'Buy' ? USDC_MINT : SOL_MINT)
-        
+        ? tradeType === 'Buy'
+          ? SOL_MINT
+          : resolvedMint
+        : tradeType === 'Buy'
+        ? USDC_MINT
+        : SOL_MINT
+
       const tokenOut = isActuallyCustom
-        ? (tradeType === 'Buy' ? resolvedMint : SOL_MINT)
-        : (tradeType === 'Buy' ? SOL_MINT : USDC_MINT)
+        ? tradeType === 'Buy'
+          ? resolvedMint
+          : SOL_MINT
+        : tradeType === 'Buy'
+        ? SOL_MINT
+        : USDC_MINT
 
       if (!tokenIn || !tokenOut) {
         throw new Error('Please select a token to trade')
