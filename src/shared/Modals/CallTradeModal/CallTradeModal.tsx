@@ -52,26 +52,21 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     initializeRiskConfig,
     error: opError
   } = useVaultOperations()
-  const { masterVault, copierVaults, refetchAll } = useUserVaults()
+  const { masterVault, copierVaults, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-const vaultBalance = masterVault?.balance ?? 0
-
-
+  const vaultBalance = masterVault?.balance ?? 0
 
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))
   }
 
-  const copierCount = masterVault?._count?.copierVaults ?? 0
+  const copierCount = metrics?.totalCopiers ?? masterVault?._count?.copierVaults ?? 0
+  const totalAumUsd = metrics?.totalAumUsd ?? 0
 
-  const totalAumSol =
-    copierVaults?.reduce((sum, v) => {
-      // useUserVaults hook provides actualBalance in SOL
-      const bal = v.actualBalance ?? 0
-      return sum + bal
-    }, 0) ?? 0
-  const totalAumUsd = totalAumSol * (solPrice?.price ?? 150)
+  const tradeSizeNum = parseFloat(amount) || 0
+  const isOverBalance = tradeSizeNum > vaultBalance
+  const isInvalidAmount = tradeSizeNum <= 0
 
   const defaultChartPair = 'SOL/USDC'
   const chartPair =
@@ -482,14 +477,14 @@ const vaultBalance = masterVault?.balance ?? 0
             </div>
 
             {/* ERROR MESSAGE */}
-            {(localError || opError) && (
+            {(localError || opError || isOverBalance) && (
               <div className='bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2 mb-4'>
                 <FiAlertTriangle
                   className='text-red-500 shrink-0 mt-0.5'
                   size={14}
                 />
                 <p className='text-[11px] text-red-200 leading-tight'>
-                  {localError || opError}
+                  {isOverBalance ? `Insufficient balance. Your vault only has ${vaultBalance.toFixed(4)} SOL.` : (localError || opError)}
                 </p>
               </div>
             )}
@@ -575,12 +570,12 @@ const vaultBalance = masterVault?.balance ?? 0
 
             {/* BUTTON */}
             <button
-              disabled={status === 'loading' || !masterVault}
+              disabled={status === 'loading' || !masterVault || isOverBalance || isInvalidAmount}
               onClick={handleExecuteTrade}
               className={`mt-4 w-full py-3 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all font-semibold
                 ${
-                  status === 'loading'
-                    ? 'bg-orange-900/50 cursor-not-allowed text-orange-200'
+                  (status === 'loading' || isOverBalance || isInvalidAmount)
+                    ? 'bg-gray-800 cursor-not-allowed text-gray-500 shadow-none'
                     : status === 'success'
                     ? 'bg-green-500 text-black'
                     : 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black hover:brightness-110'
@@ -591,6 +586,8 @@ const vaultBalance = masterVault?.balance ?? 0
                   'EXECUTING TRADE...'
                 ) : status === 'success' ? (
                   'TRADE SUCCESSFUL!'
+                ) : isOverBalance ? (
+                  'INSUFFICIENT BALANCE'
                 ) : (
                   <>
                     <HiOutlineLightningBolt size={16} />
