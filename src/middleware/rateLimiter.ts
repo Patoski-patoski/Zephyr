@@ -1,71 +1,43 @@
-// backend/src/middleware
+import { rateLimiterService, RATE_LIMITER_CONFIGS } from "../services/RedisRateLimiterService";
+import { RateLimiterRedis } from "rate-limiter-flexible";
+import { Request, Response, NextFunction } from "express";
 
-import { rateLimit, ipKeyGenerator } from "express-rate-limit";
+let globalLimiterInstance: RateLimiterRedis;
+let authLimiterInstance: RateLimiterRedis;
+let syncLimiterInstance: RateLimiterRedis;
+let profileUpdateLimiterInstance: RateLimiterRedis;
+let walletAddressLimiterInstance: RateLimiterRedis;
 
-// Global rate limiter (already have in index.ts)
-export const globalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 100,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: (req) => req.method === "OPTIONS",
-  message: {
-    error: "RATE_LIMIT_EXCEEDED",
-    message: "Too many requests. Please try again later.",
-  },
-});
+export const initializeRateLimiters = async () => {
+  globalLimiterInstance = rateLimiterService.createLimiter("global", RATE_LIMITER_CONFIGS.GLOBAL);
+  authLimiterInstance = rateLimiterService.createLimiter("auth", RATE_LIMITER_CONFIGS.AUTH);
+  syncLimiterInstance = rateLimiterService.createLimiter("sync", RATE_LIMITER_CONFIGS.SYNC);
+  profileUpdateLimiterInstance = rateLimiterService.createLimiter("profile", RATE_LIMITER_CONFIGS.PROFILE);
+  walletAddressLimiterInstance = rateLimiterService.createLimiter("wallet", RATE_LIMITER_CONFIGS.WALLET);
+};
 
-// Auth endpoints (prevent brute force)
-export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10, // 10 auth attempts per 15 min
-  skipSuccessfulRequests: true, // Don't count successful auths
-  skip: (req) => req.method === "OPTIONS",
-  message: {
-    error: "AUTH_RATE_LIMIT_EXCEEDED",
-    message: "Too many authentication attempts. Please try again later.",
-  },
-});
+export const globalLimiter = rateLimiterService.middleware(globalLimiterInstance!);
 
-// Vault sync (prevent spamming blockchain queries)
-export const syncLimiter = rateLimit({
-  windowMs: 5 * 60 * 1000, // 5 min window
-  limit: 30, // 30 syncs per 5 min
-  message: {
-    error: "SYNC_RATE_LIMIT_EXCEEDED",
-    message: "Too many sync requests. Please wait a moment.",
-  },
-});
+export const authLimiter = rateLimiterService.middleware(authLimiterInstance!);
 
-// Profile updates (less critical)
-export const profileUpdateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 5,
-  keyGenerator: (req) => {
+export const syncLimiter = rateLimiterService.middleware(syncLimiterInstance!);
+
+export const profileUpdateLimiter = rateLimiterService.middleware(
+  profileUpdateLimiterInstance!,
+  (req: Request) => {
     if (!req.user?.walletAddress) {
-      return ipKeyGenerator(req.ip ?? "0.0.0.0");
+      return `ip:${req.ip ?? "0.0.0.0"}`;
     }
-    return req.user.walletAddress;
-  },
-  message: {
-    error: "PROFILE_UPDATE_LIMIT_EXCEEDED",
-    message: "Too many profile updates. Please try again later.",
-  },
-});
+    return `wallet:${req.user.walletAddress}`;
+  }
+);
 
-export const walletAddressLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 10,
-  keyGenerator: (req) => {
+export const walletAddressLimiter = rateLimiterService.middleware(
+  walletAddressLimiterInstance!,
+  (req: Request) => {
     if (!req.user?.walletAddress) {
-      throw new Error("walletAddressLimiter must be used after authenticate");
+      throw new Error("walletAddressLimiter must be used after authenticate middleware");
     }
-
-    const ipKey = ipKeyGenerator(req.ip ?? "0.0.0.0");
-    return `${req.user.walletAddress}:${ipKey}`;
-  },
-  message: {
-    error: "WALLET_RATE_LIMIT_EXCEEDED",
-    message: "Too many attempts. Please try again later.",
-  },
-});
+    return `wallet:${req.user.walletAddress}:${req.ip ?? "unknown"}`;
+  }
+);
