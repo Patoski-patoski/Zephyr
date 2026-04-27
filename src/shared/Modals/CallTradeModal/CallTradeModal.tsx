@@ -53,7 +53,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     initializeRiskConfig,
     error: opError
   } = useVaultOperations()
-  const { masterVault,  metrics, refetchAll } = useUserVaults()
+  const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
   const vaultBalance = masterVault?.balance ?? 0
@@ -171,7 +171,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setStatus('idle')
       setLocalError(null)
       setManualBootstrap(false)
-      setAmount('10')
+      setAmount('0.5')
       setTradeType('Buy')
       setTokenAddress('')
       setTokenSymbol(null)
