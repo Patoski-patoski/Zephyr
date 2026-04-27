@@ -231,6 +231,11 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     // 1. Validate trade params (read-only)
     require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
+    require_gte!(
+        ctx.accounts.master_vault.total_deposits,
+        trade_params.amount_in,
+        VaultError::InsufficientBalance
+    );
     require_gt!(
         trade_params.min_amount_out,
         0,
