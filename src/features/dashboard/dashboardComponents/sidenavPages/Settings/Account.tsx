@@ -3,6 +3,8 @@ import { FaXTwitter, FaTelegram } from 'react-icons/fa6'
 import { useWallet } from '@solana/wallet-adapter-react'
 import AvatarUpload from './Components/AvatarUpload'
 import { useUserProfile } from './hooks/useUserProfile'
+import { formatSocialLink } from '../../../../../utils/formatters'
+import { ConfirmationModal } from '../../../../../shared/Modals'
 
 export default function Account () {
   const { connected } = useWallet()
@@ -15,9 +17,8 @@ export default function Account () {
   const [twitter, setTwitter] = useState('')
   const [discord, setDiscord] = useState('')
   const [telegram, setTelegram] = useState('')
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>(
-    'idle'
-  )
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [showConfirmModal, setShowConfirmModal] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -35,9 +36,9 @@ export default function Account () {
   const isSocialCooldownActive = false
   const daysUntilSocialUnlock = 0
 
-  const handleSave = async () => {
-    if (!connected) return
+  const executeSave = async () => {
     setSaveStatus('idle')
+    setShowConfirmModal(false)
 
     const socialsChanged =
       twitter !== (profile?.twitter || '') ||
@@ -50,13 +51,44 @@ export default function Account () {
       )
       if (!confirmed) return
     }
+    const formattedTwitter = formatSocialLink(twitter, 'x')
+    const formattedTelegram = formatSocialLink(telegram, 'telegram')
 
     try {
-      await updateProfile({ displayName, bio, twitter, discord, telegram })
+      await updateProfile({ 
+        displayName, 
+        bio, 
+        twitter: formattedTwitter, 
+        discord, 
+        telegram: formattedTelegram 
+      })
+      
+      // Update local state with formatted values
+      setTwitter(formattedTwitter)
+      setTelegram(formattedTelegram)
+      
       setSaveStatus('success')
       setTimeout(() => setSaveStatus('idle'), 3000)
     } catch {
       setSaveStatus('error')
+    }
+  }
+
+  const handleSave = async () => {
+    if (!connected) return
+
+    const formattedTwitter = formatSocialLink(twitter, 'x')
+    const formattedTelegram = formatSocialLink(telegram, 'telegram')
+
+    const socialsChanged = 
+      (formattedTwitter !== (profile?.twitter || '')) ||
+      (discord !== (profile?.discord || '')) ||
+      (formattedTelegram !== (profile?.telegram || ''));
+
+    if (socialsChanged) {
+      setShowConfirmModal(true)
+    } else {
+      executeSave()
     }
   }
 
@@ -322,6 +354,24 @@ export default function Account () {
           </div>
         </div>
       </div>
+
+      <ConfirmationModal
+        isOpen={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        onConfirm={executeSave}
+        title="Update Social Links?"
+        description={
+          <>
+            Are you sure you want to update your social links? 
+            <br /><br />
+            <span className="text-white font-bold">Important:</span> Once saved, you will not be able to edit them again for <span className="text-[#FE9A00] font-bold">14 days</span>.
+          </>
+        }
+        confirmLabel="Update Links"
+        cancelLabel="Cancel"
+        variant="warning"
+        isLoading={isSaving}
+      />
     </div>
   )
 }
