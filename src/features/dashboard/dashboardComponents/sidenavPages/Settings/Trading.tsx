@@ -30,13 +30,8 @@ const Trading: React.FC = () => {
   const analyzeRisk = (params: typeof riskParams, masterVault?: string): RiskAnalysis => {
     const reasons: string[] = []
     let maxTradeSize = parseFloat(params.maxTradeSizePct.replace(/[^\d.]/g, '')) || 0
-<<<<<<< HEAD
-    let maxLoss = parseFloat(params.maxLossPct.replace(/[^\d.]/g, '')) || 0
-    let maxDrawdown = parseFloat(params.maxDrawdownPct.replace(/[^\d.]/g, '')) || 0
-=======
     const maxLoss = parseFloat(params.maxLossPct.replace(/[^\d.]/g, '')) || 0
     const maxDrawdown = parseFloat(params.maxDrawdownPct.replace(/[^\d.]/g, '')) || 0
->>>>>>> 7bab666b7d7d9afde0c05112f070ff343761cd4a
 
     const isInvalid = maxTradeSize === 0 && maxLoss === 0 && maxDrawdown === 0
     
