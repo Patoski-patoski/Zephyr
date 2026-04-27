@@ -1,30 +1,32 @@
+import cron, { ScheduledTask } from "node-cron";
 import { prisma } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 
-const CLEANUP_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
-
 class NonceCleanupService {
-  private intervalId: NodeJS.Timeout | null = null;
+  private scheduledTask: ScheduledTask | null = null;
+
 
   public start() {
     logger.info("🧹 NonceCleanupService starting...");
 
+    // Run every hour
+    this.scheduledTask = cron.schedule("0 * * * *", async () => {
+      await this.cleanupExpiredNonces();
+    });
+
+    logger.info("🧹 Nonce cleanup scheduled: every hour");
+    
     this.cleanupExpiredNonces();
-
-    this.intervalId = setInterval(() => {
-      this.cleanupExpiredNonces();
-    }, CLEANUP_INTERVAL_MS);
-
-    logger.info(`🧹 Nonce cleanup scheduled every ${CLEANUP_INTERVAL_MS / 60000} minutes`);
   }
 
   public stop() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
+    if (this.scheduledTask) {
+      this.scheduledTask.stop();
+      this.scheduledTask = null;
       logger.info("🧹 NonceCleanupService stopped");
     }
   }
+
 
   private async cleanupExpiredNonces() {
     try {
