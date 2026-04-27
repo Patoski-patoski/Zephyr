@@ -11,6 +11,7 @@ import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
@@ -80,7 +81,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     setTokenError(null)
     setTokenSymbol(null)
     const trimmed = tokenAddress.trim()
-    
+
     if (trimmed.length === 0) {
       setTokenSymbol(null)
       setTokenPrice(null)
@@ -164,7 +165,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     }
   }, [tokenAddress])
 
-// Reset state when modal opens
+  // Reset state when modal opens
   useEffect(() => {
     if (open) {
       setStatus('idle')
@@ -222,16 +223,26 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
       if (amountIn <= 0) throw new Error('Invalid trade amount')
 
-      const isCustomToken = resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
-      const isActuallyCustom = isCustomToken && resolvedMint !== SOL_MINT && resolvedMint !== USDC_MINT
+      const isCustomToken =
+        resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
+      const isActuallyCustom =
+        isCustomToken && resolvedMint !== SOL_MINT && resolvedMint !== USDC_MINT
 
       const tokenIn = isActuallyCustom
-        ? (tradeType === 'Buy' ? SOL_MINT : resolvedMint)
-        : (tradeType === 'Buy' ? USDC_MINT : SOL_MINT)
-        
+        ? tradeType === 'Buy'
+          ? SOL_MINT
+          : resolvedMint
+        : tradeType === 'Buy'
+        ? USDC_MINT
+        : SOL_MINT
+
       const tokenOut = isActuallyCustom
-        ? (tradeType === 'Buy' ? resolvedMint : SOL_MINT)
-        : (tradeType === 'Buy' ? SOL_MINT : USDC_MINT)
+        ? tradeType === 'Buy'
+          ? resolvedMint
+          : SOL_MINT
+        : tradeType === 'Buy'
+        ? SOL_MINT
+        : USDC_MINT
 
       if (!tokenIn || !tokenOut) {
         throw new Error('Please select a token to trade')
@@ -273,6 +284,19 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setLocalError(errorMessage)
     }
   }
+
+  const { showToast, setCallTradeToast } = useGeneralContext()
+
+  useEffect(() => {
+    if (status === 'success') {
+      showToast(
+        'Call trade executed successfully',
+        'Your master vault trade has been mirrored to all eligible copiers.'
+      )
+    }
+    setCallTradeToast(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
 
   return (
     <AnimatePresence>
