@@ -81,13 +81,13 @@ router.put(
         (validatedBody.telegram !== undefined && validatedBody.telegram !== existingUser.telegram);
 
       if (socialFieldsChanged && existingUser.lastSocialsUpdate) {
-        const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
+        const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
         const now = new Date();
         const lastUpdated = new Date(existingUser.lastSocialsUpdate);
-        if (now.getTime() - lastUpdated.getTime() < FOURTEEN_DAYS_MS) {
+        if (now.getTime() - lastUpdated.getTime() < SEVEN_DAYS_MS) {
           return res.status(429).json({
             success: false,
-            error: "Social links can only be updated once every 14 days."
+            error: "Social links can only be updated once every 7 days."
           });
         }
       }

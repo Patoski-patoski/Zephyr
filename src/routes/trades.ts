@@ -36,6 +36,42 @@ const signatureParamSchema = z.object({
 // ============================================
 
 /**
+ * GET /api/trades/top-profitable
+ * Get top profitable trades for Top Traders section (legacy)
+ */
+router.get("/top-profitable", async (req, res, next) => {
+  try {
+    const { limit } = paginationQuerySchema.parse(req.query);
+    const trades = await tradeService.getTopProfitableTrades(limit);
+    res.json({
+      success: true,
+      data: serializeBigInt(trades),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+/**
+ * GET /api/trades/first-callers
+ * Get first caller for each token traded in the last 24h
+ */
+router.get("/first-callers", async (req, res, next) => {
+  try {
+    const { limit } = paginationQuerySchema.parse(req.query);
+    const trades = await tradeService.getFirstCallers(limit);
+    res.json({
+      success: true,
+      data: serializeBigInt(trades),
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+/**
  * GET /api/trades/recent
  * Get recent trades across all vaults
  */
