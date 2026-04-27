@@ -179,6 +179,11 @@ class LeaderboardService {
               displayName: true,
               avatar: true,
               isVerified: true,
+              twitter: true,
+              telegram: true,
+              discord: true,
+              createdAt: true,
+              updatedAt: true,
             },
           },
           _count: { select: { copierVaults: true } },
@@ -258,6 +263,9 @@ class LeaderboardService {
             displayName: true,
             avatar: true,
             isVerified: true,
+            twitter: true,
+            telegram: true,
+            discord: true,
           },
         },
         _count: { select: { copierVaults: true } },
@@ -477,16 +485,19 @@ class LeaderboardService {
         ]
       },
       include: {
-        user: {
-          select: {
-            walletAddress: true,
-            displayName: true,
-            avatar: true,
-            isVerified: true,
-            createdAt: true,
-            updatedAt: true,
+          user: {
+            select: {
+              walletAddress: true,
+              displayName: true,
+              avatar: true,
+              isVerified: true,
+              twitter: true,
+              telegram: true,
+              discord: true,
+              createdAt: true,
+              updatedAt: true,
+            },
           },
-        },
         _count: { select: { copierVaults: true } },
         performanceSnapshots: {
           orderBy: { snapshotDate: "desc" },
@@ -594,7 +605,7 @@ class LeaderboardService {
       const cachedAumUsd = toFloat(vault.rollingAumUsd);
       const displayAumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
       return {
-        volumeUsd: toFloat(vault.rollingVolumeUsd),
+        volumeUsd: toNum(vault.totalVolume) / 1_000_000,
         winRatePct: vault.winRateBps / 100,
         maxDrawdownPct: vault.maxDrawdownBps / 100,
         aumUsd: displayAumUsd,
@@ -683,57 +694,72 @@ class LeaderboardService {
     if (vaultIds.length === 0) return new Map();
 
     try {
-      // Collect all copier balances grouped by master vault
-      const copierVaults = await prisma.copierVault.findMany({
-        where: {
-          masterExecutionVaultId: { in: vaultIds },
-          isPaused: false,
-        },
-        select: {
-          masterExecutionVaultId: true,
-          vaultPda: true,
-          balance: true,
-        },
+      // 1. Fetch both Master and Copier vaults for these IDs
+      const [masterVaults, copierVaults] = await Promise.all([
+        prisma.masterExecutionVault.findMany({
+          where: { id: { in: vaultIds } },
+          select: { id: true, vaultPda: true },
+        }),
+        prisma.copierVault.findMany({
+          where: {
+            masterExecutionVaultId: { in: vaultIds },
+            isPaused: false,
+          },
+          select: {
+            masterExecutionVaultId: true,
+            vaultPda: true,
+            balance: true,
+          },
+        }),
+      ]);
+
+      const aumByVault = new Map<string, number>();
+      if (masterVaults.length === 0) return aumByVault;
+
+      // Initialize map with master vault entries
+      for (const mv of masterVaults) {
+        aumByVault.set(mv.id, 0);
+      }
+
+      // 2. Collect all PDAs to query on-chain
+      const connection = solanaService.getConnection();
+      const masterPdas = masterVaults.map(mv => new PublicKey(mv.vaultPda));
+      const copierPdas = copierVaults.map(cv => new PublicKey(cv.vaultPda));
+      const allPdas = [...masterPdas, ...copierPdas];
+
+      if (allPdas.length === 0) return aumByVault;
+
+      // Batch query account info
+      const accountsInfo = await connection.getMultipleAccountsInfo(allPdas, "confirmed");
+
+      // 3. Process Master balances (SOL balance)
+      masterVaults.forEach((mv, idx) => {
+        const info = accountsInfo[idx];
+        if (info) {
+          const sol = Number(info.lamports) / 1_000_000_000;
+          const current = aumByVault.get(mv.id) || 0;
+          aumByVault.set(mv.id, current + sol * solPriceUsd);
+        }
       });
 
-      if (copierVaults.length === 0) return new Map();
+      // 4. Process Copier balances (stored in account data at offset 72)
+      const copierStartIndex = masterVaults.length;
+      copierVaults.forEach((cv, idx) => {
+        const info = accountsInfo[copierStartIndex + idx];
+        let balanceLamports = BigInt(cv.balance);
 
-      // Get on-chain balances for vaults that need updating
-      const connection = solanaService.getConnection();
-      const vaultPdas = copierVaults.map(cv => new PublicKey(cv.vaultPda));
-      const accountsInfo = await connection.getMultipleAccountsInfo(vaultPdas, "confirmed");
-
-      const balances = copierVaults.map((cv, idx) => {
-        const info = accountsInfo[idx];
-        if (info && info.data) {
+        if (info && info.data && info.data.length >= 80) {
           try {
-            // CopierVault layout: discriminator(8) + copier(32) + 
-            // master_vault(32) + balance(8) + ...
-            // Balance is at offset 8 + 32 + 32 = 72
-            const balance = info.data.readBigUInt64LE(72);
-            return {
-              masterExecutionVaultId: cv.masterExecutionVaultId,
-              balance: Number(balance),
-            };
+            balanceLamports = info.data.readBigUInt64LE(72);
           } catch (e) {
-            log.warn("Failed to decode live balance, falling back to DB", { vaultPda: cv.vaultPda });
+            log.warn("Failed to decode copier balance, falling back to DB", { vaultPda: cv.vaultPda });
           }
         }
-        return {
-          masterExecutionVaultId: cv.masterExecutionVaultId,
-          balance: Number(cv.balance),
-        };
-      });
 
-      // Aggregate balances by master
-      const aumByVault = new Map<string, number>();
-      for (const cv of balances) {
+        const sol = Number(balanceLamports) / 1_000_000_000;
         const current = aumByVault.get(cv.masterExecutionVaultId) || 0;
-        const lamports = cv.balance;
-        const sol = lamports / 1_000_000_000; // lamports to SOL
-        const usd = sol * solPriceUsd;
-        aumByVault.set(cv.masterExecutionVaultId, current + usd);
-      }
+        aumByVault.set(cv.masterExecutionVaultId, current + sol * solPriceUsd);
+      });
 
       return aumByVault;
     } catch (err) {
