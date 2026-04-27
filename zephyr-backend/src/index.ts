@@ -30,10 +30,11 @@ import tradeRoutes from "./routes/trades";
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
 import { requestLogger } from "./middleware/requestLogger";
-import { globalLimiter } from "./middleware/rateLimiter";
+import { globalLimiter, initializeRateLimiters } from "./middleware/rateLimiter";
 import { ApiError, InternalServerError, NotFoundError } from "@zephyr/core";
 import { IDL } from "@zephyr/program";
 import { connectRedis } from "./config/redis";
+import { rateLimiterService } from "./services/RedisRateLimiterService";
 import { marketDataService } from "./services/MarketDataService";
 import { nonceCleanupService } from "./services/NonceCleanupService";
 import { tradeCleanupService } from "./services/TradeCleanupService";
@@ -213,8 +214,11 @@ class Server {
 
   public async start() {
     try {
-      // Connect to Redis and start background market data refresh
+      // Connect to Redis and start background services
       await connectRedis();
+      await rateLimiterService.connect();
+      await initializeRateLimiters();
+      
       marketDataService.startBackgroundRefresh();
       nonceCleanupService.start();
       tradeCleanupService.start();
