@@ -50,6 +50,7 @@ export async function authFetch<T>(
         ...(options.headers || {}),
       },
     });
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   } catch (err) {
     // Network error (no internet, server down, etc.)
     throw new Error("Unable to connect. Please check your internet connection.");

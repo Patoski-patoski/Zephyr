@@ -11,6 +11,7 @@ import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
@@ -55,9 +56,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const { masterVault, copierVaults, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
 
-const vaultBalance = masterVault?.balance ?? 0
-
-
+  const vaultBalance = masterVault?.balance ?? 0
 
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))
@@ -288,6 +287,19 @@ const vaultBalance = masterVault?.balance ?? 0
       setLocalError(errorMessage)
     }
   }
+
+  const { showToast, setCallTradeToast } = useGeneralContext()
+
+  useEffect(() => {
+    if (status === 'success') {
+      showToast(
+        'Call trade executed successfully',
+        'Your master vault trade has been mirrored to all eligible copiers.'
+      )
+    }
+    setCallTradeToast(true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
 
   return (
     <AnimatePresence>
