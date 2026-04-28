@@ -6,7 +6,7 @@ import { useGeneralContext } from '../../../Context/GeneralContext'
 
 import { getTier, isCommunityTier } from '../../../utils/Gettiter'
 
-import { Link } from 'react-router-dom'
+
 import {  RiTwitterXFill } from 'react-icons/ri'
 
 type ProfileHeaderProps = {
