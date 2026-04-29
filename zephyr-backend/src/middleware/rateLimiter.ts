@@ -2,11 +2,11 @@ import { rateLimiterService, RATE_LIMITER_CONFIGS } from "../services/RedisRateL
 import { RateLimiterRedis } from "rate-limiter-flexible";
 import { Request, Response, NextFunction } from "express";
 
-let globalLimiterInstance: RateLimiterRedis;
-let authLimiterInstance: RateLimiterRedis;
-let syncLimiterInstance: RateLimiterRedis;
-let profileUpdateLimiterInstance: RateLimiterRedis;
-let walletAddressLimiterInstance: RateLimiterRedis;
+let globalLimiterInstance: RateLimiterRedis | undefined;
+let authLimiterInstance: RateLimiterRedis | undefined;
+let syncLimiterInstance: RateLimiterRedis | undefined;
+let profileUpdateLimiterInstance: RateLimiterRedis | undefined;
+let walletAddressLimiterInstance: RateLimiterRedis | undefined;
 
 export const initializeRateLimiters = async () => {
   globalLimiterInstance = rateLimiterService.createLimiter("global", RATE_LIMITER_CONFIGS.GLOBAL);
@@ -16,14 +16,14 @@ export const initializeRateLimiters = async () => {
   walletAddressLimiterInstance = rateLimiterService.createLimiter("wallet", RATE_LIMITER_CONFIGS.WALLET);
 };
 
-export const globalLimiter = rateLimiterService.middleware(globalLimiterInstance!);
+export const globalLimiter = rateLimiterService.middleware(globalLimiterInstance);
 
-export const authLimiter = rateLimiterService.middleware(authLimiterInstance!);
+export const authLimiter = rateLimiterService.middleware(authLimiterInstance);
 
-export const syncLimiter = rateLimiterService.middleware(syncLimiterInstance!);
+export const syncLimiter = rateLimiterService.middleware(syncLimiterInstance);
 
 export const profileUpdateLimiter = rateLimiterService.middleware(
-  profileUpdateLimiterInstance!,
+  profileUpdateLimiterInstance,
   (req: Request) => {
     if (!req.user?.walletAddress) {
       return `ip:${req.ip ?? "0.0.0.0"}`;
@@ -33,7 +33,7 @@ export const profileUpdateLimiter = rateLimiterService.middleware(
 );
 
 export const walletAddressLimiter = rateLimiterService.middleware(
-  walletAddressLimiterInstance!,
+  walletAddressLimiterInstance,
   (req: Request) => {
     if (!req.user?.walletAddress) {
       throw new Error("walletAddressLimiter must be used after authenticate middleware");

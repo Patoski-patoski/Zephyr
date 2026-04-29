@@ -50,7 +50,7 @@ export async function authFetch<T>(
         ...(options.headers || {}),
       },
     });
-  } catch (err) {
+  } catch {
     // Network error (no internet, server down, etc.)
     throw new Error("Unable to connect. Please check your internet connection.");
   }
