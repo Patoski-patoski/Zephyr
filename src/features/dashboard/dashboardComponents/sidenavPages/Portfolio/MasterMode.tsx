@@ -271,8 +271,6 @@ const MasterMode = ({
 
       <div className='mt-8 opacity-80'>
         <MirroringVaults
-            activeTab=''
-            setShowModal={() => {}}
             strategies={strategies}
             removeStrategy={removeStrategy}
             onViewVault={onViewVault}
