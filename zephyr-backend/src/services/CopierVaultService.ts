@@ -421,7 +421,7 @@ class CopierVaultService {
     const user = await prisma.user.findUnique({ where: { walletAddress } });
     if (!user) {
       await prisma.user.create({
-        data: { walletAddress, displayName: `User_${walletAddress.slice(0, 5)}` },
+        data: { walletAddress, displayName: walletAddress.slice(0, 8) },
       });
     }
   }
