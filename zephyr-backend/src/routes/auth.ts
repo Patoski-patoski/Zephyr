@@ -100,7 +100,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       user = await prisma.user.create({
         data: {
           walletAddress,
-          displayName: `User_${walletAddress.slice(0, 5)}`,
+          displayName: walletAddress.slice(0, 8),
           avatar: getDefaultAvatar(walletAddress),
         },
       });

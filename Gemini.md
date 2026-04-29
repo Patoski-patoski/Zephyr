@@ -7,7 +7,6 @@
 - **Testing:** All new components must include a Vitest unit test.
 - **Tone:** Be concise. Don't explain basic React concepts.
 
-
 Zephyr is a **decentralized copy trading platform on Solana** with a monorepo structure combining TypeScript backend services, Rust smart contracts, and database tooling.
 
 ## Quick Commands
@@ -57,6 +56,7 @@ npm run format --workspace=zephyr-backend             # Prettier
 **Use the same pattern for other services:** `zephyr-indexer`, `zephyr-analytics`, `packages/zephyr-db`, `packages/zephyr-core`, `packages/zephyr-program`
 
 ### Running Indexer or Analytics
+
 ```bash
 npm run indexer:dev                                   # From root
 npm run analytics:dev                                 # From root
@@ -65,6 +65,7 @@ npm run analytics:dev                                 # From root
 ## Architecture Overview
 
 ### Monorepo Structure
+
 - **`packages/`** - Shared packages
   - `zephyr-db`: Prisma ORM with database schema & migrations
   - `zephyr-core`: Shared utilities (logger, error handling, serialization, oracle)
@@ -76,6 +77,7 @@ npm run analytics:dev                                 # From root
 - **`zephyr-program-tests/`**: Rust program integration tests
 
 ### Data Flow
+
 1. **Solana Program** (Rust) → emits events (deposits, withdrawals, trades, vault status changes)
 2. **Zephyr-Indexer** → listens via Helius webhooks, parses events, writes to PostgreSQL
 3. **Zephyr-Backend** → REST API that reads/writes vault data, manages authentication
@@ -83,6 +85,7 @@ npm run analytics:dev                                 # From root
 5. **Database (PostgreSQL)** → shared source of truth (managed via Prisma)
 
 ### Key Concepts
+
 - **Master Vault**: User-created vault for copy trading (master traders)
 - **Copier Vault**: User follows a master vault to mirror trades
 - **Tiers**: Dynamic reputation system based on performance (M1, M2, M3)
@@ -93,12 +96,14 @@ npm run analytics:dev                                 # From root
 ## Key Conventions
 
 ### TypeScript
+
 - **Language**: TypeScript 5.9+
 - **Module System**: ES modules (not CommonJS)
 - **Build Output**: `dist/` directory (do NOT commit)
 - **Path Aliases**: Configured in `tsconfig.json` (e.g., `@/services`)
 
 ### Database
+
 - **ORM**: Prisma 7.x
 - **Schema**: `packages/zephyr-db/prisma/schema.prisma`
 - **Migrations**: Auto-generated to `prisma/migrations/` with timestamps
@@ -108,6 +113,7 @@ npm run analytics:dev                                 # From root
   - Deploy: `npm run db:migrate:deploy --workspace=packages/zephyr-db`
 
 ### Testing
+
 - **Unit Tests**: Jest (`.test.ts` files)
 - **Integration Tests**: Mocha with Chai (`.integration.test.ts` files)
 - **Test Config**: 
@@ -117,6 +123,7 @@ npm run analytics:dev                                 # From root
 - **Integration Test Environment**: Uses `.env.test` file (not `.env`)
 
 ### API & Validation
+
 - **Framework**: Express.js with middleware chain
 - **Schema Validation**: Zod for request/response validation
 - **Error Handling**: Custom `ApiError` class with HTTP status codes
@@ -124,17 +131,20 @@ npm run analytics:dev                                 # From root
 - **OpenAPI**: Documented in `openapi.yaml`
 
 ### Logging
+
 - **Logger**: Winston configured in `src/config/logger.ts`
 - **Service Name**: Via `SERVICE_NAME` env var (used by all services)
 - **Output**: JSON format to console + file (logs/ directory)
 
 ### Solana Integration
+
 - **RPC**: Via `@solana/web3.js`
 - **Program Client**: Anchor framework client (auto-generated from IDL)
 - **Signature Verification**: TweetNaCl for wallet auth
 - **Workspace**: Configured in `Anchor.toml` in program directory
 
 ### Rust Program (Anchor)
+
 - **Framework**: Anchor 0.32.1
 - **Edition**: 2021
 - **CPI**: Enabled for cross-program invocations
@@ -144,7 +154,8 @@ npm run analytics:dev                                 # From root
 ## File Organization Patterns
 
 ### Backend Services (zephyr-backend, zephyr-indexer, zephyr-analytics)
-```
+
+```bash
 src/
 ├── config/           # Configuration (logger, constants)
 ├── middleware/       # Express middleware
@@ -157,6 +168,7 @@ src/
 ```
 
 ### Shared Packages
+
 - `packages/zephyr-core/src/`: Utilities, logging, error handling
 - `packages/zephyr-db/prisma/`: Database schema & migrations
 - `packages/zephyr-program/src/`: TypeScript types & IDL
@@ -167,6 +179,6 @@ src/
 - **Environment Variables**: Each service has `.env.example` — copy to `.env` before running
 - **No Database Seeding**: Migrations only; seed via API endpoints or manual SQL
 - **Hot Reload**: Nodemon watches `src/**/*.ts` in dev mode
+- **Strict Typying**: Strict Typing for TypeScript
 - **Linting**: ESLint + Prettier; run before committing
 - **Git Workflows**: Existing CI in `.github/workflows/` (backend-ci.yml, backend-deploy.yml)
-
