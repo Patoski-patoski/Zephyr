@@ -154,6 +154,7 @@ class MasterVaultService {
       takeProfitTriggerBps: 0,
       takeProfitSellBps: 0,
       highWaterMark: BigInt(0),
+      currentTier: 1, // Default to Community tier for new vaults
       user: { connect: { walletAddress: masterWallet } },
     };
 

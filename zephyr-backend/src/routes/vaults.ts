@@ -7,6 +7,7 @@ import { handleZodError } from "../utils/errors/zodError";
 import { masterVaultCreateSchema, copierVaultCreateSchema, copierVaultSyncSchema, vaultAddressSchema } from "./schema";
 import { serializeBigInt } from "@zephyr/core";
 import { prisma } from "@zephyr/db";
+import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 
 const router = express.Router();
 
@@ -304,15 +305,25 @@ router.get("/:vaultAddress/activities", async (req, res, next) => {
     const { vaultAddress } = vaultAddressSchema.parse(req.params);
     const limit = Math.min(parseInt(req.query.limit as string) || 15, 15);
 
+    // Check cache first
+    const cacheKey = cachingService.buildKey("vault-activities", vaultAddress, limit);
+    const cached = await cachingService.get<any>(cacheKey);
+    if (cached.cached && cached.data) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
+
     const activities = await prisma.vaultEvent.findMany({
       where: { vaultAddress },
       orderBy: { timestamp: "desc" },
       take: limit,
     });
 
+    await cachingService.set(cacheKey, activities, CACHE_TTL.VAULT_ACTIVITIES || 60);
+    res.setHeader("X-Cache", "MISS");
     res.json({
       success: true,
-      data: activities,
+      data: serializeBigInt(activities),
     });
   } catch (error) {
     handleZodError(error, next);

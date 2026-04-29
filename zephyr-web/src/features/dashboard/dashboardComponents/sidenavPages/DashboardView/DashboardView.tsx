@@ -19,6 +19,8 @@ import { useRecentTrades } from '../../../../trades/useTrades'
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 
 const DashboardView = () => {
+  const [now] = useState(() => Date.now())
+
   const { openVaultFlow } = useGeneralContext()
   const {
     leaders,
@@ -78,7 +80,7 @@ const DashboardView = () => {
 
   const firstCall = useMemo(() => {
     return firstCallers?.map((trade) => {
-      const timeAgo = Math.floor((Date.now() - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
+      const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
       const timeText = timeAgo < 1 ? 'RECENT' : timeAgo < 24 ? `${timeAgo} HOURS` : `${Math.floor(timeAgo/24)} DAYS`;
       
       return {
@@ -99,7 +101,7 @@ const DashboardView = () => {
         isFirstCaller: trade.isFirstCaller,
       };
     }) || []
-  }, [firstCallers]);
+  }, [firstCallers, now]);
 
   const formatTimeAgo = (ms: number): string => {
     const minutes = Math.floor(ms / (60 * 1000));
@@ -118,7 +120,7 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return recentTrades.map(trade => {
-      const timeAgo = Math.floor((Date.now() - new Date(trade.executedAt).getTime()));
+      const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
       const timeText = formatTimeAgo(timeAgo);
       
       const isMaster = trade.vaultType === 'MASTER';
@@ -145,7 +147,7 @@ const DashboardView = () => {
         tokenOut: trade.tokenOut
       };
     });
-  }, [recentTrades]);
+  }, [recentTrades, now]);
 
   const filteredCalls = firstCall
     .filter(item => {

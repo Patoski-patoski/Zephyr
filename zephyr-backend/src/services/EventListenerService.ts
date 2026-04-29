@@ -6,6 +6,7 @@ import { VaultEventType, VaultType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import { jupiterService } from "./JupiterService";
+import { cachingService } from "./RedisCachingService";
 
 const log = logger.child({ module: "EventListener" });
 
@@ -311,6 +312,9 @@ class EventListenerService {
         slippage: slippageDecimal, // 🛡️ Dynamic slippage from price impact
       },
     });
+
+    // Invalidate trade caches so new trades appear immediately
+    await cachingService.invalidateTrades();
 
     // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
     // 🎯 TRIGGER COPY TRADING WITH SLIPPAGE PROTECTION

@@ -133,7 +133,7 @@ class TierService {
       masterWallet: vault.masterWallet,
       // ── Tier state
       currentTier: vault.currentTier,
-      currentTierLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unknown",
+      currentTierLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
       pendingDowngradeTier: vault.pendingDowngradeTier,
       pendingDowngradeTierLabel:
         vault.pendingDowngradeTier > 0 ? TIER_SHORT_LABELS[vault.pendingDowngradeTier] : null,
