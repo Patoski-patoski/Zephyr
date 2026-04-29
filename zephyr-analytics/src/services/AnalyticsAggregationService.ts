@@ -551,6 +551,7 @@ class AnalyticsAggregationService {
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
       copierRetentionBps: metrics.copierRetentionBps,
+      cumulativeRealizedProfitUsd: new Decimal((Number(vault.totalRealizedProfit) / 1_000_000).toFixed(2)),
       tierAtSnapshot,
     };
 
@@ -574,6 +575,7 @@ class AnalyticsAggregationService {
         maxDrawdownBps: data.maxDrawdownBps,
         copierCount: data.copierCount,
         copierRetentionBps: data.copierRetentionBps,
+        cumulativeRealizedProfitUsd: data.cumulativeRealizedProfitUsd,
         tierAtSnapshot: data.tierAtSnapshot,
       },
     });

@@ -16,7 +16,7 @@ export class UserRepository {
       update: {},
       create: {
         walletAddress,
-        displayName: displayName || `User_${walletAddress.slice(0, 5)}`,
+        displayName: displayName || walletAddress.slice(0, 8),
       },
     });
   }

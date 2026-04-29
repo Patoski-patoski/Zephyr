@@ -646,7 +646,7 @@ const DashboardView = () => {
           <>
             {/* BACKDROP */}
             <motion.div
-              className='fixed inset-0 z-[90] bg-black/60'
+              className='fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm'
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

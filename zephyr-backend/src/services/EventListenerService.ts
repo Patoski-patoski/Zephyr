@@ -24,6 +24,17 @@ export interface VaultEvent {
 }
 
 /**
+ * Get user's display name from database, fallback to truncated wallet
+ */
+async function getUserDisplayName(walletAddress: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { walletAddress },
+    select: { displayName: true },
+  });
+  return user?.displayName || walletAddress.slice(0, 8);
+}
+
+/**
  * EventListenerService listens to on-chain vault events and
  * synchronizes them into the database.
  * It centralizes event handling, logging, and persistence for
@@ -72,7 +83,7 @@ class EventListenerService {
               where: { walletAddress: masterWallet },
               create: {
                 walletAddress: masterWallet,
-                displayName: `User_${masterWallet.slice(0, 5)}`,
+                displayName: masterWallet.slice(0, 8),
                 avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${masterWallet}`,
               },
             },
@@ -105,7 +116,7 @@ class EventListenerService {
                 where: { walletAddress: copierWallet },
                 create: {
                   walletAddress: copierWallet,
-                  displayName: `User_${copierWallet.slice(0, 5)}`,
+                  displayName: copierWallet.slice(0, 8),
                   avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${copierWallet}`,
                 },
               },

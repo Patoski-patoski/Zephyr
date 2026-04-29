@@ -113,6 +113,32 @@ class RedisCachingService {
     return { data, cached: false, key };
   }
 
+  public async multiGet<T>(keys: string[]): Promise<(T | null)[]> {
+    if (keys.length === 0) return [];
+    try {
+      const results = await redisClient.mGet(keys);
+      return results.map((r) => (r ? (JSON.parse(r) as T) : null));
+    } catch (error) {
+      logger.error(`Cache multiGet error:`, error);
+      return keys.map(() => null);
+    }
+  }
+
+  public async multiSet<T>(entries: { key: string; data: T; ttl: number }[]): Promise<boolean> {
+    if (entries.length === 0) return true;
+    try {
+      const multi = redisClient.multi();
+      for (const entry of entries) {
+        multi.setEx(entry.key, entry.ttl, JSON.stringify(entry.data));
+      }
+      await multi.exec();
+      return true;
+    } catch (error) {
+      logger.error(`Cache multiSet error:`, error);
+      return false;
+    }
+  }
+
   public async invalidateUser(userId: string): Promise<void> {
     await Promise.all([
       this.deletePattern(`user:${userId}`),
@@ -152,6 +178,7 @@ export const CACHE_KEYS = {
   USER_PROFILE: (userId: string) => `user:${userId}:profile`,
   USER_VAULTS: (userId: string) => `user:${userId}:vaults`,
   VAULT: (vaultPda: string) => `vault:${vaultPda}`,
+  MASTER_AUM: (masterId: string) => `master:${masterId}:aum`,
   TOP_TRADES: "trades:top",
   FIRST_CALLERS: "trades:firstCallers",
   RECENT_TRADES: "trades:recent",
@@ -165,6 +192,7 @@ export const CACHE_TTL = {
   USER_PROFILE: 120,
   USER_VAULTS: 60,
   VAULT: 60,
+  MASTER_AUM: 120, // 2 minutes
   TOP_TRADES: 30,
   FIRST_CALLERS: 30,
   RECENT_TRADES: 60,
