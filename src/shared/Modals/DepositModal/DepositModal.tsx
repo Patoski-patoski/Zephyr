@@ -8,6 +8,7 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
 import { useFeeEstimation } from '../../../features/wallet/useFeeEstimation'
 import { useSolPrice } from '../../../core/hooks/usePrice'
+import { useNotificationStore } from '../Notification/useNotificationStore'
 
 type Props = {
   open: boolean
@@ -186,13 +187,23 @@ export const DepositModal = ({ open, onClose }: Props) => {
   }
 
   const isMaster = !copierVaults?.some(v => v.vaultPda === selectedVaultPda)
-const { showToast } = useGeneralContext()
+  const { showToast } = useGeneralContext()
+  const addNotification = useNotificationStore(s => s.addNotification)
 
   useEffect(() => {
     if (status === 'success' || successMessage) {
       showToast(
         'Deposit Successful',
         'Transaction confirmed on Solana Mainnet.'
+      )
+
+      addNotification(
+        'Deposit Successful',
+        `${amount} SOL deposited to your ${
+          isMaster ? 'Master' : 'Copier'
+        } vault.`,
+        'success',
+        'deposit' // 👈
       )
     }
 
