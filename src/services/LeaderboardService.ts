@@ -19,6 +19,7 @@
 import { prisma } from "@zephyr/db";
 import { PublicKey } from "@solana/web3.js";
 import { logger, fetchPythPrice, solanaService } from "@zephyr/core";
+import { cachingService, CACHE_KEYS, CACHE_TTL } from "./RedisCachingService";
 
 const log = logger.child({ module: "LeaderboardService" });
 
@@ -192,6 +193,7 @@ class LeaderboardService {
                 performanceSnapshots: {
                   where: { snapshotDate: { gte: startDate } },
                   orderBy: { snapshotDate: "desc" },
+                  take: 30, // Only fetch last 30 days, not all
                   select: {
                     snapshotDate: true,
                     dailyVolumeUsd: true,
@@ -238,8 +240,8 @@ class LeaderboardService {
         vaultPda: vault.vaultPda,
         user: vault.user,
         currentTier: vault.currentTier,
-        tierLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
-        tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
+        tierLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+        tierShortLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
         metrics,
         compositeScore,
       };
@@ -584,8 +586,8 @@ class LeaderboardService {
         updatedAt: vault.user.updatedAt.toISOString(),
       },
       currentTier: vault.currentTier,
-      tierLabel: TIER_LABELS[vault.currentTier] ?? "Unranked",
-      tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] ?? "Unranked",
+      tierLabel: (vault.currentTier > 0 && TIER_LABELS[vault.currentTier]) || "Community",
+      tierShortLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
       metrics,
       compositeScore,
     };

@@ -15,7 +15,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
 import { leaderboardService, Period, SortField } from "../services/LeaderboardService";
-
+import { cachingService, CACHE_KEYS, CACHE_TTL } from "../services/RedisCachingService";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt, logger } from "@zephyr/core";
 import { publicKeySchema } from "./schema";
@@ -66,8 +66,22 @@ const roiAddressSchema = z.object({ address: publicKeySchema });
 router.get("/", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const query = leaderboardQuerySchema.parse(req.query);
+    const cacheKey = cachingService.buildKey(
+      "leaderboard",
+      query.period,
+      query.sort,
+      query.tier ?? "all",
+      query.page,
+      query.limit
+    );
 
     log.debug("Leaderboard request", query);
+
+    const cached = await cachingService.get<any>(cacheKey);
+    if (cached.cached && cached.data) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
 
     const result = await leaderboardService.getLeaderboard({
       period: query.period as Period,
@@ -77,6 +91,8 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
       limit: query.limit,
     });
 
+    await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.LEADERBOARD);
+    res.setHeader("X-Cache", "MISS");
     res.json({ success: true, data: serializeBigInt(result) });
   } catch (error) {
     handleZodError(error, next);
@@ -108,7 +124,17 @@ router.get(
   "/spotlight",
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
+      const cacheKey = cachingService.buildKey("leaderboard", "spotlight");
+
+      const cached = await cachingService.get<any>(cacheKey);
+      if (cached.cached && cached.data) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json({ success: true, data: cached.data, cached: true });
+      }
+
       const result = await leaderboardService.getSpotlight();
+      await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.LEADERBOARD);
+      res.setHeader("X-Cache", "MISS");
       res.json({ success: true, data: serializeBigInt(result) });
     } catch (error) {
       next(error);
@@ -141,7 +167,17 @@ router.get(
   "/alpha-signals",
   async (_req: Request, res: Response, next: NextFunction) => {
     try {
+      const cacheKey = cachingService.buildKey("leaderboard", "alpha-signals");
+
+      const cached = await cachingService.get<any>(cacheKey);
+      if (cached.cached && cached.data) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json({ success: true, data: cached.data, cached: true });
+      }
+
       const result = await leaderboardService.getAlphaSignals();
+      await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.LEADERBOARD);
+      res.setHeader("X-Cache", "MISS");
       res.json({ success: true, data: serializeBigInt(result) });
     } catch (error) {
       next(error);
