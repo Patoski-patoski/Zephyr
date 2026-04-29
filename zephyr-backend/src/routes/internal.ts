@@ -42,8 +42,11 @@ router.post("/vaults/sync/:address", async (req, res, next) => {
 router.post("/chart/candle", async (req, res) => {
   const candle = req.body;
 
-  // Broadcast to all connected frontend clients
-  webSocketService.broadcast("CANDLE_UPDATE", candle);
+  // Only broadcast if there are connected clients
+  const clientsCount = webSocketService.getClientCount();
+  if (clientsCount > 0) {
+    webSocketService.broadcast("CANDLE_UPDATE", candle);
+  }
 
   res.json({ success: true });
 });

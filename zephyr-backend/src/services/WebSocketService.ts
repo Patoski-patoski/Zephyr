@@ -102,6 +102,15 @@ class WebSocketService {
 
     log.debug("Broadcasted message", { event, clientCount: count });
   }
+
+  getClientCount(): number {
+    if (!this.wss) return 0;
+    let count = 0;
+    this.wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) count++;
+    });
+    return count;
+  }
 }
 
 export const webSocketService = new WebSocketService();
