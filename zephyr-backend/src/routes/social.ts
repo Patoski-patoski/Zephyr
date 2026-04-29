@@ -23,6 +23,8 @@ import { Router, Request, Response, NextFunction } from "express";
 import { authenticate } from "../middleware/auth";
 import { FollowService } from "../services/FollowService";
 import { notificationService } from "../services/NotificationService";
+import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
+import { serializeBigInt } from "@zephyr/core";
 
 // ── Helpers
 
@@ -68,7 +70,7 @@ const router = Router();
  * 422  cannot follow yourself
  */
 router.post(
-  "/social/masters/:address/follow",
+  "/masters/:address/follow",
   authenticate,
   wrap(async (req, res) => {
     const masterWallet = req.params.address;
@@ -92,7 +94,7 @@ router.post(
  * 404  follow relationship not found
  */
 router.delete(
-  "/social/masters/:address/follow",
+  "/masters/:address/follow",
   authenticate,
   wrap(async (req, res) => {
     const masterWallet = req.params.address;
@@ -112,16 +114,36 @@ router.delete(
  * 200  { items, total, page, limit, hasMore }
  */
 router.get(
-  "/social/masters/:address/followers",
-  wrap(async (req, res) => {
-    const masterWallet = req.params.address;
-    const page = parsePage(req.query.page);
-    const limit = parseLimit(req.query.limit);
+  "/masters/:address/followers",
+  async (req, res, next) => {
+    try {
+      const masterWallet = req.params.address;
+      const page = parsePage(req.query.page);
+      const limit = parseLimit(req.query.limit);
 
-    const result = await followService.getFollowers(masterWallet, page, limit);
+      // Try cache first (only for page 1)
+      if (page === 1) {
+        const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
+        const cached = await cachingService.get<any>(cacheKey);
+        if (cached.cached && cached.data) {
+          res.setHeader("X-Cache", "HIT");
+          return res.json({ success: true, data: cached.data, cached: true });
+        }
+      }
 
-    res.json({ success: true, data: result });
-  }),
+      const result = await followService.getFollowers(masterWallet, page, limit);
+
+      // Cache only page 1
+      if (page === 1) {
+        const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
+        await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.SOCIAL_FEED);
+      }
+      res.setHeader("X-Cache", "MISS");
+      res.json({ success: true, data: result });
+    } catch (err) {
+      next(err);
+    }
+  },
 );
 
 /**
@@ -133,7 +155,7 @@ router.get(
  * 200  { items, total, page, limit, hasMore }
  */
 router.get(
-  "/social/me/following",
+  "/me/following",
   authenticate,
   wrap(async (req, res) => {
     const userId = req.user!.id;
@@ -154,7 +176,7 @@ router.get(
  * 200  { isFollowing: boolean }
  */
 router.get(
-  "/social/masters/:address/follow-status",
+  "/masters/:address/follow-status",
   authenticate,
   wrap(async (req, res) => {
     const masterWallet = req.params.address;

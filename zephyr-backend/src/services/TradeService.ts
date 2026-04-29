@@ -3,6 +3,7 @@
 import { prisma, TradeStatus, VaultType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
+import { cachingService } from "./RedisCachingService";
 
 const log = logger.child({ module: "TradeService" });
 
@@ -187,79 +188,60 @@ class TradeService {
   }
 
   async getFirstCallers(limit = 10) {
-    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    
-    // Find the first trade (earliest executedAt) for each tokenOut within the time window
-    // Raw query to get first caller per token
-    const firstCallers = await prisma.$queryRaw<{
-      tokenOut: string;
-      id: string;
-      vaultPda: string;
-      signature: string;
-      tokenIn: string;
-      amountInDecimal: string;
-      amountOutDecimal: string;
-      executedAt: Date;
-      masterWallet: string;
-      vaultPda2: string;
-      currentTier: number;
-      displayName: string | null;
-      avatar: string | null;
-    }>`
-      SELECT 
-        t.token_out as "tokenOut",
-        t.id,
-        t.vault_pda as "vaultPda",
-        t.signature,
-        t.token_in as "tokenIn",
-        t.amount_in_decimal as "amountInDecimal",
-        t.amount_out_decimal as "amountOutDecimal",
-        t.executed_at as "executedAt",
-        m.master_wallet as "masterWallet",
-        m.vault_pda as "vaultPda2",
-        m.current_tier as "currentTier",
-        u.display_name as "displayName",
-        u.avatar as "avatar"
-      FROM "Trade" t
-      JOIN "MasterExecutionVault" m ON m.id = t.master_execution_vault_id
-      LEFT JOIN "User" u ON u.id = m.user_id
-      WHERE t.vault_type = 'MASTER'::"VaultType"
-        AND t.status = 'CONFIRMED'::"TradeStatus"
-        AND t.executed_at >= ${twentyFourHoursAgo}
-        AND t.token_out = (
-          SELECT t2.token_out 
-          FROM "Trade" t2 
-          WHERE t2.vault_type = 'MASTER'::"VaultType" 
-            AND t2.status = 'CONFIRMED'::"TradeStatus"
-            AND t2.executed_at >= ${twentyFourHoursAgo}
-            AND t2.token_out = t.token_out
-          ORDER BY t2.executed_at ASC 
-          LIMIT 1
-        )
-      ORDER BY t.executed_at ASC
-      LIMIT ${limit}
-    `;
-
-    return firstCallers.map(trade => ({
-      id: trade.id,
-      vaultPda: trade.vaultPda,
-      signature: trade.signature,
-      tokenIn: trade.tokenIn,
-      tokenOut: trade.tokenOut,
-      amountInDecimal: trade.amountInDecimal,
-      amountOutDecimal: trade.amountOutDecimal,
-      executedAt: trade.executedAt,
-      isFirstCaller: true,
-      masterExecutionVault: {
-        masterWallet: trade.masterWallet,
-        vaultPda: trade.vaultPda2,
-        currentTier: trade.currentTier,
-        user: {
-          displayName: trade.displayName,
-          avatar: trade.avatar,
+    try {
+      const MasterType = VaultType.MASTER;
+      const ConfirmedStatus = TradeStatus.CONFIRMED;
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      
+      // Get all trades in the time window
+      const allTrades = await prisma.trade.findMany({
+        where: {
+          vaultType: MasterType,
+          status: ConfirmedStatus,
+          executedAt: { gte: twentyFourHoursAgo },
         },
-      },
-    }));
+        include: {
+          masterExecutionVault: {
+            include: { user: true },
+          },
+        },
+        orderBy: { executedAt: "asc" },
+      });
+
+      // Get first caller for each token (group by tokenOut, take first)
+      const firstCallerMap = new Map<string, typeof allTrades[0]>();
+      for (const trade of allTrades) {
+        if (!firstCallerMap.has(trade.tokenOut)) {
+          firstCallerMap.set(trade.tokenOut, trade);
+        }
+      }
+      
+      const firstCallers = Array.from(firstCallerMap.values()).slice(0, limit);
+
+      return firstCallers.map(trade => ({
+        id: trade.id,
+        vaultPda: trade.vaultPda,
+        signature: trade.signature,
+        tokenIn: trade.tokenIn,
+        tokenOut: trade.tokenOut,
+        amountInDecimal: trade.amountInDecimal.toString(),
+        amountOutDecimal: trade.amountOutDecimal.toString(),
+        executedAt: trade.executedAt,
+        isFirstCaller: true,
+        masterExecutionVault: {
+          masterWallet: trade.masterExecutionVault?.masterWallet || "",
+          vaultPda: trade.masterExecutionVault?.vaultPda || "",
+          currentTier: trade.masterExecutionVault?.currentTier || 1,
+          user: {
+            displayName: trade.masterExecutionVault?.user?.displayName || null,
+            avatar: trade.masterExecutionVault?.user?.avatar || null,
+          },
+        },
+      }));
+    } catch (error) {
+      log.error("Error in getFirstCallers", { error: error.message, stack: error.stack });
+      throw error;
+    }
   }
 
   async getRecentTrades(limit = 20) {
@@ -425,6 +407,9 @@ class TradeService {
         masterTradeId: masterTrade?.id,
         masterExecutionVaultId: masterTrade?.masterExecutionVaultId,
       },
+    }).then(async (trade) => {
+      await cachingService.invalidateTrades();
+      return trade;
     });
   }
 
