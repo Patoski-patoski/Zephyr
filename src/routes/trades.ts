@@ -3,6 +3,7 @@
 import express from "express";
 import { authenticate } from "../middleware/auth";
 import { tradeService } from "../services/TradeService";
+import { cachingService, CACHE_KEYS, CACHE_TTL } from "../services/RedisCachingService";
 import { NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt } from "@zephyr/core";
@@ -42,7 +43,17 @@ const signatureParamSchema = z.object({
 router.get("/top-profitable", async (req, res, next) => {
   try {
     const { limit } = paginationQuerySchema.parse(req.query);
+    const cacheKey = cachingService.buildKey("trades", "topProfitable", limit);
+
+    const cached = await cachingService.get<any>(cacheKey);
+    if (cached.cached && cached.data) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
+
     const trades = await tradeService.getTopProfitableTrades(limit);
+    await cachingService.set(cacheKey, serializeBigInt(trades), CACHE_TTL.TOP_TRADES);
+    res.setHeader("X-Cache", "MISS");
     res.json({
       success: true,
       data: serializeBigInt(trades),
@@ -60,7 +71,17 @@ router.get("/top-profitable", async (req, res, next) => {
 router.get("/first-callers", async (req, res, next) => {
   try {
     const { limit } = paginationQuerySchema.parse(req.query);
+    const cacheKey = cachingService.buildKey("trades", "firstCallers", limit);
+
+    const cached = await cachingService.get<any>(cacheKey);
+    if (cached.cached && cached.data) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
+
     const trades = await tradeService.getFirstCallers(limit);
+    await cachingService.set(cacheKey, serializeBigInt(trades), CACHE_TTL.FIRST_CALLERS);
+    res.setHeader("X-Cache", "MISS");
     res.json({
       success: true,
       data: serializeBigInt(trades),
@@ -78,7 +99,17 @@ router.get("/first-callers", async (req, res, next) => {
 router.get("/recent", async (req, res, next) => {
   try {
     const { limit } = paginationQuerySchema.parse(req.query);
+    const cacheKey = cachingService.buildKey("trades", "recent", limit);
+
+    const cached = await cachingService.get<any>(cacheKey);
+    if (cached.cached && cached.data) {
+      res.setHeader("X-Cache", "HIT");
+      return res.json({ success: true, data: cached.data, cached: true });
+    }
+
     const trades = await tradeService.getRecentTradesWithTier(limit);
+    await cachingService.set(cacheKey, serializeBigInt(trades), CACHE_TTL.RECENT_TRADES);
+    res.setHeader("X-Cache", "MISS");
     res.json({
       success: true,
       data: serializeBigInt(trades),
