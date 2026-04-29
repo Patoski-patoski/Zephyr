@@ -5,6 +5,7 @@ import { RiLineChartLine } from 'react-icons/ri'
 import { HiOutlineWallet } from 'react-icons/hi2'
 import { useNavigate } from 'react-router-dom'
 import { useGeneralContext } from '../../../Context/GeneralContext'
+
 import { useSettingsStore } from '../../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
 
 import {
@@ -12,6 +13,7 @@ import {
   type NotificationItem,
   type NotifyCategory
 } from './useNotificationStore'
+import { CiVault } from 'react-icons/ci'
 
 interface Props {
   isOpen: boolean
@@ -24,7 +26,9 @@ const categoryIcon: Record<NotifyCategory, React.ReactNode> = {
   deposit: <HiOutlineWallet />,
   withdrawal: <HiOutlineWallet />,
   risk: <AiOutlineWarning className='text-[#FA6938]' />,
-  general: <RiLineChartLine />
+  general: <RiLineChartLine />,
+  vault:     <CiVault />
+,   
 }
 
 const timeAgo = (timestamp: number) => {

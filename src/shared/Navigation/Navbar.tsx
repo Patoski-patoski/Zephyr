@@ -226,7 +226,7 @@ const Navbar = () => {
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
-                    className='inline-block relative bg-center bg-cover w-[20px] h-[20px]'
+                    className='inline-block relative bg-center bg-cover w-[20px] h-[20px] cursor-pointer'
                   >
                     {unread > 0 && (
                       <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>

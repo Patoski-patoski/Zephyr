@@ -3,7 +3,12 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type NotifyType = "success" | "error" | "info";
-export type NotifyCategory = "deposit" | "withdrawal" | "risk" | "general";
+export type NotifyCategory =
+  | "deposit"
+  | "withdrawal"
+  | "risk"
+  | "vault"
+  | "general";
 
 export interface NotificationItem {
   id: number;
