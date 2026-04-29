@@ -12,6 +12,7 @@ import { prisma } from "@zephyr/db";
 import { fetchPythPrice } from "@zephyr/core";
 import { jupiterService } from "./JupiterService";
 import { solanaService } from "@zephyr/core";
+import { cachingService } from "./RedisCachingService";
 import { IDL, Zephyr } from "@zephyr/program";
 
 import { logger } from "@zephyr/core";
@@ -394,6 +395,7 @@ class ProfitTakeMonitorService {
       });
 
       log.info("Trigger trade recorded in DB", { signature: primarySig, vaultType });
+      await cachingService.invalidateTrades();
     } catch (error) {
       log.error("Failed to record trigger trade", { err: error.message });
     }

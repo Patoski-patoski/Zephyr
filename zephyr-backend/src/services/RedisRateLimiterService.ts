@@ -79,13 +79,23 @@ class RedisRateLimiterService {
   }
 
   public middleware(
-    limiter: RateLimiterRedis,
+    limiter: RateLimiterRedis | undefined,
     customKeyGenerator?: (req: Request) => string
   ) {
     return async (req: Request, res: Response, next: NextFunction) => {
+      if (!limiter) {
+        next();
+        return;
+      }
+
       const key = customKeyGenerator
         ? customKeyGenerator(req)
         : this.defaultKeyGenerator(req);
+
+      if (!limiter) {
+        next();
+        return;
+      }
 
       try {
         const result: RateLimiterRes = await limiter.consume(key);
