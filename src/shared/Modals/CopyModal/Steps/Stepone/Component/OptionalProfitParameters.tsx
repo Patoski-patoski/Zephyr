@@ -10,8 +10,7 @@ const dropdown = {
 
 interface OptionalProfitParametersProps {
   form: { [key: string]: string }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  setForm: any
+  setForm: (form: { [key: string]: string }) => void
 }
 
 export default function OptionalProfitParameters ({ form, setForm }: OptionalProfitParametersProps) {
