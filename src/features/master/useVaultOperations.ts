@@ -844,6 +844,7 @@ export const useVaultOperations = () => {
       const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from('risk_config')], program.programId);
 
       // Check if copier vault account exists on-chain
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       let copierVaultAccount: any = null;
       try {
         copierVaultAccount = await program.account.copierVault.fetch(copierVaultPda);
