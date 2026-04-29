@@ -1,14 +1,17 @@
 import { useState, type FC } from 'react'
 import { FiBell, FiX, FiSettings } from 'react-icons/fi'
-import { FaChartLine } from 'react-icons/fa'
-import { BsCopy } from 'react-icons/bs'
 import { AiOutlineWarning } from 'react-icons/ai'
 import { RiLineChartLine } from 'react-icons/ri'
-import { TbRefresh } from 'react-icons/tb'
 import { HiOutlineWallet } from 'react-icons/hi2'
 import { useNavigate } from 'react-router-dom'
-import { useGeneralContext } from '../../Context/GeneralContext'
-import { useSettingsStore } from '../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
+import { useGeneralContext } from '../../../Context/GeneralContext'
+import { useSettingsStore } from '../../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
+
+import {
+  useNotificationStore,
+  type NotificationItem,
+  type NotifyCategory
+} from './useNotificationStore'
 
 interface Props {
   isOpen: boolean
@@ -17,72 +20,38 @@ interface Props {
 
 type Filter = 'ALL' | 'UNREAD' | 'READ'
 
-const allNotifications = [
-  {
-    id: 0,
-    icon: <FaChartLine />,
-    title: 'Position Closed - Profit Taken',
-    desc: 'Your $BONK long position closed at +12.5% profit. Vault balance updated.',
-    time: '2m ago'
-  },
-  {
-    id: 1,
-    icon: <BsCopy />,
-    title: 'AlphaSeeker Opened New Position',
-    desc: 'Copied trader opened SOL/USDC long with 3x leverage. Position size: $420.00',
-    time: '14m ago'
-  },
-  {
-    id: 2,
-    icon: <AiOutlineWarning className='text-[#FA6938]' />,
-    title: 'Stop Loss Triggered',
-    desc: 'Your $JUP position hit stop loss at -5%. Loss limited to configured maximum.',
-    time: '1h ago'
-  },
-  {
-    id: 3,
-    icon: <RiLineChartLine />,
-    title: 'Weekly Performance Report',
-    desc: 'Your vaults generated +$142.50 this week. Total ROI: +8.2%. View detailed report.',
-    time: '3h ago',
-    link: 'View Report'
-  },
-  {
-    id: 4,
-    icon: <TbRefresh />,
-    title: 'SolWhale Strategy Update',
-    desc: 'Trader updated risk parameters. Your vault automatically adjusted to new settings.',
-    time: '5h ago'
-  },
-  {
-    id: 5,
-    icon: <HiOutlineWallet />,
-    title: 'Vault Deposit Confirmed',
-    desc: '10 SOL deposited to AlphaSeeker vault. Transaction fee: ~0.001 SOL.',
-    time: '7h ago'
-  }
-]
+const categoryIcon: Record<NotifyCategory, React.ReactNode> = {
+  deposit: <HiOutlineWallet />,
+  withdrawal: <HiOutlineWallet />,
+  risk: <AiOutlineWarning className='text-[#FA6938]' />,
+  general: <RiLineChartLine />
+}
+
+const timeAgo = (timestamp: number) => {
+  const diff = Math.floor((Date.now() - timestamp) / 1000)
+  if (diff < 60) return `${diff}s ago`
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`
+  return `${Math.floor(diff / 86400)}d ago`
+}
 
 const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
   const { setShowRiskModal } = useGeneralContext()
   const setActiveTab = useSettingsStore(s => s.setActiveTab)
   const navigate = useNavigate()
-  // ✅ Track which notification IDs are unread
-  const [unreadIds, setUnreadIds] = useState<Set<number>>(new Set([0, 1, 2]))
 
-  // ✅ Track which filter tab is active
+  const { notifications, markAsRead, markAllAsRead, unreadCount } =
+    useNotificationStore()
   const [activeFilter, setActiveFilter] = useState<Filter>('ALL')
 
-  // ✅ Derive the visible list based on the active filter
-  const visibleNotifications = allNotifications.filter(n => {
-    if (activeFilter === 'UNREAD') return unreadIds.has(n.id)
-    if (activeFilter === 'READ') return !unreadIds.has(n.id)
-    return true // 'ALL'
+  const visibleNotifications = notifications.filter((n: NotificationItem) => {
+    if (activeFilter === 'UNREAD') return !n.read
+    if (activeFilter === 'READ') return n.read
+    return true
   })
 
-  const markAllRead = () => setUnreadIds(new Set())
+  const unread = unreadCount()
 
-  // Helper: which tab gets the active (green) style
   const tabClass = (filter: Filter) =>
     activeFilter === filter
       ? 'bg-[#11C5A3] text-black text-[11px] font-semibold px-4 py-1.5 rounded-md'
@@ -113,10 +82,7 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
               <h2 className='text-white text-[15px] font-semibold tracking-wide'>
                 NOTIFICATIONS
               </h2>
-              {/* ✅ Unread count updates as items are read */}
-              <p className='text-[12px] text-[#6B8F88]'>
-                {unreadIds.size} unread
-              </p>
+              <p className='text-[12px] text-[#6B8F88]'>{unread} unread</p>
             </div>
           </div>
           <button
@@ -141,9 +107,9 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
               onClick={() => setActiveFilter('UNREAD')}
             >
               UNREAD
-              {unreadIds.size > 0 && (
+              {unread > 0 && (
                 <span className='bg-[#F24E4E] text-white text-[9px] px-1.5 rounded ml-1'>
-                  {unreadIds.size}
+                  {unread}
                 </span>
               )}
             </button>
@@ -157,7 +123,7 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
 
           <button
             className='text-[#11C5A3] text-[11px] mt-3'
-            onClick={markAllRead}
+            onClick={markAllAsRead}
           >
             Mark all as read
           </button>
@@ -170,37 +136,32 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
               No notifications here.
             </p>
           ) : (
-            visibleNotifications.map(n => (
+            visibleNotifications.map((n: NotificationItem) => (
               <div
                 key={n.id}
                 onClick={() => {
-                  if (n.id === 2) {
-                    setShowRiskModal(true)
-                  }
+                  markAsRead(n.id)
+                  if (n.category === 'risk') setShowRiskModal(true)
                 }}
                 className='flex gap-4 px-6 py-5 border-t border-[#0D3B37] hover:bg-[#0A2B27] transition cursor-pointer'
               >
                 <div className='flex items-center justify-center w-[36px] h-[36px] rounded-full bg-[#0B2A27] text-[#1ED2AF] text-[16px]'>
-                  {n.icon}
+                  {categoryIcon[n.category]}
                 </div>
                 <div className='flex-1'>
                   <p className='text-white text-[13px] font-semibold'>
                     {n.title}
                   </p>
                   <p className='text-[#7FAAA2] text-[12px] mt-1 leading-relaxed'>
-                    {n.desc}
+                    {n.message}
                   </p>
                   <div className='flex items-center justify-between mt-2'>
-                    <span className='text-[11px] text-[#557A74]'>{n.time}</span>
-                    {n.link && (
-                      <button className='text-[#11C5A3] text-[11px]'>
-                        {n.link}
-                      </button>
-                    )}
+                    <span className='text-[11px] text-[#557A74]'>
+                      {timeAgo(n.timestamp)}
+                    </span>
                   </div>
                 </div>
-                {/* ✅ Show dot only if this notification is still unread */}
-                {unreadIds.has(n.id) && (
+                {!n.read && (
                   <span className='w-[6px] h-[6px] rounded-full bg-[#11C5A3] mt-2'></span>
                 )}
               </div>
@@ -213,7 +174,6 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
           <button
             onClick={() => {
               setActiveTab('Notifications')
-
               navigate('/settings')
               onClose()
             }}
