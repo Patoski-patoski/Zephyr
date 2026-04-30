@@ -26,7 +26,7 @@ import type { UserProfile } from './features/users/user.types'
 import { CustomWalletModal } from './shared/Modals/walletModal/CustomWalletModal'
 import { DepositModal } from './shared/Modals/DepositModal/DepositModal'
 import { WithdrawModal } from './shared/Modals/WithdrawModal/WithdrawModal'
-import NotificationPanel from './shared/components/NotificationPanel'
+import NotificationPanel from './shared/Modals/Notification/NotificationPanel'
 import MobileBottomNav from './shared/Navigation/MobileBottomNav'
 import { ToastContainer } from './core/store/useToastStore'
 import MobileSideNav from './shared/Navigation/MobileSideNav'
@@ -41,6 +41,7 @@ import { useUserVaults } from './features/master/useUserVaults'
 import Onboarding from './shared/Modals/OnboardingModal/Onboarding'
 import { FaInstagram, FaTelegram } from 'react-icons/fa'
 import { FaXTwitter } from 'react-icons/fa6'
+import { Toastify } from './shared/Toast/Toastify'
 
 function App () {
   const { connected } = useWallet()
@@ -90,13 +91,12 @@ function App () {
     tierConfigInitOpen,
     setTierConfigInitOpen,
     claimFeesOpen,
-    setClaimFeesOpen
+    setClaimFeesOpen,
+    toasts,
+    dismissToast
   } = useGeneralContext()
 
   const location = useLocation()
-
-
-
 
   useEffect(() => {
     if (location.pathname === '/') {
@@ -377,6 +377,8 @@ function App () {
           open={claimFeesOpen}
           onClose={() => setClaimFeesOpen(false)}
         />
+
+        <Toastify toasts={toasts} onDismiss={dismissToast} />
 
         {showOnboarding && (
           <Onboarding
