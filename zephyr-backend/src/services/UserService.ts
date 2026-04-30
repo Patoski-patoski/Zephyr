@@ -60,6 +60,14 @@ class UserService {
     log.info(`Refresh token updated for user ${userId}.`);
     return updatedUser;
   }
+
+  /**
+   * Search for users by display name or wallet address.
+   */
+  public async searchUsers(query: string, limit: number = 10): Promise<UserModel[]> {
+    log.debug(`Searching for users with query: ${query}`);
+    return this.userRepository.search(query, limit);
+  }
 }
 
 export const userService = new UserService(userRepository);
