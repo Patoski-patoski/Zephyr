@@ -1,5 +1,6 @@
 import { useVaultActivities, useAllVaultActivities, formatVaultActivity } from './useVaultActivities'
 import type { VaultActivity } from './useVaultActivities'
+import { FiClock } from 'react-icons/fi'
 
 export const VaultActivityList = ({ vaultPda, vaultPdas }: { vaultPda?: string, vaultPdas?: string[] }) => {
   const singleVault = useVaultActivities(vaultPda || null)
@@ -11,7 +12,16 @@ export const VaultActivityList = ({ vaultPda, vaultPdas }: { vaultPda?: string, 
       ? allVaults 
       : { activities: [], isLoading: false }
 
-  if (isLoading) return <p className='text-[#546462] text-xs'>Loading activity...</p>
+  if (isLoading) return (
+    <div className='flex flex-col items-center justify-center py-10 gap-3'>
+      <p className='text-center text-[#11C5A3] text-sm font-semibold tracking-wide animate-pulse'>
+        Loading activity...
+      </p>
+      <div className='text-[#557A74] text-2xl animate-pulse'>
+        <FiClock />
+      </div>
+    </div>
+  )
   if (activities.length === 0) return <p className='text-[#546462] text-xs'>No recent activity.</p>
 
   return (
