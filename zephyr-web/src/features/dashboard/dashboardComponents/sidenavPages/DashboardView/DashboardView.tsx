@@ -80,6 +80,7 @@ const DashboardView = () => {
 
   const firstCall = useMemo(() => {
     return firstCallers?.map((trade) => {
+      // eslint-disable-next-line react-hooks/purity
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
       const timeText = timeAgo < 1 ? 'RECENT' : timeAgo < 24 ? `${timeAgo} HOURS` : `${Math.floor(timeAgo/24)} DAYS`;
       
@@ -120,6 +121,7 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return recentTrades.map(trade => {
+      // eslint-disable-next-line react-hooks/purity
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
       const timeText = formatTimeAgo(timeAgo);
       
@@ -532,7 +534,7 @@ const DashboardView = () => {
           </div>
 
           {/* Social Feeds */}
-          <div className='mt-10 mb-[5.5rem] lg:mb-0'>
+          <div className='mt-10 mb-[5.5rem] lg:mb-0 '>
             <div className='flex gap-2 items-center px-4'>
               <h4 className='text-[15px] font-[700] text-white '>
                 Social Feed
@@ -631,7 +633,7 @@ const DashboardView = () => {
                     </div>
                     <input
                       placeholder='Post an update...'
-                      className='mt-2 bg-[#22403F] w-full p-3 rounded-lg text-xs outline-none'
+                      className='mt-2 bg-[#22403F] text-white w-full p-3 rounded-lg text-xs outline-none'
                     />
                   </div>
                 </div>
