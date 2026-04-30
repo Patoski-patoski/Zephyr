@@ -1,5 +1,5 @@
 import { type FC, useMemo, useState, useEffect } from 'react'
-import { FiBell, FiX, FiSettings } from 'react-icons/fi'
+import { FiBell, FiX, FiSettings, FiClock } from 'react-icons/fi'
 import { FaChartLine, FaUserFriends } from 'react-icons/fa'
 import { AiOutlineWarning } from 'react-icons/ai'
 import { RiLineChartLine } from 'react-icons/ri'
@@ -51,31 +51,35 @@ const getNotificationContent = (activity: VaultActivity) => {
   let title = formatted.type; 
   let message = "";
 
+  const shortVault = activity.vaultAddress 
+    ? `${activity.vaultAddress.slice(0, 4)}...${activity.vaultAddress.slice(-4)}` 
+    : 'Unknown Vault';
+
   switch (activity.type) {
     case 'VAULT_CREATED':
-      message = 'Your vault has been successfully created.';
+      message = `Your vault (${shortVault}) has been successfully created.`;
       break;
     case 'DEPOSIT':
     case 'DEPOSIT_MASTER':
-      message = `Deposited ${formatted.amount} ${formatted.token}.`;
+      message = `Deposited ${formatted.amount} ${formatted.token} into ${shortVault}.`;
       break;
     case 'WITHDRAWAL':
-      message = `Withdrew ${formatted.amount} ${formatted.token}.`;
+      message = `Withdrew ${formatted.amount} ${formatted.token} from ${shortVault}.`;
       break;
     case 'TRADE_EXECUTED':
-      message = `Trade executed: ${formatted.amount} ${formatted.token}.`;
+      message = `Trade executed in ${shortVault}: ${formatted.amount} ${formatted.token}.`;
       break;
     case 'TRADE_MIRRORED':
-      message = `Copied trade: ${formatted.amount} ${formatted.token}.`;
+      message = `Mirrored Trade from ${shortVault}. Copied: ${formatted.amount} ${formatted.token}. View transaction at solscan signature.`;
       break;
     case 'FEE_COLLECTED':
-      message = `Collected ${formatted.amount} ${formatted.token} in fees.`;
+      message = `Collected ${formatted.amount} ${formatted.token} in fees from ${shortVault}.`;
       break;
     case 'STATUS_CHANGED':
-      message = 'Vault status has been updated.';
+      message = `Vault (${shortVault}) status has been updated.`;
       break;
     default:
-      message = 'New vault activity recorded.';
+      message = `New vault activity recorded in ${shortVault}.`;
   }
 
   return { title, message, time: formatted.time };
@@ -104,6 +108,7 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
   // Save to localStorage whenever readIds changes
   useEffect(() => {
     localStorage.setItem('zephyr_read_activities', JSON.stringify(Array.from(readIds)))
+    window.dispatchEvent(new Event('zephyr_read_activities_updated'))
   }, [readIds])
 
   const { masterVault, copierVaults } = useUserVaults()
@@ -231,9 +236,14 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
         {/* LIST */}
         <div className='flex-1 overflow-y-auto mt-4 side'>
           {isLoading ? (
-            <p className='text-center text-[#557A74] text-[13px] mt-10'>
-              Loading activities...
-            </p>
+            <div className='flex flex-col items-center justify-center mt-20 gap-3'>
+              <p className='text-center text-[#11C5A3] text-[16px] font-semibold tracking-wide animate-pulse'>
+                Loading activities...
+              </p>
+              <div className='text-[#557A74] text-[28px] animate-pulse'>
+                <FiClock />
+              </div>
+            </div>
           ) : visibleActivities.length === 0 ? (
             <p className='text-center text-[#557A74] text-[13px] mt-10'>
               No notifications here.
