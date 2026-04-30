@@ -12,7 +12,6 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
 import { useGeneralContext } from '../../../Context/GeneralContext'
-import { IoInformationCircleOutline } from 'react-icons/io5'
 
 const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
@@ -41,8 +40,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [tokenQuote, setTokenQuote] = useState<string>('USDC')
   const [tokenPrice, setTokenPrice] = useState<number | null>(null)
   const [tokenError, setTokenError] = useState<string | null>(null)
-  const [tradeMode, setTradeMode] = useState<'percent' | 'fixed'>('percent')
-
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
@@ -62,21 +59,13 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
   const vaultBalance = masterVault?.balance ?? 0
 
-  useEffect(() => {
-    if (open && prefilledTokenAddress) {
-      setTokenAddress(prefilledTokenAddress)
-      // Clear it so it doesn't stick for next time
-      setPrefilledTokenAddress(null)
-    }
-  }, [open, prefilledTokenAddress, setPrefilledTokenAddress])
-
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))
   }
 
-  const copierCount =
-    metrics?.totalCopiers ?? masterVault?._count?.copierVaults ?? 0
+  const copierCount = metrics?.totalCopiers ?? masterVault?._count?.copierVaults ?? 0
   const totalAumUsd = metrics?.totalAumUsd ?? 0
+
 
   const tradeSizeNum = parseFloat(amount) || 0
   const isOverBalance = tradeSizeNum > vaultBalance
@@ -178,7 +167,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     }
   }, [tokenAddress])
 
-// Reset state when modal opens
   useEffect(() => {
     if (open) {
       setStatus('idle')
@@ -186,12 +174,21 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setManualBootstrap(false)
       setAmount('0.5')
       setTradeType('Buy')
-      setTokenAddress('')
       setTokenSymbol(null)
       setTokenQuote('USDC')
       setTokenPrice(null)
       setTokenError(null)
+
+      if (prefilledTokenAddress) {
+        setTokenAddress(prefilledTokenAddress)
+        setPrefilledTokenAddress(null)
+      } else {
+        setTokenAddress('')
+      }
     }
+    // Intentionally omitting prefilledTokenAddress to prevent clearing the input
+    // when setPrefilledTokenAddress(null) is called.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const isTierConfigError =
@@ -288,21 +285,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     }
   }
 
-  const { showToast, setCallTradeToast } = useGeneralContext()
-
-  useEffect(() => {
-    if (status === 'success') {
-      setCallTradeToast(true)
-
-      showToast(
-        'Call trade executed successfully',
-        'Your master vault trade has been mirrored to all eligible copiers.'
-      )
-    }
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status])
-
   return (
     <AnimatePresence>
       {open && (
@@ -348,7 +330,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </div>
             </div>
 
-            {/* <div className='flex flex-col gap-2 mb-4 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
+            <div className='flex flex-col gap-2 mb-4 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
               <p className='text-[11px] font-bold text-yellow-500 uppercase tracking-wider flex items-center gap-2'>
                 <FiAlertTriangle /> Protocol Admin Controls
               </p>
@@ -364,15 +346,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   ? 'Hide Initialization'
                   : 'Show Initialization Buttons'}
               </button>
-            </div> */}
-
-            <p className='text-[13px] text-[#6e8885] font-[500] mb-8 mt-2'>
-              Execute a trade from your Master Vault. Connected copiers will
-              mirror this position automatically.
-            </p>
+            </div>
 
             {/* CHART + TOGGLER */}
-            <div className='bg-[#0A2B27] rounded-xl p-4 mb-4 '>
+            <div className='bg-[#0A2B27] rounded-xl p-4 mb-4'>
               <div className='flex justify-between items-center mb-3'>
                 <span className='text-[12px] text-white font-[900]'>
                   {chartPair}{' '}
@@ -443,42 +420,17 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             </div>
 
             {/* TRADE SIZE */}
-            <div className='mb-4 flex flex-col gap-1 '>
+            <div className='mb-4 flex flex-col gap-1'>
               <div className='w-full flex justify-between items-center px-1'>
                 <span className='font-[900] text-[10px] text-[#50706c] uppercase tracking-wider'>
-                  Trade Size ({tradeMode === 'percent' ? '%' : 'SOL'})
+                  Trade Size (SOL)
                 </span>
-                <div>
-                  <div className='flex items-center bg-[#062421] border border-[#123F3A] rounded-md overflow-hidden text-[9px] font-[900] uppercase tracking-wider'>
-                    <button
-                      onClick={() => setTradeMode('percent')}
-                      className={`px-2 py-1 transition-colors rounded-md ${
-                        tradeMode === 'percent'
-                          ? 'bg-[#1f4d47] text-[#6ef3d6]'
-                          : 'text-[#50706c] hover:text-[#6ef3d6]'
-                      }`}
-                    >
-                      % of Vault
-                    </button>
-                    <button
-                      onClick={() => setTradeMode('fixed')}
-                      className={`px-2 py-1 transition-colors rounded-md
- ${
-   tradeMode === 'fixed'
-     ? 'bg-[#1f4d47] text-[#6ef3d6]'
-     : 'text-[#50706c] hover:text-[#6ef3d6]'
- }`}
-                    >
-                      Fixed Amount
-                    </button>
-                  </div>
-                  <span className='text-[9px] text-[#50706c] font-[700]'>
-                    Vault Balance:{' '}
-                    <span className='text-[#E8F6F3]'>
-                      {vaultBalance.toFixed(4)} SOL
-                    </span>
+                <span className='text-[9px] text-[#50706c] font-[700]'>
+                  Vault Balance:{' '}
+                  <span className='text-[#E8F6F3]'>
+                    {vaultBalance.toFixed(4)} SOL
                   </span>
-                </div>
+                </span>
               </div>
 
               <div className='w-full relative flex items-center'>
@@ -533,17 +485,13 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   size={14}
                 />
                 <p className='text-[11px] text-red-200 leading-tight'>
-                  {isOverBalance
-                    ? `Insufficient balance. Your vault only has ${vaultBalance.toFixed(
-                        4
-                      )} SOL.`
-                    : localError || opError}
+                  {isOverBalance ? `Insufficient balance. Your vault only has ${vaultBalance.toFixed(4)} SOL.` : (localError || opError)}
                 </p>
               </div>
             )}
 
             {/* COPIER IMPACT */}
-            <div className='mt-4 bg-[#0a1414] rounded-2xl'>
+            <div className='mt-4'>
               <button
                 onClick={() => setShowImpact(!showImpact)}
                 className='w-full flex justify-between items-center p-3 rounded-lg text-[13px]'
@@ -610,20 +558,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </AnimatePresence>
             </div>
 
-            <div className='flex justify-between items-center my-4'>
-              <div className='flex items-center gap-2 text-[#6e8885]'>
-                <p className='text-[#009883] text-[11px] font-[500] '>Success Fee: Performance-based (profit only)</p>
-                <span>
-                  <IoInformationCircleOutline />
-                </span>
-              </div>
-
-              <div className='flex items-center gap-3 text-[#009883] text-[11px] font-[700]'>
-                <p>You: 80%</p>
-                <p>Zephyr: 20%</p>
-              </div>
-            </div>
-
             {/* BOOTSTRAP BUTTON */}
             {(isTierConfigError || isRiskConfigError) && (
               <button
@@ -637,16 +571,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
             {/* BUTTON */}
             <button
-              disabled={
-                status === 'loading' ||
-                !masterVault ||
-                isOverBalance ||
-                isInvalidAmount
-              }
+              disabled={status === 'loading' || !masterVault || isOverBalance || isInvalidAmount}
               onClick={handleExecuteTrade}
               className={`mt-4 w-full py-3 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all font-semibold
                 ${
-                  status === 'loading' || isOverBalance || isInvalidAmount
+                  (status === 'loading' || isOverBalance || isInvalidAmount)
                     ? 'bg-gray-800 cursor-not-allowed text-gray-500 shadow-none'
                     : status === 'success'
                     ? 'bg-green-500 text-black'

@@ -6,11 +6,11 @@ import { RiLineChartLine } from 'react-icons/ri'
 import { HiOutlineWallet } from 'react-icons/hi2'
 import { TbRefresh } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
-import { useSettingsStore } from '../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
-import { useAuthStore } from '../../features/auth/auth.store'
+import { useSettingsStore } from '../../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
+import { useAuthStore } from '../../../features/auth/auth.store'
 
-import { useUserVaults } from '../../features/master/useUserVaults'
-import { useAllVaultActivities, formatVaultActivity, type VaultActivity } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
+import { useUserVaults } from '../../../features/master/useUserVaults'
+import { useAllVaultActivities, formatVaultActivity, type VaultActivity } from '../../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
 
 interface Props {
   isOpen: boolean
@@ -91,21 +91,18 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
   const { authenticated } = useAuthStore()
 
   const [activeFilter, setActiveFilter] = useState<Filter>('ALL')
-  const [readIds, setReadIds] = useState<Set<string>>(new Set())
-
-  // Load from localStorage on mount
-  useEffect(() => {
+  const [readIds, setReadIds] = useState<Set<string>>(() => {
     const stored = localStorage.getItem('zephyr_read_activities')
     if (stored) {
       try {
-        setReadIds(new Set(JSON.parse(stored)))
-      } catch (e) {
-        // ignore JSON parse errors
+        return new Set(JSON.parse(stored))
+      } catch {
+        // ignore
       }
     }
-  }, [])
+    return new Set()
+  })
 
-  // Save to localStorage whenever readIds changes
   useEffect(() => {
     localStorage.setItem('zephyr_read_activities', JSON.stringify(Array.from(readIds)))
     window.dispatchEvent(new Event('zephyr_read_activities_updated'))
