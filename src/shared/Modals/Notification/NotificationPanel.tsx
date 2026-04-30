@@ -3,8 +3,8 @@ import { FiBell, FiX, FiSettings, FiClock } from 'react-icons/fi'
 import { FaChartLine, FaUserFriends } from 'react-icons/fa'
 import { AiOutlineWarning } from 'react-icons/ai'
 import { RiLineChartLine } from 'react-icons/ri'
-import { TbRefresh } from 'react-icons/tb'
 import { HiOutlineWallet } from 'react-icons/hi2'
+import { TbRefresh } from 'react-icons/tb'
 import { useNavigate } from 'react-router-dom'
 import { useSettingsStore } from '../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
 import { useAuthStore } from '../../features/auth/auth.store'
@@ -48,7 +48,7 @@ const getIcon = (type: string) => {
 
 const getNotificationContent = (activity: VaultActivity) => {
   const formatted = formatVaultActivity(activity);
-  let title = formatted.type; 
+  const title = formatted.type; 
   let message = "";
 
   const shortVault = activity.vaultAddress 
