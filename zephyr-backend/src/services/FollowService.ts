@@ -20,7 +20,6 @@
 // • All public methods are async; callers should handle errors at the route layer.
 
 import { prisma } from "@zephyr/db";
-import { NotificationService } from "./NotificationService";
 import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "FollowService" });
@@ -64,7 +63,7 @@ export interface PaginatedResult<T> {
 // ── Service ───────────────────────────────────────────────────────────────────
 
 export class FollowService {
-  constructor(private readonly notificationService: NotificationService) {}
+  constructor() {}
 
   // ── follow ──────────────────────────────────────────────────────────────────
   //
@@ -126,31 +125,7 @@ export class FollowService {
       masterWallet,
     });
 
-    // Notify the master that they have a new follower.
-    // Fire-and-forget — a notification failure must never break the follow action.
-    const followerName =
-      followerUser.displayName ??
-      `${followerUser.walletAddress.slice(0, 4)}…${followerUser.walletAddress.slice(-4)}`;
 
-    this.notificationService
-      .create(
-        masterUser.id,
-        "NEW_FOLLOWER",
-        "New Follower",
-        `${followerName} started following you`,
-        {
-          followerId,
-          followerWallet: followerUser.walletAddress,
-          followerDisplayName: followerName,
-        },
-      )
-      .catch((err) =>
-        log.warn("Failed to send NEW_FOLLOWER notification", {
-          message: err.message,
-          masterId: masterUser.id,
-          followerId,
-        }),
-      );
 
     return { followId: follow.id, followedAt: follow.createdAt };
   }

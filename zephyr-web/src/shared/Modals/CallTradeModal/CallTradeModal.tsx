@@ -11,6 +11,7 @@ import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
+import { useGeneralContext } from '../../../Context/GeneralContext'
 
 const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
@@ -54,8 +55,17 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
+  const { prefilledTokenAddress, setPrefilledTokenAddress } = useGeneralContext()
 
   const vaultBalance = masterVault?.balance ?? 0
+
+  useEffect(() => {
+    if (open && prefilledTokenAddress) {
+      setTokenAddress(prefilledTokenAddress)
+      // Clear it so it doesn't stick for next time
+      setPrefilledTokenAddress(null)
+    }
+  }, [open, prefilledTokenAddress, setPrefilledTokenAddress])
 
   const handleMax = () => {
     setAmount(vaultBalance.toFixed(4))

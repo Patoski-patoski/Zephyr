@@ -2,8 +2,6 @@
 
 import { FollowService } from "../../services/FollowService";
 import { prisma } from "@zephyr/db";
-import { NotificationService } from "../../services/NotificationService";
-
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
 jest.mock("@zephyr/core", () => {
@@ -31,10 +29,6 @@ jest.mock("@zephyr/db", () => ({
   },
 }));
 
-const mockNotificationService = {
-  create: jest.fn().mockResolvedValue("notif-1"),
-} as unknown as NotificationService;
-
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe("FollowService", () => {
@@ -44,7 +38,7 @@ describe("FollowService", () => {
   const MASTER_WALLET = "master-wallet-address";
 
   beforeEach(() => {
-    followService = new FollowService(mockNotificationService);
+    followService = new FollowService();
   });
 
   afterEach(() => {
@@ -76,13 +70,6 @@ describe("FollowService", () => {
         data: { followerId: FOLLOWER_ID, masterWallet: MASTER_WALLET },
         select: { id: true, createdAt: true },
       });
-      expect(mockNotificationService.create).toHaveBeenCalledWith(
-        MASTER_ID,
-        "NEW_FOLLOWER",
-        "New Follower",
-        expect.stringContaining("Follower started following you"),
-        expect.any(Object),
-      );
       expect(result).toHaveProperty("followId", "follow-1");
     });
 
