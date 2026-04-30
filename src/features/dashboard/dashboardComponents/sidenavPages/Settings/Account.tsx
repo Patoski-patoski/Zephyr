@@ -40,6 +40,17 @@ export default function Account () {
     setSaveStatus('idle')
     setShowConfirmModal(false)
 
+    const socialsChanged =
+      twitter !== (profile?.twitter || '') ||
+      discord !== (profile?.discord || '') ||
+      telegram !== (profile?.telegram || '')
+
+    if (socialsChanged) {
+      const confirmed = window.confirm(
+        'Are you sure you want to update your social links? Once saved, you will not be able to edit them again for 14 days.'
+      )
+      if (!confirmed) return
+    }
     const formattedTwitter = formatSocialLink(twitter, 'x')
     const formattedTelegram = formatSocialLink(telegram, 'telegram')
 
