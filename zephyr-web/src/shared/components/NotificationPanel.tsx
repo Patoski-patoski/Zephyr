@@ -1,14 +1,16 @@
-import { useState, type FC } from 'react'
+import { type FC, useMemo, useState, useEffect } from 'react'
 import { FiBell, FiX, FiSettings } from 'react-icons/fi'
-import { FaChartLine } from 'react-icons/fa'
-import { BsCopy } from 'react-icons/bs'
+import { FaChartLine, FaUserFriends } from 'react-icons/fa'
 import { AiOutlineWarning } from 'react-icons/ai'
 import { RiLineChartLine } from 'react-icons/ri'
 import { TbRefresh } from 'react-icons/tb'
 import { HiOutlineWallet } from 'react-icons/hi2'
 import { useNavigate } from 'react-router-dom'
-import { useGeneralContext } from '../../Context/GeneralContext'
 import { useSettingsStore } from '../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/settingsStore'
+import { useAuthStore } from '../../features/auth/auth.store'
+
+import { useUserVaults } from '../../features/master/useUserVaults'
+import { useAllVaultActivities, formatVaultActivity, type VaultActivity } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
 
 interface Props {
   isOpen: boolean
@@ -17,72 +19,136 @@ interface Props {
 
 type Filter = 'ALL' | 'UNREAD' | 'READ'
 
-const allNotifications = [
-  {
-    id: 0,
-    icon: <FaChartLine />,
-    title: 'Position Closed - Profit Taken',
-    desc: 'Your $BONK long position closed at +12.5% profit. Vault balance updated.',
-    time: '2m ago'
-  },
-  {
-    id: 1,
-    icon: <BsCopy />,
-    title: 'AlphaSeeker Opened New Position',
-    desc: 'Copied trader opened SOL/USDC long with 3x leverage. Position size: $420.00',
-    time: '14m ago'
-  },
-  {
-    id: 2,
-    icon: <AiOutlineWarning className='text-[#FA6938]' />,
-    title: 'Stop Loss Triggered',
-    desc: 'Your $JUP position hit stop loss at -5%. Loss limited to configured maximum.',
-    time: '1h ago'
-  },
-  {
-    id: 3,
-    icon: <RiLineChartLine />,
-    title: 'Weekly Performance Report',
-    desc: 'Your vaults generated +$142.50 this week. Total ROI: +8.2%. View detailed report.',
-    time: '3h ago',
-    link: 'View Report'
-  },
-  {
-    id: 4,
-    icon: <TbRefresh />,
-    title: 'SolWhale Strategy Update',
-    desc: 'Trader updated risk parameters. Your vault automatically adjusted to new settings.',
-    time: '5h ago'
-  },
-  {
-    id: 5,
-    icon: <HiOutlineWallet />,
-    title: 'Vault Deposit Confirmed',
-    desc: '10 SOL deposited to AlphaSeeker vault. Transaction fee: ~0.001 SOL.',
-    time: '7h ago'
+const getIcon = (type: string) => {
+  switch (type) {
+    case 'TRADE_EXECUTED':
+    case 'TRADE_MIRRORED':
+      return <FaChartLine />
+    case 'PROFIT_TAKE':
+      return <RiLineChartLine />
+    case 'STOP_LOSS':
+      return <AiOutlineWarning className='text-[#FA6938]' />
+    case 'DEPOSIT':
+    case 'DEPOSIT_MASTER':
+      return <HiOutlineWallet />
+    case 'WITHDRAWAL':
+      return <TbRefresh />
+    case 'NEW_FOLLOWER':
+      return <FaUserFriends />
+    case 'VAULT_CREATED':
+      return <FiBell />
+    case 'FEE_COLLECTED':
+      return <RiLineChartLine />
+    case 'STATUS_CHANGED':
+      return <FiBell />
+    default:
+      return <FiBell />
   }
-]
+}
+
+const getNotificationContent = (activity: VaultActivity) => {
+  const formatted = formatVaultActivity(activity);
+  let title = formatted.type; 
+  let message = "";
+
+  switch (activity.type) {
+    case 'VAULT_CREATED':
+      message = 'Your vault has been successfully created.';
+      break;
+    case 'DEPOSIT':
+    case 'DEPOSIT_MASTER':
+      message = `Deposited ${formatted.amount} ${formatted.token}.`;
+      break;
+    case 'WITHDRAWAL':
+      message = `Withdrew ${formatted.amount} ${formatted.token}.`;
+      break;
+    case 'TRADE_EXECUTED':
+      message = `Trade executed: ${formatted.amount} ${formatted.token}.`;
+      break;
+    case 'TRADE_MIRRORED':
+      message = `Copied trade: ${formatted.amount} ${formatted.token}.`;
+      break;
+    case 'FEE_COLLECTED':
+      message = `Collected ${formatted.amount} ${formatted.token} in fees.`;
+      break;
+    case 'STATUS_CHANGED':
+      message = 'Vault status has been updated.';
+      break;
+    default:
+      message = 'New vault activity recorded.';
+  }
+
+  return { title, message, time: formatted.time };
+};
 
 const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
-  const { setShowRiskModal } = useGeneralContext()
   const setActiveTab = useSettingsStore(s => s.setActiveTab)
   const navigate = useNavigate()
-  // ✅ Track which notification IDs are unread
-  const [unreadIds, setUnreadIds] = useState<Set<number>>(new Set([0, 1, 2]))
+  const { authenticated } = useAuthStore()
 
-  // ✅ Track which filter tab is active
   const [activeFilter, setActiveFilter] = useState<Filter>('ALL')
+  const [readIds, setReadIds] = useState<Set<string>>(new Set())
 
-  // ✅ Derive the visible list based on the active filter
-  const visibleNotifications = allNotifications.filter(n => {
-    if (activeFilter === 'UNREAD') return unreadIds.has(n.id)
-    if (activeFilter === 'READ') return !unreadIds.has(n.id)
-    return true // 'ALL'
-  })
+  // Load from localStorage on mount
+  useEffect(() => {
+    const stored = localStorage.getItem('zephyr_read_activities')
+    if (stored) {
+      try {
+        setReadIds(new Set(JSON.parse(stored)))
+      } catch (e) {
+        // ignore JSON parse errors
+      }
+    }
+  }, [])
 
-  const markAllRead = () => setUnreadIds(new Set())
+  // Save to localStorage whenever readIds changes
+  useEffect(() => {
+    localStorage.setItem('zephyr_read_activities', JSON.stringify(Array.from(readIds)))
+  }, [readIds])
 
-  // Helper: which tab gets the active (green) style
+  const { masterVault, copierVaults } = useUserVaults()
+
+  const vaultPdas = useMemo(() => {
+    if (!authenticated) return []
+    const pdas = []
+    if (masterVault) pdas.push(masterVault.vaultPda)
+    if (copierVaults) pdas.push(...copierVaults.map(v => v.vaultPda))
+    return pdas
+  }, [masterVault, copierVaults, authenticated])
+
+  // Fetch up to 20 recent activities across all user vaults
+  const { activities, isLoading } = useAllVaultActivities(vaultPdas, 20)
+
+  const unreadCount = useMemo(() => {
+    return activities.filter(a => !readIds.has(a.id)).length
+  }, [activities, readIds])
+
+  const visibleActivities = useMemo(() => {
+    return activities.filter(a => {
+      const isRead = readIds.has(a.id)
+      if (activeFilter === 'UNREAD') return !isRead
+      if (activeFilter === 'READ') return isRead
+      return true
+    })
+  }, [activities, activeFilter, readIds])
+
+  const handleMarkAsRead = (id: string) => {
+    if (readIds.has(id)) return
+    setReadIds(prev => {
+      const newSet = new Set(prev)
+      newSet.add(id)
+      return newSet
+    })
+  }
+
+  const handleMarkAllAsRead = () => {
+    setReadIds(prev => {
+      const newSet = new Set(prev)
+      activities.forEach(a => newSet.add(a.id))
+      return newSet
+    })
+  }
+
   const tabClass = (filter: Filter) =>
     activeFilter === filter
       ? 'bg-[#11C5A3] text-black text-[11px] font-semibold px-4 py-1.5 rounded-md'
@@ -113,9 +179,8 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
               <h2 className='text-white text-[15px] font-semibold tracking-wide'>
                 NOTIFICATIONS
               </h2>
-              {/* ✅ Unread count updates as items are read */}
               <p className='text-[12px] text-[#6B8F88]'>
-                {unreadIds.size} unread
+                {unreadCount} unread
               </p>
             </div>
           </div>
@@ -141,9 +206,9 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
               onClick={() => setActiveFilter('UNREAD')}
             >
               UNREAD
-              {unreadIds.size > 0 && (
+              {unreadCount > 0 && (
                 <span className='bg-[#F24E4E] text-white text-[9px] px-1.5 rounded ml-1'>
-                  {unreadIds.size}
+                  {unreadCount}
                 </span>
               )}
             </button>
@@ -156,8 +221,8 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
           </div>
 
           <button
-            className='text-[#11C5A3] text-[11px] mt-3'
-            onClick={markAllRead}
+            className='text-[#11C5A3] text-[11px] mt-3 hover:text-white transition-colors'
+            onClick={handleMarkAllAsRead}
           >
             Mark all as read
           </button>
@@ -165,46 +230,58 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
 
         {/* LIST */}
         <div className='flex-1 overflow-y-auto mt-4 side'>
-          {visibleNotifications.length === 0 ? (
+          {isLoading ? (
+            <p className='text-center text-[#557A74] text-[13px] mt-10'>
+              Loading activities...
+            </p>
+          ) : visibleActivities.length === 0 ? (
             <p className='text-center text-[#557A74] text-[13px] mt-10'>
               No notifications here.
             </p>
           ) : (
-            visibleNotifications.map(n => (
-              <div
-                key={n.id}
-                onClick={() => {
-                  if (n.id === 2) {
-                    setShowRiskModal(true)
-                  }
-                }}
-                className='flex gap-4 px-6 py-5 border-t border-[#0D3B37] hover:bg-[#0A2B27] transition cursor-pointer'
-              >
-                <div className='flex items-center justify-center w-[36px] h-[36px] rounded-full bg-[#0B2A27] text-[#1ED2AF] text-[16px]'>
-                  {n.icon}
-                </div>
-                <div className='flex-1'>
-                  <p className='text-white text-[13px] font-semibold'>
-                    {n.title}
-                  </p>
-                  <p className='text-[#7FAAA2] text-[12px] mt-1 leading-relaxed'>
-                    {n.desc}
-                  </p>
-                  <div className='flex items-center justify-between mt-2'>
-                    <span className='text-[11px] text-[#557A74]'>{n.time}</span>
-                    {n.link && (
-                      <button className='text-[#11C5A3] text-[11px]'>
-                        {n.link}
-                      </button>
-                    )}
+            visibleActivities.map(activity => {
+              const { title, message, time } = getNotificationContent(activity)
+              const isRead = readIds.has(activity.id)
+              
+              return (
+                <div
+                  key={activity.id}
+                  onClick={() => handleMarkAsRead(activity.id)}
+                  className='flex gap-4 px-6 py-5 border-t border-[#0D3B37] hover:bg-[#0A2B27] transition cursor-pointer'
+                >
+                  <div className='flex items-center justify-center w-[36px] h-[36px] shrink-0 rounded-full bg-[#0B2A27] text-[#1ED2AF] text-[16px]'>
+                    {getIcon(activity.type)}
                   </div>
+                  <div className='flex-1'>
+                    <p className='text-white text-[13px] font-semibold'>
+                      {title}
+                    </p>
+                    <p className='text-[#7FAAA2] text-[12px] mt-1 leading-relaxed'>
+                      {message}
+                    </p>
+                    <div className='flex items-center justify-between mt-2'>
+                      <span className='text-[11px] text-[#557A74]'>
+                          {time}
+                      </span>
+                      {activity.signature && (
+                        <a
+                          href={`https://explorer.solana.com/tx/${activity.signature}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[10px] text-[#1ED2AF] hover:underline"
+                        >
+                          View Tx
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                  {!isRead && (
+                    <span className='w-[6px] h-[6px] shrink-0 rounded-full bg-[#11C5A3] mt-2'></span>
+                  )}
                 </div>
-                {/* ✅ Show dot only if this notification is still unread */}
-                {unreadIds.has(n.id) && (
-                  <span className='w-[6px] h-[6px] rounded-full bg-[#11C5A3] mt-2'></span>
-                )}
-              </div>
-            ))
+              )
+            })
           )}
         </div>
 
@@ -213,7 +290,6 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
           <button
             onClick={() => {
               setActiveTab('Notifications')
-
               navigate('/settings')
               onClose()
             }}
