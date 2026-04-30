@@ -54,10 +54,16 @@ enum TierChangeType {
 enum NotificationType {
   NEW_FOLLOWER          // Someone started copying a master
   TRADE_EXECUTED        // Master executed a trade
+  TRADE_MIRRORED        // Trade mirrored to copier
   PROFIT_TAKE           // Profit-take trigger fired
   STOP_LOSS             // Stop-loss trigger fired
   TIER_UPGRADE          // Master achieved a higher tier
   TIER_DOWNGRADE_STAGED // Tier downgrade is pending admin approval
+  DEPOSIT               // User deposited to a vault
+  WITHDRAWAL            // User withdrew from a vault
+  VAULT_CREATED         // Vault was created
+  FEE_COLLECTED         // Fee was collected
+  STATUS_CHANGED        // Vault status changed (paused/unpaused)
 }
 
 enum CandleInterval {
@@ -89,6 +95,11 @@ model User {
 
   isMaster   Boolean @default(false) @map("is_master")
   isVerified Boolean @default(false) @map("is_verified")
+
+  // Notification Preferences
+  notifyTradeExecution Boolean @default(true) @map("notify_trade_execution")
+  notifyVaultActivity  Boolean @default(true) @map("notify_vault_activity")
+  notifyCopyTrading    Boolean @default(true) @map("notify_copy_trading")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
