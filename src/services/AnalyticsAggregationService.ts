@@ -244,6 +244,7 @@ class AnalyticsAggregationService {
         metrics,
         dailyStats,
         tierAtSnapshot: vault.currentTier,
+        totalRealizedProfit: vault.totalRealizedProfit ? Number(vault.totalRealizedProfit) : 0,
       }),
       this.updateVaultMetrics(vault.id, metrics),
     ]);
@@ -528,6 +529,7 @@ class AnalyticsAggregationService {
     metrics: VaultMetrics;
     dailyStats: DailyTradeStats;
     tierAtSnapshot: number;
+    totalRealizedProfit: number;
   }): Promise<void> {
     const {
       masterExecutionVaultId,
@@ -535,6 +537,7 @@ class AnalyticsAggregationService {
       metrics,
       dailyStats,
       tierAtSnapshot,
+      totalRealizedProfit,
     } = params;
 
     const data = {
@@ -551,7 +554,7 @@ class AnalyticsAggregationService {
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
       copierRetentionBps: metrics.copierRetentionBps,
-      cumulativeRealizedProfitUsd: new Decimal((Number(vault.totalRealizedProfit) / 1_000_000).toFixed(2)),
+      cumulativeRealizedProfitUsd: new Decimal((totalRealizedProfit / 1_000_000).toFixed(2)),
       tierAtSnapshot,
     };
 
