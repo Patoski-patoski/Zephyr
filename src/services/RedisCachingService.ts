@@ -117,7 +117,7 @@ class RedisCachingService {
     if (keys.length === 0) return [];
     try {
       const results = await redisClient.mGet(keys);
-      return results.map((r) => (r ? (JSON.parse(r) as T) : null));
+      return results.map((r) => (r ? (JSON.parse(r.toString()) as T) : null));
     } catch (error) {
       logger.error(`Cache multiGet error:`, error);
       return keys.map(() => null);
