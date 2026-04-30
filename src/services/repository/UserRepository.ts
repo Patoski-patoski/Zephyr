@@ -48,6 +48,22 @@ export class UserRepository {
       data: { refreshToken },
     });
   }
+
+  /**
+   * Search for users by display name or wallet address.
+   */
+  public async search(query: string, limit: number = 10): Promise<UserModel[]> {
+    return prisma.user.findMany({
+      where: {
+        OR: [
+          { displayName: { contains: query, mode: "insensitive" } },
+          { walletAddress: { contains: query, mode: "insensitive" } },
+        ],
+      },
+      take: limit,
+      orderBy: { createdAt: "desc" },
+    });
+  }
 }
 
 export const userRepository = new UserRepository();

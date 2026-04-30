@@ -263,6 +263,33 @@ class LeaderboardService {
     return { traders, total, page, limit };
   }
 
+  /**
+   * Search for traders (MasterExecutionVault owners) by display name or wallet address.
+   */
+  async searchTraders(query: string, limit: number = 10): Promise<any[]> {
+    return prisma.masterExecutionVault.findMany({
+      where: {
+        user: {
+          OR: [
+            { displayName: { contains: query, mode: "insensitive" } },
+            { walletAddress: { contains: query, mode: "insensitive" } },
+          ],
+        },
+      },
+      include: {
+        user: {
+          select: {
+            walletAddress: true,
+            displayName: true,
+            avatar: true,
+            isVerified: true,
+          },
+        },
+      },
+      take: limit,
+    });
+  }
+
   // ── 2. Spotlight section
 
   async getSpotlight(): Promise<{ trader: LeaderboardEntry | null; week: string; highlights: any[] }> {
