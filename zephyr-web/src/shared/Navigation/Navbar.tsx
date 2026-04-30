@@ -14,16 +14,10 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 import { useWalletBalance } from '../../features/wallet/useWalletQuery'
 import { useSolPrice } from '../../core/hooks/usePrice'
 import { useAuthStore } from '../../features/auth/auth.store'
-<<<<<<< HEAD
 import useRiskStore from '../../core/store/RiskStoreState'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useAllVaultActivities } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
 import { API_BASE } from '../../core/query/authClient'
-=======
-import { Link } from 'react-router-dom'
-
-import { useNotificationStore } from '../Modals/Notification/useNotificationStore'
->>>>>>> f32ce1f9b2e9f6a918f0ae63950e80140516a4e1
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -33,19 +27,12 @@ const Navbar = () => {
     setOpenMenu,
     visible,
     setMasterTraderOpen,
-<<<<<<< HEAD
     hasMaterVault,
     setOpenCallTrade,
     setPrefilledTokenAddress
   } = useGeneralContext()
 
   const { setMarkedAsRead } = useRiskStore()
-=======
-    hasMaterVault
-  } = useGeneralContext()
-
- 
->>>>>>> f32ce1f9b2e9f6a918f0ae63950e80140516a4e1
 
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
@@ -58,7 +45,6 @@ const Navbar = () => {
   const balance = balanceData?.balance ?? null
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 0
-  const unread = useNotificationStore(s => s.unreadCount())
 
   // ── Search Logic
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
@@ -79,6 +65,7 @@ const Navbar = () => {
   const handleSearch = async (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       const query = e.currentTarget.value.trim()
+      e.currentTarget.value = ''
       if (!query) return
 
       if (query.startsWith('@trader_')) {
@@ -95,13 +82,11 @@ const Navbar = () => {
       } else if (query.startsWith('@token_')) {
         const tokenAddress = query.replace('@token_', '')
         setPrefilledTokenAddress(tokenAddress)
-        setOpenCallTrade(true)
+        requestAnimationFrame(() => setOpenCallTrade(true))
       } else if (query.startsWith('@address_')) {
         const address = query.replace('@address_', '')
         navigate(`/profile/${address}`)
       }
-      
-      e.currentTarget.value = ''
     }
   }
 
@@ -129,20 +114,31 @@ const Navbar = () => {
 
   const { activities } = useAllVaultActivities(vaultPdas, 20)
 
-  const [readIds, setReadIds] = useState<Set<string>>(new Set())
+  const [readIds, setReadIds] = useState<Set<string>>(() => {
+    const stored = localStorage.getItem('zephyr_read_activities')
+    if (stored) {
+      try {
+        return new Set(JSON.parse(stored))
+      } catch {
+        // ignore
+      }
+    }
+    return new Set()
+  })
 
   useEffect(() => {
-    const loadReadIds = () => {
+    const handler = () => {
       const stored = localStorage.getItem('zephyr_read_activities')
       if (stored) {
         try {
           setReadIds(new Set(JSON.parse(stored)))
-        } catch (e) {}
+        } catch {
+          // ignore
+        }
       }
     }
-    loadReadIds()
-    window.addEventListener('zephyr_read_activities_updated', loadReadIds)
-    return () => window.removeEventListener('zephyr_read_activities_updated', loadReadIds)
+    window.addEventListener('zephyr_read_activities_updated', handler)
+    return () => window.removeEventListener('zephyr_read_activities_updated', handler)
   }, [])
 
   const hasUnread = useMemo(() => {
@@ -177,7 +173,8 @@ const Navbar = () => {
               onKeyDown={handleSearch}
               className={` ${
                 visible ? '' : 'hidden'
-              }  w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs transition-all duration-500`}
+              }  w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs text-white caret-white transition-all duration-500`}
+              style={{ caretShape: 'block' } as React.CSSProperties}
             />
 
             <div className='flex items-center gap-5'>
@@ -318,7 +315,10 @@ const Navbar = () => {
                     )}
                   </Link>
                   <span
-                    onClick={() => setOpenNotifications(true)}
+                    onClick={() => {
+                      setOpenNotifications(true)
+                      setMarkedAsRead(true)
+                    }}
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
@@ -472,7 +472,10 @@ const Navbar = () => {
               {connected && (
                 <>
                   <span
-                    onClick={() => setOpenNotifications(true)}
+                    onClick={() => {
+                      setOpenNotifications(true)
+                      setMarkedAsRead(true)
+                    }}
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
