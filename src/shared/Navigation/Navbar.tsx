@@ -1,12 +1,12 @@
 import { useWallet } from '@solana/wallet-adapter-react'
 
 // import { WalletMultiButton } from '@solana/wallet-adapter-react-ui'
-// import { Link, NavLink } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useWalletStore } from '../../features/wallet/wallet.store'
 // import { CgMenuGridO } from 'react-icons/cg'
 
 // import { useAuthStore } from '../../features/auth/auth.store'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { WalletMenu } from '../../features/dashboard/WalletMenu'
 
 import { useGeneralContext } from '../../Context/GeneralContext'
@@ -14,21 +14,25 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 import { useWalletBalance } from '../../features/wallet/useWalletQuery'
 import { useSolPrice } from '../../core/hooks/usePrice'
 import { useAuthStore } from '../../features/auth/auth.store'
-import { Link } from 'react-router-dom'
-
-import { useNotificationStore } from '../Modals/Notification/useNotificationStore'
+import useRiskStore from '../../core/store/RiskStoreState'
+import { useUserVaults } from '../../features/master/useUserVaults'
+import { useAllVaultActivities } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
+import { API_BASE } from '../../core/query/authClient'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
+  const navigate = useNavigate()
   const {
     setOpenNotifications,
     setOpenMenu,
     visible,
     setMasterTraderOpen,
-    hasMaterVault
+    hasMaterVault,
+    setOpenCallTrade,
+    setPrefilledTokenAddress
   } = useGeneralContext()
 
- 
+  const { setMarkedAsRead } = useRiskStore()
 
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
@@ -43,6 +47,50 @@ const Navbar = () => {
   const solPrice = solPriceData?.price ?? 0
   const unread = useNotificationStore(s => s.unreadCount())
 
+  // ── Search Logic
+  const [placeholderIndex, setPlaceholderIndex] = useState(0)
+  const placeholders = [
+    'Search traders, tokens, or addresses',
+    '@trader_name (e.g. @trader_PatricK_The_dev)',
+    '@token_address (e.g. @token_So111...)',
+    '@address_vault (e.g. @address_7tqB...)'
+  ]
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setPlaceholderIndex((prev) => (prev + 1) % placeholders.length)
+    }, 4000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const handleSearch = async (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      const query = e.currentTarget.value.trim()
+      e.currentTarget.value = ''
+      if (!query) return
+
+      if (query.startsWith('@trader_')) {
+        const traderName = query.replace('@trader_', '').toLowerCase()
+        try {
+          const res = await fetch(`${API_BASE}/api/search/trader?query=${traderName}`)
+          const data = await res.json()
+          if (data.success) {
+            navigate(`/profile/${data.data.walletAddress}`)
+          }
+        } catch (err) {
+          console.error('Trader search failed', err)
+        }
+      } else if (query.startsWith('@token_')) {
+        const tokenAddress = query.replace('@token_', '')
+        setPrefilledTokenAddress(tokenAddress)
+        requestAnimationFrame(() => setOpenCallTrade(true))
+      } else if (query.startsWith('@address_')) {
+        const address = query.replace('@address_', '')
+        navigate(`/profile/${address}`)
+      }
+    }
+  }
+
   useEffect(() => {
     if (!publicKey) return
 
@@ -54,6 +102,50 @@ const Navbar = () => {
     //   console.log('user:', user)
     // }
   }, [connected, publicKey, setWallet])
+
+  // Notification Logic
+  const { masterVault, copierVaults } = useUserVaults()
+  const vaultPdas = useMemo(() => {
+    if (!connected) return []
+    const pdas = []
+    if (masterVault) pdas.push(masterVault.vaultPda)
+    if (copierVaults) pdas.push(...copierVaults.map(v => v.vaultPda))
+    return pdas
+  }, [masterVault, copierVaults, connected])
+
+  const { activities } = useAllVaultActivities(vaultPdas, 20)
+
+  const [readIds, setReadIds] = useState<Set<string>>(() => {
+    const stored = localStorage.getItem('zephyr_read_activities')
+    if (stored) {
+      try {
+        return new Set(JSON.parse(stored))
+      } catch {
+        // ignore
+      }
+    }
+    return new Set()
+  })
+
+  useEffect(() => {
+    const handler = () => {
+      const stored = localStorage.getItem('zephyr_read_activities')
+      if (stored) {
+        try {
+          setReadIds(new Set(JSON.parse(stored)))
+        } catch {
+          // ignore
+        }
+      }
+    }
+    window.addEventListener('zephyr_read_activities_updated', handler)
+    return () => window.removeEventListener('zephyr_read_activities_updated', handler)
+  }, [])
+
+  const hasUnread = useMemo(() => {
+    return activities.some(a => !readIds.has(a.id))
+  }, [activities, readIds])
+
   const handleCopy = async (e: React.MouseEvent) => {
     e.stopPropagation()
     if (!publicKey) return
@@ -78,10 +170,12 @@ const Navbar = () => {
             }   px-5 py-3  `}
           >
             <input
-              placeholder='Search traders, tokens, or addresses'
+              placeholder={placeholders[placeholderIndex]}
+              onKeyDown={handleSearch}
               className={` ${
                 visible ? '' : 'hidden'
-              }  w-1/2 lg:w-1/4 bg-[#102221] text-white px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
+              }  w-1/2 lg:w-1/4 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs text-white caret-white transition-all duration-500`}
+              style={{ caretShape: 'block' } as React.CSSProperties}
             />
 
             <div className='flex items-center gap-5'>
@@ -228,7 +322,7 @@ const Navbar = () => {
                     }}
                     className='inline-block relative bg-center bg-cover w-[20px] h-[20px] cursor-pointer'
                   >
-                    {unread > 0 && (
+                    {hasUnread && (
                       <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
                     )}
                   </span>
@@ -376,13 +470,18 @@ const Navbar = () => {
               {connected && (
                 <>
                   <span
-                    onClick={() => setOpenNotifications(true)}
+                    onClick={() => {
+                      setOpenNotifications(true)
+                      setMarkedAsRead(true)
+                    }}
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
                     className='inline-block cursor-pointer relative bg-center bg-cover w-[20px] h-[20px]'
                   >
-                    <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
+                    {hasUnread && (
+                      <span className='absolute right-[1.3px] top-1 bg-[#FB2C36] h-[6px] w-[6px] rounded-full'></span>
+                    )}
                   </span>
                 </>
               )}
@@ -393,10 +492,11 @@ const Navbar = () => {
 
       <div className='w-full   flex lg:hidden justify-between items-center px-5 py-2  md:mt-4 bg-[#000000] '>
         <input
-          placeholder='Search traders, tokens, or addresses'
+          placeholder={placeholders[placeholderIndex]}
+          onKeyDown={handleSearch}
           className={` ${
             visible ? '' : 'hidden'
-          } w-[85%] md:w-1/3 bg-[#102221] text-white px-4 py-2 rounded-lg outline-none placeholder:text-xs`}
+          } w-[85%] md:w-1/3 bg-[#102221] px-4 py-2 rounded-lg outline-none placeholder:text-xs transition-all duration-500`}
         />
       </div>
     </div>
