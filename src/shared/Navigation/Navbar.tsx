@@ -45,6 +45,7 @@ const Navbar = () => {
   const balance = balanceData?.balance ?? null
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 0
+  const unread = useNotificationStore(s => s.unreadCount())
 
   // ── Search Logic
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
@@ -315,10 +316,7 @@ const Navbar = () => {
                     )}
                   </Link>
                   <span
-                    onClick={() => {
-                      setOpenNotifications(true)
-                      setMarkedAsRead(true)
-                    }}
+                    onClick={() => setOpenNotifications(true)}
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
