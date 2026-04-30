@@ -7,7 +7,6 @@ import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import { jupiterService } from "./JupiterService";
 import { cachingService } from "./RedisCachingService";
-import { notificationService, NotificationService } from "./NotificationService";
 
 const log = logger.child({ module: "EventListener" });
 
@@ -44,17 +43,15 @@ async function getUserDisplayName(walletAddress: string): Promise<string> {
 class EventListenerService {
   private connection: Connection;
   private programId: PublicKey;
-  private notificationService: NotificationService;
 
   /**
    * Create a new EventListenerService bound to a Solana connection and program.
    * It uses the provided connection and program identifier to interpret and
    * handle incoming events.
    */
-  constructor(connection: Connection, programId: PublicKey, notificationServiceInstance: NotificationService = notificationService) {
+  constructor(connection: Connection, programId: PublicKey) {
     this.connection = connection;
     this.programId = programId;
-    this.notificationService = notificationServiceInstance;
   }
 
   /**
@@ -166,15 +163,6 @@ class EventListenerService {
         },
         include: { user: true }
       });
-
-      // Notify Master
-      await this.notificationService.create(
-        vault.user.id,
-        NotificationType.DEPOSIT,
-        "Master Vault Deposit",
-        `You deposited ${Number(amount) / 1e9} SOL into your master vault.`,
-        { amount, signature }
-      );
     } else {
       const vault = await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
@@ -187,15 +175,6 @@ class EventListenerService {
         },
         include: { copier: true }
       });
-
-      // Notify Copier
-      await this.notificationService.create(
-        vault.copier.id,
-        NotificationType.DEPOSIT,
-        "Vault Deposit Confirmed",
-        `${Number(amount) / 1e9} SOL deposited to vault.`,
-        { amount, signature }
-      );
     }
   }
 
@@ -226,15 +205,6 @@ class EventListenerService {
       },
       include: { copier: true }
     });
-
-    // Notify Copier
-    await this.notificationService.create(
-      vault.copier.id,
-      NotificationType.WITHDRAWAL,
-      "Vault Withdrawal Confirmed",
-      `${Number(amount) / 1e9} SOL withdrawn from vault.`,
-      { amount, signature }
-    );
   }
 
   /**
@@ -350,24 +320,6 @@ class EventListenerService {
       where: { vaultPda: masterVault },
       include: { user: true }
     });
-    if (vault) {
-        await this.notificationService.create(
-            vault.user.id,
-            NotificationType.TRADE_EXECUTED,
-            "Trade Executed",
-            `Successfully swapped ${amountInDecimal.toFixed(4)} ${tokenIn.slice(0, 4)} for ${tokenOut.slice(0, 4)}`,
-            { tradeId: trade.id, masterWallet: vault.masterWallet, tokenIn, tokenOut, amountUsd: amountInDecimal.toNumber() * 150 } // approximation for amountUsd
-        );
-
-        // Notify Followers
-        await this.notificationService.createForFollowers(
-            vault.masterWallet,
-            NotificationType.TRADE_EXECUTED,
-            "Master Trade Executed",
-            `${vault.user.displayName || 'A trader you copy'} executed a new trade.`,
-            { tradeId: trade.id, masterWallet: vault.masterWallet, tokenIn, tokenOut }
-        );
-    }
 
     // Invalidate trade caches so new trades appear immediately
     await cachingService.invalidateTrades();
