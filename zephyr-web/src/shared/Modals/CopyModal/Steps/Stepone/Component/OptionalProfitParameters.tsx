@@ -9,8 +9,8 @@ const dropdown = {
 }
 
 interface OptionalProfitParametersProps {
-  form: { [key: string]: string }
-  setForm: (form: { [key: string]: string }) => void
+  form: any
+  setForm: any
 }
 
 export default function OptionalProfitParameters ({ form, setForm }: OptionalProfitParametersProps) {

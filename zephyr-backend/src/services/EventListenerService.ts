@@ -2,11 +2,12 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
-import { VaultEventType, VaultType } from "@zephyr/db";
+import { VaultEventType, VaultType, NotificationType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import { jupiterService } from "./JupiterService";
 import { cachingService } from "./RedisCachingService";
+import { notificationService, NotificationService } from "./NotificationService";
 
 const log = logger.child({ module: "EventListener" });
 
@@ -43,15 +44,17 @@ async function getUserDisplayName(walletAddress: string): Promise<string> {
 class EventListenerService {
   private connection: Connection;
   private programId: PublicKey;
+  private notificationService: NotificationService;
 
   /**
    * Create a new EventListenerService bound to a Solana connection and program.
    * It uses the provided connection and program identifier to interpret and
    * handle incoming events.
    */
-  constructor(connection: Connection, programId: PublicKey) {
+  constructor(connection: Connection, programId: PublicKey, notificationServiceInstance: NotificationService = notificationService) {
     this.connection = connection;
     this.programId = programId;
+    this.notificationService = notificationServiceInstance;
   }
 
   /**
@@ -154,38 +157,46 @@ class EventListenerService {
 
     await this.storeEvent(event);
 
-    // Update Copier Vault Balance
-    // We use BigInt for Precision
-
-    // update vault balance in database
     if (event.data && event.data.vaultType === "MASTER") {
-      await prisma.masterExecutionVault.update({
+      const vault = await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
-          // track deposit if needed
+          totalDeposits: { increment: BigInt(amount) },
           updatedAt: new Date(),
         },
+        include: { user: true }
       });
-    } else {
-      await prisma.copierVault.update({
-        where: { vaultPda: event.vaultAddress.toString() },
-        data: {
-          balance: BigInt(event.data.newBalance),
-          updatedAt: new Date(),
-        },
-      });
-    }
 
-    await prisma.copierVault.update({
-      where: { vaultPda: vaultAddress },
-      data: {
-        balance: BigInt(newBalance),
-        totalDeposited: { increment: BigInt(amount) },
-        updatedAt: new Date(),
-        // Peak balance is handled by the contract, but we can sync it here if exposed
-        peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
-      },
-    });
+      // Notify Master
+      await this.notificationService.create(
+        vault.user.id,
+        NotificationType.DEPOSIT,
+        "Master Vault Deposit",
+        `You deposited ${Number(amount) / 1e9} SOL into your master vault.`,
+        { amount, signature }
+      );
+    } else {
+      const vault = await prisma.copierVault.update({
+        where: { vaultPda: event.vaultAddress.toString() },
+        data: {
+          balance: BigInt(newBalance),
+          totalDeposited: { increment: BigInt(amount) },
+          updatedAt: new Date(),
+          // Peak balance is handled by the contract, but we can sync it here if exposed
+          peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
+        },
+        include: { copier: true }
+      });
+
+      // Notify Copier
+      await this.notificationService.create(
+        vault.copier.id,
+        NotificationType.DEPOSIT,
+        "Vault Deposit Confirmed",
+        `${Number(amount) / 1e9} SOL deposited to vault.`,
+        { amount, signature }
+      );
+    }
   }
 
   /**
@@ -207,13 +218,23 @@ class EventListenerService {
 
     // update vault balance
 
-    await prisma.copierVault.update({
+    const vault = await prisma.copierVault.update({
       where: { vaultPda: vaultAddress },
       data: {
         balance: BigInt(newBalance),
         updatedAt: new Date(),
       },
+      include: { copier: true }
     });
+
+    // Notify Copier
+    await this.notificationService.create(
+      vault.copier.id,
+      NotificationType.WITHDRAWAL,
+      "Vault Withdrawal Confirmed",
+      `${Number(amount) / 1e9} SOL withdrawn from vault.`,
+      { amount, signature }
+    );
   }
 
   /**
@@ -307,7 +328,7 @@ class EventListenerService {
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
     // Create the Trade Record with dynamic slippage
-    await prisma.trade.create({
+    const trade = await prisma.trade.create({
       data: {
         signature: signature,
         vaultPda: masterVault, // The master vault that executed it
@@ -323,6 +344,30 @@ class EventListenerService {
         slippage: slippageDecimal, // 🛡️ Dynamic slippage from price impact
       },
     });
+
+    // Notify Master
+    const vault = await prisma.masterExecutionVault.findUnique({
+      where: { vaultPda: masterVault },
+      include: { user: true }
+    });
+    if (vault) {
+        await this.notificationService.create(
+            vault.user.id,
+            NotificationType.TRADE_EXECUTED,
+            "Trade Executed",
+            `Successfully swapped ${amountInDecimal.toFixed(4)} ${tokenIn.slice(0, 4)} for ${tokenOut.slice(0, 4)}`,
+            { tradeId: trade.id, masterWallet: vault.masterWallet, tokenIn, tokenOut, amountUsd: amountInDecimal.toNumber() * 150 } // approximation for amountUsd
+        );
+
+        // Notify Followers
+        await this.notificationService.createForFollowers(
+            vault.masterWallet,
+            NotificationType.TRADE_EXECUTED,
+            "Master Trade Executed",
+            `${vault.user.displayName || 'A trader you copy'} executed a new trade.`,
+            { tradeId: trade.id, masterWallet: vault.masterWallet, tokenIn, tokenOut }
+        );
+    }
 
     // Invalidate trade caches so new trades appear immediately
     await cachingService.invalidateTrades();

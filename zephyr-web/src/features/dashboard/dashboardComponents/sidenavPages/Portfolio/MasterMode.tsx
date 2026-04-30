@@ -265,9 +265,9 @@ const MasterMode = ({
                     </svg>
                 </button>
             </div>
-          </div>
-        )
-      })}
+           </div>
+         )
+       })}
 
       <div className='mt-8'>
         <MirroringVaults
