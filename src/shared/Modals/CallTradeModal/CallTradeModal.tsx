@@ -12,7 +12,6 @@ import { LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
 import { useGeneralContext } from '../../../Context/GeneralContext'
-import { IoInformationCircleOutline } from 'react-icons/io5'
 
 const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
@@ -58,6 +57,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
+  const { prefilledTokenAddress, setPrefilledTokenAddress } = useGeneralContext()
 
   const vaultBalance = masterVault?.balance ?? 0
 
@@ -68,6 +68,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const copierCount =
     metrics?.totalCopiers ?? masterVault?._count?.copierVaults ?? 0
   const totalAumUsd = metrics?.totalAumUsd ?? 0
+
 
   const tradeSizeNum = parseFloat(amount) || 0
   const isOverBalance = tradeSizeNum > vaultBalance
@@ -169,7 +170,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     }
   }, [tokenAddress])
 
-  // Reset state when modal opens
   useEffect(() => {
     if (open) {
       setStatus('idle')
@@ -177,12 +177,21 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setManualBootstrap(false)
       setAmount('0.5')
       setTradeType('Buy')
-      setTokenAddress('')
       setTokenSymbol(null)
       setTokenQuote('USDC')
       setTokenPrice(null)
       setTokenError(null)
+
+      if (prefilledTokenAddress) {
+        setTokenAddress(prefilledTokenAddress)
+        setPrefilledTokenAddress(null)
+      } else {
+        setTokenAddress('')
+      }
     }
+    // Intentionally omitting prefilledTokenAddress to prevent clearing the input
+    // when setPrefilledTokenAddress(null) is called.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const isTierConfigError =
