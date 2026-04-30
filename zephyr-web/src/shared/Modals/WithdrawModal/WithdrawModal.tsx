@@ -17,6 +17,7 @@ import { useAuthLogin } from '../../../features/auth/useAuthLogin'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { endpoint } from '../../../core/config/solanaWallet'
+import { useNotificationStore } from '../Notification/useNotificationStore'
 
 type Props = {
   open: boolean
@@ -277,6 +278,34 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
       }
     }
   }
+  const { showToast } = useGeneralContext()
+
+  // const handleAction = () => {
+  //   showToast('Deposit Successful', 'Transaction confirmed on Solana Mainnet.')
+  //   // or
+  //   showToast('Transaction Failed', 'Insufficient balance.', 'error')
+  // }
+  const addNotification = useNotificationStore(s => s.addNotification)
+
+  useEffect(() => {
+    if (status === 'success' || successMessage) {
+      showToast(
+        'Withdrawal Successful',
+        'Transaction confirmed on Solana Mainnet.'
+      )
+
+      addNotification(
+        'Withdrawal Successful',
+        `${amount} SOL withdrawn from your ${
+          isCopier ? 'Copier' : 'Master'
+        } vault.`,
+        'success',
+        'withdrawal' // 👈
+      )
+    }
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, successMessage])
 
   return (
     <AnimatePresence>
@@ -442,8 +471,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   <button
                     onClick={() => {
                       if (onChainBalance !== null) {
-                        const avail = onChainBalance - 0.003;
-                        setAmount((avail > 0 ? avail : 0).toFixed(4));
+                        const avail = onChainBalance - 0.003
+                        setAmount((avail > 0 ? avail : 0).toFixed(4))
                       }
                     }}
                     disabled={onChainBalance === null}
