@@ -14,10 +14,16 @@ import { useTradingModeStore } from '../../features/dashboard/useTradingModeStor
 import { useWalletBalance } from '../../features/wallet/useWalletQuery'
 import { useSolPrice } from '../../core/hooks/usePrice'
 import { useAuthStore } from '../../features/auth/auth.store'
+<<<<<<< HEAD
 import useRiskStore from '../../core/store/RiskStoreState'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useAllVaultActivities } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
 import { API_BASE } from '../../core/query/authClient'
+=======
+import { Link } from 'react-router-dom'
+
+import { useNotificationStore } from '../Modals/Notification/useNotificationStore'
+>>>>>>> f32ce1f9b2e9f6a918f0ae63950e80140516a4e1
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -27,12 +33,19 @@ const Navbar = () => {
     setOpenMenu,
     visible,
     setMasterTraderOpen,
+<<<<<<< HEAD
     hasMaterVault,
     setOpenCallTrade,
     setPrefilledTokenAddress
   } = useGeneralContext()
 
   const { setMarkedAsRead } = useRiskStore()
+=======
+    hasMaterVault
+  } = useGeneralContext()
+
+ 
+>>>>>>> f32ce1f9b2e9f6a918f0ae63950e80140516a4e1
 
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey, connected } = useWallet()
@@ -45,6 +58,7 @@ const Navbar = () => {
   const balance = balanceData?.balance ?? null
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 0
+  const unread = useNotificationStore(s => s.unreadCount())
 
   // ── Search Logic
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
@@ -304,10 +318,7 @@ const Navbar = () => {
                     )}
                   </Link>
                   <span
-                    onClick={() => {
-                      setOpenNotifications(true)
-                      setMarkedAsRead(true)
-                    }}
+                    onClick={() => setOpenNotifications(true)}
                     style={{
                       backgroundImage: `url("/images/bell.svg")`
                     }}
