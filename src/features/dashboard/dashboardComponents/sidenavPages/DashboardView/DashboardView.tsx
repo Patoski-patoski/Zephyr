@@ -121,7 +121,7 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return (recentTrades ?? []).map(trade => {
-      // eslint-disable-next-line react-hooks/purity
+
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
       const timeText = formatTimeAgo(timeAgo);
       
