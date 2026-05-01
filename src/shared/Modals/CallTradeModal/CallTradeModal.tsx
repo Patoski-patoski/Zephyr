@@ -29,7 +29,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [slippage, setSlippage] = useState('0.5%')
   const [showImpact, setShowImpact] = useState(false)
 
-  const [amount, setAmount] = useState('10')
+  const [amount, setAmount] = useState('')
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
 
   const [manualBootstrap, setManualBootstrap] = useState(false)
@@ -172,7 +172,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setStatus('idle')
       setLocalError(null)
       setManualBootstrap(false)
-      setAmount('0.5')
+      setAmount('')
       setTradeType('Buy')
       setTokenSymbol(null)
       setTokenQuote('USDC')
@@ -438,6 +438,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   type='number'
                   value={amount}
                   onChange={e => setAmount(e.target.value)}
+                  placeholder='0.5'
                   className='w-full bg-[#062421] font-[900] border border-[#123F3A] p-3 rounded-lg text-[20px] outline-none pr-16'
                 />
                 <button
