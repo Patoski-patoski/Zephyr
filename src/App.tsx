@@ -44,6 +44,11 @@ import { FaXTwitter } from 'react-icons/fa6'
 import { Toastify } from './shared/Toast/Toastify'
 
 function App () {
+// useEffect(() => {
+//   localStorage.clear()
+// }, [])
+
+
   const { connected } = useWallet()
   useWalletAuthSync()
   useAuthRefresh() // ← Replaces useRestoreAuth + useAuthSession
