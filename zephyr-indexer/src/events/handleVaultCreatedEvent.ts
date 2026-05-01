@@ -1,7 +1,8 @@
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
 import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
-import { Logger } from "winston"; // Assuming winston for logger
+import { Logger } from "winston";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface VaultCreatedEventData {
   masterVault: { toBase58: () => string } | null;
@@ -30,7 +31,7 @@ export async function handleVaultCreatedEvent(
     await eventListener.handleVaultCreated({
       type: VaultEventType.VAULT_CREATED,
       vaultAddress: vaultAddress.toBase58(),
-      timestamp: new Date(data.timestamp.toNumber() * 1000),
+      timestamp: new Date(parseEventTimestamp(data.timestamp)),
       signature: tx.transaction.signatures[0],
       data: {
         vaultType: isCopierVault ? "COPIER" : "MASTER",

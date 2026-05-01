@@ -3,6 +3,7 @@ import { VaultEvent } from "../services/EventListenerService";
 import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface TradeExecutedEventData {
   masterVault: { toBase58: () => string };
@@ -48,7 +49,7 @@ export async function handleTradeExecutedEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.TRADE_EXECUTED,
     vaultAddress,
-    timestamp: timestamp ? new Date(timestamp.toNumber() * 1000) : new Date(),
+    timestamp: new Date(parseEventTimestamp(timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       vaultAddress,

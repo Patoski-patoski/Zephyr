@@ -1,9 +1,9 @@
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
 import { VaultEvent } from "../services/EventListenerService";
-// import { VaultEventType } from "../../generated/prisma/enums";
 import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
-import { Logger } from "winston"; // Assuming winston for logger
+import { Logger } from "winston";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface DepositEventData {
   vault: { toBase58: () => string };
@@ -26,7 +26,7 @@ export async function handleDepositEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.DEPOSIT,
     vaultAddress,
-    timestamp: new Date(depositEventData.timestamp?.toNumber() * 1000 || Date.now()),
+    timestamp: new Date(parseEventTimestamp(depositEventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       vaultAddress,
