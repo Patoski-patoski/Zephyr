@@ -3,6 +3,7 @@ import { VaultEvent } from "../services/EventListenerService";
 import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface DepositMasterEventData {
   vault: { toBase58: () => string };
@@ -25,7 +26,7 @@ export async function handleDepositMasterEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.DEPOSIT_MASTER,
     vaultAddress,
-    timestamp: new Date(depositMasterEventData.timestamp?.toNumber() * 1000 || Date.now()),
+    timestamp: new Date(parseEventTimestamp(depositMasterEventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       vaultAddress,

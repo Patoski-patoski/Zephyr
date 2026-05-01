@@ -4,6 +4,7 @@ import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
 import { prisma, VaultType, TradeStatus } from "@zephyr/db";
 import { Decimal } from "@prisma/client/runtime/client";
+import { parseEventTimestamp, parseEventBigInt } from "./eventHelpers";
 
 interface TradeMirroredEventData {
   copierVault: { toBase58: () => string };
@@ -31,7 +32,7 @@ export async function handleTradeMirroredEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.TRADE_MIRRORED,
     vaultAddress: eventData.copierVault.toBase58(),
-    timestamp: new Date(eventData.timestamp.toNumber() * 1000),
+    timestamp: new Date(parseEventTimestamp(eventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       copierVault: eventData.copierVault.toBase58(),
@@ -73,10 +74,10 @@ export async function handleTradeMirroredEvent(
   });
 
   // Parse amounts
-  const amountInRaw = BigInt(eventData.copierAmount.toString());
-  const amountOutRaw = BigInt(eventData.filledAmount.toString());
-  const amountInDecimal = new Decimal(eventData.copierAmount.toString()).div(1_000_000_000);
-  const amountOutDecimal = new Decimal(eventData.filledAmount.toString()).div(1_000_000_000);
+  const amountInRaw = parseEventBigInt(eventData.copierAmount.toString());
+  const amountOutRaw = parseEventBigInt(eventData.filledAmount.toString());
+  const amountInDecimal = new Decimal(parseEventBigInt(eventData.copierAmount.toString()).toString()).div(1_000_000_000);
+  const amountOutDecimal = new Decimal(parseEventBigInt(eventData.filledAmount.toString()).toString()).div(1_000_000_000);
   const slippage = new Decimal(eventData.slippageBps).div(10000);
 
   // Create the mirrored trade record (idempotent)
