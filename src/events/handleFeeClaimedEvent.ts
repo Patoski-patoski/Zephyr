@@ -3,6 +3,7 @@ import { VaultEvent, VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
 import { prisma } from "@zephyr/db";
+import { parseEventTimestamp, parseEventBigInt } from "./eventHelpers";
 
 interface FeeClaimedEventData {
   masterVault: { toBase58: () => string };
@@ -28,14 +29,14 @@ export async function handleFeeClaimedEvent(
     signature: tx.transaction.signatures[0],
   });
 
-  const amountClaimedRaw = BigInt(eventData.amountClaimed.toString());
-  const remainingFeesRaw = BigInt(eventData.remainingFees.toString());
+  const amountClaimedRaw = parseEventBigInt(eventData.amountClaimed.toString());
+  const remainingFeesRaw = parseEventBigInt(eventData.remainingFees.toString());
 
   // Store event
   const vaultEvent: VaultEvent = {
     type: VaultEventType.FEE_CLAIMED,
     vaultAddress: eventData.masterVault.toBase58(),
-    timestamp: new Date(eventData.timestamp.toNumber() * 1000),
+    timestamp: new Date(parseEventTimestamp(eventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       masterVault: eventData.masterVault.toBase58(),
