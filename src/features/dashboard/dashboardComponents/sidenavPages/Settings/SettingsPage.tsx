@@ -4,7 +4,7 @@ import { HiBars3 } from 'react-icons/hi2'
 import Sidebar from './Sidebar'
 import { useSettingsStore } from './stores/settingsStore'
 import AccountSettings from './Account'
-import WalletSettings from './WalletSettings/WalletSettings'
+import WalletSettings from './WalletSettings'
 import Trading from './Trading'
 import Privacy from './Privacy'
 import Integrations from './Integrations'
@@ -41,7 +41,7 @@ export default function SettingsPage () {
   }
 
   return (
-    <div className='flex min-h-screen bg-bgMain text-textMain'>
+    <div className='flex min-h-screen bg-bgMain text-textMain items-start'>
       <Sidebar open={open} setOpen={setOpen} />
 
       <div className='flex-1'>
