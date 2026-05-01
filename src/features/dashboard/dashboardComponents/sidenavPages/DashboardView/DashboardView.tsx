@@ -80,7 +80,7 @@ const DashboardView = () => {
 
   const firstCall = useMemo(() => {
     return firstCallers?.map((trade) => {
-      // eslint-disable-next-line react-hooks/purity
+   
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
       const timeText = timeAgo < 1 ? 'RECENT' : timeAgo < 24 ? `${timeAgo} HOURS` : `${Math.floor(timeAgo/24)} DAYS`;
       
@@ -542,7 +542,7 @@ const DashboardView = () => {
               <p className='w-[6px] h-[6px] rounded-full bg-[#22C55E] animate-pulse'></p>
             </div>
             <div className=' bg-[#0f1a18] rounded-xl'>
-              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
+              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto side scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
                 {recentTradesLoading ? (
                   <div className='p-8 text-center text-gray-500 text-xs animate-pulse font-bold tracking-widest uppercase'>
                     Loading live feed...
