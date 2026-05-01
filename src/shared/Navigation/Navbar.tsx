@@ -18,6 +18,7 @@ import useRiskStore from '../../core/store/RiskStoreState'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useAllVaultActivities } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
 import { API_BASE } from '../../core/query/authClient'
+// import { useNotificationStore } from '../Modals/Notification/useNotificationStore'
 
 const Navbar = () => {
   const [walletMenuOpen, setWalletMenuOpen] = useState(false)
@@ -45,7 +46,7 @@ const Navbar = () => {
   const balance = balanceData?.balance ?? null
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 0
-  const unread = useNotificationStore(s => s.unreadCount())
+  // const unread = useNotificationStore(s => s.unreadCount())
 
   // ── Search Logic
   const [placeholderIndex, setPlaceholderIndex] = useState(0)
@@ -61,6 +62,7 @@ const Navbar = () => {
       setPlaceholderIndex((prev) => (prev + 1) % placeholders.length)
     }, 4000)
     return () => clearInterval(interval)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleSearch = async (e: React.KeyboardEvent<HTMLInputElement>) => {
