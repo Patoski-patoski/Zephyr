@@ -29,31 +29,38 @@ function parseBigInt(value: string | number | bigint): bigint {
 
 /**
  * Helper to check if a user wants a specific notification type.
- * Reads the JSON preferences stored on the User model.
+ * Reads the boolean preference columns stored on the User model.
  */
 async function userWantsNotification(userId: string, type: NotificationType): Promise<boolean> {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { notificationPreferences: true },
+      select: {
+        notifyTradeExecution: true,
+        notifyVaultActivity: true,
+        notifyCopyTrading: true,
+      },
     });
     
-    if (!user?.notificationPreferences) return true; // default: send
+    if (!user) return true; // default: send
     
-    const prefs = user.notificationPreferences as Record<string, boolean>;
-    
-    // Map NotificationType to preference keys
-    const prefMap: Partial<Record<NotificationType, string>> = {
-      [NotificationType.DEPOSIT]: "deposit",
-      [NotificationType.WITHDRAWAL]: "withdrawal",
-      [NotificationType.TRADE_EXECUTED]: "tradeExecution",
-      [NotificationType.NEW_FOLLOWER]: "copyTrading",
+    const prefMap: Record<NotificationType, keyof typeof user> = {
+      [NotificationType.DEPOSIT]: "notifyVaultActivity",
+      [NotificationType.DEPOSIT_MASTER]: "notifyVaultActivity",
+      [NotificationType.WITHDRAWAL]: "notifyVaultActivity",
+      [NotificationType.VAULT_CREATED]: "notifyVaultActivity",
+      [NotificationType.STATUS_CHANGED]: "notifyVaultActivity",
+      [NotificationType.TRADE_EXECUTED]: "notifyTradeExecution",
+      [NotificationType.TRADE_MIRRORED]: "notifyTradeExecution",
+      [NotificationType.FEE_COLLECTED]: "notifyTradeExecution",
+      [NotificationType.FEE_CLAIMED]: "notifyTradeExecution",
+      [NotificationType.NEW_FOLLOWER]: "notifyCopyTrading",
     };
     
     const prefKey = prefMap[type];
     if (!prefKey) return true;
     
-    return prefs[prefKey] ?? true;
+    return user[prefKey] ?? true;
   } catch (err) {
     log.warn("Failed to check notification preferences", { userId, error: err });
     return true; // fail open
