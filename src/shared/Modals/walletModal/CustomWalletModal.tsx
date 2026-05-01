@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useAuthLogin } from '../../../features/auth/useAuthLogin'
@@ -26,6 +26,11 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   const loginMutation = useAuthLogin()
   const { authenticated } = useAuthStore()
 
+  // ── Stable ref to onClose so callbacks always have the latest version
+  // even after the app returns from background
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
+
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
 
   const detectedWallets = wallets.filter(w => {
@@ -36,19 +41,35 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     )
   })
 
-  // ── CHANGED: also watch loginMutation.isSuccess
-  // On mobile, Phantom/Solflare background the app during signing.
-  // When the app returns, onSuccess fires but onClose() ref is stale.
-  // Watching isSuccess as reactive state catches it on re-render.
+  // AUTO-CLOSE when authenticated or mutation succeeds
   useEffect(() => {
     if ((authenticated || loginMutation.isSuccess) && open) {
-      onClose()
+      onCloseRef.current()
     }
-  }, [authenticated, loginMutation.isSuccess, open, onClose])
+  }, [authenticated, loginMutation.isSuccess, open])
+
+  // ── visibilitychange listener — fires when app returns from
+  // wallet signing screen on mobile. Checks if auth already completed
+  // while the app was in the background and closes modal if so.
+  useEffect(() => {
+    if (!isMobile) return
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        const { authenticated: isAuthed } = useAuthStore.getState()
+        if (isAuthed && open) {
+          onCloseRef.current()
+        }
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => document.removeEventListener('visibilitychange', handleVisibility)
+  }, [isMobile, open])
 
   const hasAttemptedAuth = authenticated
 
-  // Trigger login when wallet connects and is ready to sign
+  // Trigger login when wallet connects
   useEffect(() => {
     if (
       connected &&
@@ -60,12 +81,9 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
       !hasAttemptedAuth
     ) {
       loginMutation.mutate(
+        { publicKey: publicKey.toBase58(), signMessage },
         {
-          publicKey: publicKey.toBase58(),
-          signMessage
-        },
-        {
-          onSuccess: () => onClose(),
+          onSuccess: () => onCloseRef.current(),
           onError: error => console.error('Authentication failed:', error)
         }
       )
@@ -76,7 +94,6 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     signMessage,
     authenticated,
     loginMutation,
-    onClose,
     connecting,
     hasAttemptedAuth
   ])
@@ -87,10 +104,11 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     select(adapterName)
   }
 
-  // Only force-connect on desktop — on mobile autoConnect handles it
+  // Force connect on mobile — autoConnect is off so we trigger manually
+  // On desktop, useDesktopReconnect hook handles reconnection
   useEffect(() => {
     if (
-      !isMobile &&
+      isMobile &&
       wallet &&
       !connected &&
       !connecting &&
@@ -189,8 +207,8 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                       : 'Install a Solana wallet extension from the Chrome Web Store to continue.'}
                   </p>
                   <div className='flex gap-2 mt-1'>
-                    
-                    <Link  to='https://phantom.app/download'
+                    <Link
+                      to='https://phantom.app/download'
                       target='_blank'
                       rel='noreferrer'
                       className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
@@ -198,7 +216,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                       Get Phantom
                     </Link>
                     
-                     <Link to='https://solflare.com/download'
+                    <Link  to='https://solflare.com/download'
                       target='_blank'
                       rel='noreferrer'
                       className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
