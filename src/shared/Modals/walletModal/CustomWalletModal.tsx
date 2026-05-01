@@ -26,8 +26,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   const loginMutation = useAuthLogin()
   const { authenticated } = useAuthStore()
 
-  // ── Stable ref to onClose so callbacks always have the latest version
-  // even after the app returns from background
+  // Stable ref so callbacks never go stale after mobile backgrounding
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose }, [onClose])
 
@@ -41,35 +40,35 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     )
   })
 
-  // AUTO-CLOSE when authenticated or mutation succeeds
+  // ── Desktop: normal reactive close
+  // Works fine on desktop because the app never gets backgrounded
   useEffect(() => {
-    if ((authenticated || loginMutation.isSuccess) && open) {
+    if (!isMobile && authenticated && open) {
       onCloseRef.current()
     }
-  }, [authenticated, loginMutation.isSuccess, open])
+  }, [authenticated, open, isMobile])
 
-  // ── visibilitychange listener — fires when app returns from
-  // wallet signing screen on mobile. Checks if auth already completed
-  // while the app was in the background and closes modal if so.
+  // ── Mobile only: poll Zustand store directly every 500ms
+  // React effects don't reliably re-run after the app returns from
+  // background (Phantom/Solflare signing screen), so we bypass React
+  // and read the store directly until auth is confirmed
   useEffect(() => {
-    if (!isMobile) return
+    if (!isMobile || !open) return
 
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        const { authenticated: isAuthed } = useAuthStore.getState()
-        if (isAuthed && open) {
-          onCloseRef.current()
-        }
+    const interval = setInterval(() => {
+      const { authenticated } = useAuthStore.getState()
+      if (authenticated) {
+        clearInterval(interval)
+        onCloseRef.current()
       }
-    }
+    }, 500)
 
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => document.removeEventListener('visibilitychange', handleVisibility)
-  }, [isMobile, open])
+    return () => clearInterval(interval)
+  }, [open, isMobile])
 
   const hasAttemptedAuth = authenticated
 
-  // Trigger login when wallet connects
+  // Trigger login when wallet connects and is ready to sign
   useEffect(() => {
     if (
       connected &&
@@ -105,7 +104,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   }
 
   // Force connect on mobile — autoConnect is off so we trigger manually
-  // On desktop, useDesktopReconnect hook handles reconnection
+  // Desktop reconnection is handled by useDesktopReconnect in App.tsx
   useEffect(() => {
     if (
       isMobile &&
@@ -207,8 +206,8 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                       : 'Install a Solana wallet extension from the Chrome Web Store to continue.'}
                   </p>
                   <div className='flex gap-2 mt-1'>
-                    <Link
-                      to='https://phantom.app/download'
+                    
+                     <Link  to='https://phantom.app/download'
                       target='_blank'
                       rel='noreferrer'
                       className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
@@ -216,7 +215,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                       Get Phantom
                     </Link>
                     
-                    <Link  to='https://solflare.com/download'
+                      <Link to='https://solflare.com/download'
                       target='_blank'
                       rel='noreferrer'
                       className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
