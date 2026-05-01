@@ -4,6 +4,7 @@ import { VaultEventType, VaultType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
 import { prisma } from "@zephyr/db";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface WithdrawalEventData {
   vault: { toBase58: () => string };
@@ -45,7 +46,7 @@ export async function handleWithdrawalEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.WITHDRAWAL,
     vaultAddress,
-    timestamp: new Date(withdrawalEventData.timestamp?.toNumber() * 1000 || Date.now()),
+    timestamp: new Date(parseEventTimestamp(withdrawalEventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       withdrawer: withdrawalEventData.withdrawer?.toBase58(),
