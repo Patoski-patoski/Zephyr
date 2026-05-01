@@ -1,7 +1,8 @@
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
 import { VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
-import { Logger } from "winston"; // Assuming winston for logger
+import { Logger } from "winston";
+import { parseEventTimestamp } from "./eventHelpers";
 
 interface StatusChangedEventData {
   copierVault?: { toBase58: () => string };
@@ -19,7 +20,7 @@ export async function handleStatusChangedEvent(
 ): Promise<void> {
   const data = event.data as StatusChangedEventData;
 
-  const isMaster = event.name === "VaultResumedEvent"; // VaultResumedEvent implies master vault status change
+  const isMaster = event.name === "VaultResumedEvent";
   const vaultAddress = isMaster ? data.masterVault?.toBase58() : data.copierVault?.toBase58();
 
   if (!vaultAddress) {
@@ -33,11 +34,11 @@ export async function handleStatusChangedEvent(
   await eventListener.handleStatusChange({
     type: VaultEventType.STATUS_CHANGED,
     vaultAddress: vaultAddress,
-    timestamp: new Date(data.timestamp.toNumber() * 1000),
+    timestamp: new Date(parseEventTimestamp(data.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       vaultType: isMaster ? "MASTER" : "COPIER",
-      isPaused: data.isPaused, // Boolean
+      isPaused: data.isPaused,
       actionBy: data.actionBy.toBase58(),
     },
   });

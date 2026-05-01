@@ -14,6 +14,20 @@ const SOL_MINT = "So11111111111111111111111111111111111111112";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 /**
+ * Safely parse a string to BigInt, handling both decimal and hex formats.
+ * Anchor event coder returns u64/u128 as hex strings via BN.toString().
+ */
+function parseBigInt(value: string | number | bigint): bigint {
+  if (typeof value === "bigint") return value;
+  if (typeof value === "number") return BigInt(Math.floor(value));
+  try {
+    return BigInt(value);
+  } catch {
+    return BigInt(`0x${value}`);
+  }
+}
+
+/**
  * Helper to check if a user wants a specific notification type.
  * Reads the JSON preferences stored on the User model.
  */
@@ -235,25 +249,27 @@ class EventListenerService {
 
     if (copierVault) {
       // Copier vault - update balance
+      const newBalanceBig = parseBigInt(newBalance);
+      const amountBig = parseBigInt(amount);
       await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          balance: BigInt(newBalance),
-          totalDeposited: { increment: BigInt(amount) },
+          balance: newBalanceBig,
+          totalDeposited: { increment: amountBig },
           updatedAt: new Date(),
-          peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
+          peakBalance: newBalanceBig > 0n ? newBalanceBig : undefined,
         },
       });
       
       // Get copier user and create notification
       const copierVaultWithUser = await prisma.copierVault.findUnique({
         where: { vaultPda: event.vaultAddress },
-        select: { userId: true, masterExecutionVaultPda: true },
+        select: { copier: { select: { id: true } }, masterExecutionVaultPda: true },
       });
       if (copierVaultWithUser) {
-        const amountNum = typeof amount === 'bigint' ? Number(amount) / 1e9 : parseFloat(amount) / 1e9;
+        const amountNum = Number(amountBig) / 1e9;
         await createNotification({
-          userId: copierVaultWithUser.userId,
+          userId: copierVaultWithUser.copier.id,
           type: NotificationType.DEPOSIT,
           title: "Deposit Confirmed",
           message: `Deposited ${amountNum.toFixed(4)} SOL to your copier vault.`,
@@ -270,14 +286,15 @@ class EventListenerService {
       // Get master user and create notification
       const masterVaultWithUser = await prisma.masterExecutionVault.findUnique({
         where: { vaultPda: event.vaultAddress },
-        select: { userId: true },
+        select: { user: { select: { id: true } } },
       });
       if (masterVaultWithUser) {
+        const amountNum = Number(parseBigInt(amount)) / 1e9;
         await createNotification({
-          userId: masterVaultWithUser.userId,
+          userId: masterVaultWithUser.user.id,
           type: NotificationType.DEPOSIT,
           title: "Deposit Received",
-          message: `Received ${amount / 1e9} SOL deposit to your master vault.`,
+          message: `Received ${amountNum.toFixed(4)} SOL deposit to your master vault.`,
           data: { vaultAddress: event.vaultAddress, amount, newBalance: newBalance || amount, signature },
         });
       }
@@ -315,14 +332,15 @@ class EventListenerService {
       // Get master user and create notification
       const masterVaultWithUser = await prisma.masterExecutionVault.findUnique({
         where: { vaultPda: event.vaultAddress },
-        select: { userId: true },
+        select: { user: { select: { id: true } } },
       });
       if (masterVaultWithUser) {
+        const amountNum = Number(parseBigInt(amount)) / 1e9;
         await createNotification({
-          userId: masterVaultWithUser.userId,
+          userId: masterVaultWithUser.user.id,
           type: NotificationType.WITHDRAWAL,
           title: "Withdrawal Completed",
-          message: `Withdrew ${amount / 1e9} SOL from your master vault.`,
+          message: `Withdrew ${amountNum.toFixed(4)} SOL from your master vault.`,
           data: { vaultAddress: event.vaultAddress, amount, newBalance, signature },
         });
       }
@@ -330,7 +348,7 @@ class EventListenerService {
       await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
-          balance: BigInt(newBalance),
+          balance: parseBigInt(newBalance),
           updatedAt: new Date(),
         },
       });
@@ -338,14 +356,15 @@ class EventListenerService {
       // Get copier user and create notification
       const copierVaultWithUser = await prisma.copierVault.findUnique({
         where: { vaultPda: event.vaultAddress },
-        select: { userId: true },
+        select: { copier: { select: { id: true } } },
       });
       if (copierVaultWithUser) {
+        const amountNum = Number(parseBigInt(amount)) / 1e9;
         await createNotification({
-          userId: copierVaultWithUser.userId,
+          userId: copierVaultWithUser.copier.id,
           type: NotificationType.WITHDRAWAL,
           title: "Withdrawal Completed",
-          message: `Withdrew ${amount / 1e9} SOL from your copier vault.`,
+          message: `Withdrew ${amountNum.toFixed(4)} SOL from your copier vault.`,
           data: { vaultAddress: event.vaultAddress, amount, newBalance, signature },
         });
       }
@@ -399,8 +418,8 @@ class EventListenerService {
 
     // DUAL-COLUMN ACCOUNTING
     // 1. Raw BigInt (Lamports)
-    const amountInRaw = BigInt(amountIn);
-    const amountOutRaw = BigInt(minAmountOut);
+    const amountInRaw = parseBigInt(amountIn);
+    const amountOutRaw = parseBigInt(minAmountOut);
 
     // 2. Resolve token metadata dynamically
     const [metaIn, metaOut] = await Promise.all([
@@ -413,8 +432,8 @@ class EventListenerService {
       out: `${metaOut.symbol} (${metaOut.decimals} dec)` 
     });
 
-    const amountInDecimal = new Decimal(amountIn).div(Math.pow(10, metaIn.decimals));
-    const amountOutDecimal = new Decimal(minAmountOut).div(Math.pow(10, metaOut.decimals));
+    const amountInDecimal = new Decimal(parseBigInt(amountIn).toString()).div(Math.pow(10, metaIn.decimals));
+    const amountOutDecimal = new Decimal(parseBigInt(minAmountOut).toString()).div(Math.pow(10, metaOut.decimals));
 
     log.debug("Decimals calculated", { 
       in: amountInDecimal.toString(), 
@@ -527,10 +546,10 @@ class EventListenerService {
     // Create notification for master trader
     if (masterVaultRecord) {
       const tokenOutSymbol = metaOut.symbol || 'TOKEN';
-      const amountInNum = typeof amountIn === 'bigint' ? Number(amountIn) / 1e9 : parseFloat(amountIn) / 1e9;
-      const amountOutNum = typeof minAmountOut === 'bigint' ? Number(minAmountOut) / 1e6 : parseFloat(minAmountOut) / 1e6;
+      const amountInNum = Number(amountInRaw) / 1e9;
+      const amountOutNum = Number(amountOutRaw) / 1e6;
       await createNotification({
-        userId: masterVaultRecord.userId,
+        userId: masterVaultRecord.user.id,
         type: NotificationType.TRADE_EXECUTED,
         title: "Trade Executed",
         message: `Swapped ${amountInNum.toFixed(4)} ${metaIn.symbol} for ${amountOutNum.toFixed(4)} ${tokenOutSymbol}.`,
@@ -552,12 +571,12 @@ class EventListenerService {
         isPaused: false,
         copyActive: true,
       },
-      select: { userId: true, vaultPda: true },
+      select: { copier: { select: { id: true } }, vaultPda: true },
     });
     
     for (const copier of copiers) {
       await createNotification({
-        userId: copier.userId,
+        userId: copier.copier.id,
         type: NotificationType.TRADE_EXECUTED,
         title: "Trade Mirrored",
         message: `Master's trade was mirrored to your copier vault.`,
@@ -726,11 +745,11 @@ class EventListenerService {
           // Create notification for copier
           const copierVault = await prisma.copierVault.findUnique({
             where: { vaultPda: event.vaultAddress },
-            select: { userId: true, masterExecutionVaultPda: true },
+            select: { copier: { select: { id: true } }, masterExecutionVaultPda: true },
           });
           if (copierVault) {
             await createNotification({
-              userId: copierVault.userId,
+              userId: copierVault.copier.id,
               type: NotificationType.TRADE_MIRRORED,
               title: "Trade Mirrored",
               message: `A trade from ${copierVault.masterExecutionVaultPda.slice(0, 8)}... was mirrored to your vault.`,
@@ -744,13 +763,13 @@ class EventListenerService {
           // Notify master trader about fee collection
           const masterVaultForFee = await prisma.masterExecutionVault.findUnique({
             where: { vaultPda: event.vaultAddress },
-            select: { userId: true },
+            select: { user: { select: { id: true } } },
           });
           if (masterVaultForFee) {
             const feeAmount = event.data.totalFee || event.data.traderFee || 0;
-            const feeNum = typeof feeAmount === 'bigint' ? Number(feeAmount) / 1e9 : parseFloat(feeAmount) / 1e9;
+            const feeNum = Number(parseBigInt(feeAmount)) / 1e9;
             await createNotification({
-              userId: masterVaultForFee.userId,
+              userId: masterVaultForFee.user.id,
               type: NotificationType.FEE_COLLECTED,
               title: "Fee Collected",
               message: `Trading fee of ${feeNum.toFixed(4)} SOL has been collected.`,
@@ -762,17 +781,17 @@ class EventListenerService {
           log.info("⏸️ Vault Status Changed", event);
           await this.storeEvent(event);
           // Notify user about vault status change
-          const vaultType = event.data.vaultType;
+          const statusVaultType = event.data.vaultType;
           const statusVaultPda = event.vaultAddress;
-          if (vaultType === "MASTER") {
+          if (statusVaultType === "MASTER") {
             const masterVault = await prisma.masterExecutionVault.findUnique({
               where: { vaultPda: statusVaultPda },
-              select: { userId: true },
+              select: { user: { select: { id: true } } },
             });
             if (masterVault) {
               const isPaused = event.data.isPaused;
               await createNotification({
-                userId: masterVault.userId,
+                userId: masterVault.user.id,
                 type: NotificationType.STATUS_CHANGED,
                 title: isPaused ? "Vault Paused" : "Vault Resumed",
                 message: `Your master vault has been ${isPaused ? 'paused' : 'resumed'}.`,
@@ -782,12 +801,12 @@ class EventListenerService {
           } else {
             const copierVault = await prisma.copierVault.findUnique({
               where: { vaultPda: statusVaultPda },
-              select: { userId: true },
+              select: { copier: { select: { id: true } } },
             });
             if (copierVault) {
               const isPaused = event.data.isPaused;
               await createNotification({
-                userId: copierVault.userId,
+                userId: copierVault.copier.id,
                 type: NotificationType.STATUS_CHANGED,
                 title: isPaused ? "Copy Trading Paused" : "Copy Trading Resumed",
                 message: `Your copy trading ${isPaused ? 'has been paused' : 'is now active'}.`,
