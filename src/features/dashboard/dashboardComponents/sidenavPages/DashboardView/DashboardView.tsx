@@ -80,7 +80,7 @@ const DashboardView = () => {
 
   const firstCall = useMemo(() => {
     return firstCallers?.map((trade) => {
-      // eslint-disable-next-line react-hooks/purity
+   
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
       const timeText = timeAgo < 1 ? 'RECENT' : timeAgo < 24 ? `${timeAgo} HOURS` : `${Math.floor(timeAgo/24)} DAYS`;
       
@@ -121,7 +121,7 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return (recentTrades ?? []).map(trade => {
-      // eslint-disable-next-line react-hooks/purity
+
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
       const timeText = formatTimeAgo(timeAgo);
       
@@ -248,10 +248,10 @@ const DashboardView = () => {
                 }}
                 className='w-full relative px-3'
               >
-                <button className='flex justify-center items-center swiper-prev bg-swipnav border-[1.5px] border-[#23483B] z-30 rounded-full absolute top-1/2 left-5 cursor-pointer'>
+                <button className='flex justify-center items-center swiper-prev bg-swipnav border-[1.5px] border-[#23483B]  rounded-full absolute top-1/2 left-5 cursor-pointer'>
                   <MdKeyboardArrowLeft className='h-6 w-6 text-white' />
                 </button>
-                <button className='flex justify-center items-center swiper-next bg-swipnav border-[1.5px] border-[#23483B] z-30 rounded-full absolute top-1/2 right-5 cursor-pointer'>
+                <button className='flex justify-center items-center swiper-next bg-swipnav border-[1.5px] border-[#23483B]  rounded-full absolute top-1/2 right-5 cursor-pointer'>
                   <MdKeyboardArrowRight className='h-6 w-6 text-white' />
                 </button>
 
@@ -542,7 +542,7 @@ const DashboardView = () => {
               <p className='w-[6px] h-[6px] rounded-full bg-[#22C55E] animate-pulse'></p>
             </div>
             <div className=' bg-[#0f1a18] rounded-xl'>
-              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
+              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto side scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
                 {recentTradesLoading ? (
                   <div className='p-8 text-center text-gray-500 text-xs animate-pulse font-bold tracking-widest uppercase'>
                     Loading live feed...
