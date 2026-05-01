@@ -4,6 +4,7 @@ import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
 import { prisma } from "@zephyr/db";
 import { Decimal } from "@prisma/client/runtime/client";
+import { parseEventTimestamp, parseEventBigInt } from "./eventHelpers";
 
 interface FeeCollectedEventData {
   masterVault: { toBase58: () => string };
@@ -38,7 +39,7 @@ export async function handleFeeCollectedEvent(
   const vaultEvent: VaultEvent = {
     type: VaultEventType.FEE_COLLECTED,
     vaultAddress: eventData.masterVault.toBase58(),
-    timestamp: new Date(eventData.timestamp.toNumber() * 1000),
+    timestamp: new Date(parseEventTimestamp(eventData.timestamp)),
     signature: tx.transaction.signatures[0],
     data: {
       masterVault: eventData.masterVault.toBase58(),
@@ -55,8 +56,8 @@ export async function handleFeeCollectedEvent(
   await eventListener.storeEvent(vaultEvent);
 
   // Update master vault with fee info
-  const totalFeeRaw = BigInt(eventData.totalFee.toString());
-  const traderFeeRaw = BigInt(eventData.traderFee.toString());
+  const totalFeeRaw = parseEventBigInt(eventData.totalFee.toString());
+  const traderFeeRaw = parseEventBigInt(eventData.traderFee.toString());
   const totalFeeDecimal = new Decimal(totalFeeRaw.toString()).div(1_000_000_000);
   const traderFeeDecimal = new Decimal(traderFeeRaw.toString()).div(1_000_000_000);
 
