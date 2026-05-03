@@ -269,7 +269,7 @@ const MasterMode = ({
          )
        })}
 
-      <div className='mt-8'>
+      <div className=''>
         <MirroringVaults
             strategies={strategies}
             removeStrategy={removeStrategy}
