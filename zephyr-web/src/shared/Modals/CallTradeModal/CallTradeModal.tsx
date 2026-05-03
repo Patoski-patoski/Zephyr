@@ -55,7 +55,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
-  const { prefilledTokenAddress, setPrefilledTokenAddress } = useGeneralContext()
+  const { prefilledTokenAddress, setPrefilledTokenAddress } =
+    useGeneralContext()
 
   const vaultBalance = masterVault?.balance ?? 0
 
@@ -436,7 +437,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               <div className='w-full relative flex items-center'>
                 <input
                   type='number'
-                  value={amount}
+                  // value={amount}
                   onChange={e => setAmount(e.target.value)}
                   placeholder='0.5'
                   className='w-full bg-[#062421] font-[900] border border-[#123F3A] p-3 rounded-lg text-[20px] outline-none pr-16'
