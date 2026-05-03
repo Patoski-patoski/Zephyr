@@ -121,7 +121,6 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return (recentTrades ?? []).map(trade => {
-      // eslint-disable-next-line react-hooks/purity
       const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
       const timeText = formatTimeAgo(timeAgo);
       
@@ -169,7 +168,7 @@ const DashboardView = () => {
     .sort((a, b) => (sortDir === 'desc' ? b.num - a.num : a.num - b.num))
 
   return (
-    <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5 mb-10 lg:mb-0  '>
+    <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5 mb-28 lg:mb-0  '>
       <div className=' w-full  lg:w-[60%] '>
         {/* Market overview */}
         <section className='w-full'>
@@ -248,10 +247,10 @@ const DashboardView = () => {
                 }}
                 className='w-full relative px-3'
               >
-                <button className='flex justify-center items-center swiper-prev bg-swipnav border-[1.5px] border-[#23483B] z-30 rounded-full absolute top-1/2 left-5 cursor-pointer'>
+                <button className='flex justify-center items-center swiper-prev bg-swipnav border-[1.5px] border-[#23483B]  rounded-full absolute top-1/2 left-5 cursor-pointer'>
                   <MdKeyboardArrowLeft className='h-6 w-6 text-white' />
                 </button>
-                <button className='flex justify-center items-center swiper-next bg-swipnav border-[1.5px] border-[#23483B] z-30 rounded-full absolute top-1/2 right-5 cursor-pointer'>
+                <button className='flex justify-center items-center swiper-next bg-swipnav border-[1.5px] border-[#23483B]  rounded-full absolute top-1/2 right-5 cursor-pointer'>
                   <MdKeyboardArrowRight className='h-6 w-6 text-white' />
                 </button>
 
