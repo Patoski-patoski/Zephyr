@@ -133,5 +133,5 @@ export function useRealtimeUpdates() {
         clearTimeout(reconnectTimeout)
       }
     }
-  }, [publicKey, authenticated, queryClient, fetchPreferences, shouldShowToast])
+  }, [publicKey, authenticated, user, queryClient, fetchPreferences, shouldShowToast])
 }
