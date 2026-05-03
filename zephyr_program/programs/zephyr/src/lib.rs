@@ -5,7 +5,7 @@
 use anchor_lang::prelude::*;
 use anchor_lang::program;
 // Zephyr Program - M4 Governance Update
-declare_id!("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu");
+declare_id!("ZEPHsG19e4bynP7XxenejwXETuEi3g1KpwkrNHZ22uL");
 
 pub mod errors;
 pub mod instructions;
