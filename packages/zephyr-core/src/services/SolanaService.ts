@@ -131,7 +131,7 @@ export class SolanaService {
    */
   public getProgramId(): PublicKey {
     return new PublicKey(
-      process.env.PROGRAM_ID || "ZEPHsG19e4bynP7XxenejwXETuEi3g1KpwkrNHZ22uL",
+      process.env.PROGRAM_ID || "ZEPHXLqd7uBvhDviFZdXXdSum64TjewLUovBC8TEJof",
     );
   }
 
@@ -154,6 +154,10 @@ export class SolanaService {
    */
   public getRiskConfigPDA(): [PublicKey, number] {
     return PublicKey.findProgramAddressSync([Buffer.from("risk_config")], this.getProgramId());
+  }
+
+  public getGovernanceConfigPDA(): [PublicKey, number] {
+    return PublicKey.findProgramAddressSync([Buffer.from("governance_config")], this.getProgramId());
   }
 }
 
