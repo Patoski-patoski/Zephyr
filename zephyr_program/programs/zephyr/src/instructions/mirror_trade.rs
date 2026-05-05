@@ -111,11 +111,8 @@ pub fn apply_mirror_to_copier(
         return Err(VaultError::InvalidTradeAmount.into());
     }
 
-    let raw_proportional_amount = calculate_proportional_amount(
-        params.master_amount,
-        master_total_volume,
-        copier_capital,
-    )?;
+    let raw_proportional_amount =
+        calculate_proportional_amount(params.master_amount, master_total_volume, copier_capital)?;
 
     // Clamp to the copier's max position size (same logic as call_trade atomic path)
     let max_allowed = raw_proportional_amount;
@@ -229,15 +226,11 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         master_vault.total_deposits
     } else {
         master_vault.to_account_info().lamports()
-    }.max(1);
+    }
+    .max(1);
 
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
-        apply_mirror_to_copier(
-            copier_vault,
-            master_capital,
-            &params,
-            clock.unix_timestamp,
-        )?;
+        apply_mirror_to_copier(copier_vault, master_capital, &params, clock.unix_timestamp)?;
 
     if old_state != new_state {
         emit!(call_trade::PositionStateChangedEvent {
