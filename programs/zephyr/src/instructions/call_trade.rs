@@ -285,7 +285,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InvalidTradeAmount
         );
 
-        let accounts: Vec<AccountMeta> = ctx.remaining_accounts
+        let accounts: Vec<AccountMeta> = ctx
+            .remaining_accounts
             .iter()
             .map(|acc| AccountMeta {
                 pubkey: acc.key(),
@@ -300,14 +301,13 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             data: trade_params.jupiter_instruction_data.clone(),
         };
 
-        anchor_lang::solana_program::program::invoke(
-            &swap_instruction,
-            ctx.remaining_accounts,
-        )?;
+        anchor_lang::solana_program::program::invoke(&swap_instruction, ctx.remaining_accounts)?;
 
         msg!("  ✅ [JUPITER CPI] Swap executed successfully");
     } else {
-        msg!("  ⚠️ [JUPITER CPI] Mock mode — jupiter_instruction_data is empty, skipping real swap");
+        msg!(
+            "  ⚠️ [JUPITER CPI] Mock mode — jupiter_instruction_data is empty, skipping real swap"
+        );
     }
 
     emit!(JupiterSwapEvent {
@@ -342,7 +342,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     let atomic_threshold = config.atomic_threshold as u32;
     let use_atomic: bool = active_copier_count > 0 && active_copier_count <= atomic_threshold;
-    let copier_remaining_len = ctx.remaining_accounts.len().saturating_sub(jupiter_account_count);
+    let copier_remaining_len = ctx
+        .remaining_accounts
+        .len()
+        .saturating_sub(jupiter_account_count);
 
     if use_atomic {
         msg!("⚡ [ATOMIC FAN-OUT] Active copiers ({}) <= threshold ({}). Executing immediate mirror.", active_copier_count, atomic_threshold);
@@ -615,12 +618,30 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     Ok(res) => res,
                     Err(e) => {
                         match e {
-                            _ if e == error!(VaultError::TradeSizeExceeded).into() => msg!("⚠️ Copier {} failed: TradeSizeExceeded", copier_vault_pubkey),
-                            _ if e == error!(VaultError::DailyLossLimitExceeded).into() => msg!("⚠️ Copier {} failed: DailyLossLimitExceeded", copier_vault_pubkey),
-                            _ if e == error!(VaultError::MaxLossExceeded).into() => msg!("⚠️ Copier {} failed: MaxLossExceeded", copier_vault_pubkey),
-                            _ if e == error!(VaultError::MaxDrawdownExceeded).into() => msg!("⚠️ Copier {} failed: MaxDrawdownExceeded", copier_vault_pubkey),
-                            _ if e == error!(VaultError::CopierVaultPaused).into() => msg!("⚠️ Copier {} failed: CopierVaultPaused", copier_vault_pubkey),
-                            _ => msg!("⚠️ Copier {} failed to mirror. Error: {:?}", copier_vault_pubkey, e),
+                            _ if e == error!(VaultError::TradeSizeExceeded).into() => msg!(
+                                "⚠️ Copier {} failed: TradeSizeExceeded",
+                                copier_vault_pubkey
+                            ),
+                            _ if e == error!(VaultError::DailyLossLimitExceeded).into() => msg!(
+                                "⚠️ Copier {} failed: DailyLossLimitExceeded",
+                                copier_vault_pubkey
+                            ),
+                            _ if e == error!(VaultError::MaxLossExceeded).into() => {
+                                msg!("⚠️ Copier {} failed: MaxLossExceeded", copier_vault_pubkey)
+                            }
+                            _ if e == error!(VaultError::MaxDrawdownExceeded).into() => msg!(
+                                "⚠️ Copier {} failed: MaxDrawdownExceeded",
+                                copier_vault_pubkey
+                            ),
+                            _ if e == error!(VaultError::CopierVaultPaused).into() => msg!(
+                                "⚠️ Copier {} failed: CopierVaultPaused",
+                                copier_vault_pubkey
+                            ),
+                            _ => msg!(
+                                "⚠️ Copier {} failed to mirror. Error: {:?}",
+                                copier_vault_pubkey,
+                                e
+                            ),
                         }
                         continue;
                     }
