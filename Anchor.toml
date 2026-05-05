@@ -5,10 +5,8 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-zephyr = "ZEPHsG19e4bynP7XxenejwXETuEi3g1KpwkrNHZ22uL"
+zephyr = "ZEPHc2t9AajhmsiKMkLT45iyvhNz5Dcq7PSjcBKvNr5"
 
-[programs.localnet]
-zephyr = "ZEPHsG19e4bynP7XxenejwXETuEi3g1KpwkrNHZ22uL"
 
 [registry]
 url = "https://api.apr.dev"
