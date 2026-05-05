@@ -27,6 +27,7 @@ import socialRoutes from "./routes/social";
 import MarketRoutes from "./routes/market";
 import tradeRoutes from "./routes/trades";
 import SearchRoutes from "./routes/search";
+import AdminRoutes from "./routes/admin";
 
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
@@ -135,6 +136,7 @@ class Server {
           leaderboard: "/api/leaderboard",
           social: "/api/social",
           market: "/api/market",
+          admin: "/api/admin",
         },
       });
     });
@@ -165,6 +167,7 @@ class Server {
     this.app.use("/api/search", SearchRoutes);
     this.app.use("/api", chartRoutes);
     this.app.use("/api/market", MarketRoutes);
+    this.app.use("/api/admin", AdminRoutes);
   }
 
   private initializeErrorHandling() {
