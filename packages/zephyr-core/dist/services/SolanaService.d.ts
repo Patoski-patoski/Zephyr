@@ -143,6 +143,7 @@ export declare class SolanaService {
      * Derive the global RiskConfig PDA.
      */
     getRiskConfigPDA(): [PublicKey, number];
+    getGovernanceConfigPDA(): [PublicKey, number];
 }
 declare const solanaService: SolanaService;
 export default solanaService;
