@@ -44,7 +44,7 @@ export async function getTokenMetadata(
     // 1. Try Jupiter API (fastest way to get symbols for mainstream tokens)
     const jupResponse = await fetch(`https://api.jup.ag/tokens/v2/search?query=${mintAddress}&limit=1`);
     if (jupResponse.ok) {
-      const data = await jupResponse.json();
+      const data = (await jupResponse.json()) as Array<{ symbol: string; decimals: number }>;
       if (data && data.length > 0) {
         const meta: TokenMetadata = {
           mint: mintAddress,
