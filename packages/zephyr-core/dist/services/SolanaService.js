@@ -119,7 +119,7 @@ class SolanaService {
      * across the codebase.
      */
     getProgramId() {
-        return new web3_js_1.PublicKey(process.env.PROGRAM_ID || "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu");
+        return new web3_js_1.PublicKey(process.env.PROGRAM_ID || "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU");
     }
     /**
      * Get the Anchor Program instance.
@@ -138,6 +138,9 @@ class SolanaService {
      */
     getRiskConfigPDA() {
         return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("risk_config")], this.getProgramId());
+    }
+    getGovernanceConfigPDA() {
+        return web3_js_1.PublicKey.findProgramAddressSync([Buffer.from("governance_config")], this.getProgramId());
     }
 }
 exports.SolanaService = SolanaService;
