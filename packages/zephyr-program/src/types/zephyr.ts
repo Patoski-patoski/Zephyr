@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/zephyr.json`.
  */
 export type Zephyr = {
-  "address": "ZEPHc2t9AajhmsiKMkLT45iyvhNz5Dcq7PSjcBKvNr5",
+  "address": "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU",
   "metadata": {
     "name": "zephyr",
     "version": "0.1.0",

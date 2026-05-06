@@ -5,25 +5,19 @@ resolution = true
 skip-lint = false
 
 [programs.devnet]
-zephyr = "ZEPHXLqd7uBvhDviFZdXXdSum64TjewLUovBC8TEJof"
-
+zephyr = "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
 cluster = "devnet"
-wallet = "~/.config/solana/id.json"
+wallet = "authority.json"
 
 [scripts]
 test = "yarn run ts-mocha -p ./tsconfig.json -t 1000000 \"tests/**/*.ts\""
 
-
-
-# [provider]
-# cluster = "localnet"
-# wallet = "~/.config/solana/id.json"
-
-
 [test]
-startup_wait = 10000  # ms — give the fork time to load
+startup_wait = 10000
+shutdown_wait = 2000
+upgradeable = false
