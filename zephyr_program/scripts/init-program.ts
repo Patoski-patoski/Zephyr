@@ -211,11 +211,11 @@ async function main() {
   const maxVolumeFeeBps = Number(getEnv("MAX_VOLUME_FEE_BPS", "5000"));
   const atomicThreshold = Number(getEnv("ATOMIC_THRESHOLD", "25"));
   const slotGraceWindow = Number(getEnv("SLOT_GRACE_WINDOW", "4"));
-  const maxDrawdownPct = Number(getEnv("MAX_DRAWDOWN_PCT", "80"));
+  const maxDrawdownPct = Number(getEnv("MAX_DRAWDOWN_PCT", "90"));
   const maxTradeSizePct = Number(getEnv("MAX_TRADE_SIZE_PCT", "100"));
-  const maxDailyLossBps = Number(getEnv("MAX_DAILY_LOSS_BPS", "1000"));
-  const maxStopLossBps = Number(getEnv("MAX_STOP_LOSS_BPS", "1000"));
-  const minStopLossPct = Number(getEnv("MIN_STOP_LOSS_PCT", "10"));
+  const maxDailyLossBps = Number(getEnv("MAX_DAILY_LOSS_BPS", "6000"));
+  const maxStopLossBps = Number(getEnv("MAX_STOP_LOSS_BPS", "6000"));
+  const minStopLossPct = Number(getEnv("MIN_STOP_LOSS_PCT", "1"));
   const minDepositLamports = BigInt(getEnv("MIN_DEPOSIT_LAMPORTS", "100000000"));
 
   console.log(`  Emergency Admin: ${emergencyAdmin.toBase58()}`);
