@@ -119,7 +119,7 @@ class SolanaService {
      * across the codebase.
      */
     getProgramId() {
-        return new web3_js_1.PublicKey(process.env.PROGRAM_ID || "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU");
+        return new web3_js_1.PublicKey(process.env.PROGRAM_ID || "ZEPHPJHpQJZaSYAnn2iqpiVmtjg6m6asn6CDLRCJn7K");
     }
     /**
      * Get the Anchor Program instance.
