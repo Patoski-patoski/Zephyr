@@ -28,6 +28,10 @@ import { AnchorProvider, BN, Program, Wallet } from "@coral-xyz/anchor";
 import * as fs from "fs";
 import * as path from "path";
 
+//import environment variables from .env if it exists
+import * as dotenv from "dotenv";
+dotenv.config();
+
 // ── Auto-discovery from Anchor config ──────────────────────────────────────
 
 const PROGRAM_DIR = path.resolve(__dirname, "..");
@@ -63,7 +67,7 @@ function parseAnchorToml(filePath: string): AnchorConfig {
       const value = trimmed.split("=")[1].trim().replace(/"/g, "");
       config.provider.wallet = value;
     }
-    // Parse program IDs like: zephyr = "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU"
+    // Parse program IDs like: zephyr = "ZEPHPJHpQJZaSYAnn2iqpiVmtjg6m6asn6CDLRCJn7K"
     if (trimmed.startsWith("zephyr")) {
       const value = trimmed.split("=")[1].trim().replace(/"/g, "");
       config.programs = config.programs || {};
@@ -99,6 +103,7 @@ function loadKeypair(input: string): Keypair {
 }
 
 // ── Config helpers ─────────────────────────────────────────────────────────
+
 
 function requireEnv(name: string): string {
   const val = process.env[name];
@@ -149,12 +154,19 @@ async function main() {
   const deployerKeypair = loadKeypair(walletPath);
   console.log(`  Authority:       ${deployerKeypair.publicKey.toBase58()}`);
 
-  // Load program ID (prefer Anchor.toml, fallback to program-id.json)
+  // Load program ID (prefer actual deployed keypair, fallback to config files)
   let programId: PublicKey;
-  const anchorRaw = fs.readFileSync(ANCHOR_TOML, "utf8");
-  const anchorMatch = anchorRaw.match(/zephyr\s*=\s*"([A-HJ-NP-Za-km-z1-9]{32,44})"/);
-  if (anchorMatch) {
-    programId = new PublicKey(anchorMatch[1]);
+  const deployedKeypairPath = path.join(PROGRAM_DIR, "target/deploy/zephyr-keypair.json");
+  const idlRaw = fs.readFileSync(IDL_PATH, "utf8");
+  const idlData = JSON.parse(idlRaw);
+
+  if (idlData.address && typeof idlData.address === "string" && idlData.address.length > 0) {
+    programId = new PublicKey(idlData.address);
+    console.log(`  Program ID:      ${programId.toBase58()} (from IDL)`);
+  } else if (fs.existsSync(deployedKeypairPath)) {
+    const raw = JSON.parse(fs.readFileSync(deployedKeypairPath, "utf8"));
+    programId = new PublicKey(raw);
+    console.log(`  Program ID:      ${programId.toBase58()} (from deploy keypair)`);
   } else if (fs.existsSync(PROGRAM_ID_FILE)) {
     const raw = JSON.parse(fs.readFileSync(PROGRAM_ID_FILE, "utf8"));
     if (Array.isArray(raw)) {
@@ -162,12 +174,19 @@ async function main() {
     } else if (typeof raw === "string") {
       programId = new PublicKey(raw);
     } else {
-      throw new Error("Invalid program-id.json format. Expected array of bytes or base58 string.");
+      throw new Error("Invalid program-id.json format.");
     }
+    console.log(`  Program ID:      ${programId.toBase58()} (from program-id.json)`);
   } else {
-    throw new Error("Could not find program ID. Ensure Anchor.toml has [programs.*] section or program-id.json exists.");
+    const anchorRaw = fs.readFileSync(ANCHOR_TOML, "utf8");
+    const anchorMatch = anchorRaw.match(/zephyr\s*=\s*"([A-HJ-NP-Za-km-z1-9]{32,44})"/);
+    if (anchorMatch) {
+      programId = new PublicKey(anchorMatch[1]);
+      console.log(`  Program ID:      ${programId.toBase58()} (from Anchor.toml)`);
+    } else {
+      throw new Error("Could not find program ID. Run 'anchor build && anchor deploy' first.");
+    }
   }
-  console.log(`  Program ID:      ${programId.toBase58()}`);
 
   // Load IDL
   if (!fs.existsSync(IDL_PATH)) {

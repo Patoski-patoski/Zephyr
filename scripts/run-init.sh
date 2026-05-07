@@ -10,12 +10,20 @@ if [ ! -f "Anchor.toml" ]; then
   exit 1
 fi
 
+# Auto-load .env if it exists
+if [ -f "scripts/.env" ]; then
+  set -a
+  source scripts/.env
+  set +a
+fi
+
 # Validate EMERGENCY_ADMIN is set
 if [ -z "$EMERGENCY_ADMIN" ]; then
-  echo "❌ EMERGENCY_ADMIN environment variable is not set."
+  echo "❌ EMERGENCY_ADMIN is not set in scripts/.env"
   echo ""
-  echo "  Set it like this:"
-  echo "  export EMERGENCY_ADMIN=YourWalletPublicKey"
+  echo "  1. Copy scripts/.env.example to scripts/.env"
+  echo "  2. Fill in EMERGENCY_ADMIN=<your_wallet_public_key>"
+  echo "  3. Run this script again"
   echo ""
   exit 1
 fi
@@ -26,7 +34,10 @@ if [ ! -f "target/idl/zephyr.json" ]; then
   exit 1
 fi
 
-echo "  Program:  $(grep -m1 'zephyr' Anchor.toml | cut -d'"' -f2)"
+# Extract program ID from IDL (most accurate source)
+PROGRAM_ID=$(grep -o '"address":"[^"]*"' target/idl/zephyr.json | head -1 | cut -d'"' -f4)
+
+echo "  Program:  ${PROGRAM_ID}"
 echo "  Cluster:  $(grep 'cluster' Anchor.toml | head -1 | cut -d'"' -f2)"
 echo "  Wallet:   $(grep 'wallet' Anchor.toml | head -1 | cut -d'"' -f2)"
 echo "  Admin:    $EMERGENCY_ADMIN"
