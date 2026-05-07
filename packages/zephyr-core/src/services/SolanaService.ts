@@ -131,7 +131,7 @@ export class SolanaService {
    */
   public getProgramId(): PublicKey {
     return new PublicKey(
-      process.env.PROGRAM_ID || "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU",
+      process.env.PROGRAM_ID || "ZEPHPJHpQJZaSYAnn2iqpiVmtjg6m6asn6CDLRCJn7K",
     );
   }
 
