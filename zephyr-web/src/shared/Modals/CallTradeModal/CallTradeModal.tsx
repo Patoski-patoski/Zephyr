@@ -601,7 +601,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             </button>
 
             <div className='text-[10px] text-[#6B8F88] mt-3 text-center font-[900] flex justify-center items-center'>
-              <div className='w-[60%] flex justify-between gap-4'>
+              <div className='w-[60%] flex flex-col gap-3 lg:flex-row justify-between  items-center'>
                 <div className='flex items-center gap-2'>
                   <span className='text-[#2f4441] '>Estimated Gas: </span>
                   <span className='text-[#808080]'>0.0004 SOL</span>
