@@ -12,6 +12,12 @@ type Props = {
   onClose: () => void
 }
 
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+
+const currentUrl = encodeURIComponent(window.location.href)
+const phantomDeepLink = `https://phantom.app/ul/browse/${currentUrl}?ref=${currentUrl}`
+const solflareDeepLink = `https://solflare.com/ul/v1/browse/${currentUrl}?ref=${currentUrl}`
+
 export const CustomWalletModal = ({ open, onClose }: Props) => {
   const {
     wallets,
@@ -23,99 +29,96 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     publicKey,
     signMessage
   } = useWallet()
+
   const loginMutation = useAuthLogin()
   const { authenticated } = useAuthStore()
 
-  // Stable ref so callbacks never go stale after mobile backgrounding
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
   }, [onClose])
 
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+  const hasTriggeredLoginRef = useRef(false)
+  useEffect(() => {
+    if (!open) {
+      hasTriggeredLoginRef.current = false
+    }
+  }, [open])
 
   const detectedWallets = wallets.filter(w => {
-    if (w.adapter.name === 'Mobile Wallet Adapter') return isMobile
+    if (w.adapter.name === 'Mobile Wallet Adapter') return false
     return (
       w.readyState === WalletReadyState.Installed ||
       w.readyState === WalletReadyState.Loadable
     )
   })
 
-  // ── Desktop: normal reactive close
-  // Works fine on desktop because the app never gets backgrounded
+  // On mobile browser Phantom reports NotDetected (it only injects inside
+  // its own in-app browser). Show a deep link button instead so the user
+  // can reopen the site inside Phantom where it will inject properly.
+  const showPhantomDeepLink =
+    isMobile && !detectedWallets.some(w => w.adapter.name === 'Phantom')
+
+  const phantomIcon =
+    wallets.find(w => w.adapter.name === 'Phantom')?.adapter.icon ?? ''
+
+  // Temporary debug info — remove once wallet detection is confirmed
+  // const debugInfo = wallets.map(w => ({
+  //   name: w.adapter.name,
+  //   readyState: w.readyState
+  // }))
+
   useEffect(() => {
-    if (!isMobile && authenticated && open) {
-      onCloseRef.current()
-    }
-  }, [authenticated, open, isMobile])
+    if (!open) return
 
-  // ── Mobile only: poll Zustand store directly every 500ms
-  // React effects don't reliably re-run after the app returns from
-  // background (Phantom/Solflare signing screen), so we bypass React
-  // and read the store directly until auth is confirmed
-  // ── Mobile: visibilitychange listener (primary fix)
-  // Fires the moment the user returns from Phantom/Solflare signing screen
-  useEffect(() => {
-    if (!isMobile || !open) return
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        const { authenticated } = useAuthStore.getState()
-        if (authenticated) {
-          onCloseRef.current()
-        }
-      }
-    }
-
-    document.addEventListener('visibilitychange', handleVisibilityChange)
-    return () =>
-      document.removeEventListener('visibilitychange', handleVisibilityChange)
-  }, [open, isMobile])
-
-  // ── Mobile: polling as fallback (catches edge cases on some Android browsers)
-  useEffect(() => {
-    if (!isMobile || !open) return
-
-    const interval = setInterval(() => {
-      const { authenticated } = useAuthStore.getState()
-      if (authenticated) {
-        clearInterval(interval)
+    const tryClose = () => {
+      if (useAuthStore.getState().authenticated) {
         onCloseRef.current()
       }
-    }, 300)
-
-    return () => clearInterval(interval)
-  }, [open, isMobile])
-
-  // ── Both platforms: watch isSuccess directly
-  useEffect(() => {
-    if (loginMutation.isSuccess && open) {
-      onCloseRef.current()
     }
-  }, [loginMutation.isSuccess, open])
 
-  const hasAttemptedAuth = authenticated
+    if (!isMobile && authenticated) {
+      onCloseRef.current()
+      return
+    }
 
-  // Trigger login when wallet connects and is ready to sign
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') tryClose()
+    }
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    const interval = setInterval(tryClose, 300)
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+      clearInterval(interval)
+    }
+  }, [open, authenticated])
+
+  const { mutate, isPending, isSuccess } = loginMutation
+
   useEffect(() => {
     if (
       connected &&
       publicKey &&
       signMessage &&
       !authenticated &&
-      !loginMutation.isPending &&
+      !isPending &&
       !connecting &&
-      !hasAttemptedAuth
+      !hasTriggeredLoginRef.current
     ) {
-      loginMutation.mutate(
+      hasTriggeredLoginRef.current = true
+      mutate(
         {
           publicKey: publicKey.toBase58(),
           signMessage,
           onSuccessCallback: () => onCloseRef.current()
         },
         {
-          onError: error => console.error('Authentication failed:', error)
+          onError: error => {
+            console.error('Authentication failed:', error)
+            hasTriggeredLoginRef.current = false
+          }
         }
       )
     }
@@ -124,35 +127,54 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     publicKey,
     signMessage,
     authenticated,
-    loginMutation,
+    isPending,
     connecting,
-    hasAttemptedAuth
+    mutate
   ])
 
+  useEffect(() => {
+    if (isSuccess && open) {
+      onCloseRef.current()
+    }
+  }, [isSuccess, open])
+
   const handleWalletSelect = async (adapterName: WalletName) => {
-    if (connecting) await disconnect()
-    if (connected && wallet?.adapter.name !== adapterName) await disconnect()
+    if (wallet?.adapter.name === adapterName && (connected || connecting))
+      return
+    if (connecting) return
+
+    if (connected && wallet?.adapter.name !== adapterName) {
+      try {
+        await disconnect()
+      } catch (err) {
+        console.warn('Disconnect before wallet switch failed:', err)
+      }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+
     select(adapterName)
   }
 
-  // Force connect on mobile — autoConnect is off so we trigger manually
-  // Desktop reconnection is handled by useDesktopReconnect in App.tsx
   useEffect(() => {
     if (
-      isMobile &&
-      wallet &&
-      !connected &&
-      !connecting &&
-      wallet.adapter.readyState !== 'NotDetected'
+      !isMobile ||
+      !wallet ||
+      connected ||
+      connecting ||
+      wallet.adapter.name === 'Mobile Wallet Adapter' ||
+      wallet.adapter.readyState === WalletReadyState.NotDetected
     ) {
-      const timeout = setTimeout(() => {
-        wallet.adapter.connect().catch(err => {
-          console.warn('Manual connection attempt failed:', err)
-        })
-      }, 100)
-      return () => clearTimeout(timeout)
+      return
     }
-  }, [wallet, connected, connecting, isMobile])
+
+    const timeout = setTimeout(() => {
+      wallet.adapter.connect().catch(err => {
+        console.warn('Manual connection attempt failed:', err)
+      })
+    }, 150)
+
+    return () => clearTimeout(timeout)
+  }, [wallet, connected, connecting])
 
   return (
     <AnimatePresence>
@@ -199,13 +221,31 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                 </button>
               </div>
 
+              {/* Temporary debug panel — remove once wallet detection is confirmed */}
+              {/* {debugInfo.length > 0 && (
+                <div className='mb-3 p-2 rounded bg-black/60 border border-yellow-500'>
+                  <p className='text-[9px] text-yellow-400 font-bold mb-1'>
+                    DEBUG — all wallets:
+                  </p>
+                  {debugInfo.map(w => (
+                    <p key={w.name} className='text-[9px] text-yellow-300'>
+                      {w.name}:{' '}
+                      <span className='text-white'>{w.readyState}</span>
+                    </p>
+                  ))}
+                </div>
+              )} */}
+
               {loginMutation.isError && (
                 <div className='mb-4 p-2 rounded bg-red-900/50 border border-red-700'>
                   <p className='text-[11px] text-red-300'>
                     Authentication failed. Check your connection or try again.
                   </p>
                   <button
-                    onClick={() => loginMutation.reset()}
+                    onClick={() => {
+                      loginMutation.reset()
+                      hasTriggeredLoginRef.current = false
+                    }}
                     className='mt-2 text-[10px] text-[#00f5c4] hover:underline'
                   >
                     Retry
@@ -227,35 +267,85 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                 </p>
               </div>
 
-              {detectedWallets.length === 0 ? (
+              {detectedWallets.length === 0 && !showPhantomDeepLink ? (
                 <div className='flex flex-col items-center gap-3 py-4'>
-                  <p className='text-[12px] text-[#b7e9df] text-center'>
-                    No wallets detected.
-                  </p>
-                  <p className='text-[10px] text-[#6f9f97] text-center leading-relaxed'>
-                    {isMobile
-                      ? "Install Phantom or Solflare from the App Store, then open this site inside the wallet's browser."
-                      : 'Install a Solana wallet extension from the Chrome Web Store to continue.'}
-                  </p>
-                  <div className='flex gap-2 mt-1'>
-                    <Link
-                      to='https://phantom.app/download'
-                      target='_blank'
-                      rel='noreferrer'
-                      className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
-                    >
-                      Get Phantom
-                    </Link>
-
-                    <Link
-                      to='https://solflare.com/download'
-                      target='_blank'
-                      rel='noreferrer'
-                      className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
-                    >
-                      Get Solflare
-                    </Link>
-                  </div>
+                  {isMobile ? (
+                    <>
+                      <p className='text-[12px] text-[#b7e9df] text-center font-semibold'>
+                        Open in your wallet's browser
+                      </p>
+                      <p className='text-[10px] text-[#6f9f97] text-center leading-relaxed'>
+                        For the best experience, open Zephyr directly inside
+                        your Phantom or Solflare app browser.
+                      </p>
+                      <div className='flex flex-col gap-2 w-full mt-1'>
+                        <Link
+                          to={phantomDeepLink}
+                          target='_blank'
+                          rel='noreferrer'
+                          className='w-full text-center text-[11px] font-[700] text-black bg-[#ab9ff2] rounded-lg px-3 py-2.5 hover:opacity-90 transition'
+                        >
+                          Open in Phantom
+                        </Link>
+                        <Link
+                          to={solflareDeepLink}
+                          target='_blank'
+                          rel='noreferrer'
+                          className='w-full text-center text-[11px] font-[700] text-black bg-[#FFC849] rounded-lg px-3 py-2.5 hover:opacity-90 transition'
+                        >
+                          Open in Solflare
+                        </Link>
+                      </div>
+                      <p className='text-[9px] text-[#6f9f97] text-center leading-relaxed mt-1'>
+                        Don't have a wallet yet? Install{' '}
+                        <Link
+                          to='https://phantom.app/download'
+                          target='_blank'
+                          rel='noreferrer'
+                          className='text-[#00f5c4] underline'
+                        >
+                          Phantom
+                        </Link>{' '}
+                        or{' '}
+                        <Link
+                          to='https://solflare.com/download'
+                          target='_blank'
+                          rel='noreferrer'
+                          className='text-[#00f5c4] underline'
+                        >
+                          Solflare
+                        </Link>
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className='text-[12px] text-[#b7e9df] text-center'>
+                        No wallets detected.
+                      </p>
+                      <p className='text-[10px] text-[#6f9f97] text-center leading-relaxed'>
+                        Install a Solana wallet extension from the Chrome Web
+                        Store to continue.
+                      </p>
+                      <div className='flex gap-2 mt-1'>
+                        <Link
+                          to='https://phantom.app/download'
+                          target='_blank'
+                          rel='noreferrer'
+                          className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
+                        >
+                          Get Phantom
+                        </Link>
+                        <Link
+                          to='https://solflare.com/download'
+                          target='_blank'
+                          rel='noreferrer'
+                          className='text-[10px] text-[#00f5c4] border border-[#00f5c4] rounded px-3 py-1 hover:bg-[#00f5c4]/10 transition'
+                        >
+                          Get Solflare
+                        </Link>
+                      </div>
+                    </>
+                  )}
                 </div>
               ) : (
                 <div className='flex flex-col gap-2'>
@@ -278,9 +368,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                         />
                         <div className='flex flex-col items-start'>
                           <span className='text-[11px] font-semibold text-white'>
-                            {w.adapter.name === 'Mobile Wallet Adapter'
-                              ? 'Connect Wallet App'
-                              : w.adapter.name}
+                            {w.adapter.name}
                           </span>
                           {w.adapter.name === 'Phantom' && (
                             <span className='text-[9px] text-[#00f5c4]'>
@@ -293,24 +381,56 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
                         <span className='text-[10px] text-[#00f5c4] animate-pulse'>
                           Connecting...
                         </span>
-                      ) : loginMutation.isPending &&
+                      ) : isPending &&
                         wallet?.adapter.name === w.adapter.name ? (
                         <span className='text-[10px] text-[#00f5c4] animate-pulse'>
-                          Signing....
+                          Signing...
                         </span>
                       ) : (
                         <span className='text-[#6f9f97] text-sm'>→</span>
                       )}
                     </button>
                   ))}
+
+                  {/* Phantom not injected in this browser — offer deep link */}
+                  {showPhantomDeepLink && (
+                    <Link
+                      to={phantomDeepLink}
+                      target='_blank'
+                      rel='noreferrer'
+                      className='flex items-center justify-between rounded-lg px-3 py-2.5 bg-[#03463d] hover:bg-[#13443e] transition'
+                    >
+                      <div className='flex items-center gap-3'>
+                        <img
+                          src={phantomIcon}
+                          alt='Phantom'
+                          className='h-5 w-5'
+                        />
+                        <div className='flex flex-col items-start'>
+                          <span className='text-[11px] font-semibold text-white'>
+                            Phantom
+                          </span>
+                          <span className='text-[9px] text-[#00f5c4]'>
+                            Open in Phantom browser
+                          </span>
+                        </div>
+                      </div>
+                      <span className='text-[#6f9f97] text-sm'>→</span>
+                    </Link>
+                  )}
                 </div>
               )}
 
               <p className='mt-4 text-center text-[10px] text-[#9fd5cc]'>
-                New to Solana?
-                <span className='ml-1 text-[#00f5c4] cursor-pointer hover:underline'>
+                New to Solana?{' '}
+                <Link
+                  to='https://solana.com/learn/wallets'
+                  target='_blank'
+                  rel='noreferrer'
+                  className='text-[#00f5c4] hover:underline'
+                >
                   Learn how to set up a wallet
-                </span>
+                </Link>
               </p>
             </div>
           </motion.div>
