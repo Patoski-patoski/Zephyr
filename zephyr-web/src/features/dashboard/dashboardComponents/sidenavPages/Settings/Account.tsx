@@ -122,8 +122,8 @@ export default function Account () {
 
   return (
     <div className='w-full max-w-3xl'>
-      <div className='flex items-center justify-between'>
-        <div>
+      <div className='flex items-center justify-between flex-col lg:flex-row w-full gap-3 '>
+        <div className='w-full lg:w-[60%]'>
           <h1 className='text-lg sm:text-xl font-semibold text-textMain'>
             PROFILE & IDENTITY
           </h1>
@@ -134,7 +134,7 @@ export default function Account () {
         <button
           onClick={handleSave}
           disabled={isSaving}
-          className='px-4 py-2 bg-accent text-black font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50'
+          className=' bg-accent text-black font-medium rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 p-2 w-full lg:w-auto'
         >
           {isSaving ? 'Saving...' : 'Save Changes'}
         </button>
@@ -273,7 +273,7 @@ export default function Account () {
                 type='text'
                 value={twitter}
                 onChange={e => setTwitter(e.target.value)}
-                placeholder='Input your Twitter profile link'
+                placeholder='Paste your Twitter profile link'
                 className='
                 flex-1
                 px-3 py-2
@@ -325,7 +325,7 @@ export default function Account () {
                 type='text'
                 value={telegram}
                 onChange={e => setTelegram(e.target.value)}
-                placeholder='Input your Telegram profile link'
+                placeholder='Paste your Telegram profile link'
                 className='
                 flex-1
                 px-3 py-2
