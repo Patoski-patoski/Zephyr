@@ -2,12 +2,78 @@ import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
-import { NotFoundError } from "@zephyr/core";
+import { NotFoundError, ConflictError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 
-import { userAddressSchema, updateUserBodySchema } from "./schema";
+import { userAddressSchema, updateUserBodySchema, usernameSchema } from "./schema";
 
 const router = express.Router();
+
+/**
+ * GET /api/users/check-username/:username
+ * Check if a username is available.
+ * PUBLIC - no auth required
+ */
+router.get("/check-username/:username", async (req, res, next) => {
+  try {
+    const { username } = usernameSchema.parse(req.params);
+
+    const existing = await prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      select: { id: true },
+    });
+
+    res.json({
+      success: true,
+      available: !existing,
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
+
+/**
+ * GET /api/users/by-username/:username
+ * Get user profile by username.
+ * PUBLIC - no auth required
+ */
+router.get("/by-username/:username", async (req, res, next) => {
+  try {
+    const { username } = usernameSchema.parse(req.params);
+
+    const user = await prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+      select: {
+        id: true,
+        walletAddress: true,
+        username: true,
+        displayName: true,
+        bio: true,
+        avatar: true,
+        twitter: true,
+        discord: true,
+        telegram: true,
+        lastSocialsUpdate: true,
+        isVerified: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!user) {
+      throw new NotFoundError("User not found");
+    }
+
+    res.json({
+      success: true,
+      user,
+    });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
 
 /**
  * GET /api/users/:address
@@ -23,6 +89,7 @@ router.get("/:address", async (req, res, next) => {
       select: {
         id: true,
         walletAddress: true,
+        username: true,
         displayName: true,
         bio: true,
         avatar: true,
@@ -67,12 +134,30 @@ router.put(
 
       const validatedBody = updateUserBodySchema.parse(req.body);
 
-      // Fetch user to check cooldown
+      // Fetch user to check cooldown and current username
       const existingUser = await prisma.user.findUnique({
         where: { walletAddress: address },
-        select: { twitter: true, discord: true, telegram: true, lastSocialsUpdate: true }
+        select: { twitter: true, discord: true, telegram: true, lastSocialsUpdate: true, username: true }
       });
       if (!existingUser) throw new NotFoundError("User not found");
+
+      // Check username uniqueness if being changed
+      if (validatedBody.username !== undefined) {
+        const newUsername = validatedBody.username.toLowerCase();
+        const currentUsername = existingUser.username?.toLowerCase();
+        if (newUsername !== currentUsername) {
+          const duplicate = await prisma.user.findUnique({
+            where: { username: newUsername },
+            select: { id: true },
+          });
+          if (duplicate) {
+            return res.status(409).json({
+              success: false,
+              error: "Username is already taken",
+            });
+          }
+        }
+      }
 
       // Check if any specific social fields have changed
       const socialFieldsChanged = 
@@ -105,6 +190,7 @@ router.put(
         select: {
           id: true,
           walletAddress: true,
+          username: true,
           displayName: true,
           bio: true,
           avatar: true,
