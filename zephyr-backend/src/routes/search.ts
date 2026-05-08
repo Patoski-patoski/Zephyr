@@ -25,7 +25,7 @@ router.get("/trader", async (req, res, next) => {
     
     res.json(result);
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });

@@ -121,7 +121,7 @@ pub fn handler(
 
     if stop_loss_sell_bps > 0 {
         require!(
-            daily_loss_limit_bps <= risk_config.max_daily_loss_bps_cap,
+            stop_loss_sell_bps <= risk_config.max_stop_loss_bps_cap,
             VaultError::RiskParamExceedsCap
         )
     }
