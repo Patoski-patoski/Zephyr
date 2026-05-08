@@ -14,6 +14,7 @@ export {
   UnauthorizedError,
   ForbiddenError,
   NotFoundError,
+  ConflictError,
   InternalServerError,
 } from "./utils/errors/ApiError";
 export { default as solanaService, SolanaService } from "./services/SolanaService";

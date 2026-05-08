@@ -7,6 +7,7 @@ import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
+import { profileUrl } from '../../../../../utils/formatters'
 
 const SOLSCAN_BASE_URL = `https://solscan.io/tx`
 
@@ -511,7 +512,7 @@ const LiveTrade = () => {
 
                             {pos.masterVaultPda ? (
                               <Link 
-                                to={`/profile/${pos.masterVaultPda}`}
+                                to={profileUrl(null, pos.masterVaultPda)}
                                 className="text-[#B0E4DD] hover:text-teal-400 transition-colors"
                               >
                                 {pos.mirror}
