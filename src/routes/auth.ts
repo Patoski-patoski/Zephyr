@@ -148,7 +148,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error as Error);
   }
 });

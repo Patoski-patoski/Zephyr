@@ -72,7 +72,7 @@ router.put(
         message: "Risk parameters transaction built. Sign and send.",
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },

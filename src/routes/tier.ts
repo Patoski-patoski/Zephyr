@@ -151,7 +151,7 @@ router.get(
         data: serializeBigInt(tierState),
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -178,7 +178,7 @@ router.get(
         count: history.length,
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -209,7 +209,7 @@ router.get(
         days,
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -288,7 +288,7 @@ router.post(
         data: { masterWallet: vault.masterWallet },
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -350,7 +350,7 @@ router.post(
         },
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -418,7 +418,7 @@ router.post(
         },
       });
     } catch (error) {
-      handleZodError(error, next);
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },

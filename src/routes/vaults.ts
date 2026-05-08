@@ -35,7 +35,7 @@ router.post("/master_vault", authenticate, async (req, res, next) => {
       data: serializeBigInt(masterVault),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -128,7 +128,7 @@ router.post("/copier_vault", authenticate, async (req, res, next) => {
       data: serializeBigInt(copierVault),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -155,7 +155,7 @@ router.post("/copier_vault/sync", authenticate, async (req, res, next) => {
       data: serializeBigInt(copierVault),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -286,7 +286,7 @@ router.get("/:vaultAddress", async (req, res, next) => {
       data: serializeBigInt(vault),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -326,7 +326,7 @@ router.get("/:vaultAddress/activities", async (req, res, next) => {
       data: serializeBigInt(activities),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
