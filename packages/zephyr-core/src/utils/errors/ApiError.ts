@@ -40,6 +40,12 @@ export class NotFoundError extends ApiError {
   }
 }
 
+export class ConflictError extends ApiError {
+  constructor(message = "Conflict") {
+    super(message, 409);
+  }
+}
+
 export class InternalServerError extends ApiError {
   constructor(message = "Internal Server Error") {
     super(message, 500);

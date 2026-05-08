@@ -17,7 +17,6 @@ import { useAuthStore } from '../../features/auth/auth.store'
 import useRiskStore from '../../core/store/RiskStoreState'
 import { useUserVaults } from '../../features/master/useUserVaults'
 import { useAllVaultActivities } from '../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
-import { API_BASE } from '../../core/query/authClient'
 import SearchModeDropdown from '../SearchModeDropdown'
 import { useTypewriter } from '../../features/dashboard/dashboardComponents/sidenavPages/DashboardView/hooks/useTypewriter'
 
