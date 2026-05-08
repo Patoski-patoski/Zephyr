@@ -96,7 +96,7 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
     res.json({ success: true, data: result.data, cached: result.cached });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
