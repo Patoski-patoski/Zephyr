@@ -113,7 +113,7 @@ router.post("/init/governance", authenticate, requireAdmin, async (req, res, nex
       governanceConfigPda: governanceConfigPda.toBase58(),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -157,7 +157,7 @@ router.post("/init/config", authenticate, requireAdmin, async (req, res, next) =
       configPda: configPda.toBase58(),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -201,7 +201,7 @@ router.post("/init/risk", authenticate, requireAdmin, async (req, res, next) => 
       riskConfigPda: riskConfigPda.toBase58(),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -245,7 +245,7 @@ router.post("/init/tier", authenticate, requireAdmin, async (req, res, next) => 
       tierConfigPda: tierConfigPda.toBase58(),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -380,7 +380,7 @@ router.post("/init/all", authenticate, requireAdmin, async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });

@@ -28,7 +28,7 @@ router.get("/check-username/:username", async (req, res, next) => {
       available: !existing,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -70,7 +70,7 @@ router.get("/by-username/:username", async (req, res, next) => {
       user,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -112,7 +112,7 @@ router.get("/:address", async (req, res, next) => {
       user,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -177,10 +177,16 @@ router.put(
         }
       }
 
-      // If social fields changed, update the timestamp
-      const dataToUpdate = { ...validatedBody };
+       // If social fields changed, update the timestamp
+      const dataToUpdate: any = { ...validatedBody };
+      
+      // Always store username in lowercase for consistency
+      if (dataToUpdate.username !== undefined) {
+        dataToUpdate.username = dataToUpdate.username.toLowerCase();
+      }
+      
       if (socialFieldsChanged) {
-        (dataToUpdate as any).lastSocialsUpdate = new Date();
+        dataToUpdate.lastSocialsUpdate = new Date();
       }
 
       // update user
@@ -205,8 +211,8 @@ router.put(
         success: true,
         user: updatedUser,
       });
-    } catch (error) {
-      handleZodError(error, next);
+     } catch (error) {
+      if (handleZodError(error, next)) return;
       next(error);
     }
   },
@@ -270,7 +276,7 @@ router.get("/:address/vaults", async (req, res, next) => {
       masterExecutionVault: user.masterExecutionVault,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });

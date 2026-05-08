@@ -72,7 +72,7 @@ router.get("/status/:vaultAddress", async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -159,7 +159,7 @@ router.post("/trigger", authenticate, globalLimiter, async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -214,7 +214,7 @@ router.get("/history/:vaultAddress", async (req, res, next) => {
       count: trades.length,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
