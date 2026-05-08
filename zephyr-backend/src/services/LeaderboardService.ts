@@ -186,6 +186,7 @@ class LeaderboardService {
           user: {
             select: {
               walletAddress: true,
+              username: true,
               displayName: true,
               avatar: true,
               isVerified: true,
@@ -280,6 +281,7 @@ class LeaderboardService {
         user: {
           select: {
             walletAddress: true,
+            username: true,
             displayName: true,
             avatar: true,
             isVerified: true,
@@ -302,6 +304,7 @@ class LeaderboardService {
         user: {
           select: {
             walletAddress: true,
+            username: true,
             displayName: true,
             avatar: true,
             isVerified: true,
@@ -530,6 +533,7 @@ class LeaderboardService {
           user: {
             select: {
               walletAddress: true,
+              username: true,
               displayName: true,
               avatar: true,
               isVerified: true,
@@ -575,6 +579,7 @@ class LeaderboardService {
             user: {
               select: {
                 walletAddress: true,
+                username: true,
                 displayName: true,
                 avatar: true,
                 isVerified: true,
