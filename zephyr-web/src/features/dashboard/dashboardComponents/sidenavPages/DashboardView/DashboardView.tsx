@@ -18,6 +18,7 @@ import { useRecentTrades } from '../../../../trades/useTrades'
 import SearchModeDropdown from '../../../../../shared/SearchModeDropdown'
 import { useTypewriter } from './hooks/useTypewriter'
 import { profileUrl } from '../../../../../utils/formatters'
+import { explorerClusterParam } from '../../../../../core/config/solanaWallet'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 
@@ -531,7 +532,7 @@ const DashboardView = () => {
                             On-Chain Proof
                           </p>
                           <a
-                            href={`https://solscan.io/tx/${item.signature}?cluster=devnet`}
+                            href={`https://solscan.io/tx/${item.signature}${explorerClusterParam}`}
                             target='_blank'
                             rel='noopener noreferrer'
                             className='font-bold text-[#00A991] text-[10px] hover:underline'
@@ -633,7 +634,7 @@ const DashboardView = () => {
                               <span className='text-white'>{item.buy}</span>
                             </p>
                             <a
-                              href={`https://solscan.io/tx/${item.signature}?cluster=devnet`}
+                              href={`https://solscan.io/tx/${item.signature}${explorerClusterParam}`}
                               target='_blank'
                               rel='noopener noreferrer'
                               className='text-[7.5px] font-[400] text-[#FA6938] flex gap-[3px] items-center hover:underline'
@@ -927,7 +928,7 @@ const DashboardView = () => {
                                         On-Chain Proof
                                       </p>
                                       <a
-                                        href={`https://solscan.io/tx/${item.signature}?cluster=devnet`}
+                                        href={`https://solscan.io/tx/${item.signature}${explorerClusterParam}`}
                                         target='_blank'
                                         rel='noopener noreferrer'
                                         className=' text-[#22C55E] text-[10px] font-[700] hover:underline'
