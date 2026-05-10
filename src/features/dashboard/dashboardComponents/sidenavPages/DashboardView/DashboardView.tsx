@@ -90,30 +90,54 @@ const DashboardView = () => {
   }
 
   const firstCall = useMemo(() => {
-    return firstCallers?.map((trade) => {
-      // eslint-disable-next-line react-hooks/purity
-      const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000));
-      const timeText = timeAgo < 1 ? 'RECENT' : timeAgo < 24 ? `${timeAgo} HOURS` : `${Math.floor(timeAgo/24)} DAYS`;
-      
-      return {
-        name: `Token ${trade.tokenOut.slice(0, 4)}`,
-        person: trade.masterExecutionVault?.user?.displayName || `Trader ${trade.masterExecutionVault?.masterWallet?.slice(0, 4) || '??'}`,
-        img: trade.masterExecutionVault?.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${trade.masterExecutionVault?.masterWallet || trade.id}`,
-        text: trade.tokenOut.slice(0, 4).toUpperCase(),
-        time: timeText,
-        num: parseFloat(trade.amountOutDecimal) || 0,
-        col: 'yel',
-        wallet: trade.masterExecutionVault?.masterWallet ? `${trade.masterExecutionVault.masterWallet.slice(0, 4)}...${trade.masterExecutionVault.masterWallet.slice(-4)}` : 'N/A',
-        cap: 100, 
-        peackCap: 150, 
-        titer: trade.masterExecutionVault?.currentTier === 5 ? 'Institutional' : 'Verifieda',
-        date: new Date(trade.executedAt).toLocaleDateString(),
-        timestamp: new Date(trade.executedAt).toLocaleString(),
-        signature: trade.signature,
-        isFirstCaller: trade.isFirstCaller,
-      };
-    }) || []
-  }, [firstCallers, now]);
+    return (
+      firstCallers?.map(trade => {
+        const timeAgo = Math.floor(
+          (now - new Date(trade.executedAt).getTime()) / (60 * 60 * 1000)
+        )
+        const timeText =
+          timeAgo < 1
+            ? 'RECENT'
+            : timeAgo < 24
+            ? `${timeAgo} HOURS`
+            : `${Math.floor(timeAgo / 24)} DAYS`
+
+        return {
+          name: `Token ${trade.tokenOut.slice(0, 4)}`,
+          person:
+            trade.masterExecutionVault?.user?.displayName ||
+            `Trader ${
+              trade.masterExecutionVault?.masterWallet?.slice(0, 4) || '??'
+            }`,
+          img:
+            trade.masterExecutionVault?.user?.avatar ||
+            `https://api.dicebear.com/7.x/avataaars/svg?seed=${
+              trade.masterExecutionVault?.masterWallet || trade.id
+            }`,
+          text: trade.tokenOut.slice(0, 4).toUpperCase(),
+          time: timeText,
+          num: parseFloat(trade.amountOutDecimal) || 0,
+          col: 'yel',
+          wallet: trade.masterExecutionVault?.masterWallet
+            ? `${trade.masterExecutionVault.masterWallet.slice(
+                0,
+                4
+              )}...${trade.masterExecutionVault.masterWallet.slice(-4)}`
+            : 'N/A',
+          cap: 100,
+          peackCap: 150,
+          titer:
+            trade.masterExecutionVault?.currentTier === 5
+              ? 'Institutional'
+              : 'Verifieda',
+          date: new Date(trade.executedAt).toLocaleDateString(),
+          timestamp: new Date(trade.executedAt).toLocaleString(),
+          signature: trade.signature,
+          isFirstCaller: trade.isFirstCaller
+        }
+      }) || []
+    )
+  }, [firstCallers, now])
 
   const formatTimeAgo = (ms: number): string => {
     const minutes = Math.floor(ms / (60 * 1000))
@@ -132,14 +156,16 @@ const DashboardView = () => {
 
   const socials = useMemo(() => {
     return (recentTrades ?? []).map(trade => {
-      const timeAgo = Math.floor((now - new Date(trade.executedAt).getTime()));
-      const timeText = formatTimeAgo(timeAgo);
-      
-      const isMaster = trade.vaultType === 'MASTER';
-      const name = isMaster 
-        ? (trade.masterExecutionVault?.user?.displayName || `Trader ${trade.masterExecutionVault?.masterWallet?.slice(0, 4)}`)
-        : (trade.copierVault?.copier?.displayName || `Copier ${trade.copierVault?.copier?.walletAddress?.slice(0, 4)}`);
-      
+      const timeAgo = Math.floor(now - new Date(trade.executedAt).getTime())
+      const timeText = formatTimeAgo(timeAgo)
+
+      const isMaster = trade.vaultType === 'MASTER'
+      const name = isMaster
+        ? trade.masterExecutionVault?.user?.displayName ||
+          `Trader ${trade.masterExecutionVault?.masterWallet?.slice(0, 4)}`
+        : trade.copierVault?.copier?.displayName ||
+          `Copier ${trade.copierVault?.copier?.walletAddress?.slice(0, 4)}`
+
       const img = isMaster
         ? trade.masterExecutionVault?.user?.avatar ||
           `https://api.dicebear.com/7.x/avataaars/svg?seed=${trade.masterExecutionVault?.masterWallet}`
@@ -423,9 +449,9 @@ const DashboardView = () => {
       {/* Right panel */}
       <div className=' w-full lg:w-[40%] mt-10  lg:mt-0 rightt'>
         <div className='flex justify-between items-center'>
-          <p className='font-[700] text-[15px] text-white'>First Caller</p>
+          <p className='font-[700] text-[15px] text-white'>First Caller – Top X Trades</p>
           <p className='text-[6px] font-[900] uppercase text-white leading-[12px] tracking-[1.6px]'>
-            First to Trade Each Token (24h)
+          The Hall of On-Chain Alpha
           </p>
         </div>
 
@@ -579,7 +605,7 @@ const DashboardView = () => {
               <p className='w-[6px] h-[6px] rounded-full bg-[#22C55E] animate-pulse'></p>
             </div>
             <div className=' bg-[#0f1a18] rounded-xl'>
-              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
+              <div className='p-4 flex flex-col mt-4 gap-4 max-h-[420px] overflow-y-auto side scrollbar-thin scrollbar-thumb-[#23483B] scrollbar-track-transparent'>
                 {recentTradesLoading ? (
                   <div className='p-8 text-center text-gray-500 text-xs animate-pulse font-bold tracking-widest uppercase'>
                     Loading live feed...
