@@ -458,6 +458,8 @@ class EventListenerService {
           masterExecutionVaultId: masterVaultRecord.id,
           tokenIn: tokenIn,
           tokenOut: tokenOut,
+          tokenInSymbol: metaIn.symbol,
+          tokenOutSymbol: metaOut.symbol,
 
           amountInRaw: amountInRaw,
           amountOutRaw: amountOutRaw,
@@ -475,6 +477,8 @@ class EventListenerService {
           vaultPda: masterVault,
           tokenIn: tokenIn,
           tokenOut: tokenOut,
+          tokenInSymbol: metaIn.symbol,
+          tokenOutSymbol: metaOut.symbol,
           status: TradeStatus.CONFIRMED,
         },
       });
