@@ -69,6 +69,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const totalAumUsd = metrics?.totalAumUsd ?? 0
 
 
+  const tradeSizeNum = parseFloat(amount) || 0
   const volumeFeeBps = masterVault?.volumeFeeBps ?? 0
   const estimatedFee = (tradeSizeNum * volumeFeeBps * 0.2) / 10000 // 20% of volume fee is platform fee
   const totalSolRequired = tradeType === 'Sell' ? tradeSizeNum + estimatedFee : estimatedFee
