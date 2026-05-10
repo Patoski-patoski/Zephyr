@@ -35,7 +35,7 @@ function parseSolanaError(err: unknown): string {
           return 'One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.';
         }
         
-        if (logsStr.includes('insufficient lamports') || logsStr.includes('insufficient funds')) {
+        if (logsStr.includes('insufficient lamports') || logsStr.includes('insufficient funds') || logsStr.includes('0x1787')) {
           const match = logsStr.match(/insufficient lamports (\d+), need (\d+)/);
           if (match) {
             const have = parseInt(match[1]) / LAMPORTS_PER_SOL;
