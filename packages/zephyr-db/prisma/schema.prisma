@@ -288,6 +288,8 @@ model Trade {
   signature String @unique
   tokenIn   String @map("token_in")
   tokenOut  String @map("token_out")
+  tokenInSymbol  String? @map("token_in_symbol")
+  tokenOutSymbol String? @map("token_out_symbol")
 
   amountInRaw      BigInt  @map("amount_in_raw")
   amountOutRaw     BigInt? @map("amount_out_raw")
