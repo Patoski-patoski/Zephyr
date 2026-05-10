@@ -11,6 +11,7 @@ import { useAuthStore } from '../../../features/auth/auth.store'
 
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useAllVaultActivities, formatVaultActivity, type VaultActivity } from '../../../features/dashboard/dashboardComponents/sidenavPages/Portfolio/useVaultActivities'
+import { explorerClusterParam } from '../../../core/config/solanaWallet'
 
 interface Props {
   isOpen: boolean
@@ -272,7 +273,7 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
                       </span>
                       {activity.signature && (
                         <a
-                          href={`https://solscan.io/tx/${activity.signature}?cluster=devnet`}
+                          href={`https://solscan.io/tx/${activity.signature}${explorerClusterParam}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
