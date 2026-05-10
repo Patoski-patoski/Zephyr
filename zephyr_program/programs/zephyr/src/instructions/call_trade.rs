@@ -482,13 +482,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 CpiContext::new_with_signer(
                     ctx.accounts.system_program.to_account_info(),
                     anchor_lang::system_program::Transfer {
-                        from: ctx.accounts.master.to_account_info(),
+                        from: master_vault.to_account_info(),
                         to: ctx.accounts.platform_fee_wallet.to_account_info(),
                     },
                     signer_seeds,
                 ),
                 platform_fee,
             )?;
+
+            // Deduct the fee from the vault's tracking balance
+            master_vault.total_deposits = master_vault
+                .total_deposits
+                .checked_sub(platform_fee)
+                .ok_or(VaultError::InsufficientBalance)?;
         }
 
         master_vault.total_trades = master_vault
