@@ -4,15 +4,15 @@
 resolution = true
 skip-lint = false
 
-[programs.devnet]
+[programs.mainnet]
 # zephyr = "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU"
-zephyr= "ZEPHPJHpQJZaSYAnn2iqpiVmtjg6m6asn6CDLRCJn7K"
+zephyr= "ZEPHafbzipEd2vkoXTGerce6h6qfQLRB17apsZ7P5tk"
 
 [registry]
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "devnet"
+cluster = "mainnet"
 wallet = "authority.json"
 
 [scripts]
