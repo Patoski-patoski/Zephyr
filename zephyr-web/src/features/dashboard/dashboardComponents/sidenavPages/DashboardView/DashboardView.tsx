@@ -423,9 +423,9 @@ const DashboardView = () => {
       {/* Right panel */}
       <div className=' w-full lg:w-[40%] mt-10  lg:mt-0 rightt'>
         <div className='flex justify-between items-center'>
-          <p className='font-[700] text-[15px] text-white'>First Caller</p>
+          <p className='font-[700] text-[15px] text-white'>First Caller – Top X Trades</p>
           <p className='text-[6px] font-[900] uppercase text-white leading-[12px] tracking-[1.6px]'>
-            First to Trade Each Token (24h)
+          The Hall of On-Chain Alpha
           </p>
         </div>
 
