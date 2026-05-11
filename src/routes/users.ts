@@ -159,25 +159,26 @@ router.put(
         }
       }
 
-      // Check if any specific social fields have changed
-      const socialFieldsChanged = 
+      // Check if any restricted profile fields have changed (username, social links)
+      const restrictedFieldsChanged = 
+        (validatedBody.username !== undefined && validatedBody.username !== existingUser.username) ||
         (validatedBody.twitter !== undefined && validatedBody.twitter !== existingUser.twitter) ||
         (validatedBody.discord !== undefined && validatedBody.discord !== existingUser.discord) ||
         (validatedBody.telegram !== undefined && validatedBody.telegram !== existingUser.telegram);
 
-      if (socialFieldsChanged && existingUser.lastSocialsUpdate) {
+      if (restrictedFieldsChanged && existingUser.lastSocialsUpdate) {
         const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
         const now = new Date();
         const lastUpdated = new Date(existingUser.lastSocialsUpdate);
         if (now.getTime() - lastUpdated.getTime() < SEVEN_DAYS_MS) {
           return res.status(429).json({
             success: false,
-            error: "Social links can only be updated once every 7 days."
+            error: "Username and social links can only be updated once every 7 days."
           });
         }
       }
 
-       // If social fields changed, update the timestamp
+       // If restricted fields changed, update the timestamp
       const dataToUpdate: any = { ...validatedBody };
       
       // Always store username in lowercase for consistency
@@ -185,7 +186,7 @@ router.put(
         dataToUpdate.username = dataToUpdate.username.toLowerCase();
       }
       
-      if (socialFieldsChanged) {
+      if (restrictedFieldsChanged) {
         dataToUpdate.lastSocialsUpdate = new Date();
       }
 
