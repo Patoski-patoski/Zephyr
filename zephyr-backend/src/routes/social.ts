@@ -17,6 +17,7 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { authenticate } from "../middleware/auth";
 import { FollowService } from "../services/FollowService";
+import { socialFeedService } from "../services/SocialFeedService";
 import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 import { serializeBigInt } from "@zephyr/core";
 import { prisma } from "@zephyr/db";
@@ -44,6 +45,70 @@ const wrap =
 const followService = new FollowService();
 
 const router = Router();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FEED ROUTES
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/social/feed
+ * Returns a paginated list of social posts.
+ */
+router.get(
+  "/feed",
+  wrap(async (req, res) => {
+    const page = parsePage(req.query.page);
+    const limit = parseLimit(req.query.limit);
+
+    // Try cache first (only for page 1)
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("social", "feed", "page1", limit);
+      const cached = await cachingService.get<any>(cacheKey);
+      if (cached.cached && cached.data) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json({ success: true, data: cached.data, cached: true });
+      }
+    }
+
+    const posts = await socialFeedService.getFeed(page, limit);
+
+    // Cache page 1
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("social", "feed", "page1", limit);
+      await cachingService.set(cacheKey, serializeBigInt(posts), CACHE_TTL.SOCIAL_FEED);
+    }
+
+    res.setHeader("X-Cache", "MISS");
+    res.json({
+      success: true,
+      data: posts,
+    });
+  }),
+);
+
+/**
+ * POST /api/social/feed
+ * Authenticated route to create a new social post.
+ * Enforces vault-ownership restriction via service layer.
+ */
+router.post(
+  "/feed",
+  authenticate,
+  wrap(async (req, res) => {
+    const userId = req.user!.id;
+    const { content } = req.body;
+
+    const post = await socialFeedService.createPost(userId, content);
+
+    // Invalidate first page cache to show new post immediately
+    await cachingService.deletePattern("social:feed:page1:");
+
+    res.status(201).json({
+      success: true,
+      data: post,
+    });
+  }),
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FOLLOW ROUTES

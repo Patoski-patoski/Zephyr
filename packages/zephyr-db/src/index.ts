@@ -39,4 +39,5 @@ export type {
   NotificationUpdateInput,
   CandleModel as Candle,
   CandleModel,
-} from "./generated/prisma/models";
+  SocialPostModel,
+  } from "./generated/prisma/models";
