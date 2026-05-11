@@ -3,8 +3,20 @@ import { searchService } from "../services/SearchService";
 import { handleZodError } from "../utils/errors/zodError";
 import { searchLimiter } from "../middleware/rateLimiter";
 import { z } from "zod";
+import sanitizeHtml from "sanitize-html";
 
 const router = express.Router();
+
+/**
+ * Helper to sanitize plain text fields (stripping all HTML)
+ */
+const sanitizeInput = (text: string | undefined | null) => {
+  if (!text) return text;
+  return sanitizeHtml(text.trim(), {
+    allowedTags: [],
+    allowedAttributes: {},
+  });
+};
 
 const searchTraderSchema = z.object({
   query: z.string().min(1),
@@ -18,7 +30,13 @@ const searchTraderSchema = z.object({
 router.get("/trader", searchLimiter, async (req, res, next) => {
   try {
     const { query } = searchTraderSchema.parse(req.query);
-    const result = await searchService.searchTraders(query);
+    const sanitizedQuery = sanitizeInput(query);
+    
+    if (!sanitizedQuery) {
+        return res.status(400).json({ success: false, message: "Invalid search query" });
+    }
+
+    const result = await searchService.searchTraders(sanitizedQuery);
     
     if (!result.success) {
       return res.status(404).json(result);

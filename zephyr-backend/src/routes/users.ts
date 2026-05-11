@@ -4,10 +4,22 @@ import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
 import { NotFoundError, ConflictError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
+import sanitizeHtml from "sanitize-html";
 
 import { userAddressSchema, updateUserBodySchema, usernameSchema } from "./schema";
 
 const router = express.Router();
+
+/**
+ * Helper to sanitize plain text fields (stripping all HTML)
+ */
+const sanitizeInput = (text: string | undefined | null) => {
+  if (!text) return text;
+  return sanitizeHtml(text.trim(), {
+    allowedTags: [],
+    allowedAttributes: {},
+  });
+};
 
 /**
  * GET /api/users/check-username/:username
@@ -133,6 +145,14 @@ router.put(
       const address = Array.isArray(rawAddress) ? rawAddress[0] : rawAddress;
 
       const validatedBody = updateUserBodySchema.parse(req.body);
+
+      // Sanitize inputs
+      if (validatedBody.displayName !== undefined) validatedBody.displayName = sanitizeInput(validatedBody.displayName) || null;
+      if (validatedBody.bio !== undefined) validatedBody.bio = sanitizeInput(validatedBody.bio) || null;
+      if (validatedBody.twitter !== undefined) validatedBody.twitter = sanitizeInput(validatedBody.twitter) || null;
+      if (validatedBody.discord !== undefined) validatedBody.discord = sanitizeInput(validatedBody.discord) || null;
+      if (validatedBody.telegram !== undefined) validatedBody.telegram = sanitizeInput(validatedBody.telegram) || null;
+      if (validatedBody.username !== undefined) validatedBody.username = sanitizeInput(validatedBody.username) || undefined;
 
       // Fetch user to check cooldown and current username
       const existingUser = await prisma.user.findUnique({
