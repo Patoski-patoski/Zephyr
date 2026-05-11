@@ -98,7 +98,7 @@ export async function authFetch<T>(
     let errorMessage = "Unable to complete request.";
     try {
       const errorData = await res.json();
-      errorMessage = errorData.message || errorMessage;
+      errorMessage = errorData.message || errorData.error || errorMessage;
     } catch {
       /* fallback to default */
     }
