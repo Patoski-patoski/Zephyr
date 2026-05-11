@@ -10,10 +10,8 @@ type AuthState = {
 
   hydrated: boolean;
   authResolved: boolean;
-  checkingSession: boolean;
 
   setAuth: (user: AuthUser, token: string) => void;
-  setCheckingSession: (checking: boolean) => void;
   logout: () => void;
   
 };
@@ -27,7 +25,6 @@ export const useAuthStore = create<AuthState>()(
 
       hydrated: false,
       authResolved: false,
-      checkingSession: true, // Start as true to block auto-sign-in
 
       setAuth: (user, token) =>
         set({
@@ -35,10 +32,7 @@ export const useAuthStore = create<AuthState>()(
           user,
           accessToken: token,
           authResolved: true,
-          checkingSession: false,
         }),
-
-      setCheckingSession: (checking) => set({ checkingSession: checking }),
 
       logout: async () => {
         set({
@@ -46,7 +40,6 @@ export const useAuthStore = create<AuthState>()(
           user: null,
           accessToken: null,
           authResolved: true,
-          checkingSession: false,
         });
 
         try {
