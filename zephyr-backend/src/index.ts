@@ -87,6 +87,9 @@ class Server {
     this.app.use(express.json());
     this.app.use(cookieParser());
 
+    // Apply global rate limiting to all requests
+    this.app.use(globalLimiter);
+
     const stream = {
       write: (message: string) => logger.http(message.trim()),
     };

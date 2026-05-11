@@ -1,6 +1,7 @@
 import express from "express";
 import { searchService } from "../services/SearchService";
 import { handleZodError } from "../utils/errors/zodError";
+import { searchLimiter } from "../middleware/rateLimiter";
 import { z } from "zod";
 
 const router = express.Router();
@@ -14,7 +15,7 @@ const searchTraderSchema = z.object({
  * Search for a trader by display name or address.
  * Includes Redis tracking for top searches.
  */
-router.get("/trader", async (req, res, next) => {
+router.get("/trader", searchLimiter, async (req, res, next) => {
   try {
     const { query } = searchTraderSchema.parse(req.query);
     const result = await searchService.searchTraders(query);
@@ -34,7 +35,7 @@ router.get("/trader", async (req, res, next) => {
  * GET /api/search/trending
  * Get top 10 most searched traders.
  */
-router.get("/trending", async (req, res, next) => {
+router.get("/trending", searchLimiter, async (req, res, next) => {
   try {
     const trending = await searchService.getTrendingSearches();
     res.json({
