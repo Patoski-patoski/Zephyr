@@ -221,4 +221,9 @@ export const RATE_LIMITER_CONFIGS = {
     points: 10,
     duration: 900,
   },
+  SEARCH: {
+    keyPrefix: "rl_search",
+    points: 30,
+    duration: 60,
+  },
 } as const;
