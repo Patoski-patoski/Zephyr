@@ -111,8 +111,23 @@ model User {
   following Follow[] @relation("UserFollowing")
   followers Follow[] @relation("UserFollowers")
   notifications Notification[]
+  socialPosts   SocialPost[]
 
   @@map("users")
+}
+
+model SocialPost {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  content   String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("social_posts")
 }
 
 // ============================================
