@@ -408,7 +408,7 @@ const LiveTrade = () => {
                             backgroundImage: `url("/images/redirectlive.svg")`
                           }}
                         ></span>
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 ))}
