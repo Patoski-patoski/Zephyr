@@ -2,47 +2,29 @@ import { useEffect, useRef } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useAuthStore } from "./auth.store";
 import { useAuthLogin } from "./useAuthLogin";
-import { authFetch } from "../../core/query/authClient";
 
 export function useAutoSignIn() {
   const { publicKey, connected, signMessage } = useWallet();
-  const { authenticated, hydrated, checkingSession, setCheckingSession } = useAuthStore();
+  const { authenticated, hydrated, authResolved } = useAuthStore();
   const loginMutation = useAuthLogin();
 
   const attemptedRef = useRef(false);
 
-  // 1️⃣ SILENT REFRESH CHECK
   useEffect(() => {
-    if (!hydrated || authenticated || !checkingSession) return;
-
-    const checkSession = async () => {
-      console.log("🔍 Starting silent session check...");
-      try {
-        // This triggers the token refresh logic in authFetch
-        await authFetch("/api/auth/me");
-        console.log("✅ Silent refresh successful - user authenticated");
-      } catch (err) {
-        console.warn("ℹ️ Silent session check failed:", err instanceof Error ? err.message : err);
-        console.log("ℹ️ No active session found, manual sign-in will be allowed");
-      } finally {
-        console.log("🏁 Silent session check complete, unlocking manual prompts");
-        setCheckingSession(false);
-      }
-    };
-
-    checkSession();
-  }, [hydrated, authenticated, checkingSession, setCheckingSession]);
-
-  // 2️⃣ FALLBACK TO MANUAL SIGN-IN
-  useEffect(() => {
-    if (!hydrated) return;
-    if (checkingSession) return; // Wait until silent check is done
+    // 🛑 Critical: Wait for hydration AND session check to finish
+    if (!hydrated || !authResolved) return;
+    
+    // Check if wallet is connected and ready
     if (!connected || !publicKey || !signMessage) return;
+    
+    // Already logged in? Nothing to do.
     if (authenticated) return;
-    if (loginMutation.isPending) return;
-    if (attemptedRef.current) return;
+    
+    // Don't double-prompt
+    if (loginMutation.isPending || attemptedRef.current) return;
 
     attemptedRef.current = true;
+    console.log("🗝️ useAutoSignIn: Automatic session restoration failed, requesting signature...");
 
     loginMutation.mutate({
       publicKey: publicKey.toBase58(),
@@ -50,7 +32,7 @@ export function useAutoSignIn() {
     });
   }, [
     hydrated,
-    checkingSession,
+    authResolved,
     connected,
     authenticated,
     publicKey,
