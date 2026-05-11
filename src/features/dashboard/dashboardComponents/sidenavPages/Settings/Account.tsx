@@ -74,25 +74,23 @@ export default function Account () {
     setSaveStatus('idle')
     setShowConfirmModal(false)
 
-    const socialsChanged =
-      twitter !== (profile?.twitter || '') ||
-      discord !== (profile?.discord || '') ||
-      telegram !== (profile?.telegram || '')
+    // Client-side sanitization: Strip HTML tags
+    const sanitize = (val: string) => val.replace(/<[^>]*>?/gm, '').trim();
 
-    if (socialsChanged) {
-      const confirmed = window.confirm(
-        'Are you sure you want to update your social links? Once saved, you will not be able to edit them again for 14 days.'
-      )
-      if (!confirmed) return
-    }
-    const formattedTwitter = formatSocialLink(twitter, 'x')
-    const formattedTelegram = formatSocialLink(telegram, 'telegram')
+    const cleanDisplayName = sanitize(displayName);
+    const cleanUserName = sanitize(userName).replace(/[^a-zA-Z0-9_]/g, '');
+    const cleanBio = sanitize(bio);
+    const cleanTwitter = sanitize(twitter);
+    const cleanTelegram = sanitize(telegram);
+
+    const formattedTwitter = formatSocialLink(cleanTwitter, 'x')
+    const formattedTelegram = formatSocialLink(cleanTelegram, 'telegram')
 
     // Only send fields that actually changed to avoid triggering social cooldown
     const changedFields: Record<string, string | undefined> = {}
-    if ((userName || undefined) !== (profile?.username || undefined)) changedFields.username = userName || undefined
-    if ((displayName || undefined) !== (profile?.displayName || undefined)) changedFields.displayName = displayName
-    if ((bio || undefined) !== (profile?.bio || undefined)) changedFields.bio = bio
+    if ((cleanUserName || undefined) !== (profile?.username || undefined)) changedFields.username = cleanUserName || undefined
+    if ((cleanDisplayName || undefined) !== (profile?.displayName || undefined)) changedFields.displayName = cleanDisplayName
+    if ((cleanBio || undefined) !== (profile?.bio || undefined)) changedFields.bio = cleanBio
     if (formattedTwitter !== (profile?.twitter || '')) changedFields.twitter = formattedTwitter
     if ((discord || undefined) !== (profile?.discord || undefined)) changedFields.discord = discord
     if (formattedTelegram !== (profile?.telegram || '')) changedFields.telegram = formattedTelegram
@@ -100,7 +98,10 @@ export default function Account () {
     try {
       await updateProfile(changedFields)
       
-      // Update local state with formatted values
+      // Update local state with sanitized/formatted values
+      setDisplayName(cleanDisplayName)
+      setUserName(cleanUserName)
+      setBio(cleanBio)
       setTwitter(formattedTwitter)
       setTelegram(formattedTelegram)
       
