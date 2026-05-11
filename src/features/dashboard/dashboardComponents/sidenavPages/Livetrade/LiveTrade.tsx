@@ -408,7 +408,7 @@ const LiveTrade = () => {
                             backgroundImage: `url("/images/redirectlive.svg")`
                           }}
                         ></span>
-                      </Link>
+                      </a>
                     </div>
                   </div>
                 ))}
@@ -538,7 +538,7 @@ const LiveTrade = () => {
                                 className="text-[#B0E4DD] hover:text-teal-400 transition-colors"
                               >
                                 {pos.mirror}
-                              </Link>
+                      </Link>
                             ) : (
                               <span className='text-[#B0E4DD]'>{pos.mirror}</span>
                             )}
