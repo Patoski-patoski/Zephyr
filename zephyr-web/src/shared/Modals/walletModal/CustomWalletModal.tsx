@@ -31,7 +31,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
   } = useWallet()
 
   const loginMutation = useAuthLogin()
-  const { authenticated } = useAuthStore()
+  const { authenticated, checkingSession } = useAuthStore()
 
   const onCloseRef = useRef(onClose)
   useEffect(() => {
@@ -103,6 +103,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
       publicKey &&
       signMessage &&
       !authenticated &&
+      !checkingSession &&
       !isPending &&
       !connecting &&
       !hasTriggeredLoginRef.current
@@ -127,6 +128,7 @@ export const CustomWalletModal = ({ open, onClose }: Props) => {
     publicKey,
     signMessage,
     authenticated,
+    checkingSession,
     isPending,
     connecting,
     mutate
