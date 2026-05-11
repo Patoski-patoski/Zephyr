@@ -273,8 +273,8 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
                     <div className='flex items-center justify-between mt-2 '>
                       <span className='text-[11px] text-[#557A74]'>{time}</span>
                       {activity.signature && (
-                        <a
-                          href={`https://solscan.io/tx/${activity.signature}${explorerClusterParam}`}
+                        <Link
+                          to={`https://solscan.io/tx/${activity.signature}${explorerClusterParam}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
