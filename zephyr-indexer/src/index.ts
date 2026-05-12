@@ -7,6 +7,10 @@ import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
 import { pricePollerService } from "./services/PricePollerService";
 import { candleCleanupService } from "./services/CandleCleanupService";
+import { mirrorTradeQueue } from "./services/MirrorTradeQueue";
+import { transactionIngestionQueue } from "./services/TransactionIngestionQueue";
+import { eventProcessingQueue } from "./services/EventProcessingQueue";
+import { startHealthCheckServer } from "./health";
 import { logger } from "@zephyr/core";
 
 
@@ -71,6 +75,9 @@ async function start() {
 
   const program = initializeAnchorProgram();
   
+  // Start Health Check Server
+  const healthServer = startHealthCheckServer();
+
   // Log program info
   logger.info("📋 IDL Information", { 
     programId: program.programId.toString(),
@@ -98,17 +105,25 @@ async function start() {
 
   process.on("SIGINT", async () => {
     logger.info("Shutting down indexer...");
+    healthServer.close();
     indexer.stop();
     pricePollerService.stop();
     candleCleanupService.stop();
+    await mirrorTradeQueue.stop();
+    await transactionIngestionQueue.stop();
+    await eventProcessingQueue.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
 
   process.on("SIGTERM", async () => {
+    healthServer.close();
     indexer.stop();
     pricePollerService.stop();
     candleCleanupService.stop();
+    await mirrorTradeQueue.stop();
+    await transactionIngestionQueue.stop();
+    await eventProcessingQueue.stop();
     if (observerIndexer) await observerIndexer.stop();
     process.exit(0);
   });
