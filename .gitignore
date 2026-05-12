@@ -1,46 +1,14 @@
-.anchor
-**/*.rs.bk
-.yarn
-
-# Node modules
-node_modules/
-
-# Rust target build files
-# target/
-
-# Anchor build artifacts
-# programs/**/target/
-
-# Anchor deployment artifacts
-deploy/
-
-
-# Local ledger / validator data
-test-ledger/
-*.db
-*.log
-
-# OS-specific files
-.DS_Store
-
-# VSCode settings
-# .vscode/
-
-
-# Editor backups
-*~
-
+node_modules
+# Keep environment variables out of version control
 .env
-zephy_tracker.md
-concepts.md
-reports.md
-commit.md
-presentation.md
-*.pdf
-*.png
+build/dist/
 
-reports.md
-index.js
-
-.gemini/
-gha-creds-*.json
+# Prisma migration files
+prisma/migrations/
+src/generated/
+src/public/
+dist
+architecture.md
+generated
+logs
+# GEMINI.md

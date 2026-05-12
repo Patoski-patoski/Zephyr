@@ -1,7 +1,0 @@
-node_modules
-dist
-idl
-src
-./src/idl
-src/types
-tsconfig.json
