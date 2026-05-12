@@ -1,1 +1,0 @@
-export { TierConfigInitModal } from './TierConfigInitModal';
