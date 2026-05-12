@@ -18,6 +18,7 @@ export {
   InternalServerError,
 } from "./utils/errors/ApiError";
 export { default as solanaService, SolanaService } from "./services/SolanaService";
+export { QueueService } from "./services/QueueService";
 export {
   fetchPythPrice,
   fetchPythPriceBatch,
