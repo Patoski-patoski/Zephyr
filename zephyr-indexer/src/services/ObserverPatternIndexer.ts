@@ -9,6 +9,7 @@ import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import bs58 from "bs58";
+import { mirrorTradeQueue, MirrorTradeJobData } from "./MirrorTradeQueue";
 
 const IDL_JSON = IDL;
 
@@ -232,8 +233,8 @@ class ObserverPatternIndexer {
   }
 
   /**
-   * Fan out mirror trades to all copiers using batched execution.
-   * Uses time-based coordination to stay within the grace window.
+   * Fan out mirror trades to all copiers using BullMQ for parallelized execution.
+   * Replaces the previous serial batched loop to minimize latency for large copier sets.
    */
   private async triggerMirrorTrades(
     event: any,
@@ -242,48 +243,48 @@ class ObserverPatternIndexer {
     executionSlot: number,
     eventReceivedAt: number,
   ) {
-    const results: PromiseSettledResult<void>[] = [];
     const msElapsed = Date.now() - eventReceivedAt;
 
-    log.info("⏱️ Starting mirror trade fan-out", {
-      msElapsed,
+    log.info("⏱️ Dispatching mirror trades to queue", {
+      count: copiers.length,
+      msElapsedSinceEvent: msElapsed,
       slotsRemaining: this.getSlotsRemainingInGraceWindow(eventReceivedAt),
-      maxExecutionTimeMs: MAX_EXECUTION_TIME_MS,
     });
 
-    for (let i = 0; i < copiers.length; i += BATCH_SIZE) {
-      const batch = copiers.slice(i, i + BATCH_SIZE);
-      const slotsRemaining = this.getSlotsRemainingInGraceWindow(eventReceivedAt);
+    const jobPromises = copiers.map((copier) => {
+      const jobData: MirrorTradeJobData = {
+        event: {
+          positionId: event.positionId?.toString(),
+          tokenIn: event.tokenIn.toString(),
+          tokenOut: event.tokenOut.toString(),
+          amountIn: event.amountIn.toString(),
+          price: event.price?.toString(),
+          tradeType: event.tradeType,
+          minAmountOut: event.minAmountOut?.toString(),
+        },
+        copier: {
+          vaultPda: copier.vaultPda,
+          masterExecutionVaultPda: copier.masterExecutionVaultPda,
+          balance: copier.balance?.toString() ?? "0",
+          maxTradeSizePct: copier.maxTradeSizePct ?? 100,
+          id: copier.id,
+          masterExecutionVaultId: copier.masterExecutionVault?.id,
+        },
+        originalSignature,
+        executionSlot,
+        eventReceivedAt,
+      };
 
-      if (slotsRemaining <= 2) {
-        log.warn("⚠️ Grace window nearly expired — executing remaining copiers immediately", {
-          slotsRemaining,
-          remaining: copiers.length - i,
-        });
-      }
+      return mirrorTradeQueue.addJob(jobData);
+    });
 
-      const batchPromises = batch.map((copier, batchIdx) =>
-        this.executeMirrorTrade(event, copier, i + batchIdx, originalSignature),
-      );
+    await Promise.all(jobPromises);
 
-      const batchResults = await Promise.allSettled(batchPromises);
-      results.push(...batchResults);
-
-      if (i + BATCH_SIZE < copiers.length) {
-        await this.sleep(BATCH_DELAY_MS);
-      }
-    }
-
-    const successful = results.filter((r) => r.status === "fulfilled").length;
-    const failed = results.filter((r) => r.status === "rejected").length;
     const totalMsElapsed = Date.now() - eventReceivedAt;
-
-    log.info("Mirror trade fan-out complete", {
+    log.info("✅ All mirror trades dispatched to queue", {
       total: copiers.length,
-      successful,
-      failed,
+      dispatchTimeMs: totalMsElapsed - msElapsed,
       totalMsElapsed,
-      graceWindowMs: MAX_EXECUTION_TIME_MS,
     });
   }
 
@@ -300,7 +301,7 @@ class ObserverPatternIndexer {
    * Uses randomized jitter (10-50ms) instead of linear delay to spread RPC load
    * while minimizing total execution time.
    */
-  private async executeMirrorTrade(
+  public async executeMirrorTrade(
     event: any,
     copier: any,
     index: number,

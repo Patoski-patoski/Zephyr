@@ -1,7 +1,7 @@
 "use strict";
 // backend/src/utils/errors/ApiError.ts
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.InternalServerError = exports.NotFoundError = exports.ForbiddenError = exports.UnauthorizedError = exports.BadRequestError = exports.ApiError = void 0;
+exports.InternalServerError = exports.ConflictError = exports.NotFoundError = exports.ForbiddenError = exports.UnauthorizedError = exports.BadRequestError = exports.ApiError = void 0;
 class ApiError extends Error {
     constructor(message, statusCode) {
         super(message);
@@ -37,6 +37,12 @@ class NotFoundError extends ApiError {
     }
 }
 exports.NotFoundError = NotFoundError;
+class ConflictError extends ApiError {
+    constructor(message = "Conflict") {
+        super(message, 409);
+    }
+}
+exports.ConflictError = ConflictError;
 class InternalServerError extends ApiError {
     constructor(message = "Internal Server Error") {
         super(message, 500);

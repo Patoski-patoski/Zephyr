@@ -12,6 +12,8 @@
     "@solana/web3.js": "^1.98.4",
     "@zephyr/db": "*",
     "@zephyr/program": "^1.0.0",
+    "bullmq": "^5.76.8",
+    "ioredis": "^5.10.1",
     "winston": "^3.19.0"
   },
   "devDependencies": {

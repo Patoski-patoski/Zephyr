@@ -16,6 +16,9 @@ export declare class ForbiddenError extends ApiError {
 export declare class NotFoundError extends ApiError {
     constructor(message?: string);
 }
+export declare class ConflictError extends ApiError {
+    constructor(message?: string);
+}
 export declare class InternalServerError extends ApiError {
     constructor(message?: string);
 }
