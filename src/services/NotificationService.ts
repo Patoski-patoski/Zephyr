@@ -28,6 +28,7 @@
 import { NotificationType, Prisma } from "@zephyr/db";
 import { prisma } from "@zephyr/db";
 import { logger } from "@zephyr/core";
+import { webSocketService } from "./WebSocketService";
 
 const log = logger.child({ module: "NotificationService" });
 
@@ -78,7 +79,31 @@ export class NotificationService {
     title: string,
     message: string,
     data?: Record<string, unknown>,
-  ): Promise<string> {
+  ): Promise<string | null> {
+    // 1. Check user preferences
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        notifyTradeExecution: true,
+        notifyVaultActivity: true,
+        notifyCopyTrading: true,
+      },
+    });
+
+    if (!user) return null;
+
+    let isEnabled = true;
+    if (type === NotificationType.TRADE_EXECUTED || type === NotificationType.PROFIT_TAKE || type === NotificationType.STOP_LOSS) {
+      isEnabled = user.notifyTradeExecution;
+    } else if (type === NotificationType.DEPOSIT || type === NotificationType.WITHDRAWAL || type === NotificationType.TIER_UPGRADE || type === NotificationType.TIER_DOWNGRADE_STAGED || type === NotificationType.NEW_FOLLOWER) {
+      isEnabled = user.notifyVaultActivity;
+    }
+
+    if (!isEnabled) {
+      log.debug("Notification suppressed by user preferences", { userId, type });
+      return null;
+    }
+
     const notification = await prisma.notification.create({
       data: {
         userId,
@@ -88,7 +113,15 @@ export class NotificationService {
         data: data ? (data as Prisma.InputJsonValue) : Prisma.JsonNull,
         isRead: false,
       },
-      select: { id: true },
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        message: true,
+        data: true,
+        isRead: true,
+        createdAt: true,
+      },
     });
 
     log.debug("Notification created", {
@@ -96,6 +129,9 @@ export class NotificationService {
       userId,
       type,
     });
+
+    // 2. Broadcast via WebSocket
+    webSocketService.sendToUser(userId, "NEW_NOTIFICATION", notification);
 
     return notification.id;
   }
@@ -113,9 +149,14 @@ export class NotificationService {
     message: string,
     data?: Record<string, unknown>,
   ): Promise<number> {
-    // Resolve all follower user-ids for this master
+    // Resolve all follower user-ids for this master who have notifyCopyTrading enabled
     const follows = await prisma.follow.findMany({
-      where: { masterWallet },
+      where: {
+        masterWallet,
+        follower: {
+          notifyCopyTrading: true,
+        },
+      },
       select: { followerId: true },
     });
 
@@ -138,6 +179,11 @@ export class NotificationService {
       masterWallet,
       type,
       count: result.count,
+    });
+
+    // Broadcast update signal to each follower
+    follows.forEach(f => {
+      webSocketService.sendToUser(f.followerId, "NOTIFICATIONS_UPDATED", { type });
     });
 
     return result.count;

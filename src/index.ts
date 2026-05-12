@@ -26,6 +26,8 @@ import chartRoutes from "./routes/chart";
 import socialRoutes from "./routes/social";
 import MarketRoutes from "./routes/market";
 import tradeRoutes from "./routes/trades";
+import SearchRoutes from "./routes/search";
+import AdminRoutes from "./routes/admin";
 
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
@@ -85,6 +87,9 @@ class Server {
     this.app.use(express.json());
     this.app.use(cookieParser());
 
+    // Apply global rate limiting to all requests
+    this.app.use(globalLimiter);
+
     const stream = {
       write: (message: string) => logger.http(message.trim()),
     };
@@ -134,6 +139,7 @@ class Server {
           leaderboard: "/api/leaderboard",
           social: "/api/social",
           market: "/api/market",
+          admin: "/api/admin",
         },
       });
     });
@@ -161,8 +167,10 @@ class Server {
     this.app.use("/api/tier", TierRoutes);
     this.app.use("/api/profit-take", profitTakeRoutes);
     this.app.use("/api/social", socialRoutes);
+    this.app.use("/api/search", SearchRoutes);
     this.app.use("/api", chartRoutes);
     this.app.use("/api/market", MarketRoutes);
+    this.app.use("/api/admin", AdminRoutes);
   }
 
   private initializeErrorHandling() {

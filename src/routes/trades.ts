@@ -59,7 +59,7 @@ router.get("/top-profitable", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -87,7 +87,7 @@ router.get("/first-callers", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -115,7 +115,7 @@ router.get("/recent", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -136,7 +136,7 @@ router.get("/signature/:signature", async (req, res, next) => {
       data: serializeBigInt(trade),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -155,7 +155,7 @@ router.get("/vault/:vaultPda", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -173,7 +173,7 @@ router.get("/vault/:vaultPda/stats", async (req, res, next) => {
       data: stats,
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -192,7 +192,7 @@ router.get("/master/:masterWallet", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -211,7 +211,7 @@ router.get("/copier/:copierWallet", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -233,7 +233,7 @@ router.get("/copier-vault/:copierVaultId", async (req, res, next) => {
       data: serializeBigInt(trades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -251,7 +251,7 @@ router.get("/master/:signature/copiers", async (req, res, next) => {
       data: serializeBigInt(copiedTrades),
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
@@ -272,7 +272,7 @@ router.get("/master/:masterWallet/count", async (req, res, next) => {
       data: { count },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error);
   }
 });
