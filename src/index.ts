@@ -10,6 +10,7 @@ import { candleCleanupService } from "./services/CandleCleanupService";
 import { mirrorTradeQueue } from "./services/MirrorTradeQueue";
 import { transactionIngestionQueue } from "./services/TransactionIngestionQueue";
 import { eventProcessingQueue } from "./services/EventProcessingQueue";
+import { backfillService } from "./services/BackfillService";
 import { startHealthCheckServer } from "./health";
 import { logger } from "@zephyr/core";
 
@@ -59,6 +60,15 @@ async function start() {
     await indexer.syncAllVaults();
   } catch (err) {
     logger.error("Initial vault sync failed, continuing", err);
+  }
+
+  // Trigger historical backfill to recover missed events (including those missed by previous bugs)
+  try {
+    await backfillService.syncMissingHistory(1000);
+    // Start the periodic background safety net
+    backfillService.startPeriodicSync();
+  } catch (err) {
+    logger.error("Backfill service failed during startup", err);
   }
 
   let observerIndexer: ReturnType<typeof initializeObserverPatternIndexer> | null = null;
