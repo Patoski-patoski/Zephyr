@@ -11,8 +11,9 @@ if (!ACCESS_TOKEN_SECRET || !REFRESH_TOKEN_SECRET) {
   throw new Error("JWT secret keys are not defined in environment variables.");
 }
 
-const ACCESS_TOKEN_EXPIRATION = "1h";
-const REFRESH_TOKEN_EXPIRATION = "14d";
+// Shortened for security - reduced window if token is compromised
+const ACCESS_TOKEN_EXPIRATION = "15m"; // 15 minutes (was 1h)
+const REFRESH_TOKEN_EXPIRATION = "7d"; // 7 days (was 14d)
 
 /**
  * Access Token Payload interface

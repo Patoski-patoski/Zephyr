@@ -2,7 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
-import { VaultEventType, VaultType } from "@zephyr/db";
+import { VaultEventType, VaultType, NotificationType } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import { jupiterService } from "./JupiterService";
@@ -21,6 +21,17 @@ export interface VaultEvent {
   timestamp: Date;
   signature: string;
   data: Record<string, any>; // Raw data payload
+}
+
+/**
+ * Get user's display name from database, fallback to truncated wallet
+ */
+async function getUserDisplayName(walletAddress: string): Promise<string> {
+  const user = await prisma.user.findUnique({
+    where: { walletAddress },
+    select: { displayName: true },
+  });
+  return user?.displayName || walletAddress.slice(0, 8);
 }
 
 /**
@@ -72,7 +83,7 @@ class EventListenerService {
               where: { walletAddress: masterWallet },
               create: {
                 walletAddress: masterWallet,
-                displayName: `User_${masterWallet.slice(0, 5)}`,
+                displayName: masterWallet.slice(0, 8),
                 avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${masterWallet}`,
               },
             },
@@ -105,7 +116,7 @@ class EventListenerService {
                 where: { walletAddress: copierWallet },
                 create: {
                   walletAddress: copierWallet,
-                  displayName: `User_${copierWallet.slice(0, 5)}`,
+                  displayName: copierWallet.slice(0, 8),
                   avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${copierWallet}`,
                 },
               },
@@ -143,38 +154,28 @@ class EventListenerService {
 
     await this.storeEvent(event);
 
-    // Update Copier Vault Balance
-    // We use BigInt for Precision
-
-    // update vault balance in database
     if (event.data && event.data.vaultType === "MASTER") {
-      await prisma.masterExecutionVault.update({
+      const vault = await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
-          // track deposit if needed
+          totalDeposits: { increment: BigInt(amount) },
           updatedAt: new Date(),
         },
+        include: { user: true }
       });
     } else {
-      await prisma.copierVault.update({
+      const vault = await prisma.copierVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
-          balance: BigInt(event.data.newBalance),
+          balance: BigInt(newBalance),
+          totalDeposited: { increment: BigInt(amount) },
           updatedAt: new Date(),
+          // Peak balance is handled by the contract, but we can sync it here if exposed
+          peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
         },
+        include: { copier: true }
       });
     }
-
-    await prisma.copierVault.update({
-      where: { vaultPda: vaultAddress },
-      data: {
-        balance: BigInt(newBalance),
-        totalDeposited: { increment: BigInt(amount) },
-        updatedAt: new Date(),
-        // Peak balance is handled by the contract, but we can sync it here if exposed
-        peakBalance: BigInt(newBalance) > BigInt(0) ? BigInt(newBalance) : undefined,
-      },
-    });
   }
 
   /**
@@ -196,12 +197,13 @@ class EventListenerService {
 
     // update vault balance
 
-    await prisma.copierVault.update({
+    const vault = await prisma.copierVault.update({
       where: { vaultPda: vaultAddress },
       data: {
         balance: BigInt(newBalance),
         updatedAt: new Date(),
       },
+      include: { copier: true }
     });
   }
 
@@ -296,7 +298,7 @@ class EventListenerService {
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
     // Create the Trade Record with dynamic slippage
-    await prisma.trade.create({
+    const trade = await prisma.trade.create({
       data: {
         signature: signature,
         vaultPda: masterVault, // The master vault that executed it
@@ -311,6 +313,12 @@ class EventListenerService {
         amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
         slippage: slippageDecimal, // 🛡️ Dynamic slippage from price impact
       },
+    });
+
+    // Notify Master
+    const vault = await prisma.masterExecutionVault.findUnique({
+      where: { vaultPda: masterVault },
+      include: { user: true }
     });
 
     // Invalidate trade caches so new trades appear immediately

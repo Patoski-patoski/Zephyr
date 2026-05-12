@@ -16,7 +16,7 @@ export class UserRepository {
       update: {},
       create: {
         walletAddress,
-        displayName: displayName || `User_${walletAddress.slice(0, 5)}`,
+        displayName: displayName || walletAddress.slice(0, 8),
       },
     });
   }
@@ -46,6 +46,22 @@ export class UserRepository {
     return prisma.user.update({
       where: { id: userId },
       data: { refreshToken },
+    });
+  }
+
+  /**
+   * Search for users by display name or wallet address.
+   */
+  public async search(query: string, limit: number = 10): Promise<UserModel[]> {
+    return prisma.user.findMany({
+      where: {
+        OR: [
+          { displayName: { contains: query, mode: "insensitive" } },
+          { walletAddress: { contains: query, mode: "insensitive" } },
+        ],
+      },
+      take: limit,
+      orderBy: { createdAt: "desc" },
     });
   }
 }

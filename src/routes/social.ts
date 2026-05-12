@@ -9,11 +9,6 @@
 //   GET    /api/social/masters/:address/followers   — list followers (public)
 //   GET    /api/social/me/following                 — masters I follow (auth)
 //
-//   GET    /api/notifications                       — notification feed (auth)
-//   PUT    /api/notifications/:id/read              — mark one read (auth)
-//   PUT    /api/notifications/read-all              — mark all read (auth)
-//   GET    /api/notifications/unread-count          — badge count (auth)
-//
 // Wire-up (zephyr-backend/src/index.ts)
 // ──────────────────────────────────────
 //   import socialRoutes from "./routes/social";
@@ -22,9 +17,10 @@
 import { Router, Request, Response, NextFunction } from "express";
 import { authenticate } from "../middleware/auth";
 import { FollowService } from "../services/FollowService";
-import { notificationService } from "../services/NotificationService";
+import { socialFeedService } from "../services/SocialFeedService";
 import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 import { serializeBigInt } from "@zephyr/core";
+import { prisma } from "@zephyr/db";
 
 // ── Helpers
 
@@ -46,13 +42,73 @@ const wrap =
     fn(req, res, next).catch(next);
 
 // ── Instantiate services
-//
-// FollowService receives NotificationService via constructor injection so it
-// can be tested by passing a mock without touching the module registry.
-
-const followService = new FollowService(notificationService);
+const followService = new FollowService();
 
 const router = Router();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// FEED ROUTES
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /api/social/feed
+ * Returns a paginated list of social posts.
+ */
+router.get(
+  "/feed",
+  wrap(async (req, res) => {
+    const page = parsePage(req.query.page);
+    const limit = parseLimit(req.query.limit);
+
+    // Try cache first (only for page 1)
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("social", "feed", "page1", limit);
+      const cached = await cachingService.get<any>(cacheKey);
+      if (cached.cached && cached.data) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json({ success: true, data: cached.data, cached: true });
+      }
+    }
+
+    const posts = await socialFeedService.getFeed(page, limit);
+
+    // Cache page 1
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("social", "feed", "page1", limit);
+      await cachingService.set(cacheKey, serializeBigInt(posts), CACHE_TTL.SOCIAL_FEED);
+    }
+
+    res.setHeader("X-Cache", "MISS");
+    res.json({
+      success: true,
+      data: posts,
+    });
+  }),
+);
+
+/**
+ * POST /api/social/feed
+ * Authenticated route to create a new social post.
+ * Enforces vault-ownership restriction via service layer.
+ */
+router.post(
+  "/feed",
+  authenticate,
+  wrap(async (req, res) => {
+    const userId = req.user!.id;
+    const { content } = req.body;
+
+    const post = await socialFeedService.createPost(userId, content);
+
+    // Invalidate first page cache to show new post immediately
+    await cachingService.deletePattern("social:feed:page1:");
+
+    res.status(201).json({
+      success: true,
+      data: post,
+    });
+  }),
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FOLLOW ROUTES
@@ -60,14 +116,6 @@ const router = Router();
 
 /**
  * POST /api/social/masters/:address/follow
- *
- * Body: (none)
- * Auth: required — followerId is resolved from the verified JWT
- *
- * 201  { followId, followedAt }
- * 404  master wallet not found
- * 409  already following
- * 422  cannot follow yourself
  */
 router.post(
   "/masters/:address/follow",
@@ -87,11 +135,6 @@ router.post(
 
 /**
  * DELETE /api/social/masters/:address/follow
- *
- * Auth: required
- *
- * 200  { success: true }
- * 404  follow relationship not found
  */
 router.delete(
   "/masters/:address/follow",
@@ -108,10 +151,6 @@ router.delete(
 
 /**
  * GET /api/social/masters/:address/followers
- *
- * Public.  Query params: page, limit.
- *
- * 200  { items, total, page, limit, hasMore }
  */
 router.get(
   "/masters/:address/followers",
@@ -148,11 +187,6 @@ router.get(
 
 /**
  * GET /api/social/me/following
- *
- * Auth: required.  Returns masters the authenticated user follows.
- * Query params: page, limit.
- *
- * 200  { items, total, page, limit, hasMore }
  */
 router.get(
   "/me/following",
@@ -170,10 +204,6 @@ router.get(
 
 /**
  * GET /api/social/masters/:address/follow-status
- *
- * Auth: required.  Lightweight boolean — used to render the Follow button.
- *
- * 200  { isFollowing: boolean }
  */
 router.get(
   "/masters/:address/follow-status",
@@ -185,95 +215,6 @@ router.get(
     const isFollowing = await followService.isFollowing(followerId, masterWallet);
 
     res.json({ success: true, data: { isFollowing } });
-  }),
-);
-
-// ─────────────────────────────────────────────────────────────────────────────
-// NOTIFICATION ROUTES
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * GET /api/notifications
- *
- * Auth: required.
- * Query params:
- *   page        — default 1
- *   limit       — default 20, max 50
- *   unreadOnly  — "true" to filter unread only
- *
- * 200  { items, total, unreadCount, page, limit, hasMore }
- */
-router.get(
-  "/notifications",
-  authenticate,
-  wrap(async (req, res) => {
-    const userId = req.user!.id;
-    const page = parsePage(req.query.page);
-    const limit = parseLimit(req.query.limit);
-    const unreadOnly = req.query.unreadOnly === "true";
-
-    const result = await notificationService.getForUser(userId, page, limit, unreadOnly);
-
-    res.json({ success: true, data: result });
-  }),
-);
-
-/**
- * GET /api/notifications/unread-count
- *
- * Auth: required.  Lightweight endpoint for the notification badge.
- * Registered BEFORE /:id/read so Express does not match "unread-count" as an id.
- *
- * 200  { unreadCount: number }
- */
-router.get(
-  "/notifications/unread-count",
-  authenticate,
-  wrap(async (req, res) => {
-    const userId = req.user!.id;
-    const unreadCount = await notificationService.getUnreadCount(userId);
-
-    res.json({ success: true, data: { unreadCount } });
-  }),
-);
-
-/**
- * PUT /api/notifications/read-all
- *
- * Auth: required.
- * Registered BEFORE /:id/read so Express routes it correctly.
- *
- * 200  { updatedCount: number }
- */
-router.put(
-  "/notifications/read-all",
-  authenticate,
-  wrap(async (req, res) => {
-    const userId = req.user!.id;
-    const result = await notificationService.markAllRead(userId);
-
-    res.json({ success: true, data: result });
-  }),
-);
-
-/**
- * PUT /api/notifications/:id/read
- *
- * Auth: required.  Ownership is verified inside markRead().
- *
- * 200  { success: true }
- * 404  notification not found or belongs to another user
- */
-router.put(
-  "/notifications/:id/read",
-  authenticate,
-  wrap(async (req, res) => {
-    const userId = req.user!.id;
-    const notificationId = req.params.id;
-
-    await notificationService.markRead(notificationId, userId);
-
-    res.json({ success: true });
   }),
 );
 

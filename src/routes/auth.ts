@@ -100,7 +100,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       user = await prisma.user.create({
         data: {
           walletAddress,
-          displayName: `User_${walletAddress.slice(0, 5)}`,
+          displayName: walletAddress.slice(0, 8),
           avatar: getDefaultAvatar(walletAddress),
         },
       });
@@ -148,7 +148,7 @@ router.post("/verify", authLimiter, async (req, res, next) => {
       },
     });
   } catch (error) {
-    handleZodError(error, next);
+    if (handleZodError(error, next)) return;
     next(error as Error);
   }
 });

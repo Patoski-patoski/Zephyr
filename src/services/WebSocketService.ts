@@ -16,11 +16,19 @@ class WebSocketService {
   initialize(server: HttpServer) {
     this.wss = new WebSocketServer({ server });
 
-    this.wss.on("connection", (ws: WebSocket) => {
+    this.wss.on("connection", (ws: WebSocket, request: any) => {
       log.info("Client connected via WebSocket");
 
       // Initialize status
       (ws as any).isAlive = true;
+
+      // Extract userId if provided in query
+      const url = new URL(request.url || "", `http://${request.headers.host}`);
+      const userId = url.searchParams.get("userId");
+      if (userId) {
+        (ws as any).userId = userId;
+        log.info(`WebSocket client identified via query: ${userId}`);
+      }
 
       ws.on("pong", () => {
         (ws as any).isAlive = true;
@@ -28,6 +36,11 @@ class WebSocketService {
 
       ws.on("message", (message: string) => {
         try {
+          const parsed = JSON.parse(message.toString());
+          if (parsed.type === "IDENTIFY" && parsed.userId) {
+            (ws as any).userId = parsed.userId;
+            log.info(`WebSocket client identified via message: ${parsed.userId}`);
+          }
           log.debug("Received message from client", { message: message.toString() });
         } catch (err: any) {
           log.warn("Error parsing WebSocket message", { error: err.message });
@@ -101,6 +114,33 @@ class WebSocketService {
     });
 
     log.debug("Broadcasted message", { event, clientCount: count });
+  }
+
+  sendToUser(userId: string, event: string, data: any) {
+    if (!this.wss) return;
+
+    const payload = JSON.stringify({ event, data });
+    let count = 0;
+
+    this.wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN && (client as any).userId === userId) {
+        client.send(payload);
+        count++;
+      }
+    });
+
+    if (count > 0) {
+      log.debug("Sent targeted message to user", { userId, event, clientCount: count });
+    }
+  }
+
+  getClientCount(): number {
+    if (!this.wss) return 0;
+    let count = 0;
+    this.wss.clients.forEach((client) => {
+      if (client.readyState === WebSocket.OPEN) count++;
+    });
+    return count;
   }
 }
 
