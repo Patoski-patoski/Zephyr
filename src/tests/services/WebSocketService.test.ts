@@ -2,7 +2,7 @@
 
 import { webSocketService } from "../../services/WebSocketService";
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { WebSocketServer } = require("ws");
+const { Server: WebSocketServer } = require("ws");
 import type { Server as HttpServer } from "http";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
@@ -12,12 +12,8 @@ jest.mock("ws", () => {
     on: jest.fn(),
     clients: new Set(),
   }));
-  return {
-    WebSocketServer: mWebSocketServer,
-    WebSocket: {
-      OPEN: 1,
-    },
-  };
+  const mWebSocket = { OPEN: 1, Server: mWebSocketServer };
+  return mWebSocket;
 });
 
 jest.mock("@zephyr/core", () => {
