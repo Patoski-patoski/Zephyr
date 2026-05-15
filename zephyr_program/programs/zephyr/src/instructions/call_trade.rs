@@ -301,9 +301,21 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             data: trade_params.jupiter_instruction_data.clone(),
         };
 
-        anchor_lang::solana_program::program::invoke(&swap_instruction, ctx.remaining_accounts)?;
+        let bump_arr = [ctx.accounts.master_vault.bump];
+        let master_vault_seeds: &[&[u8]] = &[
+            b"master_vault",
+            ctx.accounts.master.key().as_ref(),
+            bump_arr.as_slice(),
+        ];
+        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        msg!("  ✅ [JUPITER CPI] Swap executed successfully");
+        anchor_lang::solana_program::program::invoke_signed(
+            &swap_instruction,
+            ctx.remaining_accounts,
+            signer_seeds,
+        )?;
+
+        msg!("  ✅ [JUPITER CPI] Swap executed successfully via PDA");
     } else {
         msg!(
             "  ⚠️ [JUPITER CPI] Mock mode — jupiter_instruction_data is empty, skipping real swap"

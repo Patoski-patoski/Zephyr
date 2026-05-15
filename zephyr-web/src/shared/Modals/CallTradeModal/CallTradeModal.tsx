@@ -140,7 +140,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               setTokenSymbol(
                 bestJup.symbol?.toUpperCase() || bestJup.name?.toUpperCase()
               )
-              setTokenQuote('USDC')
+              setTokenQuote('SOL')
               setTokenPrice(bestJup.usdPrice || null)
               setResolvedMint(jupAddress)
               setTokenError(null)
