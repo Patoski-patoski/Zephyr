@@ -280,7 +280,6 @@ const NotificationPanel: FC<Props> = ({ isOpen, onClose }) => {
                           onClick={(e) => e.stopPropagation()}
                           className="text-[10px] text-[#1ED2AF] hover:underline"
                         >
-                       
                         </Link>
                       )}
                     </div>
