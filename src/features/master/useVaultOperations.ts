@@ -527,7 +527,7 @@ export const useVaultOperations = () => {
               },
               body: JSON.stringify({
                 quoteResponse: quote,
-                userPublicKey: publicKey.toBase58(),
+                userPublicKey: masterVaultPda.toBase58(),
                 wrapAndUnwrapSol: true,
                 // computeUnitPriceMicroLamports: 'auto', // optional priority fee
               }),

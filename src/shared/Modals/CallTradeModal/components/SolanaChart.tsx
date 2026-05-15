@@ -278,172 +278,23 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
               price = data.data.price
             }
           } catch {
-            console.error('Failed to fetch oracle price')
+            console.error('Failed to fetch oracle price from indexer')
           }
 
           // 2. Try DexScreener for small tokens (memecoins with SOL pairs)
           if (price === 0) {
             const symbol = extractSymbol(pair)
             try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
+              // Note: Use /search?q= for broader search if /pairs/solana?search= is failing
+              const dexRes = await fetch(`${DEXSCREENER_API}/search?q=${symbol}`)
               const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
+              
+              // Find matching pool on Solana
+              const matchingPool = dexData.pairs?.find((p: any) => 
+                p.chainId === 'solana' && 
                 p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
               )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              const matchingPool = dexData.pairs?.find((p: DexPool) => 
-                p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
-              if (matchingPool?.priceUsd) {
-                price = parseFloat(matchingPool.priceUsd)
-              }
-            } catch {
-              console.error('Failed to fetch price from DexScreener')
-            }
-          }
-
-          // 3. Fallback to Jupiter
-          if (price === 0) {
-            const symbol = extractSymbol(pair)
-            try {
-              const dexRes = await fetch(
-                `${DEXSCREENER_API}/pairs/solana?search=${symbol}`
-              )
-              const dexData = await dexRes.json()
-              // Find matching pool with SOL quote (most common for memecoins)
-              // const matchingPool = dexData.pairs?.find((p: any) =>
-              //   p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              // )
-              const matchingPool = (dexData.pairs as DexPool[])?.find(
-                p => p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
-              )
-
+              
               if (matchingPool?.priceUsd) {
                 price = parseFloat(matchingPool.priceUsd)
               }
@@ -475,9 +326,6 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
                 time: now as UTCTimestamp,
                 value: price
               })
-              // We don't necessarily want to update lastUpdateTime here as oracleLine is a separate series,
-              // but if they share a timescale (which they do), some chart configs might be sensitive.
-              // However, candlestick updates are the primary ones that fail if time goes backwards.
             }
           }
         }
