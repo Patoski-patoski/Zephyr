@@ -299,7 +299,7 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
                 price = parseFloat(matchingPool.priceUsd)
               }
             } catch {
-              console.error('Failed to fetch price from DexScreener');
+              console.error('Failed to fetch price from DexScreener')
             }
           }
 
