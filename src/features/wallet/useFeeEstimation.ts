@@ -12,23 +12,31 @@ export function useFeeEstimation() {
     queryKey: ["network-fee"],
     queryFn: async () => {
       try {
+        const { TransactionMessage, VersionedTransaction } = await import("@solana/web3.js");
+        
         // Use modern API to get fee estimation
         const { blockhash } = await connection.getLatestBlockhash();
         
         // Create a dummy transaction message to estimate fee
-        const dummyPayer = new PublicKey("11111111111111111111111111111111");
-        const tx = new Transaction().add(
+        // We use a valid-looking user address that isn't a program ID
+        const dummyPayer = new PublicKey("Gv9mCsh6SAt88p3D8E22TidZUpMhXFkQ1RzXh84q8k9E");
+        const dummyReceiver = new PublicKey("3uYpXid8zC7GWhuFzZpYmE6rK6L7pYyR7L8z5z5z5z5z");
+        
+        const instructions = [
           SystemProgram.transfer({
             fromPubkey: dummyPayer,
-            toPubkey: dummyPayer,
-            lamports: 0,
-          })
-        );
-        
-        tx.recentBlockhash = blockhash;
-        tx.feePayer = dummyPayer;
+            toPubkey: dummyReceiver,
+            lamports: 1000,
+          }),
+        ];
 
-        const feeResponse = await connection.getFeeForMessage(tx.compileMessage());
+        const messageV0 = new TransactionMessage({
+          payerKey: dummyPayer,
+          recentBlockhash: blockhash,
+          instructions,
+        }).compileToV0Message();
+
+        const feeResponse = await connection.getFeeForMessage(messageV0);
         
         if (feeResponse.value !== null) {
           return feeResponse.value / LAMPORTS_PER_SOL;
