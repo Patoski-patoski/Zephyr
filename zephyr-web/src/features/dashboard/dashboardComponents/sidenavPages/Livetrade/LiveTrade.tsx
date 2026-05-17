@@ -170,6 +170,7 @@ const LiveTrade = () => {
       time: formatTimeAgo(trade.executedAt),
       signature: trade.signature,
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [recentTrades, getTokenSymbol])
 
   const positions: Position[] = useMemo(() => {
@@ -398,8 +399,8 @@ const LiveTrade = () => {
 
                     {/* Verification */}
                     <div className='flex justify-end'>
-                      <a
-                        href={`${SOLSCAN_BASE_URL}/${trader.signature}${explorerClusterParam}`}
+                      <Link
+                        to={`${SOLSCAN_BASE_URL}/${trader.signature}${explorerClusterParam}`}
                         target='_blank'
                         rel='noopener noreferrer'
                         className='flex items-center gap-3 px-3 py-1 
@@ -413,7 +414,7 @@ const LiveTrade = () => {
                             backgroundImage: `url("/images/redirectlive.svg")`
                           }}
                         ></span>
-                      </a>
+                      </Link>
                     </div>
                   </div>
                 ))}
