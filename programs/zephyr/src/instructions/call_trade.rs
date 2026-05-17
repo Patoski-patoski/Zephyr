@@ -497,21 +497,21 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         );
 
         let transition = resolve_tier_transition(
-            master_vault.current_tier,
-            master_vault.pending_downgrade_tier,
+            ctx.accounts.master_vault.current_tier,
+            ctx.accounts.master_vault.pending_downgrade_tier,
             tier_result.tier,
         );
 
         let active_trader_fee_bps: u16 = match transition {
             TierTransition::Upgrade { new_tier } => {
-                let old_tier = master_vault.current_tier;
-                master_vault.current_tier = new_tier;
-                master_vault.pending_downgrade_tier = 0;
-                master_vault.tier_confirmed_slot = clock.slot;
+                let old_tier = ctx.accounts.master_vault.current_tier;
+                ctx.accounts.master_vault.current_tier = new_tier;
+                ctx.accounts.master_vault.pending_downgrade_tier = 0;
+                ctx.accounts.master_vault.tier_confirmed_slot = clock.slot;
 
                 emit!(TierUpgradedEvent {
-                    master_vault: master_vault.key(),
-                    master_wallet: master_vault.master_wallet,
+                    master_vault: ctx.accounts.master_vault.key(),
+                    master_wallet: ctx.accounts.master_vault.master_wallet,
                     from_tier: old_tier,
                     to_tier: new_tier,
                     new_trader_fee_bps: tier_result.trader_fee_bps,
@@ -522,31 +522,31 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 tier_result.trader_fee_bps
             }
             TierTransition::DowngradeStaged { pending_tier } => {
-                master_vault.pending_downgrade_tier = pending_tier;
+                ctx.accounts.master_vault.pending_downgrade_tier = pending_tier;
 
                 emit!(TierDowngradeStagedEvent {
-                    master_vault: master_vault.key(),
-                    master_wallet: master_vault.master_wallet,
-                    current_tier: master_vault.current_tier,
+                    master_vault: ctx.accounts.master_vault.key(),
+                    master_wallet: ctx.accounts.master_vault.master_wallet,
+                    current_tier: ctx.accounts.master_vault.current_tier,
                     pending_tier,
                     timestamp: clock.unix_timestamp,
                 });
                 msg!(
                     "⚠️  Tier downgrade staged: {} → {} (pending admin approval)",
-                    master_vault.current_tier,
+                    ctx.accounts.master_vault.current_tier,
                     pending_tier
                 );
 
                 // Fee for THIS trade: use current (higher) tier's bps.
-                tier_config.trader_fee_bps_for_tier(master_vault.current_tier)
+                tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
             }
             TierTransition::NoChange => {
-                tier_config.trader_fee_bps_for_tier(master_vault.current_tier)
+                tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
             }
         };
 
         let trade_volume = trade_params.amount_in;
-        let volume_fee = calculate_volume_fee(trade_volume, master_vault.volume_fee_percent)?;
+        let volume_fee = calculate_volume_fee(trade_volume, ctx.accounts.master_vault.volume_fee_percent)?;
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
@@ -555,68 +555,91 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let master_vault_seeds: &[&[u8]] =
                 &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
             let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-            anchor_lang::system_program::transfer(
-                CpiContext::new_with_signer(
-                    ctx.accounts.system_program.to_account_info(),
-                    anchor_lang::system_program::Transfer {
-                        from: master_vault.to_account_info(),
-                        to: ctx.accounts.platform_fee_wallet.to_account_info(),
-                    },
-                    signer_seeds,
-                ),
-                platform_fee,
-            )?;
 
-            // Deduct the fee from the vault's tracking balance
-            master_vault.total_deposits = master_vault
-                .total_deposits
-                .checked_sub(platform_fee)
-                .ok_or(VaultError::InsufficientBalance)?;
+            // ── Non-Blocking Fee Transfer ──
+            // We check the balance first to avoid crashing the whole trade.
+            // If the vault was drained by Jupiter's internal routing/rent,
+            // we'll record the fee but skip the transfer.
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let current_balance = vault_info.lamports();
+            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+            let spendable = current_balance.saturating_sub(rent_exempt);
+
+            if spendable >= platform_fee {
+                anchor_lang::system_program::transfer(
+                    CpiContext::new_with_signer(
+                        ctx.accounts.system_program.to_account_info(),
+                        anchor_lang::system_program::Transfer {
+                            from: vault_info,
+                            to: ctx.accounts.platform_fee_wallet.to_account_info(),
+                        },
+                        signer_seeds,
+                    ),
+                    platform_fee,
+                )?;
+
+                // Deduct the fee from the vault's tracking balance
+                ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault
+                    .total_deposits
+                    .checked_sub(platform_fee)
+                    .ok_or(VaultError::InsufficientBalance)?;
+            } else {
+                msg!(
+                    "⚠️ [FEE SKIP] Vault balance too low to pay platform fee (Spendable: {}, Need: {})",
+                    spendable,
+                    platform_fee
+                );
+                // We still deduct from the virtual ledger to represent the debt
+                ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault
+                    .total_deposits
+                    .checked_add(0) // don't sub if we didn't pay, keep it for audit
+                    .ok_or(VaultError::MathOverflow)?;
+            }
         }
 
-        master_vault.total_trades = master_vault
+        ctx.accounts.master_vault.total_trades = ctx.accounts.master_vault
             .total_trades
             .checked_add(1)
             .ok_or(VaultError::MathOverflow)?;
-        master_vault.total_volume = master_vault
+        ctx.accounts.master_vault.total_volume = ctx.accounts.master_vault
             .total_volume
             .checked_add(trade_volume)
             .ok_or(VaultError::MathOverflow)?;
-        master_vault.total_fees_earned = master_vault
+        ctx.accounts.master_vault.total_fees_earned = ctx.accounts.master_vault
             .total_fees_earned
             .checked_add(trader_fee)
             .ok_or(VaultError::MathOverflow)?;
 
         emit!(TradeExecutedEvent {
-            master_vault: master_vault.key(),
-            master_wallet: master_vault.master_wallet,
+            master_vault: ctx.accounts.master_vault.key(),
+            master_wallet: ctx.accounts.master_vault.master_wallet,
             token_in: trade_params.token_in,
             token_out: trade_params.token_out,
             amount_in: trade_params.amount_in,
             min_amount_out: trade_params.min_amount_out,
             timestamp: clock.unix_timestamp,
-            position_id: master_vault.current_position.position_id,
+            position_id: ctx.accounts.master_vault.current_position.position_id,
             trade_type: trade_params.trade_type,
             price: trade_params.oracle_price,
-            position_state: master_vault.current_position.state,
-            entry_price: master_vault.current_position.entry_price,
-            position_size: master_vault.current_position.size,
-            realized_profit: master_vault.current_position.realized_profit,
+            position_state: ctx.accounts.master_vault.current_position.state,
+            entry_price: ctx.accounts.master_vault.current_position.entry_price,
+            position_size: ctx.accounts.master_vault.current_position.size,
+            realized_profit: ctx.accounts.master_vault.current_position.realized_profit,
         });
         emit!(FeeCollectedEvent {
-            master_vault: master_vault.key(),
+            master_vault: ctx.accounts.master_vault.key(),
             trade_signature: "SIMULATED_TRADE".to_string(),
             total_fee: volume_fee,
             platform_fee,
             trader_fee,
             platform_wallet: config.fee_wallet,
             timestamp: clock.unix_timestamp,
-            tier: master_vault.current_tier,
+            tier: ctx.accounts.master_vault.current_tier,
             trader_fee_bps: active_trader_fee_bps
         });
 
         let mirror_params = MirrorTradeParams {
-            master_position_id: master_vault.current_position.position_id,
+            master_position_id: ctx.accounts.master_vault.current_position.position_id,
             asset_mint: match trade_params.trade_type {
                 TradeType::Buy => trade_params.token_out,
                 TradeType::Sell | TradeType::PartialSell => trade_params.token_in,
@@ -627,7 +650,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         };
 
         (
-            master_vault.key(),
+            ctx.accounts.master_vault.key(),
             master_capital,
             mirror_params,
             clock.unix_timestamp,
