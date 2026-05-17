@@ -5,7 +5,7 @@ import type { Server as HttpServer } from "http";
 import { logger } from "@zephyr/core";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const WebSocketServer = require("ws").WebSocketServer;
+const WebSocketServer = require("ws").Server;
 
 const log = logger.child({ module: "WebSocketService" });
 
