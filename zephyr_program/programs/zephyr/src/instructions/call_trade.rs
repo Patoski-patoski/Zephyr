@@ -271,12 +271,27 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         jupiter_program_key
     );
 
-    // Execute Jupiter swap via CPI.
+    // Execution Architecture: on-chain path decision (atomic vs slot).
     //
-    // remaining_accounts must contain every account listed in Jupiter's swapInstruction.accounts[],
-    // in the same order Jupiter returned them. The frontend passes these directly from the
-    // /v6/swap-instructions response.  trade_params.jupiter_instruction_data holds the
-    // base64-decoded `swapInstruction.data` bytes.
+    // remaining_accounts layout (set by the frontend):
+    //   Atomic path:  [copier_vault_0, ..., copier_vault_N-1, jupiter_account_0, ...]
+    //   Slot path:    [jupiter_account_0, ...]
+    //
+    // The frontend always appends Jupiter accounts AFTER copier accounts.
+    // jupiter_instruction_data.is_empty() == true in mock/devnet mode (no Jupiter accounts).
+    let jupiter_account_count = if trade_params.jupiter_instruction_data.is_empty() {
+        0usize
+    } else {
+        // We identify Jupiter accounts as those NOT owned by our own program.
+        // These appear at the end of the remaining_accounts array.
+        ctx.remaining_accounts
+            .iter()
+            .rev()
+            .take_while(|acc| acc.owner != ctx.program_id)
+            .count()
+    };
+
+    // Execute Jupiter swap via CPI.
     //
     // Empty instruction_data means devnet / mock mode — no real swap is attempted.
     if !trade_params.jupiter_instruction_data.is_empty() {
@@ -285,13 +300,25 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InvalidTradeAmount
         );
 
-        let accounts: Vec<AccountMeta> = ctx
-            .remaining_accounts
+        // IMPORTANT: We must slice remaining_accounts to only pass the accounts 
+        // Jupiter expects. Passing copier vaults at the start would break Jupiter's 
+        // account indexing in its serialized instruction data.
+        let start_idx = ctx.remaining_accounts.len().saturating_sub(jupiter_account_count);
+        let jupiter_accounts_slice = &ctx.remaining_accounts[start_idx..];
+
+        let master_vault_key = ctx.accounts.master_vault.key();
+        let accounts: Vec<AccountMeta> = jupiter_accounts_slice
             .iter()
-            .map(|acc| AccountMeta {
-                pubkey: acc.key(),
-                is_signer: acc.is_signer,
-                is_writable: acc.is_writable,
+            .map(|acc| {
+                let key = acc.key();
+                AccountMeta {
+                    pubkey: key,
+                    // If it's the master vault, it MUST be a signer for Jupiter.
+                    // We forced it to false in the frontend for the outer tx, 
+                    // so we restore it here for the CPI.
+                    is_signer: acc.is_signer || key == master_vault_key,
+                    is_writable: acc.is_writable,
+                }
             })
             .collect();
 
@@ -304,14 +331,14 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let bump_arr = [ctx.accounts.master_vault.bump];
         let master_vault_seeds: &[&[u8]] = &[
             b"master_vault",
-            ctx.accounts.master.key().as_ref(),
+            master_key.as_ref(),
             bump_arr.as_slice(),
         ];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
         anchor_lang::solana_program::program::invoke_signed(
             &swap_instruction,
-            ctx.remaining_accounts,
+            jupiter_accounts_slice,
             signer_seeds,
         )?;
 
@@ -330,27 +357,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         min_amount_out: trade_params.min_amount_out,
         timestamp: clock.unix_timestamp,
     });
-
-    // Execution Architecture: on-chain path decision (atomic vs slot).
-    //
-    // remaining_accounts layout (set by the frontend):
-    //   Atomic path:  [copier_vault_0, ..., copier_vault_N-1, jupiter_account_0, ...]
-    //   Slot path:    [jupiter_account_0, ...]
-    //
-    // The frontend always appends Jupiter accounts AFTER copier accounts.
-    // jupiter_instruction_data.is_empty() == true in mock/devnet mode (no Jupiter accounts).
-    let jupiter_account_count = if trade_params.jupiter_instruction_data.is_empty() {
-        0usize
-    } else {
-        // We cannot know the exact Jupiter account count here, but we only need to separate
-        // copier accounts (owned by this program) from Jupiter accounts (owned by Jupiter).
-        // The frontend sets remaining_accounts in the correct order; we slice off the tail.
-        ctx.remaining_accounts
-            .iter()
-            .rev()
-            .take_while(|acc| acc.owner != ctx.program_id)
-            .count()
-    };
 
     let atomic_threshold = config.atomic_threshold as u32;
     let use_atomic: bool = active_copier_count > 0 && active_copier_count <= atomic_threshold;
