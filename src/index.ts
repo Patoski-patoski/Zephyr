@@ -69,6 +69,9 @@ class Server {
         origin: [
           "https://zephyr-frontend-phi.vercel.app",
           "https://zephyr-web-sable.vercel.app",
+          "https://zephyr-web1.vercel.app",
+          "https://zephyr-web1-l09rhd0d6-lightneeings-projects.vercel.app",
+          "https://zephyr-web1-git-main-lightneeings-projects.vercel.app",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
           "http://localhost:5174",
