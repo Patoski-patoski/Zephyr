@@ -17,6 +17,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
+use anchor_spl::associated_token::get_associated_token_address;
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -83,9 +84,17 @@ pub struct CallTrade<'info> {
     /// System program for fee transfers
     pub system_program: Program<'info, System>,
 
+    /// Token program for wSOL wrapping (SyncNative)
+    pub token_program: Program<'info, anchor_spl::token::Token>,
+
     /// Jupiter program for actual trading (CPI)
     /// CHECK: This is the Jupiter V6 program ID. In tests, we'll use a mock.
     pub jupiter_program: UncheckedAccount<'info>,
+
+    /// The vault's wSOL account (only used for SOL trades)
+    /// CHECK: We verify this is the correct ATA in the handler
+    #[account(mut)]
+    pub vault_wsol_ata: UncheckedAccount<'info>,
 }
 
 // ── Events (M3 additions)
@@ -259,6 +268,56 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         ctx.accounts.master_vault.volume_fee_percent,
         VaultError::InvalidFeeConfig
     );
+
+    // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
+    // If the input is SOL, we must wrap it into wSOL inside the program
+    // so the Vault PDA can provide the signature. This replaces the need for
+    // the user to provide SOL from their main wallet.
+    let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
+        "So11111111111111111111111111111111111111112",
+    );
+    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
+        let expected_wsol_ata =
+            get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
+
+        require!(
+            ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
+            VaultError::InvalidTradeAmount // todo: Use a more specific error if needed
+        );
+
+        msg!(
+            "📦 [SELF-WRAP] Wrapping {} lamports into wSOL for Vault PDA",
+            trade_params.amount_in
+        );
+
+        let bump_arr = [ctx.accounts.master_vault.bump];
+        let master_vault_seeds: &[&[u8]] =
+            &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+
+        // 1. Transfer SOL from Vault PDA to wSOL ATA
+        anchor_lang::system_program::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.system_program.to_account_info(),
+                anchor_lang::system_program::Transfer {
+                    from: ctx.accounts.master_vault.to_account_info(),
+                    to: ctx.accounts.vault_wsol_ata.to_account_info(),
+                },
+                signer_seeds,
+            ),
+            trade_params.amount_in,
+        )?;
+
+        // 2. Sync Native to recognize the SOL as wSOL tokens
+        anchor_spl::token::sync_native(CpiContext::new(
+            ctx.accounts.token_program.to_account_info(),
+            anchor_spl::token::SyncNative {
+                account: ctx.accounts.vault_wsol_ata.to_account_info(),
+            },
+        ))?;
+
+        msg!("  ✅ [SELF-WRAP] wSOL wrapped and synced successfully");
+    }
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
