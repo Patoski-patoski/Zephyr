@@ -553,18 +553,16 @@ export const useVaultOperations = () => {
             await import("@solana/web3.js");
 
           // Helper: deserialise one Jupiter instruction object → TransactionInstruction
-          // IMPORTANT: If an account is our masterVaultPda AND it's a signer, we replace it 
-          // with the user's publicKey for the setup instructions. This allows the user 
-          // to pay for the vault's ATAs while the vault remains the owner.
+          // IMPORTANT: We force the User Wallet to be the payer for ALL setup instructions.
           const deserializeJupiterIx = (ix: ApiInstruction) =>
             new JupTxIx({
               programId: new PublicKey(ix.programId),
               keys: ix.accounts.map((a: ApiAccount) => {
                 const isVault = a.pubkey === masterVaultPda.toBase58();
                 return {
-                  // If the vault is a signer, the user wallet must take its place in top-level setup ixs
-                  pubkey:
-                    isVault && a.isSigner ? publicKey! : new PublicKey(a.pubkey),
+                  // If it's the vault, we replace it with the user wallet for setup ixs
+                  // This ensures the user pays for ATA rent and setup fees.
+                  pubkey: isVault ? publicKey! : new PublicKey(a.pubkey),
                   isSigner: a.isSigner,
                   isWritable: a.isWritable,
                 };
@@ -575,6 +573,15 @@ export const useVaultOperations = () => {
           // Setup instructions (create ATAs, etc.) run BEFORE call_trade
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
+              // SKIP any SystemProgram.transfer instructions.
+              // These are for wrapping SOL, which we now handle on-chain in the Zephyr program.
+              // Letting the frontend do this exhausts the user's personal wallet instead of the vault.
+              if (ix.programId === SystemProgram.programId.toBase58()) {
+                console.log(
+                  "Skipping Jupiter setup transfer (now handled on-chain by Zephyr)",
+                );
+                continue;
+              }
               setupInstructions.push(deserializeJupiterIx(ix));
             }
           }
