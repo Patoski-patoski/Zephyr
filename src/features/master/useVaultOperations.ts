@@ -545,14 +545,22 @@ export const useVaultOperations = () => {
             await import("@solana/web3.js");
 
           // Helper: deserialise one Jupiter instruction object → TransactionInstruction
+          // IMPORTANT: If an account is our masterVaultPda AND it's a signer, we replace it 
+          // with the user's publicKey for the setup instructions. This allows the user 
+          // to pay for the vault's ATAs while the vault remains the owner.
           const deserializeJupiterIx = (ix: ApiInstruction) =>
             new JupTxIx({
               programId: new PublicKey(ix.programId),
-              keys: ix.accounts.map((a: ApiAccount) => ({
-                pubkey: new PublicKey(a.pubkey),
-                isSigner: a.isSigner,
-                isWritable: a.isWritable,
-              })),
+              keys: ix.accounts.map((a: ApiAccount) => {
+                const isVault = a.pubkey === masterVaultPda.toBase58();
+                return {
+                  // If the vault is a signer, the user wallet must take its place in top-level setup ixs
+                  pubkey:
+                    isVault && a.isSigner ? publicKey! : new PublicKey(a.pubkey),
+                  isSigner: a.isSigner,
+                  isWritable: a.isWritable,
+                };
+              }),
               data: Buffer.from(ix.data, "base64"),
             });
 
@@ -564,11 +572,13 @@ export const useVaultOperations = () => {
           }
 
           // Swap instruction accounts go into remaining_accounts on the Zephyr program
+          // Here we keep the vault PDA address but mark isSigner: false so the outer tx 
+          // verification passes. The program will provide the PDA signature via invoke_signed.
           const swapIx = swapIxResponse.swapInstruction;
           jupiterSwapAccounts = swapIx.accounts.map((a: ApiAccount) => ({
             pubkey: new PublicKey(a.pubkey),
             isWritable: a.isWritable,
-            isSigner: a.isSigner,
+            isSigner: a.pubkey === masterVaultPda.toBase58() ? false : a.isSigner,
           }));
           jupiterInstructionData = Buffer.from(swapIx.data, "base64");
 
