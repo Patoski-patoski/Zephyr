@@ -7,14 +7,19 @@ import {
   type UTCTimestamp
 } from 'lightweight-charts'
 
-interface DexPool {
+// interface DexPool {
+//   baseToken?: { symbol?: string }
+//   priceUsd?: string
+// }
+
+interface DexScreenerPair {
+  chainId: string
   baseToken?: { symbol?: string }
   priceUsd?: string
 }
 
 // ✅ Use environment variables for deployment (Render/Vercel)
-// const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
-const API_BASE_URL = 'https://zephyr-np09.onrender.com'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://zephyr-np09.onrender.com://localhost:3002'
 const INDEXER_API = `${API_BASE_URL}/api`
 const INDEXER_WS = API_BASE_URL.replace('http', 'ws') + '/ws'
 const JUPITER_API = 'https://api.jup.ag/tokens/v2'
@@ -290,7 +295,7 @@ const SolanaChart = ({ interval = '15M', pair = 'SOL/USDC' }: Props) => {
               const dexData = await dexRes.json()
               
               // Find matching pool on Solana
-              const matchingPool = dexData.pairs?.find((p: any) => 
+              const matchingPool = dexData.pairs?.find((p: DexScreenerPair) => 
                 p.chainId === 'solana' && 
                 p.baseToken?.symbol?.toUpperCase() === symbol.toUpperCase()
               )

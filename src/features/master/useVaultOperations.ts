@@ -376,6 +376,16 @@ export const useVaultOperations = () => {
           program.programId,
         );
 
+        const WSOL_MINT = "So11111111111111111111111111111111111111112";
+        const [vaultWsolAta] = PublicKey.findProgramAddressSync(
+          [
+            masterVaultPda.toBuffer(),
+            new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA").toBuffer(),
+            new PublicKey(WSOL_MINT).toBuffer(),
+          ],
+          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+        );
+
         const [configPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("config")],
           program.programId,
@@ -464,7 +474,6 @@ export const useVaultOperations = () => {
 
         // Correct mint addresses for Jupiter:
         //   Native SOL uses the wSOL mint (Jupiter wraps/unwraps automatically)
-        const WSOL_MINT = "So11111111111111111111111111111111111111112";
         const resolvedTokenIn =
           params.tokenIn === "11111111111111111111111111111111"
             ? WSOL_MINT
@@ -494,7 +503,7 @@ export const useVaultOperations = () => {
             "MOCK MODE: devnet/testnet detected — skipping real Jupiter swap",
           );
         } else {
-          console.log("Fetching Jupiter quote...");
+          console.log("Fetching Jupiter quote (V1 fallback for stability)...");
 
           const quoteUrl =
             `https://api.jup.ag/swap/v1/quote` +
@@ -529,7 +538,6 @@ export const useVaultOperations = () => {
                 quoteResponse: quote,
                 userPublicKey: masterVaultPda.toBase58(),
                 wrapAndUnwrapSol: true,
-                // computeUnitPriceMicroLamports: 'auto', // optional priority fee
               }),
             },
           );
@@ -652,9 +660,13 @@ export const useVaultOperations = () => {
             platformFeeWallet: platformFeeWallet,
             tierConfig: tierConfigPda,
             systemProgram: SystemProgram.programId,
+            tokenProgram: new PublicKey(
+              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+            ),
             jupiterProgram: new PublicKey(
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
+            vaultWsolAta: vaultWsolAta,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
