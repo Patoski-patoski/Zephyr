@@ -49,6 +49,14 @@ type Position = {
   masterVaultPda?: string
   vaultPda: string
 }
+const toNumber = (val: unknown): number => {
+  if (typeof val === 'number') return val
+  if (typeof val === 'string') return parseFloat(val)
+  return 0
+}
+
+const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
+
 
 const LiveTrade = () => {
   const { connected, publicKey } = useWallet()
@@ -136,11 +144,6 @@ const LiveTrade = () => {
     })
   }, [copierTrades, recentTrades, tokenSymbols])
 
-  const toNumber = (val: unknown): number => {
-    if (typeof val === 'number') return val
-    if (typeof val === 'string') return parseFloat(val)
-    return 0
-  }
 
   const formatAmount = useCallback((val: unknown) => toNumber(val).toFixed(2), [])
 
