@@ -19,7 +19,7 @@ import { eventProcessingQueue } from "./EventProcessingQueue";
 
 const log = logger.child({ module: "IndexerService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
+const BACKEND_URL = (process.env.BACKEND_INTERNAL_URL || "http://localhost:3002").replace("localhost", "127.0.0.1");
 
 /**
  * SolanaIndexer streams on-chain program activity and keeps vault data
@@ -196,10 +196,19 @@ class SolanaIndexer {
         },
       );
       if (!response.ok) {
-        log.warn("Backend vault sync failed", { vaultAddress, status: response.status });
+        log.warn("Backend vault sync failed", { 
+          vaultAddress, 
+          status: response.status,
+          statusText: response.statusText
+        });
       }
     } catch (err: any) {
-      log.error("Could not reach backend for vault sync", { err: err.message });
+      log.error("Could not reach backend for vault sync", { 
+        vaultAddress,
+        error: err.message,
+        code: err.code,
+        syscall: err.syscall
+      });
     }
   }
 
@@ -213,6 +222,8 @@ class SolanaIndexer {
       for (const pda of allVaultPdas) {
         try {
           await this.syncVault(pda);
+          // Add a small delay between syncs to avoid slamming the backend/RPC
+          await new Promise((resolve) => setTimeout(resolve, 50));
         } catch (error) {
           log.error(`Failed to sync vault`, { err: error, vaultPda: pda });
         }

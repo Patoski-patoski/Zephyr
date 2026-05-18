@@ -6,7 +6,7 @@ import { Decimal } from "@prisma/client/runtime/client";
 
 const log = logger.child({ module: "OHLCService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
-const BACKEND_URL = process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
+const BACKEND_URL = (process.env.BACKEND_INTERNAL_URL || "http://localhost:3002").replace("localhost", "127.0.0.1");
 
 /**
  * Aggregates on-chain trades into OHLC candles for various timeframes.
