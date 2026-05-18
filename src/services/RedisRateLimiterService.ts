@@ -3,7 +3,9 @@ import { RateLimiterRedis, RateLimiterMemory, RateLimiterRes } from "rate-limite
 import { logger } from "@zephyr/core";
 import { NextFunction, Request, Response } from "express";
 
-const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
+const rawUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
+// ── Robustness Fix: Trim and Validate URL ──────────────────────────────
+const redisUrl = rawUrl.trim().replace(/^['"]|['"]$/g, "");
 
 export interface RateLimiterConfig {
   keyPrefix: string;
@@ -17,34 +19,78 @@ class RedisRateLimiterService {
   private limiters: Map<string, RateLimiterRedis> = new Map();
   private insuranceLimiters: Map<string, RateLimiterMemory> = new Map();
   private isConnected: boolean = false;
+  
+  // Circuit Breaker for Redis
+  private isRedisDown = false;
+  private lastRedisError = 0;
+  private redisRetryInterval = 30000; // 30s
 
   constructor() {
+    const isTls = redisUrl.startsWith("rediss://");
+    
     this.redisClient = new Redis(redisUrl, {
       enableOfflineQueue: false,
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: null, // Increase stability, avoid MaxRetriesPerRequestError
+      tls: isTls ? { rejectUnauthorized: false } : undefined,
+      family: 4, // Force IPv4 to avoid resets on local macOS environments
       retryStrategy: (times) => {
-        if (times > 3) {
-          logger.error("Redis rate limiter: Max retries reached");
-          return null;
-        }
-        return Math.min(times * 100, 3000);
+        // If Redis is down, wait longer
+        if (this.isRedisDown) return this.redisRetryInterval;
+        return Math.min(times * 2000, 30000);
       },
+      connectTimeout: 5000,
+      keepAlive: 30000,
     });
 
     this.redisClient.on("connect", () => {
       this.isConnected = true;
+      this.isRedisDown = false;
       logger.info("Redis Rate Limiter Connected");
     });
 
     this.redisClient.on("error", (err) => {
-      logger.error("Redis Rate Limiter Error:", err);
-      this.isConnected = false;
+      this.handleError(err);
     });
   }
 
+  private handleError(err: any) {
+    this.isConnected = false;
+    const msg = err?.message || String(err);
+    const isLimitError = msg.includes("max requests limit exceeded");
+    const isConnReset = msg.includes("ECONNRESET") || msg.includes("Socket closed");
+
+    if (!this.isRedisDown) {
+      if (isLimitError || isConnReset) {
+        logger.warn("Redis Rate Limiter: Connection issue. Using in-memory fallback.", { 
+          error: isLimitError ? "Limit Exceeded" : "Connection Reset" 
+        });
+      } else {
+        logger.error("Redis Rate Limiter Error:", err);
+      }
+      this.isRedisDown = true;
+      this.lastRedisError = Date.now();
+    }
+  }
+
+  private checkHealth(): boolean {
+    if (this.isRedisDown) {
+      const now = Date.now();
+      if (now - this.lastRedisError > this.redisRetryInterval) {
+        this.isRedisDown = false;
+        return true;
+      }
+      return false;
+    }
+    return true;
+  }
+
   public async connect(): Promise<void> {
-    if (!this.isConnected) {
-      await this.redisClient.connect();
+    if (!this.isConnected && !this.isRedisDown) {
+      try {
+        await this.redisClient.connect();
+      } catch (e) {
+        // Handled by error listener
+      }
     }
   }
 
@@ -67,10 +113,7 @@ class RedisRateLimiterService {
     this.limiters.set(name, limiter);
     this.insuranceLimiters.set(name, insuranceLimiter);
 
-    logger.info(
-      `Rate limiter '${name}' created: ${config.points} requests per ${config.duration}s`
-    );
-
+    logger.debug(`Rate limiter '${name}' initialized`);
     return limiter;
   }
 
@@ -83,55 +126,54 @@ class RedisRateLimiterService {
     customKeyGenerator?: (req: Request) => string
   ) {
     return async (req: Request, res: Response, next: NextFunction) => {
-      if (!limiter) {
-        next();
-        return;
-      }
+      if (!limiter) return next();
 
       const key = customKeyGenerator
         ? customKeyGenerator(req)
         : this.defaultKeyGenerator(req);
 
-      if (!limiter) {
-        next();
-        return;
+      // ── Circuit Breaker Check ──
+      // If Redis is down, we use the insurance limiter directly to avoid blocking
+      if (!this.checkHealth() || !this.isConnected) {
+        const insurance = this.insuranceLimiters.get(Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "");
+        if (insurance) {
+          try {
+            await insurance.consume(key);
+            return next();
+          } catch (rej: any) {
+            return this.handleLimitExceeded(rej, res, limiter.points);
+          }
+        }
+        return next(); // Fail open if no insurance
       }
 
       try {
         const result: RateLimiterRes = await limiter.consume(key);
-
         res.setHeader("X-RateLimit-Limit", limiter.points);
         res.setHeader("X-RateLimit-Remaining", result.remainingPoints);
-        res.setHeader(
-          "X-RateLimit-Reset",
-          new Date(Date.now() + result.msBeforeNext).toISOString()
-        );
-
+        res.setHeader("X-RateLimit-Reset", new Date(Date.now() + result.msBeforeNext).toISOString());
         next();
       } catch (rejRes: any) {
         if (rejRes instanceof Error) {
-          logger.error("Rate limiter error:", rejRes);
-          next();
-          return;
+          this.handleError(rejRes);
+          return next(); // Fail open on real error
         }
-
-        const retryAfter = Math.round(rejRes.msBeforeNext / 1000) || 1;
-
-        logger.warn(
-          `Rate limit exceeded for key: ${key}, retry after: ${retryAfter}s`
-        );
-
-        res.setHeader("Retry-After", retryAfter);
-        res.setHeader("X-RateLimit-Limit", limiter.points);
-        res.setHeader("X-RateLimit-Remaining", 0);
-
-        return res.status(429).json({
-          error: "RATE_LIMIT_EXCEEDED",
-          message: "Too many requests. Please try again later.",
-          retryAfter,
-        });
+        return this.handleLimitExceeded(rejRes, res, limiter.points);
       }
     };
+  }
+
+  private handleLimitExceeded(rejRes: any, res: Response, points: number) {
+    const retryAfter = Math.round(rejRes.msBeforeNext / 1000) || 1;
+    res.setHeader("Retry-After", retryAfter);
+    res.setHeader("X-RateLimit-Limit", points);
+    res.setHeader("X-RateLimit-Remaining", 0);
+
+    return res.status(429).json({
+      error: "RATE_LIMIT_EXCEEDED",
+      message: "Too many requests. Please try again later.",
+      retryAfter,
+    });
   }
 
   private defaultKeyGenerator(req: Request): string {
