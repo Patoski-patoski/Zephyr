@@ -2,3 +2,4 @@
 build/dist/
 dist/
 node_modules
+*.webm
