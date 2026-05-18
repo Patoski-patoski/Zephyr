@@ -63,9 +63,22 @@ class MirrorTradeQueue {
    * Add a mirror trade job to the queue.
    */
   public async addJob(data: MirrorTradeJobData) {
-    await this.queue.add(`mirror-${data.copier.vaultPda}-${data.originalSignature}`, data, {
-      priority: 1,
-    });
+    if (!QueueService.isHealthy()) {
+      log.warn(`Skipping mirror trade job - Redis is down`, { 
+        copier: data.copier.vaultPda,
+        signature: data.originalSignature 
+      });
+      return;
+    }
+
+    try {
+      await this.queue.add(`mirror-${data.copier.vaultPda}-${data.originalSignature}`, data, {
+        priority: 1,
+      });
+    } catch (err) {
+      QueueService.handleRedisError(err);
+      log.error("Failed to add mirror trade job", { error: (err as Error).message });
+    }
   }
 
   /**

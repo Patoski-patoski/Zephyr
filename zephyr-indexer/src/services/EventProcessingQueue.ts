@@ -28,7 +28,17 @@ class EventProcessingQueue {
   }
 
   public async addJob(data: VaultEvent) {
-    await this.queue.add(`${data.type}-${data.signature}-${data.vaultAddress}`, data);
+    if (!QueueService.isHealthy()) {
+      log.warn(`Skipping event processing job - Redis is down`, { type: data.type, signature: data.signature });
+      return;
+    }
+
+    try {
+      await this.queue.add(`${data.type}-${data.signature}-${data.vaultAddress}`, data);
+    } catch (err) {
+      QueueService.handleRedisError(err);
+      log.error("Failed to add event processing job", { error: (err as Error).message });
+    }
   }
 
   private async processEvent(job: Job<VaultEvent>) {
