@@ -6,10 +6,14 @@
 node_modules/
 
 # Rust target build files
-# target/
+target/*
+!target/idl/
+!target/types/
 
 # Anchor build artifacts
-# programs/**/target/
+programs/**/target/*
+!programs/**/target/idl/
+!programs/**/target/types/
 
 # Anchor deployment artifacts
 deploy/
@@ -22,6 +26,9 @@ test-ledger/
 
 # OS-specific files
 .DS_Store
+
+# Large video files
+*.webm
 
 # VSCode settings
 # .vscode/

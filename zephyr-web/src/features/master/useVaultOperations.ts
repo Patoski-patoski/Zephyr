@@ -553,16 +553,16 @@ export const useVaultOperations = () => {
             await import("@solana/web3.js");
 
           // Helper: deserialise one Jupiter instruction object → TransactionInstruction
-          // IMPORTANT: We force the User Wallet to be the payer for ALL setup instructions.
+          // IMPORTANT: We ONLY replace the vault with the user wallet if it's a SIGNER (Payer).
+          // This ensures the user pays for rent while the vault remains the owner for ATA derivation.
           const deserializeJupiterIx = (ix: ApiInstruction) =>
             new JupTxIx({
               programId: new PublicKey(ix.programId),
               keys: ix.accounts.map((a: ApiAccount) => {
                 const isVault = a.pubkey === masterVaultPda.toBase58();
                 return {
-                  // If it's the vault, we replace it with the user wallet for setup ixs
-                  // This ensures the user pays for ATA rent and setup fees.
-                  pubkey: isVault ? publicKey! : new PublicKey(a.pubkey),
+                  pubkey:
+                    isVault && a.isSigner ? publicKey! : new PublicKey(a.pubkey),
                   isSigner: a.isSigner,
                   isWritable: a.isWritable,
                 };
