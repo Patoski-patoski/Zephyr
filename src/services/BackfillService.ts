@@ -64,6 +64,8 @@ class BackfillService {
           signature: sigInfo.signature,
           slot: sigInfo.slot
         });
+        // Small delay to prevent sudden burst
+        await new Promise(resolve => setTimeout(resolve, 10));
       }
 
       log.info(`✅ Successfully queued ${missedSignatures.length} missed transactions for recovery.`);

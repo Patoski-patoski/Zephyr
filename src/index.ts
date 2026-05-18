@@ -1,7 +1,19 @@
+import dotenv from "dotenv";
+dotenv.config();
+
+import { EventEmitter } from "events";
+const originalEmit = EventEmitter.prototype.emit;
+EventEmitter.prototype.emit = function (eventName: string | symbol, ...args: any[]) {
+  if (eventName === "error" && args[0] && args[0].code === "ECONNRESET") {
+    console.error("🕵️ ECONNRESET emitted by:", this.constructor.name);
+    console.error(args[0].stack);
+  }
+  return originalEmit.apply(this, [eventName, ...args]);
+};
+
 import { Connection, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { IDL, Zephyr } from "@zephyr/program";
-import dotenv from "dotenv";
 
 import { indexer } from "./services/IndexerService";
 import { initializeObserverPatternIndexer } from "./services/ObserverPatternIndexer";
@@ -14,8 +26,32 @@ import { backfillService } from "./services/BackfillService";
 import { startHealthCheckServer } from "./health";
 import { logger } from "@zephyr/core";
 
+// --- GLOBAL ERROR HANDLING ---
+// Capture unhandled rejections and log them with context to help debug ECONNRESET
+process.on("unhandledRejection", (reason: any) => {
+  const msg = reason?.message || String(reason);
+  const stack = reason?.stack || "";
+  
+  if (msg.includes("ECONNRESET")) {
+    logger.error("🌐 Connection Reset (unhandledRejection)", {
+      message: msg,
+      code: reason?.code,
+      syscall: reason?.syscall,
+      stack: stack.split("\n").slice(0, 3).join("\n"), // Keep it concise
+    });
+  } else {
+    logger.error("Unhandled Rejection", { error: msg, stack });
+  }
+});
 
-dotenv.config();
+process.on("uncaughtException", (err) => {
+  logger.error("💥 Uncaught Exception", {
+    message: err.message,
+    stack: err.stack,
+  });
+  // Give logger time to flush before exiting
+  setTimeout(() => process.exit(1), 1000);
+});
 
 function initializeAnchorProgram(): Program<Zephyr> {
   const rpcUrl = process.env.SOLANA_RPC_URL || "https://api.devnet.solana.com";
@@ -35,15 +71,20 @@ function initializeAnchorProgram(): Program<Zephyr> {
 }
 
 async function waitForBackend(url: string, maxAttempts = 10): Promise<boolean> {
+  // Normalize localhost to 127.0.0.1 for Node fetch to avoid IPv6 resets
+  const normalizedUrl = url.replace("localhost", "127.0.0.1");
+  
   for (let i = 0; i < maxAttempts; i++) {
     try {
-      const response = await fetch(`${url}/health`);
+      const response = await fetch(`${normalizedUrl}/health`);
       if (response.ok) return true;
-    } catch (err) {
-      // ignore
+    } catch (err: any) {
+      if (err.message.includes("ECONNRESET")) {
+        logger.debug("Backend not ready (ECONNRESET)... retrying");
+      }
     }
-    logger.info(`Waiting for backend at ${url}... (attempt ${i + 1}/${maxAttempts})`);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    logger.info(`Waiting for backend at ${normalizedUrl}... (attempt ${i + 1}/${maxAttempts})`);
+    await new Promise((resolve) => setTimeout(resolve, 3000));
   }
   return false;
 }
