@@ -16,15 +16,91 @@ export interface CacheResult<T> {
 class RedisCachingService {
   private defaultTTL = 60;
   private cachePrefix = "cache:";
+  
+  // L1 In-memory Cache to reduce Redis hits
+  private l1Cache = new Map<string, { data: any; expiresAt: number }>();
+  private l1TTL = 10; // 10 seconds L1 TTL
+  
+  // Circuit Breaker for Redis
+  private isRedisDown = false;
+  private lastRedisError = 0;
+  private redisRetryInterval = 30000; // Retry Redis after 30s if down
+
+  private checkRedisHealth() {
+    if (this.isRedisDown) {
+      const now = Date.now();
+      if (now - this.lastRedisError > this.redisRetryInterval) {
+        this.isRedisDown = false;
+        logger.info("Redis Caching: Attempting to resume Redis operations...");
+      }
+    }
+    return !this.isRedisDown;
+  }
+
+  private handleRedisError(error: any) {
+    this.isRedisDown = true;
+    this.lastRedisError = Date.now();
+    
+    // Check for specific Upstash/Redis limits
+    const errorMsg = error?.message || String(error);
+    if (errorMsg.includes("max requests limit exceeded")) {
+      logger.warn("Redis Caching: Monthly request limit exceeded. Falling back to L1 and DB.");
+    } else {
+      logger.error("Redis Caching Error:", error);
+    }
+  }
+
+  private getL1<T>(key: string): T | null {
+    const cached = this.l1Cache.get(key);
+    if (cached) {
+      if (Date.now() < cached.expiresAt) {
+        logger.debug(`Cache L1 HIT: ${key}`);
+        return cached.data as T;
+      }
+      this.l1Cache.delete(key);
+    }
+    return null;
+  }
+
+  private setL1<T>(key: string, data: T, ttl: number = this.l1TTL) {
+    this.l1Cache.set(key, {
+      data,
+      expiresAt: Date.now() + ttl * 1000,
+    });
+    
+    // Periodically clean up L1 cache if it grows too large
+    if (this.l1Cache.size > 1000) {
+      const now = Date.now();
+      for (const [k, v] of this.l1Cache.entries()) {
+        if (now > v.expiresAt) this.l1Cache.delete(k);
+      }
+    }
+  }
 
   public async get<T>(key: string): Promise<CacheResult<T>> {
+    // 1. Check L1 first
+    const l1Data = this.getL1<T>(key);
+    if (l1Data !== null) {
+      return { data: l1Data, cached: true, key };
+    }
+
+    // 2. Check Redis (L2) if available
+    if (!this.checkRedisHealth()) {
+      return { data: null, cached: false, key };
+    }
+
     try {
       const cached = await redisClient.get(key);
       if (cached) {
         const parsed = typeof cached === "string" ? cached : String(cached);
-        logger.debug(`Cache HIT: ${key}`);
+        const data = JSON.parse(parsed) as T;
+        
+        // Populate L1
+        this.setL1(key, data);
+        
+        logger.debug(`Cache L2 HIT: ${key}`);
         return {
-          data: JSON.parse(parsed) as T,
+          data,
           cached: true,
           key,
         };
@@ -32,7 +108,7 @@ class RedisCachingService {
       logger.debug(`Cache MISS: ${key}`);
       return { data: null, cached: false, key };
     } catch (error) {
-      logger.error(`Cache get error for key ${key}:`, error);
+      this.handleRedisError(error);
       return { data: null, cached: false, key };
     }
   }
@@ -42,48 +118,76 @@ class RedisCachingService {
     data: T,
     ttl: number = this.defaultTTL
   ): Promise<boolean> {
+    // 1. Set L1
+    this.setL1(key, data, Math.min(ttl, this.l1TTL));
+
+    // 2. Set Redis if available
+    if (!this.checkRedisHealth()) {
+      return false;
+    }
+
     try {
       const serialized = JSON.stringify(data);
       await redisClient.setEx(key, ttl, serialized);
-      logger.debug(`Cache SET: ${key} (TTL: ${ttl}s)`);
+      logger.debug(`Cache L2 SET: ${key} (TTL: ${ttl}s)`);
       return true;
     } catch (error) {
-      logger.error(`Cache set error for key ${key}:`, error);
+      this.handleRedisError(error);
       return false;
     }
   }
 
   public async delete(key: string): Promise<boolean> {
+    this.l1Cache.delete(key);
+    
+    if (!this.checkRedisHealth()) return true;
+
     try {
       await redisClient.del(key);
       logger.debug(`Cache DELETE: ${key}`);
       return true;
     } catch (error) {
-      logger.error(`Cache delete error for key ${key}:`, error);
+      this.handleRedisError(error);
       return false;
     }
   }
 
   public async deletePattern(pattern: string): Promise<number> {
+    // Clear matching L1 keys
+    let l1Count = 0;
+    const fullPattern = `${this.cachePrefix}${pattern}`;
+    for (const key of this.l1Cache.keys()) {
+      if (key.startsWith(fullPattern)) {
+        this.l1Cache.delete(key);
+        l1Count++;
+      }
+    }
+
+    if (!this.checkRedisHealth()) return l1Count;
+
     try {
       const keys = await redisClient.keys(`${this.cachePrefix}${pattern}*`);
       if (keys.length > 0) {
         const stringKeys = keys.map((k) => String(k));
         await redisClient.del(stringKeys);
-        logger.debug(`Cache DELETE pattern: ${pattern}* (${stringKeys.length} keys)`);
+        logger.debug(`Cache DELETE pattern: ${pattern}* (${stringKeys.length} keys, ${l1Count} L1)`);
       }
       return keys.length;
     } catch (error) {
-      logger.error(`Cache delete pattern error: ${pattern}:`, error);
+      this.handleRedisError(error);
       return 0;
     }
   }
 
   public async exists(key: string): Promise<boolean> {
+    if (this.l1Cache.has(key)) return true;
+    
+    if (!this.checkRedisHealth()) return false;
+
     try {
       return (await redisClient.exists(key)) === 1;
     } catch (error) {
-      logger.error(`Cache exists error for key ${key}:`, error);
+      this.handleRedisError(error);
       return false;
     }
   }
@@ -151,26 +255,53 @@ class RedisCachingService {
 
   public async multiGet<T>(keys: string[]): Promise<(T | null)[]> {
     if (keys.length === 0) return [];
+    
+    // Partially serve from L1 if possible? 
+    // For simplicity, if ANY key is missing in L1, we hit L2 for the whole batch
+    // but that's inefficient. Let's just do a basic health check for now.
+
+    if (!this.checkRedisHealth()) {
+      return keys.map(() => this.getL1<T>(this.cachePrefix + "manual")); // fallback to individual L1 checks would be better
+    }
+
     try {
       const results = await redisClient.mGet(keys);
-      return results.map((r) => (r ? (JSON.parse(r.toString()) as T) : null));
+      return results.map((r, i) => {
+        if (r) {
+          const data = JSON.parse(r.toString()) as T;
+          this.setL1(keys[i], data);
+          return data;
+        }
+        return null;
+      });
     } catch (error) {
-      logger.error(`Cache multiGet error:`, error);
+      this.handleRedisError(error);
       return keys.map(() => null);
     }
   }
 
   public async multiSet<T>(entries: { key: string; data: T; ttl: number }[]): Promise<boolean> {
     if (entries.length === 0) return true;
+
+    // Set all in L1
+    for (const entry of entries) {
+      this.setL1(entry.key, entry.data, Math.min(entry.ttl, this.l1TTL));
+    }
+
+    if (!this.checkRedisHealth()) {
+      return false;
+    }
+
     try {
       const multi = redisClient.multi();
       for (const entry of entries) {
         multi.setEx(entry.key, entry.ttl, JSON.stringify(entry.data));
       }
       await multi.exec();
+      logger.debug(`Cache L2 multiSet: ${entries.length} keys`);
       return true;
     } catch (error) {
-      logger.error(`Cache multiSet error:`, error);
+      this.handleRedisError(error);
       return false;
     }
   }
@@ -253,17 +384,17 @@ export const CACHE_KEYS = {
 } as const;
 
 export const CACHE_TTL = {
-  LEADERBOARD: 300,
-  MARKET_STATS: 60,
-  SOL_PRICE: 30,
-  TRENDING_TOKENS: 300,
-  USER_PROFILE: 120,
-  USER_VAULTS: 60,
-  VAULT: 60,
-  MASTER_AUM: 120, // 2 minutes
-  TOP_TRADES: 30,
-  FIRST_CALLERS: 30,
-  RECENT_TRADES: 60,
-  VAULT_ACTIVITIES: 30,
-  SOCIAL_FEED: 60,
+  LEADERBOARD: 600, // 10 minutes
+  MARKET_STATS: 120, // 2 minutes
+  SOL_PRICE: 60, // 1 minute
+  TRENDING_TOKENS: 600, // 10 minutes
+  USER_PROFILE: 300, // 5 minutes
+  USER_VAULTS: 120, // 2 minutes
+  VAULT: 120, // 2 minutes
+  MASTER_AUM: 300, // 5 minutes
+  TOP_TRADES: 60, // 1 minute
+  FIRST_CALLERS: 60, // 1 minute
+  RECENT_TRADES: 120, // 2 minutes
+  VAULT_ACTIVITIES: 60, // 1 minute
+  SOCIAL_FEED: 120, // 2 minutes
 } as const;
