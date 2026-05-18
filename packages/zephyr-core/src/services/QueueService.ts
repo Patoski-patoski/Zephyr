@@ -54,13 +54,14 @@ export class QueueService {
   public static getConnectionOptions(): ConnectionOptions {
     const retryStrategy = (times: number) => {
       if (!this.isHealthy()) return this.redisRetryInterval;
-      return Math.min(times * 500, 5000);
+      return Math.min(times * 1000, 30000); // Increased retry delay
     };
 
     const redisUrl = process.env.REDIS_URL;
     if (redisUrl) {
       try {
-        const url = new URL(redisUrl);
+        const sanitizedUrl = redisUrl.trim().replace(/^['"]|['"]$/g, "");
+        const url = new URL(sanitizedUrl);
         return {
           host: url.hostname,
           port: parseInt(url.port || "6379"),
@@ -70,7 +71,8 @@ export class QueueService {
           maxRetriesPerRequest: null,
           retryStrategy,
           connectTimeout: 5000,
-          lazyConnect: true, // Don't connect until needed
+          lazyConnect: true,
+          family: 4, // Force IPv4
         };
       } catch (e) {
         log.error("Invalid REDIS_URL", { redisUrl });
@@ -78,13 +80,14 @@ export class QueueService {
     }
 
     return {
-      host: process.env.REDIS_HOST || "localhost",
+      host: process.env.REDIS_HOST || "127.0.0.1",
       port: parseInt(process.env.REDIS_PORT || "6379"),
       password: process.env.REDIS_PASSWORD,
       maxRetriesPerRequest: null,
       retryStrategy,
       connectTimeout: 5000,
       lazyConnect: true,
+      family: 4, // Force IPv4
     };
   }
 
