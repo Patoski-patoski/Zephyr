@@ -171,6 +171,11 @@ pub mod zephyr {
         instructions::close_copier_vault::handler(ctx)
     }
 
+    /// Close Master Execution Vault and reclaim SOL (must have zero active copiers).
+    pub fn close_master_vault(ctx: Context<CloseMasterVault>) -> Result<()> {
+        instructions::close_master_vault::handler(ctx)
+    }
+
     /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps).
     pub fn initialize_risk_config(
         ctx: Context<InitializeRiskConfig>,
