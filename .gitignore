@@ -6,10 +6,14 @@
 node_modules/
 
 # Rust target build files
-target/
+target/*
+!target/idl/
+!target/types/
 
 # Anchor build artifacts
-programs/**/target/
+programs/**/target/*
+!programs/**/target/idl/
+!programs/**/target/types/
 
 # Anchor deployment artifacts
 deploy/
@@ -35,3 +39,5 @@ concepts.md
 reports.md
 zephyr_tracker.md
 commit.txt
+
+*.webm
