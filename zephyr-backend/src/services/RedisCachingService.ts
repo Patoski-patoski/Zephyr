@@ -85,15 +85,14 @@ class RedisCachingService {
     }
 
     // 2. Check Redis (L2) if available
-    if (!this.checkRedisHealth()) {
+    if (!this.checkRedisHealth() || redisClient.status !== "ready") {
       return { data: null, cached: false, key };
     }
 
     try {
       const cached = await redisClient.get(key);
       if (cached) {
-        const parsed = typeof cached === "string" ? cached : String(cached);
-        const data = JSON.parse(parsed) as T;
+        const data = JSON.parse(cached) as T;
         
         // Populate L1
         this.setL1(key, data);
@@ -122,13 +121,13 @@ class RedisCachingService {
     this.setL1(key, data, Math.min(ttl, this.l1TTL));
 
     // 2. Set Redis if available
-    if (!this.checkRedisHealth()) {
+    if (!this.checkRedisHealth() || redisClient.status !== "ready") {
       return false;
     }
 
     try {
       const serialized = JSON.stringify(data);
-      await redisClient.setEx(key, ttl, serialized);
+      await redisClient.set(key, serialized, "EX", ttl);
       logger.debug(`Cache L2 SET: ${key} (TTL: ${ttl}s)`);
       return true;
     } catch (error) {

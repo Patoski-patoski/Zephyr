@@ -47,37 +47,6 @@ class PricePollerService {
   private isRunning: boolean = false;
   private intervalId: NodeJS.Timeout | null = null;
 
-  // L1 Cache for prices to handle API downtime
-  private priceCache: Map<string, { price: number; timestamp: number }> = new Map();
-  private cacheTTL = 300000; // 5 minutes
-
-  // Circuit breaker for external APIs
-  private isApiDown = false;
-  private lastApiError = 0;
-  private apiRetryInterval = 60000; // 60s
-
-  private checkApiHealth(): boolean {
-    if (this.isApiDown) {
-      if (Date.now() - this.lastApiError > this.apiRetryInterval) {
-        this.isApiDown = false;
-        log.info("PricePollerService: Attempting to resume API operations...");
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-
-  private handleApiError(err: any) {
-    if (!this.isApiDown) {
-      log.warn("PricePollerService: External API issue detected. Entering circuit-breaker mode.", { 
-        error: err?.message || String(err) 
-      });
-    }
-    this.isApiDown = true;
-    this.lastApiError = Date.now();
-  }
-
   /**
    * Start the price poller.
    * Fetches prices from Pyth and writes to OHLC candles.
@@ -135,17 +104,6 @@ class PricePollerService {
   private async pollToken(symbol: string, quote: string): Promise<void> {
     const pair = `${symbol}/${quote}`;
 
-    // 1. Check health first
-    if (!this.checkApiHealth()) {
-      // Serve from cache if available
-      const cached = this.priceCache.get(symbol);
-      if (cached && Date.now() - cached.timestamp < this.cacheTTL) {
-        log.debug("Serving price from L1 cache during API downtime", { symbol });
-        await this.recordPrice(pair, cached.price, new Date(cached.timestamp));
-      }
-      return;
-    }
-
     // 1. Get Pyth ID for this token
     const pythId = await this.getPythId(symbol);
     if (!pythId) {
@@ -157,27 +115,13 @@ class PricePollerService {
     const priceData = await this.fetchPythPrice(pythId);
     if (!priceData) {
       log.debug("No price from Pyth", { symbol, pythId });
-      // Fallback to cache
-      const cached = this.priceCache.get(symbol);
-      if (cached) {
-        await this.recordPrice(pair, cached.price, new Date(cached.timestamp));
-      }
       return;
     }
 
-    // 3. Update L1 cache
-    this.priceCache.set(symbol, priceData);
-
-    // 4. Record to OHLC service
-    await this.recordPrice(pair, priceData.price, new Date(priceData.timestamp * 1000));
-  }
-
-  /**
-   * Record price to OHLC service.
-   */
-  private async recordPrice(pair: string, priceNum: number, timestamp: Date): Promise<void> {
-    const price = new Decimal(priceNum);
-    const volume = new Decimal(0);
+    // 3. Record to OHLC service
+    const price = new Decimal(priceData.price);
+    const volume = new Decimal(0); // Pyth doesn't give volume, use 0
+    const timestamp = new Date(priceData.timestamp * 1000);
 
     await ohlcService.recordTrade({
       pair,
@@ -204,7 +148,7 @@ class PricePollerService {
         `${PRICE_FEEDS_SEARCH}?query=${encodeURIComponent(upperSymbol)}&asset_type=crypto`
       );
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) return null;
 
       const data = await res.json() as TokenSearchResult[];
 
@@ -220,7 +164,6 @@ class PricePollerService {
 
       return null;
     } catch (err) {
-      this.handleApiError(err);
       log.error("Failed to search Pyth ID", { err: (err as Error).message, symbol });
       return null;
     }
@@ -237,7 +180,7 @@ class PricePollerService {
         `${PRICE_UPDATES_LATEST}?ids%5B%5D=${pythId}&encoding=hex`
       );
 
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      if (!res.ok) return null;
 
       const data = await res.json() as { parsed?: Array<{ price?: { price: string; expo: number; publish_time: number } }> };
       const parsed = data.parsed?.[0];
@@ -250,7 +193,6 @@ class PricePollerService {
 
       return { price, timestamp };
     } catch (err) {
-      this.handleApiError(err);
       log.error("Failed to fetch Pyth price", {
         err: (err as Error).message,
         pythId,
