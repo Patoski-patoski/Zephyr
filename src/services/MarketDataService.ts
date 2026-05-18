@@ -1,10 +1,9 @@
-import { redisClient } from "../config/redis";
+import { cachingService, CACHE_TTL } from "./RedisCachingService";
 import { logger } from "@zephyr/core";
 
 const COINGECKO_API = "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true";
 const TRENDING_CACHE_KEY = "market:trending_tokens";
 const PRICE_CACHE_KEY = "market:sol_price";
-const CACHE_TTL = 3600; // 1 hour
 
 interface CoinGeckoSolResponse {
   solana: {
@@ -69,7 +68,7 @@ class MarketDataService {
     }, 30 * 60 * 1000);
   }
 
-  public async refreshSolPrice() {
+  public async refreshSolPrice(): Promise<SolPriceData | null> {
     try {
       const response = await fetch(COINGECKO_API);
       if (!response.ok) throw new Error(`CoinGecko API error: ${response.status}`);
@@ -83,17 +82,17 @@ class MarketDataService {
         volume24h: solData.usd_24h_vol,
       };
 
-      await redisClient.set(PRICE_CACHE_KEY, JSON.stringify(priceData), {
-        EX: 120, // 2 min TTL
-      });
+      await cachingService.set(PRICE_CACHE_KEY, priceData, CACHE_TTL.SOL_PRICE);
       
       logger.debug(`✅ Cached SOL Price: $${priceData.price.toFixed(2)}, 24h change: ${priceData.change24h.toFixed(2)}%`);
+      return priceData;
     } catch (err: any) {
       logger.error("Failed to refresh SOL price", { message: err.message });
+      return null;
     }
   }
 
-  public async refreshTrendingData() {
+  public async refreshTrendingData(): Promise<TrendingToken[]> {
     try {
       const GECKOTERMINAL_API = "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=24h";
       const response = await fetch(GECKOTERMINAL_API, {
@@ -122,44 +121,33 @@ class MarketDataService {
         };
       });
 
-      await redisClient.set(TRENDING_CACHE_KEY, JSON.stringify(processed), {
-        EX: CACHE_TTL,
-      });
+      await cachingService.set(TRENDING_CACHE_KEY, processed, CACHE_TTL.TRENDING_TOKENS);
 
       logger.info(`✅ Cached ${processed.length} trending tokens in Redis`);
+      return processed;
     } catch (err: any) {
       logger.error("Failed to refresh trending market data", { message: err.message });
-    }
-  }
-
-  private parseRedisValue<T>(value: string | Buffer | null, fallback: T): T {
-    if (!value) return fallback;
-    const str = Buffer.isBuffer(value) ? value.toString("utf-8") : value;
-    try {
-      return JSON.parse(str) as T;
-    } catch {
-      return fallback;
+      return [];
     }
   }
 
   public async getSolPrice(): Promise<SolPriceData> {
-    const cached = this.parseRedisValue<SolPriceData | null>(await redisClient.get(PRICE_CACHE_KEY), null);
-    if (cached) return cached;
+    const result = await cachingService.get<SolPriceData>(PRICE_CACHE_KEY);
+    if (result.data) return result.data;
     
-    await this.refreshSolPrice();
-    return this.parseRedisValue<SolPriceData>(await redisClient.get(PRICE_CACHE_KEY), {
-      price: 79, // Fallback price
+    const fresh = await this.refreshSolPrice();
+    return fresh || {
+      price: 145, // Updated fallback price to be more realistic
       change24h: 0,
       volume24h: 0,
-    });
+    };
   }
 
   public async getTrendingTokens(): Promise<TrendingToken[]> {
-    const cached = this.parseRedisValue<TrendingToken[] | null>(await redisClient.get(TRENDING_CACHE_KEY), null);
-    if (cached) return cached;
+    const result = await cachingService.get<TrendingToken[]>(TRENDING_CACHE_KEY);
+    if (result.data) return result.data;
     
-    await this.refreshTrendingData();
-    return this.parseRedisValue<TrendingToken[]>(await redisClient.get(TRENDING_CACHE_KEY), []);
+    return await this.refreshTrendingData();
   }
 }
 
