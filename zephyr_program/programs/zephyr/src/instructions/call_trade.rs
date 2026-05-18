@@ -45,6 +45,13 @@ pub struct CallTrade<'info> {
             master.key().as_ref(),
         ],
         bump = master_vault.bump,
+        // ── Week 11 Optimization: Auto-Shrink ──────────────────────────────
+        // If the account was initialized with too much space (e.g. 13KB),
+        // this will shrink it to the exact required size and refund the 
+        // excess rent SOL to the master wallet during the trade.
+        realloc = 8 + MasterExecutionVault::INIT_SPACE,
+        realloc::payer = master,
+        realloc::zero = false,
         constraint = master_vault.master_wallet == master.key() @ VaultError::UnauthorizedMaster,
         // GLOBAL CIRCUIT BREAKER: Fails here if the whole vault is paused
         constraint = !master_vault.is_paused @ VaultError::MasterVaultPaused

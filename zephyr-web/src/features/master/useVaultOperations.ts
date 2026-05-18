@@ -999,7 +999,33 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
+  const closeMasterVault = useCallback(async () => {
+    if (!program || !publicKey) throw new Error('Program or wallet not initialized');
+    setLoading(true);
+    setError(null);
+    try {
+      console.log('Closing Master Execution Vault...');
+      const tx = await (program.methods
+        .closeMasterVault() as any)
+        .accounts({
+          master: publicKey,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+      
+      console.log('Master vault closed successfully:', tx);
+      return tx;
+    } catch (err: unknown) {
+      console.error('Close master vault failed:', err);
+      const friendlyError = parseSolanaError(err);
+      setError(friendlyError);
+      throw new Error(friendlyError);
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
   const clearError = useCallback(() => setError(null), []);
 
-  return { depositToCopierVault, transferToVault, depositToMasterVault, withdrawFromCopierVault, withdrawFromMasterVault, claimPerformanceFees, callTrade, initializeTierConfig, initializeRiskConfig, updateRiskConfig, updateCopierRiskParams, loading, error, clearError };
+  return { depositToCopierVault, transferToVault, depositToMasterVault, withdrawFromCopierVault, withdrawFromMasterVault, claimPerformanceFees, callTrade, initializeTierConfig, initializeRiskConfig, updateRiskConfig, updateCopierRiskParams, closeMasterVault, loading, error, clearError };
 };

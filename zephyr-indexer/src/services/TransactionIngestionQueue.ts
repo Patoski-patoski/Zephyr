@@ -38,7 +38,17 @@ class TransactionIngestionQueue {
   }
 
   public async addJob(data: TransactionIngestionJobData) {
-    await this.queue.add(`tx-${data.signature}`, data);
+    if (!QueueService.isHealthy()) {
+      log.warn(`Skipping transaction ingestion job - Redis is down`, { signature: data.signature });
+      return;
+    }
+
+    try {
+      await this.queue.add(`tx-${data.signature}`, data);
+    } catch (err) {
+      QueueService.handleRedisError(err);
+      log.error("Failed to add transaction job", { error: (err as Error).message });
+    }
   }
 
   private async processTransaction(job: Job<TransactionIngestionJobData>) {
