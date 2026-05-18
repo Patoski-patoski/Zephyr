@@ -456,6 +456,23 @@ export const useVaultOperations = () => {
             `Slot-based execution: ${onChainActiveCopierCount} copiers > threshold (${atomicThreshold}) or no copiers`,
           );
         }
+        // In callTrade(), after deriving masterVaultPda and before fetching the quote:
+        const vaultLamports = await connection.getBalance(masterVaultPda);
+        const vaultAccountInfo = await connection.getAccountInfo(masterVaultPda);
+        const rentExemptMin = vaultAccountInfo
+          ? await connection.getMinimumBalanceForRentExemption(vaultAccountInfo.data.length)
+          : 0;
+        const spendableLamports = vaultLamports - rentExemptMin;
+
+        if (spendableLamports < params.amountIn) {
+          const spendableSol = (spendableLamports / LAMPORTS_PER_SOL).toFixed(6);
+          const neededSol   = (params.amountIn   / LAMPORTS_PER_SOL).toFixed(6);
+          throw new Error(
+            `Vault has insufficient funds. ` +
+            `Available: ${spendableSol} SOL — Required: ${neededSol} SOL. ` +
+            `Use the Deposit button to fund your vault PDA before trading.`
+          );
+        }
 
         // ── Jupiter integration ────────────────────────────────────────────
         //
