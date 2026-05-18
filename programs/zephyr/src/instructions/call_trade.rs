@@ -238,13 +238,38 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
-    // 1. Validate trade params (read-only)
-    require_gt!(trade_params.amount_in, 0, VaultError::InvalidTradeAmount);
-    require_gte!(
-        ctx.accounts.master_vault.total_deposits,
-        trade_params.amount_in,
-        VaultError::InsufficientBalance
+
+    // FIXED — validate against physical lamports, not just virtual ledger
+    let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
+    let rent_exempt = Rent::get()?.minimum_balance(
+        ctx.accounts.master_vault.to_account_info().data_len()
     );
+    let spendable_lamports = vault_lamports.saturating_sub(rent_exempt);
+    
+    // Use the more conservative of the two balances
+    let effective_balance = spendable_lamports
+        .min(ctx.accounts.master_vault.total_deposits);
+    
+        {
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let vault_lamports = vault_info.lamports();
+            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+            let spendable = vault_lamports.saturating_sub(rent_exempt);
+        
+            require!(
+                spendable >= trade_params.amount_in,
+                VaultError::InsufficientBalance
+            );
+        
+            // Also sync the virtual ledger if it has drifted above physical reality
+            // (e.g. vault was funded via raw transfer, bypassing deposit_master)
+            if ctx.accounts.master_vault.total_deposits > spendable {
+                ctx.accounts.master_vault.total_deposits = spendable;
+            }
+        }
+        
+
+    
     require_gt!(
         trade_params.min_amount_out,
         0,
@@ -283,6 +308,17 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
             VaultError::InvalidTradeAmount // todo: Use a more specific error if needed
+        );
+
+        
+        let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
+        let rent_exempt = Rent::get()?.minimum_balance(
+            ctx.accounts.master_vault.to_account_info().data_len()
+        );
+        let spendable = vault_lamports.saturating_sub(rent_exempt);
+        require!(
+            spendable >= trade_params.amount_in,
+            VaultError::InsufficientBalance
         );
 
         msg!(
