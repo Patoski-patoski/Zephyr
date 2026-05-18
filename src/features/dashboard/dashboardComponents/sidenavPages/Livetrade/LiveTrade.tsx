@@ -49,6 +49,14 @@ type Position = {
   masterVaultPda?: string
   vaultPda: string
 }
+const toNumber = (val: unknown): number => {
+  if (typeof val === 'number') return val
+  if (typeof val === 'string') return parseFloat(val)
+  return 0
+}
+
+const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
+
 
 const LiveTrade = () => {
   const { connected, publicKey } = useWallet()
@@ -136,13 +144,7 @@ const LiveTrade = () => {
     })
   }, [copierTrades, recentTrades, tokenSymbols])
 
-  const toNumber = (val: unknown): number => {
-    if (typeof val === 'number') return val
-    if (typeof val === 'string') return parseFloat(val)
-    return 0
-  }
 
-  const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
 
   const liveTraders = useMemo(() => recentTrades.map((trade: Trade) => {
     const isMaster = trade.vaultType === 'MASTER'
@@ -170,7 +172,7 @@ const LiveTrade = () => {
       time: formatTimeAgo(trade.executedAt),
       signature: trade.signature,
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }), [recentTrades, getTokenSymbol])
 
   const positions: Position[] = useMemo(() => {
