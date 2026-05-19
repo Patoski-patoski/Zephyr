@@ -84,7 +84,7 @@ pub fn handler(
 ) -> Result<()> {
     let vault_key = ctx.accounts.master_vault.key();
     let vault = &mut ctx.accounts.master_vault;
-    let config = &ctx.accounts.config;
+    let _config = &ctx.accounts.config;
     let clock = Clock::get()?;
 
     let pos = &vault.current_position;
