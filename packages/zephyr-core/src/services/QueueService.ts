@@ -62,17 +62,21 @@ export class QueueService {
       try {
         const sanitizedUrl = redisUrl.trim().replace(/^['"]|['"]$/g, "");
         const url = new URL(sanitizedUrl);
+        // Force IPv4 if localhost is used
+        const host = url.hostname === "localhost" ? "127.0.0.1" : url.hostname;
+        
         return {
-          host: url.hostname,
+          host,
           port: parseInt(url.port || "6379"),
           username: url.username || undefined,
           password: url.password || undefined,
           tls: url.protocol === "rediss:" ? {} : undefined,
           maxRetriesPerRequest: null,
           retryStrategy,
-          connectTimeout: 5000,
+          connectTimeout: 10000,
           lazyConnect: true,
           family: 4, // Force IPv4
+          keepAlive: 30000,
         };
       } catch (e) {
         log.error("Invalid REDIS_URL", { redisUrl });

@@ -167,4 +167,7 @@ pub enum VaultError {
     /// (e.g. zero timelock on mainnet, default pubkey as emergency_admin).
     #[msg("Invalid governance parameter provided")]
     InvalidGovernanceParams,
+
+    #[msg("Invalid vault state for this operation")]
+    InvalidVaultState
 }
