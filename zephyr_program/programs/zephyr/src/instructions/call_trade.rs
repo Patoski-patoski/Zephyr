@@ -247,33 +247,23 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
 
     // FIXED — validate against physical lamports, not just virtual ledger
-    let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
-    let rent_exempt = Rent::get()?.minimum_balance(
-        ctx.accounts.master_vault.to_account_info().data_len()
-    );
-    let spendable_lamports = vault_lamports.saturating_sub(rent_exempt);
+    {
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let vault_lamports = vault_info.lamports();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = vault_lamports.saturating_sub(rent_exempt);
     
-    // Use the more conservative of the two balances
-    let effective_balance = spendable_lamports
-        .min(ctx.accounts.master_vault.total_deposits);
+        require!(
+            spendable >= trade_params.amount_in,
+            VaultError::InsufficientBalance
+        );
     
-        {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let vault_lamports = vault_info.lamports();
-            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-            let spendable = vault_lamports.saturating_sub(rent_exempt);
-        
-            require!(
-                spendable >= trade_params.amount_in,
-                VaultError::InsufficientBalance
-            );
-        
-            // Also sync the virtual ledger if it has drifted above physical reality
-            // (e.g. vault was funded via raw transfer, bypassing deposit_master)
-            if ctx.accounts.master_vault.total_deposits > spendable {
-                ctx.accounts.master_vault.total_deposits = spendable;
-            }
+        // Also sync the virtual ledger if it has drifted above physical reality
+        // (e.g. vault was funded via raw transfer, bypassing deposit_master)
+        if ctx.accounts.master_vault.total_deposits > spendable {
+            ctx.accounts.master_vault.total_deposits = spendable;
         }
+    }
         
 
     
