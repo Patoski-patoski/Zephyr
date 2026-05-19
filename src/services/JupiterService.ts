@@ -14,7 +14,9 @@ import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "JupiterService" });
 
-const JUPITER_QUOTE_API_URL = process.env.JUPITER_QUOTE_API_URL || "https://quote-api.jup.ag/v6";
+const JUPITER_QUOTE_API_URL = process.env.JUPITER_QUOTE_API_URL || "https://api.jup.ag/swap/v1";
+const JUPITER_SWAP_API_URL = "https://api.jup.ag/swap/v1";
+
 const DEFAULT_SLIPPAGE_BPS = 50; // 0.5% slippage
 const MAX_RETRIES = 3; // Max retries for transaction confirmation
 const RETRY_DELAY_MS = 2_000; // Delay between retries
@@ -94,8 +96,7 @@ class JupiterService {
     amount: bigint,
     slippageBps: number = DEFAULT_SLIPPAGE_BPS,
   ): Promise<SwapQuote> {
-    const url =
-      `${JUPITER_QUOTE_API_URL}/quote` +
+    const params = 
       `?inputMint=${inputMint}` +
       `&outputMint=${outputMint}` +
       `&amount=${amount.toString()}` +
@@ -103,20 +104,31 @@ class JupiterService {
       `&onlyDirectRoutes=false` +
       `&asLegacyTransaction=false`;
 
-    log.debug("Fetching jupiter quote", { inputMint, outputMint, amount: amount.toString() });
+    const fetchQuote = async (baseUrl: string) => {
+      const url = `${baseUrl}/quote${params}`;
+      log.debug("Fetching jupiter quote", { url });
+      
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      });
 
-    const response = await fetch(url, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(10_000), // 10 second timeout
-    });
+      if (!response.ok) {
+        const body = await response.text();
+        throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
+      }
 
-    if (!response.ok) {
-      const body = await response.text();
-      throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
-    }
+      return (await response.json()) as JupiterQuoteResponse;
+    };
 
-    const raw = (await response.json()) as JupiterQuoteResponse;
+    const raw = await fetchQuote(JUPITER_QUOTE_API_URL);
+    return this.mapQuoteResponse(raw);
+  }
 
+  /**
+   * Helper to map Jupiter response to our internal type
+   */
+  private mapQuoteResponse(raw: JupiterQuoteResponse): SwapQuote {
     return {
       inputMint: raw.inputMint,
       outputMint: raw.outputMint,
@@ -128,6 +140,46 @@ class JupiterService {
       routePlan: raw.routePlan,
       _raw: raw,
     };
+  }
+
+  /**
+   * Fetch serialized swap instructions from Jupiter V6.
+   */
+  public async getSwapInstructions(
+    quoteResponse: any,
+    userPublicKey: string,
+    wrapAndUnwrapSol: boolean = true,
+  ): Promise<any> {
+    const body = JSON.stringify({
+      quoteResponse,
+      userPublicKey,
+      wrapAndUnwrapSol,
+      dynamicComputeUnitLimit: true,
+    });
+
+    const fetchInstructions = async (baseUrl: string) => {
+      const url = `${baseUrl}/swap-instructions`;
+      log.debug("Fetching jupiter swap instructions", { url });
+      
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body,
+        signal: AbortSignal.timeout(15_000),
+      });
+
+      if (!response.ok) {
+        const bodyText = await response.text();
+        throw new Error(`Jupiter swap-instructions API error: ${response.status}: ${bodyText}`);
+      }
+
+      return await response.json();
+    };
+
+    return await fetchInstructions(JUPITER_QUOTE_API_URL);
   }
 
   /**

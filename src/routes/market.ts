@@ -1,8 +1,68 @@
 import { Router } from "express";
 import { marketDataService } from "../services/MarketDataService";
+import { jupiterService } from "../services/JupiterService";
 import { logger } from "@zephyr/core";
 
 const router = Router();
+
+/**
+ * GET /api/market/jupiter/quote
+ * 
+ * Proxies Jupiter V6 Quote API to avoid CORS issues.
+ */
+router.get("/jupiter/quote", async (req, res, next) => {
+  try {
+    const { inputMint, outputMint, amount, slippageBps } = req.query;
+
+    if (!inputMint || !outputMint || !amount) {
+      return res.status(400).json({ success: false, error: "Missing required parameters" });
+    }
+
+    const quote = await jupiterService.getQuote(
+      inputMint as string,
+      outputMint as string,
+      BigInt(amount as string),
+      slippageBps ? parseInt(slippageBps as string) : undefined
+    );
+
+    res.json({
+      success: true,
+      data: quote,
+    });
+  } catch (error) {
+    logger.error("Jupiter quote proxy failed", error);
+    next(error);
+  }
+});
+
+/**
+ * POST /api/market/jupiter/swap-instructions
+ * 
+ * Proxies Jupiter V6 Swap Instructions API to avoid CORS issues.
+ */
+router.post("/jupiter/swap-instructions", async (req, res, next) => {
+  try {
+    const { quoteResponse, userPublicKey, wrapAndUnwrapSol } = req.body;
+
+    if (!quoteResponse || !userPublicKey) {
+      return res.status(400).json({ success: false, error: "Missing required parameters" });
+    }
+
+    const instructions = await jupiterService.getSwapInstructions(
+      quoteResponse,
+      userPublicKey,
+      wrapAndUnwrapSol
+    );
+
+    res.json({
+      success: true,
+      data: instructions,
+    });
+  } catch (error) {
+    logger.error("Jupiter swap-instructions proxy failed", error);
+    next(error);
+  }
+});
 
 /**
  * GET /api/market/trending
