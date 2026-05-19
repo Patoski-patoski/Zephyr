@@ -55,7 +55,7 @@ const toNumber = (val: unknown): number => {
   return 0
 }
 
-const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
+// const formatAmount = (val: unknown) => toNumber(val).toFixed(2)
 
 
 const LiveTrade = () => {
