@@ -1,16 +1,6 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { EventEmitter } from "events";
-const originalEmit = EventEmitter.prototype.emit;
-EventEmitter.prototype.emit = function (eventName: string | symbol, ...args: any[]) {
-  if (eventName === "error" && args[0] && args[0].code === "ECONNRESET") {
-    console.error("🕵️ ECONNRESET emitted by:", this.constructor.name);
-    console.error(args[0].stack);
-  }
-  return originalEmit.apply(this, [eventName, ...args]);
-};
-
 import { Connection, Keypair } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { IDL, Zephyr } from "@zephyr/program";
