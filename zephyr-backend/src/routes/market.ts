@@ -7,7 +7,7 @@ const router = Router();
 
 /**
  * GET /api/market/jupiter/quote
- * 
+ *
  * Proxies Jupiter V6 Quote API to avoid CORS issues.
  */
 router.get("/jupiter/quote", async (req, res, next) => {
@@ -22,7 +22,7 @@ router.get("/jupiter/quote", async (req, res, next) => {
       inputMint as string,
       outputMint as string,
       BigInt(amount as string),
-      slippageBps ? parseInt(slippageBps as string) : undefined
+      slippageBps ? parseInt(slippageBps as string) : undefined,
     );
 
     res.json({
@@ -37,7 +37,7 @@ router.get("/jupiter/quote", async (req, res, next) => {
 
 /**
  * POST /api/market/jupiter/swap-instructions
- * 
+ *
  * Proxies Jupiter V6 Swap Instructions API to avoid CORS issues.
  */
 router.post("/jupiter/swap-instructions", async (req, res, next) => {
@@ -51,7 +51,7 @@ router.post("/jupiter/swap-instructions", async (req, res, next) => {
     const instructions = await jupiterService.getSwapInstructions(
       quoteResponse,
       userPublicKey,
-      wrapAndUnwrapSol
+      wrapAndUnwrapSol,
     );
 
     res.json({
@@ -66,7 +66,7 @@ router.post("/jupiter/swap-instructions", async (req, res, next) => {
 
 /**
  * GET /api/market/trending
- * 
+ *
  * Returns top trending tokens on Solana from our Redis cache.
  * Caches refresh every 30 minutes in the background.
  * No rate limit - served from Redis cache.
@@ -86,7 +86,7 @@ router.get("/trending", async (req, res, next) => {
 
 /**
  * GET /api/market/price/sol
- * 
+ *
  * Returns current SOL/USD price and 24h change from our Redis cache.
  * Refreshes every 60s in background.
  * No rate limit - served from Redis cache.

@@ -15,7 +15,6 @@ import { logger } from "@zephyr/core";
 const log = logger.child({ module: "JupiterService" });
 
 const JUPITER_QUOTE_API_URL = process.env.JUPITER_QUOTE_API_URL || "https://api.jup.ag/swap/v1";
-const JUPITER_SWAP_API_URL = "https://api.jup.ag/swap/v1";
 
 const DEFAULT_SLIPPAGE_BPS = 50; // 0.5% slippage
 const MAX_RETRIES = 3; // Max retries for transaction confirmation
@@ -96,7 +95,7 @@ class JupiterService {
     amount: bigint,
     slippageBps: number = DEFAULT_SLIPPAGE_BPS,
   ): Promise<SwapQuote> {
-    const params = 
+    const params =
       `?inputMint=${inputMint}` +
       `&outputMint=${outputMint}` +
       `&amount=${amount.toString()}` +
@@ -107,7 +106,7 @@ class JupiterService {
     const fetchQuote = async (baseUrl: string) => {
       const url = `${baseUrl}/quote${params}`;
       log.debug("Fetching jupiter quote", { url });
-      
+
       const response = await fetch(url, {
         headers: { Accept: "application/json" },
         signal: AbortSignal.timeout(10_000),
@@ -160,7 +159,7 @@ class JupiterService {
     const fetchInstructions = async (baseUrl: string) => {
       const url = `${baseUrl}/swap-instructions`;
       log.debug("Fetching jupiter swap instructions", { url });
-      
+
       const response = await fetch(url, {
         method: "POST",
         headers: {

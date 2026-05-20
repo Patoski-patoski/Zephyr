@@ -1,9 +1,8 @@
 // backend/src/routes/trades.ts
 
 import express from "express";
-import { authenticate } from "../middleware/auth";
 import { tradeService } from "../services/TradeService";
-import { cachingService, CACHE_KEYS, CACHE_TTL } from "../services/RedisCachingService";
+import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 import { NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt } from "@zephyr/core";
@@ -13,14 +12,17 @@ import { PublicKey } from "@solana/web3.js";
 const router = express.Router();
 
 const publicKeyParamSchema = z.object({
-  address: z.string().refine((val) => {
-    try {
-      new PublicKey(val);
-      return true;
-    } catch {
-      return false;
-    }
-  }, { message: "Invalid public key" }),
+  address: z.string().refine(
+    (val) => {
+      try {
+        new PublicKey(val);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Invalid public key" },
+  ),
 });
 
 const paginationQuerySchema = z.object({
@@ -264,9 +266,12 @@ router.get("/master/:masterWallet/count", async (req, res, next) => {
   try {
     const { address } = publicKeyParamSchema.parse({ address: req.params.masterWallet });
     const masterVault = await tradeService.getMasterTradeHistory(address, 1, 0);
-    const count = masterVault.length > 0 
-      ? await prisma.trade.count({ where: { masterExecutionVaultId: masterVault[0].masterExecutionVaultId } })
-      : 0;
+    const count =
+      masterVault.length > 0
+        ? await prisma.trade.count({
+            where: { masterExecutionVaultId: masterVault[0].masterExecutionVaultId },
+          })
+        : 0;
     res.json({
       success: true,
       data: { count },

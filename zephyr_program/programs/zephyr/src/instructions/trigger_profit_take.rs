@@ -7,7 +7,16 @@ use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct TriggerProfitTake<'info> {
-    #[account(mut)]
+    /// Must match config.trusted_executor.
+    /// Set config.trusted_executor = Pubkey::default() to disable
+    /// this instruction entirely during an emergency key rotation
+    #[account(
+        mut,
+        constraint = config.trusted_executor != Pubkey::default()
+        @ VaultError::UnauthorizedAccess,
+        constraint = executor.key() == config.trusted_executor
+        @ VaultError::UnauthorizedAccess,
+    )]
     pub executor: Signer<'info>,
 
     #[account(
@@ -34,7 +43,6 @@ pub struct TriggerProfitTake<'info> {
     )]
     pub master_trade: Account<'info, MasterTrade>,
 
-    /// ← ADD THIS: Read fee configuration
     pub config: Account<'info, Config>,
 
     pub system_program: Program<'info, System>,

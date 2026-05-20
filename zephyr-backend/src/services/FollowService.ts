@@ -125,8 +125,6 @@ export class FollowService {
       masterWallet,
     });
 
-
-
     return { followId: follow.id, followedAt: follow.createdAt };
   }
 

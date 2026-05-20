@@ -4,7 +4,12 @@ import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
 import { ForbiddenError, NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
-import { masterVaultCreateSchema, copierVaultCreateSchema, copierVaultSyncSchema, vaultAddressSchema } from "./schema";
+import {
+  masterVaultCreateSchema,
+  copierVaultCreateSchema,
+  copierVaultSyncSchema,
+  vaultAddressSchema,
+} from "./schema";
 import { serializeBigInt } from "@zephyr/core";
 import { prisma } from "@zephyr/db";
 import { cachingService, CACHE_TTL } from "../services/RedisCachingService";

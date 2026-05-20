@@ -15,14 +15,14 @@ class SearchService {
 
     // 1. Search Leaderboard API (traders with vaults)
     const leaderboardMatches = await leaderboardService.searchTraders(query, 5);
-    
+
     if (leaderboardMatches.length > 0) {
       const match = leaderboardMatches[0];
       const displayName = match.user.displayName || match.user.walletAddress;
-      
+
       // Track in Redis
       await cachingService.incrementTraderSearch(displayName);
-      
+
       return {
         success: true,
         type: "trader",
@@ -33,14 +33,14 @@ class SearchService {
 
     // 2. Fallback to general user search
     const userMatches = await userService.searchUsers(query, 5);
-    
+
     if (userMatches.length > 0) {
       const match = userMatches[0];
       const displayName = match.displayName || match.walletAddress;
-      
+
       // Track in Redis
       await cachingService.incrementTraderSearch(displayName);
-      
+
       return {
         success: true,
         type: "user",

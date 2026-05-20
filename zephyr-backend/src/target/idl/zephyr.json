@@ -4505,10 +4505,6 @@
             "type": "pubkey"
           },
           {
-            "name": "trade_signature",
-            "type": "string"
-          },
-          {
             "name": "total_fee",
             "type": "u64"
           },

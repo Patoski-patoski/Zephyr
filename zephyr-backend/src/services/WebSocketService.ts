@@ -73,7 +73,7 @@ class WebSocketService {
         // Ping is safe to call even if the client is already closing
         try {
           ws.ping();
-        } catch (e) {
+        } catch {
           ws.terminate();
         }
       });

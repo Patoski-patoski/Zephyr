@@ -135,9 +135,9 @@ class TradeService {
 
   async getTopProfitableTrades(limit = 3) {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    
+
     // Phase 1: Get trades from master vaults
-    // We order by executedAt first to ensure we show RECENT activity, 
+    // We order by executedAt first to ensure we show RECENT activity,
     // and amountOutDecimal as a tie-breaker for "profitability"
     let trades = await prisma.trade.findMany({
       where: {
@@ -145,10 +145,7 @@ class TradeService {
         status: TradeStatus.CONFIRMED,
         executedAt: { gte: twentyFourHoursAgo },
       },
-      orderBy: [
-        { amountOutDecimal: "desc" },
-        { executedAt: "desc" }
-      ],
+      orderBy: [{ amountOutDecimal: "desc" }, { executedAt: "desc" }],
       take: limit,
       include: {
         masterExecutionVault: {
@@ -192,7 +189,7 @@ class TradeService {
       const MasterType = VaultType.MASTER;
       const ConfirmedStatus = TradeStatus.CONFIRMED;
       const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      
+
       // Get all trades in the time window
       const allTrades = await prisma.trade.findMany({
         where: {
@@ -209,16 +206,16 @@ class TradeService {
       });
 
       // Get first caller for each token (group by tokenOut, take first)
-      const firstCallerMap = new Map<string, typeof allTrades[0]>();
+      const firstCallerMap = new Map<string, (typeof allTrades)[0]>();
       for (const trade of allTrades) {
         if (!firstCallerMap.has(trade.tokenOut)) {
           firstCallerMap.set(trade.tokenOut, trade);
         }
       }
-      
+
       const firstCallers = Array.from(firstCallerMap.values()).slice(0, limit);
 
-      return firstCallers.map(trade => ({
+      return firstCallers.map((trade) => ({
         id: trade.id,
         vaultPda: trade.vaultPda,
         signature: trade.signature,
@@ -301,10 +298,7 @@ class TradeService {
     });
 
     const SOL_PRICE_USD = new Decimal(150);
-    const totalVolume = trades.reduce(
-      (sum, t) => sum.add(t.amountInDecimal),
-      new Decimal(0),
-    );
+    const totalVolume = trades.reduce((sum, t) => sum.add(t.amountInDecimal), new Decimal(0));
 
     return {
       totalTrades: trades.length,
@@ -316,11 +310,7 @@ class TradeService {
     };
   }
 
-  async getMasterTradeHistory(
-    masterWallet: string,
-    limit = 50,
-    offset = 0,
-  ) {
+  async getMasterTradeHistory(masterWallet: string, limit = 50, offset = 0) {
     const masterVault = await prisma.masterExecutionVault.findUnique({
       where: { masterWallet },
       select: { id: true },
@@ -347,11 +337,7 @@ class TradeService {
     });
   }
 
-  async getCopierTradeHistory(
-    copierWallet: string,
-    limit = 50,
-    offset = 0,
-  ) {
+  async getCopierTradeHistory(copierWallet: string, limit = 50, offset = 0) {
     const copierVaults = await prisma.copierVault.findMany({
       where: { copierWallet },
       select: { id: true },
@@ -398,19 +384,21 @@ class TradeService {
       select: { id: true },
     });
 
-    return prisma.trade.create({
-      data: {
-        ...rest,
-        vaultType: VaultType.COPIER,
-        slippage: new Decimal(0),
-        status: TradeStatus.CONFIRMED,
-        masterTradeId: masterTrade?.id,
-        masterExecutionVaultId: masterTrade?.masterExecutionVaultId,
-      },
-    }).then(async (trade) => {
-      await cachingService.invalidateTrades();
-      return trade;
-    });
+    return prisma.trade
+      .create({
+        data: {
+          ...rest,
+          vaultType: VaultType.COPIER,
+          slippage: new Decimal(0),
+          status: TradeStatus.CONFIRMED,
+          masterTradeId: masterTrade?.id,
+          masterExecutionVaultId: masterTrade?.masterExecutionVaultId,
+        },
+      })
+      .then(async (trade) => {
+        await cachingService.invalidateTrades();
+        return trade;
+      });
   }
 
   async updateTradeStatus(signature: string, status: TradeStatus, errorMessage?: string) {
