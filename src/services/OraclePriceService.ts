@@ -36,7 +36,9 @@ class OraclePriceService {
 
     // 2. Try Jupiter (fallback)
     try {
-      const res = await fetch(`${JUPITER_API}/search?query=${encodeURIComponent(baseToken)}&limit=1`);
+      const res = await fetch(
+        `${JUPITER_API}/search?query=${encodeURIComponent(baseToken)}&limit=1`,
+      );
       const data = await res.json();
       if (data && data[0]?.usdPrice) {
         log.debug("Got price from Jupiter fallback", { pair, price: data[0].usdPrice });
@@ -68,9 +70,9 @@ class OraclePriceService {
     if (baseToken.toUpperCase() === "SOL") {
       try {
         const response = await fetch(
-          "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd"
+          "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd",
         );
-        const data = await response.json() as { solana: { usd: number } };
+        const data = (await response.json()) as { solana: { usd: number } };
         log.debug("Got price from CoinGecko fallback", { pair, price: data.solana.usd });
         return {
           price: data.solana.usd,

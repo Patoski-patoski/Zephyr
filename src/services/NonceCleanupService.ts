@@ -5,7 +5,6 @@ import { logger } from "@zephyr/core";
 class NonceCleanupService {
   private scheduledTask: ScheduledTask | null = null;
 
-
   public start() {
     logger.info("🧹 NonceCleanupService starting...");
 
@@ -15,7 +14,7 @@ class NonceCleanupService {
     });
 
     logger.info("🧹 Nonce cleanup scheduled: every hour");
-    
+
     this.cleanupExpiredNonces();
   }
 
@@ -26,7 +25,6 @@ class NonceCleanupService {
       logger.info("🧹 NonceCleanupService stopped");
     }
   }
-
 
   private async cleanupExpiredNonces() {
     try {

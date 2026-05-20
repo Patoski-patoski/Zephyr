@@ -22,10 +22,10 @@ class ChartService {
     log.debug("Fetching candles", { pair, interval, limit });
 
     // 1. Try to validate interval - only query DB for valid intervals
-    const validIntervals = ['M1', 'M5', 'M15', 'H1', 'D1'];
+    const validIntervals = ["M1", "M5", "M15", "H1", "D1"];
     const intervalStr = String(interval);
     const isValidEnum = validIntervals.includes(intervalStr);
-    
+
     // Only query DB if interval is valid enum, otherwise skip to market data
     let localCandles: any[] = [];
     if (isValidEnum) {
@@ -63,9 +63,12 @@ class ChartService {
 
     // 3. Fallback: Proxy market data from GeckoTerminal for custom intervals (H4, etc.)
     try {
-      log.info("No local data or custom interval, fetching from market proxy", { pair, interval: intervalStr });
+      log.info("No local data or custom interval, fetching from market proxy", {
+        pair,
+        interval: intervalStr,
+      });
       const marketCandles = await this.fetchMarketData(pair, intervalStr, limit);
-      
+
       if (marketCandles.length > 0) {
         return marketCandles;
       }
@@ -97,7 +100,7 @@ class ChartService {
     const parts = pair.split("/");
     const baseSymbol = parts[0].trim().toUpperCase();
     const quoteSymbol = parts[1]?.trim().toUpperCase() || "USDC";
-    
+
     log.info("Fetching market data", { pair, baseSymbol, quoteSymbol });
 
     // 2. Get pool address from DexScreener
@@ -106,40 +109,45 @@ class ChartService {
       log.error("DexScreener search failed", { status: dexRes.status });
       return [];
     }
-    const dexData = await dexRes.json() as any;
-    
+    const dexData = (await dexRes.json()) as any;
+
     // Filter for Solana pools only - match both base and quote
-    const solanaPools = (dexData.pairs || []).filter((p: any) => 
-      p.chainId === "solana" && 
-      p.baseToken?.symbol?.toUpperCase() === baseSymbol &&
-      p.quoteToken?.symbol?.toUpperCase() === quoteSymbol
+    const solanaPools = (dexData.pairs || []).filter(
+      (p: any) =>
+        p.chainId === "solana" &&
+        p.baseToken?.symbol?.toUpperCase() === baseSymbol &&
+        p.quoteToken?.symbol?.toUpperCase() === quoteSymbol,
     );
-    
+
     if (solanaPools.length === 0) {
-      log.warn("No matching pool found", { baseSymbol, quoteSymbol, available: dexData.pairs?.length });
+      log.warn("No matching pool found", {
+        baseSymbol,
+        quoteSymbol,
+        available: dexData.pairs?.length,
+      });
       return [];
     }
-    
+
     const poolAddress = solanaPools[0].pairAddress;
     log.info("Found pool", { poolAddress, baseSymbol, quoteSymbol });
 
     // 3. Map interval to GeckoTerminal format
     const gtIntervalMap: Record<string, string> = {
-      'M1': "minute",
-      'M5': "minute",
-      'M15': "minute",
-      'H1': "hour",
-      'H4': "hour",
-      'D1': "day",
+      M1: "minute",
+      M5: "minute",
+      M15: "minute",
+      H1: "hour",
+      H4: "hour",
+      D1: "day",
     };
 
     const gtAggregateMap: Record<string, string> = {
-      'M1': "1",
-      'M5': "5",
-      'M15': "15",
-      'H1': "1",
-      'H4': "4",
-      'D1': "1",
+      M1: "1",
+      M5: "5",
+      M15: "15",
+      H1: "1",
+      H4: "4",
+      D1: "1",
     };
 
     const type = gtIntervalMap[interval] || "minute";
@@ -154,19 +162,21 @@ class ChartService {
         log.error("GeckoTerminal request failed", { status: gtRes.status, poolAddress });
         return [];
       }
-      
-      const gtData = await gtRes.json() as any;
+
+      const gtData = (await gtRes.json()) as any;
       const ohlcvList = gtData.data?.attributes?.ohlcv_list || [];
 
       // GeckoTerminal returns: [timestamp, open, high, low, close, volume]
-      return ohlcvList.map((c: number[]) => ({
-        time: c[0],
-        open: c[1],
-        high: c[2],
-        low: c[3],
-        close: c[4],
-        volume: c[5],
-      })).sort((a: { time: number }, b: { time: number }) => a.time - b.time);
+      return ohlcvList
+        .map((c: number[]) => ({
+          time: c[0],
+          open: c[1],
+          high: c[2],
+          low: c[3],
+          close: c[4],
+          volume: c[5],
+        }))
+        .sort((a: { time: number }, b: { time: number }) => a.time - b.time);
     } catch (err) {
       log.error("GeckoTerminal fetch error", { error: (err as Error).message, poolAddress });
       return [];

@@ -6,15 +6,15 @@ const PYTH_HERMES_API = "https://hermes.pyth.network";
 const PRICE_FEEDS_V2_SEARCH = `${PYTH_HERMES_API}/v2/price_feeds`;
 const LATEST_PRICE_UPDATES = `${PYTH_HERMES_API}/v2/updates/price/latest`;
 
-interface PythPriceFeed {
-  id: string;
-  price?: {
-    price: string;
-    conf: string;
-    expo: number;
-    publish_time: number;
-  };
-}
+// interface PythPriceFeed {
+//   id: string;
+//   price?: {
+//     price: string;
+//     conf: string;
+//     expo: number;
+//     publish_time: number;
+//   };
+// }
 
 interface PythSearchResult {
   id: string;
@@ -40,30 +40,33 @@ class PythPriceService {
    */
   async searchTokenId(symbol: string): Promise<string | null> {
     const upperSymbol = symbol.toUpperCase();
-    
+
     if (this.searchCache.has(upperSymbol)) {
       return this.searchCache.get(upperSymbol) || null;
     }
 
     try {
-      const res = await fetch(`${PRICE_FEEDS_V2_SEARCH}?query=${encodeURIComponent(upperSymbol)}&asset_type=crypto`);
-      
-      if (!res.ok) return null;
-      
-      const data = await res.json() as PythSearchResult[];
-      
-      // Find exact match or closest
-      const match = data.find(s => 
-        s.attributes.base?.toUpperCase() === upperSymbol ||
-        s.attributes.base?.toUpperCase().includes(upperSymbol)
+      const res = await fetch(
+        `${PRICE_FEEDS_V2_SEARCH}?query=${encodeURIComponent(upperSymbol)}&asset_type=crypto`,
       );
-      
+
+      if (!res.ok) return null;
+
+      const data = (await res.json()) as PythSearchResult[];
+
+      // Find exact match or closest
+      const match = data.find(
+        (s) =>
+          s.attributes.base?.toUpperCase() === upperSymbol ||
+          s.attributes.base?.toUpperCase().includes(upperSymbol),
+      );
+
       if (match) {
         this.searchCache.set(upperSymbol, match.id);
         log.debug("Found Pyth ID", { symbol: upperSymbol, id: match.id });
         return match.id;
       }
-      
+
       return null;
     } catch (err) {
       log.error("Failed to search token ID", { err: (err as Error).message, symbol });
@@ -95,15 +98,17 @@ class PythPriceService {
         return { price: cached.price, timestamp: cached.timestamp };
       }
 
-      const res = await fetch(
-        `${LATEST_PRICE_UPDATES}?ids%5B%5D=${normalizedId}&encoding=hex`
-      );
+      const res = await fetch(`${LATEST_PRICE_UPDATES}?ids%5B%5D=${normalizedId}&encoding=hex`);
 
       if (!res.ok) {
         return null;
       }
 
-      const data = await res.json() as { parsed?: Array<{ price?: { price: string; conf: string; expo: number; publish_time: number } }> };
+      const data = (await res.json()) as {
+        parsed?: Array<{
+          price?: { price: string; conf: string; expo: number; publish_time: number };
+        }>;
+      };
       const parsed = data.parsed?.[0];
 
       if (!parsed?.price?.price) {
@@ -117,7 +122,6 @@ class PythPriceService {
 
       log.debug("Got price from Pyth", { hexId, price, timestamp });
       return { price, timestamp };
-
     } catch (err) {
       log.error("Failed to fetch token price from Pyth", { err: (err as Error).message, hexId });
       return null;

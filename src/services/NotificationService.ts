@@ -93,9 +93,19 @@ export class NotificationService {
     if (!user) return null;
 
     let isEnabled = true;
-    if (type === NotificationType.TRADE_EXECUTED || type === NotificationType.PROFIT_TAKE || type === NotificationType.STOP_LOSS) {
+    if (
+      type === NotificationType.TRADE_EXECUTED ||
+      type === NotificationType.PROFIT_TAKE ||
+      type === NotificationType.STOP_LOSS
+    ) {
       isEnabled = user.notifyTradeExecution;
-    } else if (type === NotificationType.DEPOSIT || type === NotificationType.WITHDRAWAL || type === NotificationType.TIER_UPGRADE || type === NotificationType.TIER_DOWNGRADE_STAGED || type === NotificationType.NEW_FOLLOWER) {
+    } else if (
+      type === NotificationType.DEPOSIT ||
+      type === NotificationType.WITHDRAWAL ||
+      type === NotificationType.TIER_UPGRADE ||
+      type === NotificationType.TIER_DOWNGRADE_STAGED ||
+      type === NotificationType.NEW_FOLLOWER
+    ) {
       isEnabled = user.notifyVaultActivity;
     }
 
@@ -182,7 +192,7 @@ export class NotificationService {
     });
 
     // Broadcast update signal to each follower
-    follows.forEach(f => {
+    follows.forEach((f) => {
       webSocketService.sendToUser(f.followerId, "NOTIFICATIONS_UPDATED", { type });
     });
 

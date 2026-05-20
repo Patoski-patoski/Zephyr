@@ -16,11 +16,11 @@ export interface CacheResult<T> {
 class RedisCachingService {
   private defaultTTL = 60;
   private cachePrefix = "cache:";
-  
+
   // L1 In-memory Cache to reduce Redis hits
   private l1Cache = new Map<string, { data: any; expiresAt: number }>();
   private l1TTL = 10; // 10 seconds L1 TTL
-  
+
   // Circuit Breaker for Redis
   private isRedisDown = false;
   private lastRedisError = 0;
@@ -40,7 +40,7 @@ class RedisCachingService {
   private handleRedisError(error: any) {
     this.isRedisDown = true;
     this.lastRedisError = Date.now();
-    
+
     // Check for specific Upstash/Redis limits
     const errorMsg = error?.message || String(error);
     if (errorMsg.includes("max requests limit exceeded")) {
@@ -67,7 +67,7 @@ class RedisCachingService {
       data,
       expiresAt: Date.now() + ttl * 1000,
     });
-    
+
     // Periodically clean up L1 cache if it grows too large
     if (this.l1Cache.size > 1000) {
       const now = Date.now();
@@ -93,10 +93,10 @@ class RedisCachingService {
       const cached = await redisClient.get(key);
       if (cached) {
         const data = JSON.parse(cached) as T;
-        
+
         // Populate L1
         this.setL1(key, data);
-        
+
         logger.debug(`Cache L2 HIT: ${key}`);
         return {
           data,
@@ -112,11 +112,7 @@ class RedisCachingService {
     }
   }
 
-  public async set<T>(
-    key: string,
-    data: T,
-    ttl: number = this.defaultTTL
-  ): Promise<boolean> {
+  public async set<T>(key: string, data: T, ttl: number = this.defaultTTL): Promise<boolean> {
     // 1. Set L1
     this.setL1(key, data, Math.min(ttl, this.l1TTL));
 
@@ -138,7 +134,7 @@ class RedisCachingService {
 
   public async delete(key: string): Promise<boolean> {
     this.l1Cache.delete(key);
-    
+
     if (!this.checkRedisHealth()) return true;
 
     try {
@@ -169,7 +165,9 @@ class RedisCachingService {
       if (keys.length > 0) {
         const stringKeys = keys.map((k) => String(k));
         await redisClient.del(stringKeys);
-        logger.debug(`Cache DELETE pattern: ${pattern}* (${stringKeys.length} keys, ${l1Count} L1)`);
+        logger.debug(
+          `Cache DELETE pattern: ${pattern}* (${stringKeys.length} keys, ${l1Count} L1)`,
+        );
       }
       return keys.length;
     } catch (error) {
@@ -180,7 +178,7 @@ class RedisCachingService {
 
   public async exists(key: string): Promise<boolean> {
     if (this.l1Cache.has(key)) return true;
-    
+
     if (!this.checkRedisHealth()) return false;
 
     try {
@@ -203,7 +201,7 @@ class RedisCachingService {
     key: string,
     fetcher: () => Promise<T>,
     ttl: number = this.defaultTTL,
-    swr: boolean = false
+    swr: boolean = false,
   ): Promise<CacheResult<T>> {
     const cached = await this.get<any>(key);
 
@@ -211,24 +209,26 @@ class RedisCachingService {
       // Handle SWR payload
       if (swr && cached.data._swr) {
         const age = (Date.now() - cached.data.cachedAt) / 1000;
-        
+
         if (age > ttl) {
           // Data is stale. Trigger background fetch, but return stale data immediately.
-          logger.debug(`Cache SWR Background Triggered: ${key} (Age: ${age.toFixed(1)}s, Soft TTL: ${ttl}s)`);
-          
+          logger.debug(
+            `Cache SWR Background Triggered: ${key} (Age: ${age.toFixed(1)}s, Soft TTL: ${ttl}s)`,
+          );
+
           fetcher()
             .then(async (freshData) => {
               if (freshData) {
                 // Store with hard TTL (e.g. 24 hours)
-                const hardTtl = 86400; 
+                const hardTtl = 86400;
                 await this.set(key, { _swr: true, cachedAt: Date.now(), data: freshData }, hardTtl);
               }
             })
-            .catch(err => logger.error(`Cache SWR background fetch error for ${key}:`, err));
-            
+            .catch((err) => logger.error(`Cache SWR background fetch error for ${key}:`, err));
+
           return { data: cached.data.data, cached: true, key, stale: true };
         }
-        
+
         // Data is still fresh
         return { data: cached.data.data, cached: true, key, stale: false };
       }
@@ -254,8 +254,8 @@ class RedisCachingService {
 
   public async multiGet<T>(keys: string[]): Promise<(T | null)[]> {
     if (keys.length === 0) return [];
-    
-    // Partially serve from L1 if possible? 
+
+    // Partially serve from L1 if possible?
     // For simplicity, if ANY key is missing in L1, we hit L2 for the whole batch
     // but that's inefficient. Let's just do a basic health check for now.
 
@@ -264,7 +264,7 @@ class RedisCachingService {
     }
 
     try {
-      const results = await redisClient.mGet(keys);
+      const results = await redisClient.mget(keys);
       return results.map((r, i) => {
         if (r) {
           const data = JSON.parse(r.toString()) as T;
@@ -294,7 +294,7 @@ class RedisCachingService {
     try {
       const multi = redisClient.multi();
       for (const entry of entries) {
-        multi.setEx(entry.key, entry.ttl, JSON.stringify(entry.data));
+        multi.setex(entry.key, entry.ttl, JSON.stringify(entry.data));
       }
       await multi.exec();
       logger.debug(`Cache L2 multiSet: ${entries.length} keys`);
@@ -339,14 +339,14 @@ class RedisCachingService {
     const key = "search:traders";
     try {
       // Increment score for this trader
-      await redisClient.zIncrBy(key, 1, displayName);
+      await redisClient.zincrby(key, 1, displayName);
       // Keep only top 10 most searched
-      // Note: Redis Sorted Sets are ordered by score (ascending). 
-      // ZREMRANGEBYRANK removes elements by rank. 
+      // Note: Redis Sorted Sets are ordered by score (ascending).
+      // ZREMRANGEBYRANK removes elements by rank.
       // To keep TOP 10, we want to remove from the bottom.
       // If we have 11 items, items 0 to (total-11) should be removed.
       // But we can just use a negative range: ZREMRANGEBYRANK key 0 -11
-      await redisClient.zRemRangeByRank(key, 0, -11);
+      await redisClient.zremrangebyrank(key, 0, -11);
       logger.debug(`Incremented search count for trader: ${displayName}`);
     } catch (error) {
       logger.error("Error incrementing trader search count:", error);
@@ -357,8 +357,8 @@ class RedisCachingService {
     const key = "search:traders";
     try {
       // ZRANGE with REV returns highest scores first
-      const traders = await redisClient.zRange(key, 0, 9, { REV: true });
-      return traders.map(t => String(t));
+      const traders = await redisClient.zrevrange(key, 0, 9);
+      return traders.map((t) => String(t));
     } catch (error) {
       logger.error("Error getting top searched traders:", error);
       return [];

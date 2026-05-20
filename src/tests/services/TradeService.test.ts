@@ -142,7 +142,9 @@ describe("TradeService", () => {
         where: { masterTradeId: MOCK_SIGNATURE },
         include: {
           copierVault: {
-            include: { copier: { select: { displayName: true, avatar: true, walletAddress: true } } },
+            include: {
+              copier: { select: { displayName: true, avatar: true, walletAddress: true } },
+            },
           },
         },
       });
@@ -273,10 +275,7 @@ describe("TradeService", () => {
       const mockTrade = { id: "trade-1", status: TradeStatus.CONFIRMED };
       (prisma.trade.update as jest.Mock).mockResolvedValue(mockTrade);
 
-      const result = await tradeService.updateTradeStatus(
-        MOCK_SIGNATURE,
-        TradeStatus.CONFIRMED,
-      );
+      const result = await tradeService.updateTradeStatus(MOCK_SIGNATURE, TradeStatus.CONFIRMED);
 
       expect(result.status).toBe(TradeStatus.CONFIRMED);
       expect(prisma.trade.update).toHaveBeenCalledWith({

@@ -11,7 +11,7 @@
 //   POST /api/admin/init/tier             — Build initialize_tier_config tx
 //
 
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { PublicKey, Transaction, SystemProgram } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
 import { z } from "zod";
@@ -25,7 +25,7 @@ const router = Router();
 
 // ─── Admin guard ─────────────────────────────────────────────────────────────
 
-function requireAdmin(req: Request, _res: Response, next: Function): void {
+function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
   const adminWallet = process.env.ADMIN_WALLET;
   if (!adminWallet) {
     return next(new ForbiddenError("Admin wallet not configured"));
@@ -83,7 +83,9 @@ function txToBase64(tx: Transaction): string {
 
 router.post("/init/governance", authenticate, requireAdmin, async (req, res, next) => {
   try {
-    const { emergencyAdmin, timelockSeconds, upgradeAuthority } = initGovernanceSchema.parse(req.body);
+    const { emergencyAdmin, timelockSeconds, upgradeAuthority } = initGovernanceSchema.parse(
+      req.body,
+    );
     const adminPubkey = new PublicKey(req.user!.walletAddress);
 
     const program = solanaService.getProgram();
@@ -93,7 +95,7 @@ router.post("/init/governance", authenticate, requireAdmin, async (req, res, nex
       .initializeGovernanceConfig(
         new PublicKey(emergencyAdmin),
         new BN(timelockSeconds),
-        new PublicKey(upgradeAuthority ?? adminPubkey.toBase58())
+        new PublicKey(upgradeAuthority ?? adminPubkey.toBase58()),
       )
       .accountsPartial({
         authority: adminPubkey,
@@ -125,8 +127,14 @@ router.post("/init/governance", authenticate, requireAdmin, async (req, res, nex
 router.post("/init/config", authenticate, requireAdmin, async (req, res, next) => {
   try {
     const {
-      feeWallet, platformFeeBps, traderFeeBps, maxSuccessFeeBps,
-      maxVolumeFeeBps, atomicThreshold, slotGraceWindow, protocolVersion,
+      feeWallet,
+      platformFeeBps,
+      traderFeeBps,
+      maxSuccessFeeBps,
+      maxVolumeFeeBps,
+      atomicThreshold,
+      slotGraceWindow,
+      protocolVersion,
     } = initConfigSchema.parse(req.body);
 
     const adminPubkey = new PublicKey(req.user!.walletAddress);
@@ -135,9 +143,15 @@ router.post("/init/config", authenticate, requireAdmin, async (req, res, next) =
 
     const ix = await (program.methods as any)
       .initializeConfig(
-        platformFeeBps, traderFeeBps, maxSuccessFeeBps, maxVolumeFeeBps,
-        new PublicKey(feeWallet), adminPubkey,
-        atomicThreshold, slotGraceWindow, protocolVersion
+        platformFeeBps,
+        traderFeeBps,
+        maxSuccessFeeBps,
+        maxVolumeFeeBps,
+        new PublicKey(feeWallet),
+        adminPubkey,
+        atomicThreshold,
+        slotGraceWindow,
+        protocolVersion,
       )
       .accountsPartial({
         authority: adminPubkey,
@@ -162,15 +176,19 @@ router.post("/init/config", authenticate, requireAdmin, async (req, res, next) =
   }
 });
 
-// ─── POST /api/admin/init/risk 
+// ─── POST /api/admin/init/risk
 //
 // Builds initialize_risk_config transaction. Sets protocol risk caps.
 
 router.post("/init/risk", authenticate, requireAdmin, async (req, res, next) => {
   try {
     const {
-      maxDrawdownCapPct, maxTradeSizeCapPct, maxDailyLossBpsCap,
-      maxStopLossBpsCap, minStopLossPct, minVaultDepositLamports,
+      maxDrawdownCapPct,
+      maxTradeSizeCapPct,
+      maxDailyLossBpsCap,
+      maxStopLossBpsCap,
+      minStopLossPct,
+      minVaultDepositLamports,
     } = initRiskSchema.parse(req.body);
 
     const adminPubkey = new PublicKey(req.user!.walletAddress);
@@ -179,9 +197,13 @@ router.post("/init/risk", authenticate, requireAdmin, async (req, res, next) => 
 
     const ix = await (program.methods as any)
       .initializeRiskConfig(
-        maxDrawdownCapPct, maxTradeSizeCapPct, maxDailyLossBpsCap,
-        maxStopLossBpsCap, minStopLossPct,
-        new BN(minVaultDepositLamports), adminPubkey
+        maxDrawdownCapPct,
+        maxTradeSizeCapPct,
+        maxDailyLossBpsCap,
+        maxStopLossBpsCap,
+        minStopLossPct,
+        new BN(minVaultDepositLamports),
+        adminPubkey,
       )
       .accountsPartial({
         authority: adminPubkey,
@@ -206,7 +228,7 @@ router.post("/init/risk", authenticate, requireAdmin, async (req, res, next) => 
   }
 });
 
-// ─── POST /api/admin/init/tier 
+// ─── POST /api/admin/init/tier
 //
 // Builds initialize_tier_config transaction. Sets 5-tier system thresholds.
 
@@ -222,7 +244,7 @@ router.post("/init/tier", authenticate, requireAdmin, async (req, res, next) => 
 
     const [tierConfigPda] = PublicKey.findProgramAddressSync(
       [Buffer.from("tier_config")],
-      solanaService.getProgramId()
+      solanaService.getProgramId(),
     );
 
     const ix = await (program.methods as any)
@@ -250,7 +272,7 @@ router.post("/init/tier", authenticate, requireAdmin, async (req, res, next) => 
   }
 });
 
-// ─── POST /api/admin/init/all 
+// ─── POST /api/admin/init/all
 //
 // Builds all 4 initialization transactions in a single batch.
 // The admin must sign and broadcast them in order.
@@ -287,11 +309,18 @@ router.post("/init/all", authenticate, requireAdmin, async (req, res, next) => {
     const connection = solanaService.getConnection();
 
     const [governanceConfigPda] = PublicKey.findProgramAddressSync(
-      [Buffer.from("governance_config")], programId
+      [Buffer.from("governance_config")],
+      programId,
     );
     const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], programId);
-    const [riskConfigPda] = PublicKey.findProgramAddressSync([Buffer.from("risk_config")], programId);
-    const [tierConfigPda] = PublicKey.findProgramAddressSync([Buffer.from("tier_config")], programId);
+    const [riskConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("risk_config")],
+      programId,
+    );
+    const [tierConfigPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("tier_config")],
+      programId,
+    );
 
     const instructions: any[] = [];
 
@@ -301,46 +330,56 @@ router.post("/init/all", authenticate, requireAdmin, async (req, res, next) => {
         .initializeGovernanceConfig(
           new PublicKey(emergencyAdmin),
           new BN(timelockSeconds),
-          new PublicKey(upgradeAuthority ?? adminPubkey.toBase58())
+          new PublicKey(upgradeAuthority ?? adminPubkey.toBase58()),
         )
         .accountsPartial({
           authority: adminPubkey,
           governanceConfig: governanceConfigPda,
           systemProgram: SystemProgram.programId,
         })
-        .instruction()
+        .instruction(),
     );
 
     // 2. Config
     instructions.push(
       await (program.methods as any)
         .initializeConfig(
-          platformFeeBps, traderFeeBps, maxSuccessFeeBps, maxVolumeFeeBps,
-          new PublicKey(feeWallet), adminPubkey,
-          atomicThreshold, slotGraceWindow, protocolVersion
+          platformFeeBps,
+          traderFeeBps,
+          maxSuccessFeeBps,
+          maxVolumeFeeBps,
+          new PublicKey(feeWallet),
+          adminPubkey,
+          atomicThreshold,
+          slotGraceWindow,
+          protocolVersion,
         )
         .accountsPartial({
           authority: adminPubkey,
           config: configPda,
           systemProgram: SystemProgram.programId,
         })
-        .instruction()
+        .instruction(),
     );
 
     // 3. Risk
     instructions.push(
       await (program.methods as any)
         .initializeRiskConfig(
-          maxDrawdownCapPct, maxTradeSizeCapPct, maxDailyLossBpsCap,
-          maxStopLossBpsCap, minStopLossPct,
-          new BN(minVaultDepositLamports), adminPubkey
+          maxDrawdownCapPct,
+          maxTradeSizeCapPct,
+          maxDailyLossBpsCap,
+          maxStopLossBpsCap,
+          minStopLossPct,
+          new BN(minVaultDepositLamports),
+          adminPubkey,
         )
         .accountsPartial({
           authority: adminPubkey,
           riskConfig: riskConfigPda,
           systemProgram: SystemProgram.programId,
         })
-        .instruction()
+        .instruction(),
     );
 
     // 4. Tier
@@ -352,7 +391,7 @@ router.post("/init/all", authenticate, requireAdmin, async (req, res, next) => {
           tierConfig: tierConfigPda,
           systemProgram: SystemProgram.programId,
         })
-        .instruction()
+        .instruction(),
     );
 
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash();

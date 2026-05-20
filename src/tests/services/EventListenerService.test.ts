@@ -90,11 +90,18 @@ describe("EventListenerService", () => {
         vaultAddress: "copier-vault-1",
         signature: "sig-1",
         timestamp: new Date(),
-        data: { vaultType: "COPIER", copierWallet: "copier-wallet", masterVaultPda: "master-vault-1", bump: 1 },
+        data: {
+          vaultType: "COPIER",
+          copierWallet: "copier-wallet",
+          masterVaultPda: "master-vault-1",
+          bump: 1,
+        },
       };
 
       (prisma.vaultEvent.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue({ id: "master-id-1" });
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue({
+        id: "master-id-1",
+      });
 
       await service.handleVaultCreated(event);
 

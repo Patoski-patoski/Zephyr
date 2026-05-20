@@ -46,12 +46,12 @@ describe("OraclePriceService", () => {
   describe("getLatestPrice", () => {
     it("returns price 150.00 for SOL/USDC from Pyth", async () => {
       (pythPriceService.getPriceBySymbol as jest.Mock).mockResolvedValue({
-        price: 150.00,
+        price: 150.0,
         timestamp: 123456789,
       });
 
       const result = await oraclePriceService.getLatestPrice("SOL/USDC");
-      expect(result.price).toBe(150.00);
+      expect(result.price).toBe(150.0);
       expect(result.timestamp).toBe(123456789);
       expect(pythPriceService.getPriceBySymbol).toHaveBeenCalledWith("SOL");
     });
@@ -59,11 +59,11 @@ describe("OraclePriceService", () => {
     it("falls back to Jupiter if Pyth fails", async () => {
       (pythPriceService.getPriceBySymbol as jest.Mock).mockResolvedValue(null);
       (global.fetch as jest.Mock).mockResolvedValue({
-        json: jest.fn().mockResolvedValue([{ usdPrice: 140.00 }]),
+        json: jest.fn().mockResolvedValue([{ usdPrice: 140.0 }]),
       });
 
       const result = await oraclePriceService.getLatestPrice("SOL/USDC");
-      expect(result.price).toBe(140.00);
+      expect(result.price).toBe(140.0);
       expect(global.fetch).toHaveBeenCalled();
     });
 

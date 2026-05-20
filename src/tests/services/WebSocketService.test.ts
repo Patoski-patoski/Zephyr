@@ -50,19 +50,21 @@ describe("WebSocketService", () => {
     it("sends message to all open clients", () => {
       webSocketService.initialize(mockHttpServer);
       const mockWss = (WebSocketServer as unknown as jest.Mock).mock.results[0].value;
-      
+
       const mockClient1 = { readyState: 1, send: jest.fn() }; // 1 = OPEN
       const mockClient2 = { readyState: 0, send: jest.fn() }; // 0 = CONNECTING
-      
+
       mockWss.clients.add(mockClient1);
       mockWss.clients.add(mockClient2);
 
       webSocketService.broadcast("TEST_EVENT", { foo: "bar" });
 
-      expect(mockClient1.send).toHaveBeenCalledWith(JSON.stringify({
-        event: "TEST_EVENT",
-        data: { foo: "bar" }
-      }));
+      expect(mockClient1.send).toHaveBeenCalledWith(
+        JSON.stringify({
+          event: "TEST_EVENT",
+          data: { foo: "bar" },
+        }),
+      );
       expect(mockClient2.send).not.toHaveBeenCalled();
     });
   });
