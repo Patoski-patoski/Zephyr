@@ -2,7 +2,7 @@ import express from "express";
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
-import { NotFoundError, ConflictError } from "@zephyr/core";
+import { NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import sanitizeHtml from "sanitize-html";
 
@@ -147,17 +147,29 @@ router.put(
       const validatedBody = updateUserBodySchema.parse(req.body);
 
       // Sanitize inputs
-      if (validatedBody.displayName !== undefined) validatedBody.displayName = sanitizeInput(validatedBody.displayName) || null;
-      if (validatedBody.bio !== undefined) validatedBody.bio = sanitizeInput(validatedBody.bio) || null;
-      if (validatedBody.twitter !== undefined) validatedBody.twitter = sanitizeInput(validatedBody.twitter) || null;
-      if (validatedBody.discord !== undefined) validatedBody.discord = sanitizeInput(validatedBody.discord) || null;
-      if (validatedBody.telegram !== undefined) validatedBody.telegram = sanitizeInput(validatedBody.telegram) || null;
-      if (validatedBody.username !== undefined) validatedBody.username = sanitizeInput(validatedBody.username) || undefined;
+      if (validatedBody.displayName !== undefined)
+        validatedBody.displayName = sanitizeInput(validatedBody.displayName) || null;
+      if (validatedBody.bio !== undefined)
+        validatedBody.bio = sanitizeInput(validatedBody.bio) || null;
+      if (validatedBody.twitter !== undefined)
+        validatedBody.twitter = sanitizeInput(validatedBody.twitter) || null;
+      if (validatedBody.discord !== undefined)
+        validatedBody.discord = sanitizeInput(validatedBody.discord) || null;
+      if (validatedBody.telegram !== undefined)
+        validatedBody.telegram = sanitizeInput(validatedBody.telegram) || null;
+      if (validatedBody.username !== undefined)
+        validatedBody.username = sanitizeInput(validatedBody.username) || undefined;
 
       // Fetch user to check cooldown and current username
       const existingUser = await prisma.user.findUnique({
         where: { walletAddress: address },
-        select: { twitter: true, discord: true, telegram: true, lastSocialsUpdate: true, username: true }
+        select: {
+          twitter: true,
+          discord: true,
+          telegram: true,
+          lastSocialsUpdate: true,
+          username: true,
+        },
       });
       if (!existingUser) throw new NotFoundError("User not found");
 
@@ -180,8 +192,9 @@ router.put(
       }
 
       // Check if any restricted profile fields have changed (username, social links)
-      const restrictedFieldsChanged = 
-        (validatedBody.username !== undefined && validatedBody.username !== existingUser.username) ||
+      const restrictedFieldsChanged =
+        (validatedBody.username !== undefined &&
+          validatedBody.username !== existingUser.username) ||
         (validatedBody.twitter !== undefined && validatedBody.twitter !== existingUser.twitter) ||
         (validatedBody.discord !== undefined && validatedBody.discord !== existingUser.discord) ||
         (validatedBody.telegram !== undefined && validatedBody.telegram !== existingUser.telegram);
@@ -193,19 +206,19 @@ router.put(
         if (now.getTime() - lastUpdated.getTime() < SEVEN_DAYS_MS) {
           return res.status(429).json({
             success: false,
-            error: "Username and social links can only be updated once every 7 days."
+            error: "Username and social links can only be updated once every 7 days.",
           });
         }
       }
 
-       // If restricted fields changed, update the timestamp
+      // If restricted fields changed, update the timestamp
       const dataToUpdate: any = { ...validatedBody };
-      
+
       // Always store username in lowercase for consistency
       if (dataToUpdate.username !== undefined) {
         dataToUpdate.username = dataToUpdate.username.toLowerCase();
       }
-      
+
       if (restrictedFieldsChanged) {
         dataToUpdate.lastSocialsUpdate = new Date();
       }
@@ -232,7 +245,7 @@ router.put(
         success: true,
         user: updatedUser,
       });
-     } catch (error) {
+    } catch (error) {
       if (handleZodError(error, next)) return;
       next(error);
     }

@@ -1,14 +1,4 @@
-// backend/src/services/TierService.ts
-//
-// Week 9 — M3 Tier System
-//
-// Responsibilities:
-//   - Read current tier state for a master vault (from DB)
-//   - Read tier change history (TierHistoryEntry[])
-//   - Read performance snapshots (PerformanceSnapshot[])
-//   - Fetch and normalise the on-chain TierConfig PDA
-//   - Record tier changes (called from the indexer event handlers)
-//   - Build unsigned admin transactions: set_verified_flags, approve_tier_downgrade
+// zephyr-backend/src/services/TierService.ts
 
 import { PublicKey, Transaction } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
@@ -25,11 +15,12 @@ const log = logger.child({ module: "TierService" });
 // Convert to actual USD for API responses
 function microUsdToUsd(microUsd: bigint | number | string | null | undefined): string {
   if (!microUsd) return "0";
-  const num = typeof microUsd === "bigint" 
-    ? Number(microUsd) 
-    : typeof microUsd === "string" 
-      ? parseInt(microUsd) 
-      : microUsd;
+  const num =
+    typeof microUsd === "bigint"
+      ? Number(microUsd)
+      : typeof microUsd === "string"
+        ? parseInt(microUsd)
+        : microUsd;
   return (num / 1_000_000).toString();
 }
 
@@ -133,7 +124,8 @@ class TierService {
       masterWallet: vault.masterWallet,
       // ── Tier state
       currentTier: vault.currentTier,
-      currentTierLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+      currentTierLabel:
+        (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
       pendingDowngradeTier: vault.pendingDowngradeTier,
       pendingDowngradeTierLabel:
         vault.pendingDowngradeTier > 0 ? TIER_SHORT_LABELS[vault.pendingDowngradeTier] : null,
@@ -245,10 +237,10 @@ class TierService {
   public async getProtocolTierConfig() {
     const [tierConfigPda] = this.getTierConfigPDA();
     const program = solanaService.getProgram();
-    
-    log.info("Fetching protocol TierConfig", { 
+
+    log.info("Fetching protocol TierConfig", {
       tierConfigPda: tierConfigPda.toBase58(),
-      programId: solanaService.getProgramId().toBase58() 
+      programId: solanaService.getProgramId().toBase58(),
     });
 
     try {
@@ -256,8 +248,10 @@ class TierService {
       // after the M3 smart contract is compiled and deployed.
       // Until then this will throw and the catch block returns a 400.
       const config = await (program.account as any).tierConfig.fetch(tierConfigPda);
-      
-      log.info("Successfully fetched protocol TierConfig", { tierConfigPda: tierConfigPda.toBase58() });
+
+      log.info("Successfully fetched protocol TierConfig", {
+        tierConfigPda: tierConfigPda.toBase58(),
+      });
 
       // Map the individual named fields into the unified array format
       // Note: On-chain values are stored in microdollars (USD * 1e6), convert to USD
@@ -313,7 +307,8 @@ class TierService {
           maxDrawdownPct: ((config.eliteMaxDrawdownBps ?? 0) / 100).toFixed(2),
           minTrackRecordDays: config.eliteMinTrackRecordDays ?? 0,
           minCopiers: config.eliteMinCopiers ?? 0,
-          requiredFlags: VERIFIED_FLAGS.COPIER_PNL_NET_POSITIVE | VERIFIED_FLAGS.RISK_ADJ_RETURN_POSITIVE,
+          requiredFlags:
+            VERIFIED_FLAGS.COPIER_PNL_NET_POSITIVE | VERIFIED_FLAGS.RISK_ADJ_RETURN_POSITIVE,
           traderFeeBps: config.eliteTraderFeeBps ?? 0,
           platformFeeBps: 10_000 - (config.eliteTraderFeeBps ?? 0),
           traderFeePct: ((config.eliteTraderFeeBps ?? 0) / 100).toFixed(2),
@@ -341,14 +336,14 @@ class TierService {
         tiers,
       };
     } catch (err: any) {
-      log.error("Failed to fetch protocol TierConfig", { 
-        err: err.message, 
+      log.error("Failed to fetch protocol TierConfig", {
+        err: err.message,
         stack: err.stack,
         tierConfigPda: tierConfigPda.toBase58(),
-        programId: solanaService.getProgramId().toBase58()
+        programId: solanaService.getProgramId().toBase58(),
       });
       throw new BadRequestError(
-        `TierConfig fetch failed: ${err.message}. Ensure the account exists on the configured cluster.`
+        `TierConfig fetch failed: ${err.message}. Ensure the account exists on the configured cluster.`,
       );
     }
   }

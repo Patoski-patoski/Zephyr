@@ -5,9 +5,7 @@ import { logger } from "@zephyr/core";
 const TRADE_RETENTION_DAYS = 7;
 
 class TradeCleanupService {
-    private scheduledTask: ScheduledTask | null = null;
-  
-
+  private scheduledTask: ScheduledTask | null = null;
 
   public start() {
     logger.info("🧹 TradeCleanupService starting...");
@@ -17,7 +15,7 @@ class TradeCleanupService {
     });
 
     logger.info("🧹 Trade cleanup scheduled: daily at midnight");
-    
+
     this.cleanupStaleTrades();
   }
 
@@ -41,7 +39,9 @@ class TradeCleanupService {
       });
 
       if (result.count > 0) {
-        logger.info(`🧹 Cleaned up ${result.count} stale trades older than ${TRADE_RETENTION_DAYS} days`);
+        logger.info(
+          `🧹 Cleaned up ${result.count} stale trades older than ${TRADE_RETENTION_DAYS} days`,
+        );
       }
     } catch (error) {
       logger.error("🧹 Failed to cleanup stale trades:", error);

@@ -15,7 +15,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
 
 import { leaderboardService, Period, SortField } from "../services/LeaderboardService";
-import { cachingService, CACHE_KEYS, CACHE_TTL } from "../services/RedisCachingService";
+import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 import { handleZodError } from "../utils/errors/zodError";
 import { serializeBigInt, logger } from "@zephyr/core";
 import { publicKeySchema } from "./schema";
@@ -72,7 +72,7 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
       query.sort,
       query.tier ?? "all",
       query.page,
-      query.limit
+      query.limit,
     );
 
     log.debug("Leaderboard request", query);
@@ -90,7 +90,7 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
         return serializeBigInt(data);
       },
       CACHE_TTL.LEADERBOARD,
-      true // Enable SWR
+      true, // Enable SWR
     );
 
     res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
@@ -121,29 +121,26 @@ router.get("/", async (req: Request, res: Response, next: NextFunction) => {
 //     }
 //   }
 
-router.get(
-  "/spotlight",
-  async (_req: Request, res: Response, next: NextFunction) => {
-    try {
-      const cacheKey = cachingService.buildKey("leaderboard", "spotlight");
+router.get("/spotlight", async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const cacheKey = cachingService.buildKey("leaderboard", "spotlight");
 
-      const result = await cachingService.wrap(
-        cacheKey,
-        async () => {
-          const data = await leaderboardService.getSpotlight();
-          return serializeBigInt(data);
-        },
-        CACHE_TTL.LEADERBOARD,
-        true // Enable SWR
-      );
+    const result = await cachingService.wrap(
+      cacheKey,
+      async () => {
+        const data = await leaderboardService.getSpotlight();
+        return serializeBigInt(data);
+      },
+      CACHE_TTL.LEADERBOARD,
+      true, // Enable SWR
+    );
 
-      res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
-      res.json({ success: true, data: result.data, cached: result.cached });
-    } catch (error) {
-      next(error);
-    }
-  },
-);
+    res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
+    res.json({ success: true, data: result.data, cached: result.cached });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // ── GET /api/leaderboard/alpha-signals
 //
@@ -166,29 +163,26 @@ router.get(
 //     }
 //   }
 
-router.get(
-  "/alpha-signals",
-  async (_req: Request, res: Response, next: NextFunction) => {
-    try {
-      const cacheKey = cachingService.buildKey("leaderboard", "alpha-signals");
+router.get("/alpha-signals", async (_req: Request, res: Response, next: NextFunction) => {
+  try {
+    const cacheKey = cachingService.buildKey("leaderboard", "alpha-signals");
 
-      const result = await cachingService.wrap(
-        cacheKey,
-        async () => {
-          const data = await leaderboardService.getAlphaSignals();
-          return serializeBigInt(data);
-        },
-        CACHE_TTL.LEADERBOARD,
-        true // Enable SWR
-      );
+    const result = await cachingService.wrap(
+      cacheKey,
+      async () => {
+        const data = await leaderboardService.getAlphaSignals();
+        return serializeBigInt(data);
+      },
+      CACHE_TTL.LEADERBOARD,
+      true, // Enable SWR
+    );
 
-      res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
-      res.json({ success: true, data: result.data, cached: result.cached });
-    } catch (error) {
-      next(error);
-    }
-  },
-);
+    res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
+    res.json({ success: true, data: result.data, cached: result.cached });
+  } catch (error) {
+    next(error);
+  }
+});
 
 // ── GET /api/leaderboard/trader/:vaultAddress
 //
@@ -202,25 +196,22 @@ router.get(
 //     data: LeaderboardEntry
 //   }
 
-router.get(
-  "/trader/:vaultAddress",
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { vaultAddress } = z.object({ vaultAddress: publicKeySchema }).parse(req.params);
-      const trader = await leaderboardService.getTraderByVaultAddress(vaultAddress);
+router.get("/trader/:vaultAddress", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { vaultAddress } = z.object({ vaultAddress: publicKeySchema }).parse(req.params);
+    const trader = await leaderboardService.getTraderByVaultAddress(vaultAddress);
 
-      if (!trader) {
-        res.status(404).json({ success: false, error: "Trader not found" });
-        return;
-      }
-
-      res.json({ success: true, data: serializeBigInt(trader) });
-    } catch (error) {
-      handleZodError(error, next);
-      next(error);
+    if (!trader) {
+      res.status(404).json({ success: false, error: "Trader not found" });
+      return;
     }
-  },
-);
+
+    res.json({ success: true, data: serializeBigInt(trader) });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
 
 // ── GET /api/leaderboard/traders/:address/roi
 //
@@ -245,18 +236,15 @@ router.get(
 //     }
 //   }
 
-router.get(
-  "/traders/:address/roi",
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { address } = roiAddressSchema.parse(req.params);
-      const result = await leaderboardService.getTraderRoiChart(address);
-      res.json({ success: true, data: serializeBigInt(result) });
-    } catch (error) {
-      handleZodError(error, next);
-      next(error);
-    }
-  },
-);
+router.get("/traders/:address/roi", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { address } = roiAddressSchema.parse(req.params);
+    const result = await leaderboardService.getTraderRoiChart(address);
+    res.json({ success: true, data: serializeBigInt(result) });
+  } catch (error) {
+    handleZodError(error, next);
+    next(error);
+  }
+});
 
 export default router;

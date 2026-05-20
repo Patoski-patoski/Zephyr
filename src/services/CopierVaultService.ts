@@ -65,11 +65,7 @@ class CopierVaultService {
    * It keeps a copier vault record aligned with its on-chain account or
    * deactivates it when missing.
    */
-  public async syncCopierVault(
-    copierWallet: string,
-    vaultPda: string,
-    masterVaultPda: string,
-  ) {
+  public async syncCopierVault(copierWallet: string, vaultPda: string, masterVaultPda: string) {
     const existing = await copierVaultRepository.findCopierVaultByPda(vaultPda);
     if (existing) {
       return existing;
@@ -136,12 +132,11 @@ class CopierVaultService {
 
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
-    let dbVault = null;
     try {
-      dbVault = await copierVaultRepository.findCopierVaultByPda(vaultPda);
+      await copierVaultRepository.findCopierVaultByPda(vaultPda);
     } catch (err) {
       log.error(vaultPda, "Failed to fetch vault from DB:", err);
-      throw new Error(`Failed to fetch vault ${vaultPda} from DB`);
+      throw new Error(`Failed to fetch vault ${vaultPda} from DB`, { cause: err });
     }
 
     let onChainData;
@@ -149,12 +144,18 @@ class CopierVaultService {
       onChainData = (await solanaService.getCopierVaultAccount(vaultPda)) as CopierVaultAccount;
     } catch (err) {
       const errorMsg = (err as Error).message || "";
-      if (errorMsg.includes("Invalid account discriminator") || errorMsg.includes("cannot find account")) {
+      if (
+        errorMsg.includes("Invalid account discriminator") ||
+        errorMsg.includes("cannot find account")
+      ) {
         if (!dbVault) {
           log.warn(vaultPda, "Vault not found on-chain and not in DB. This may be stale data.");
           return null;
         }
-        log.warn(vaultPda, "Account exists at PDA but is not a CopierVault. Keeping existing status.");
+        log.warn(
+          vaultPda,
+          "Account exists at PDA but is not a CopierVault. Keeping existing status.",
+        );
         return dbVault;
       }
       log.error(vaultPda, "Unexpected error fetching on-chain vault:", err);
@@ -170,85 +171,85 @@ class CopierVaultService {
       return dbVault;
     }
 
-      const masterVaultPda = onChainData.masterVault.toString();
-      const masterVault = await masterVaultService.getMasterVaultByPDA(masterVaultPda);
-      if (!masterVault) {
-        throw new Error(`Master vault not found for master vault PDA ${masterVaultPda}`);
-      }
+    const masterVaultPda = onChainData.masterVault.toString();
+    const masterVault = await masterVaultService.getMasterVaultByPDA(masterVaultPda);
+    if (!masterVault) {
+      throw new Error(`Master vault not found for master vault PDA ${masterVaultPda}`);
+    }
 
-      const updatePayload: CopierVaultUpdateInput = {
-        programId: solanaService.getProgramId().toString(),
-        bump: onChainData.bump,
-        balance: BigInt(onChainData.balance),
-        peakBalance: BigInt(onChainData.stats.peakBalance),
-        totalDeposited: BigInt(onChainData.totalDeposited),
-        maxLossPct: onChainData.riskParams.maxLossPct,
-        maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
-        maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
-        winningTrades: onChainData.stats.winningTrades,
-        feesOwed: BigInt(onChainData.stats.feesOwed),
-        allocationPercentage: onChainData.stats.allocationPercentage,
-        totalTrades: onChainData.stats.totalTrades,
-        copyCount: onChainData.stats.copyCount,
-        isPaused: onChainData.isPaused,
-        lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
-        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
-        takeProfitSellBps: onChainData.takeProfitSellBps,
-        copyActive: onChainData.copyActive,
-        allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
-        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
-        highWaterMark: BigInt(onChainData.highWaterMark),
-        dailyLossLimitBps: onChainData.dailyLossLimitBps,
-        stopLossTriggerBps: onChainData.stopLossTriggerBps,
-        stopLossSellBps: onChainData.stopLossSellBps,
-        stopLossTriggered: onChainData.stopLossTriggered,
-        dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
-        lastDayReset: BigInt(onChainData.lastDayReset),
-      };
+    const updatePayload: CopierVaultUpdateInput = {
+      programId: solanaService.getProgramId().toString(),
+      bump: onChainData.bump,
+      balance: BigInt(onChainData.balance),
+      peakBalance: BigInt(onChainData.stats.peakBalance),
+      totalDeposited: BigInt(onChainData.totalDeposited),
+      maxLossPct: onChainData.riskParams.maxLossPct,
+      maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
+      maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
+      winningTrades: onChainData.stats.winningTrades,
+      feesOwed: BigInt(onChainData.stats.feesOwed),
+      allocationPercentage: onChainData.stats.allocationPercentage,
+      totalTrades: onChainData.stats.totalTrades,
+      copyCount: onChainData.stats.copyCount,
+      isPaused: onChainData.isPaused,
+      lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
+      takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+      takeProfitSellBps: onChainData.takeProfitSellBps,
+      copyActive: onChainData.copyActive,
+      allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
+      totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+      highWaterMark: BigInt(onChainData.highWaterMark),
+      dailyLossLimitBps: onChainData.dailyLossLimitBps,
+      stopLossTriggerBps: onChainData.stopLossTriggerBps,
+      stopLossSellBps: onChainData.stopLossSellBps,
+      stopLossTriggered: onChainData.stopLossTriggered,
+      dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
+      lastDayReset: BigInt(onChainData.lastDayReset),
+    };
 
-      const createPayload: CopierVaultCreateInput = {
-        vaultPda: vaultPda,
-        copier: { connect: { walletAddress: onChainData.copier.toString() } },
-        masterExecutionVault: { connect: { id: masterVault.id } },
-        masterExecutionVaultPda: onChainData.masterVault.toString(),
-        programId: solanaService.getProgramId().toString(),
-        bump: onChainData.bump,
-        balance: BigInt(onChainData.balance),
-        peakBalance: BigInt(onChainData.stats.peakBalance),
-        totalDeposited: BigInt(onChainData.totalDeposited),
-        maxLossPct: onChainData.riskParams.maxLossPct,
-        maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
-        maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
-        winningTrades: onChainData.stats.winningTrades,
-        feesOwed: BigInt(onChainData.stats.feesOwed),
-        allocationPercentage: onChainData.stats.allocationPercentage,
-        totalTrades: onChainData.stats.totalTrades,
-        copyCount: onChainData.stats.copyCount,
-        isPaused: onChainData.isPaused,
-        lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
-        takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
-        takeProfitSellBps: onChainData.takeProfitSellBps,
-        copyActive: onChainData.copyActive,
-        allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
-        totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
-        highWaterMark: BigInt(onChainData.highWaterMark),
-        dailyLossLimitBps: onChainData.dailyLossLimitBps,
-        stopLossTriggerBps: onChainData.stopLossTriggerBps,
-        stopLossSellBps: onChainData.stopLossSellBps,
-        stopLossTriggered: onChainData.stopLossTriggered,
-        dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
-        lastDayReset: BigInt(onChainData.lastDayReset),
-        copyRatio: new Decimal(1.0), // Default value for copyRatio
-      };
+    const createPayload: CopierVaultCreateInput = {
+      vaultPda: vaultPda,
+      copier: { connect: { walletAddress: onChainData.copier.toString() } },
+      masterExecutionVault: { connect: { id: masterVault.id } },
+      masterExecutionVaultPda: onChainData.masterVault.toString(),
+      programId: solanaService.getProgramId().toString(),
+      bump: onChainData.bump,
+      balance: BigInt(onChainData.balance),
+      peakBalance: BigInt(onChainData.stats.peakBalance),
+      totalDeposited: BigInt(onChainData.totalDeposited),
+      maxLossPct: onChainData.riskParams.maxLossPct,
+      maxTradeSizePct: onChainData.riskParams.maxTradeSizePct,
+      maxDrawdownPct: onChainData.riskParams.maxDrawdownPct,
+      winningTrades: onChainData.stats.winningTrades,
+      feesOwed: BigInt(onChainData.stats.feesOwed),
+      allocationPercentage: onChainData.stats.allocationPercentage,
+      totalTrades: onChainData.stats.totalTrades,
+      copyCount: onChainData.stats.copyCount,
+      isPaused: onChainData.isPaused,
+      lastSyncedPositionId: BigInt(onChainData.lastSyncedPositionId),
+      takeProfitTriggerBps: onChainData.takeProfitTriggerBps,
+      takeProfitSellBps: onChainData.takeProfitSellBps,
+      copyActive: onChainData.copyActive,
+      allowReentryAfterFullExit: onChainData.allowReentryAfterFullExit,
+      totalRealizedProfit: BigInt(onChainData.totalRealizedProfit),
+      highWaterMark: BigInt(onChainData.highWaterMark),
+      dailyLossLimitBps: onChainData.dailyLossLimitBps,
+      stopLossTriggerBps: onChainData.stopLossTriggerBps,
+      stopLossSellBps: onChainData.stopLossSellBps,
+      stopLossTriggered: onChainData.stopLossTriggered,
+      dailyLossStartBalance: BigInt(onChainData.dailyLossStartBalance),
+      lastDayReset: BigInt(onChainData.lastDayReset),
+      copyRatio: new Decimal(1.0), // Default value for copyRatio
+    };
 
-      const updatedVault = await prisma.copierVault.upsert({
-        where: { vaultPda },
-        create: createPayload,
-        update: updatePayload,
-      });
+    const updatedVault = await prisma.copierVault.upsert({
+      where: { vaultPda },
+      create: createPayload,
+      update: updatePayload,
+    });
 
-      log.info(vaultPda, "Successfully synced copier vault.");
-      return updatedVault;
+    log.info(vaultPda, "Successfully synced copier vault.");
+    return updatedVault;
   }
 
   /**

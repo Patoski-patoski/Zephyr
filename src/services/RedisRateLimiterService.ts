@@ -19,7 +19,7 @@ class RedisRateLimiterService {
   private limiters: Map<string, RateLimiterRedis> = new Map();
   private insuranceLimiters: Map<string, RateLimiterMemory> = new Map();
   private isConnected: boolean = false;
-  
+
   // Circuit Breaker for Redis
   private isRedisDown = false;
   private lastRedisError = 0;
@@ -27,7 +27,7 @@ class RedisRateLimiterService {
 
   constructor() {
     const isTls = redisUrl.startsWith("rediss://");
-    
+
     this.redisClient = new Redis(redisUrl, {
       enableOfflineQueue: false,
       maxRetriesPerRequest: null, // Increase stability, avoid MaxRetriesPerRequestError
@@ -61,8 +61,8 @@ class RedisRateLimiterService {
 
     if (!this.isRedisDown) {
       if (isLimitError || isConnReset) {
-        logger.warn("Redis Rate Limiter: Connection issue. Using in-memory fallback.", { 
-          error: isLimitError ? "Limit Exceeded" : "Connection Reset" 
+        logger.warn("Redis Rate Limiter: Connection issue. Using in-memory fallback.", {
+          error: isLimitError ? "Limit Exceeded" : "Connection Reset",
         });
       } else {
         logger.error("Redis Rate Limiter Error:", err);
@@ -86,11 +86,7 @@ class RedisRateLimiterService {
 
   public async connect(): Promise<void> {
     if (!this.isConnected && !this.isRedisDown) {
-      try {
-        await this.redisClient.connect();
-      } catch (e) {
-        // Handled by error listener
-      }
+      await this.redisClient.connect();
     }
   }
 
@@ -123,19 +119,19 @@ class RedisRateLimiterService {
 
   public middleware(
     limiter: RateLimiterRedis | undefined,
-    customKeyGenerator?: (req: Request) => string
+    customKeyGenerator?: (req: Request) => string,
   ) {
     return async (req: Request, res: Response, next: NextFunction) => {
       if (!limiter) return next();
 
-      const key = customKeyGenerator
-        ? customKeyGenerator(req)
-        : this.defaultKeyGenerator(req);
+      const key = customKeyGenerator ? customKeyGenerator(req) : this.defaultKeyGenerator(req);
 
       // ── Circuit Breaker Check ──
       // If Redis is down, we use the insurance limiter directly to avoid blocking
       if (!this.checkHealth() || !this.isConnected) {
-        const insurance = this.insuranceLimiters.get(Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "");
+        const insurance = this.insuranceLimiters.get(
+          Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "",
+        );
         if (insurance) {
           try {
             await insurance.consume(key);
@@ -151,7 +147,10 @@ class RedisRateLimiterService {
         const result: RateLimiterRes = await limiter.consume(key);
         res.setHeader("X-RateLimit-Limit", limiter.points);
         res.setHeader("X-RateLimit-Remaining", result.remainingPoints);
-        res.setHeader("X-RateLimit-Reset", new Date(Date.now() + result.msBeforeNext).toISOString());
+        res.setHeader(
+          "X-RateLimit-Reset",
+          new Date(Date.now() + result.msBeforeNext).toISOString(),
+        );
         next();
       } catch (rejRes: any) {
         if (rejRes instanceof Error) {
@@ -184,10 +183,7 @@ class RedisRateLimiterService {
     return `ip:${req.ip || "unknown"}`;
   }
 
-  public async getRemainingPoints(
-    limiterName: string,
-    key: string
-  ): Promise<number | null> {
+  public async getRemainingPoints(limiterName: string, key: string): Promise<number | null> {
     const limiter = this.limiters.get(limiterName);
     if (!limiter) return null;
 

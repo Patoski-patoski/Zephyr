@@ -3,7 +3,6 @@
 import { Router } from "express";
 import { chartService } from "../services/ChartService";
 import { oraclePriceService } from "../services/OraclePriceService";
-import { CandleInterval } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 
 const log = logger.child({ module: "chart" });
@@ -21,7 +20,7 @@ router.get("/chart", async (req, res, next) => {
     }
 
     const intervalStr = String(interval);
-    
+
     log.info("Chart request", { pair, interval: intervalStr });
     console.log("Chart request received:", { pair, interval: intervalStr });
 

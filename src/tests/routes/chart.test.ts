@@ -82,13 +82,16 @@ describe("Chart Routes", () => {
 
   describe("GET /api/price", () => {
     it("returns latest oracle price", async () => {
-      (oraclePriceService.getLatestPrice as jest.Mock).mockResolvedValue({ price: 150.00, timestamp: 123456789 });
+      (oraclePriceService.getLatestPrice as jest.Mock).mockResolvedValue({
+        price: 150.0,
+        timestamp: 123456789,
+      });
 
       const res = await request(app).get("/api/price?pair=SOL/USDC");
 
       expect(res.status).toBe(200);
       expect(oraclePriceService.getLatestPrice).toHaveBeenCalledWith("SOL/USDC");
-      expect(res.body.data.price).toBe(150.00);
+      expect(res.body.data.price).toBe(150.0);
     });
   });
 });

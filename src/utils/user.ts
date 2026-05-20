@@ -1,7 +1,7 @@
 /**
  * Generate a default avatar URL for a user based on their wallet address.
  * Uses DiceBear's multiavatar style for unique, deterministic avatars.
- * 
+ *
  * @param walletAddress The user's Solana wallet address
  * @returns A URL to a deterministic SVG avatar
  */

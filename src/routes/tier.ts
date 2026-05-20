@@ -88,7 +88,7 @@ async function resolveVaultByMasterWallet(address: string) {
 // decoded, and the six rolling metrics that feed into call_trade.
 
 // ── Initialize tier config (admin only)
-router.post("/initialize", async (req, res, next) => {
+router.post("/initialize", async (req, res) => {
   try {
     const { adminWallet } = req.body;
 
@@ -139,23 +139,20 @@ router.post("/initialize", async (req, res, next) => {
   }
 });
 
-router.get(
-  "/masters/:address/tier",
-  async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { address } = masterAddressParams.parse(req.params);
-      const tierState = await tierService.getTierState(address);
+router.get("/masters/:address/tier", async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { address } = masterAddressParams.parse(req.params);
+    const tierState = await tierService.getTierState(address);
 
-      res.json({
-        success: true,
-        data: serializeBigInt(tierState),
-      });
-    } catch (error) {
-      if (handleZodError(error, next)) return;
-      next(error);
-    }
-  },
-);
+    res.json({
+      success: true,
+      data: serializeBigInt(tierState),
+    });
+  } catch (error) {
+    if (handleZodError(error, next)) return;
+    next(error);
+  }
+});
 
 // ── GET /api/tier/masters/:address/tier/history
 //
