@@ -64,10 +64,12 @@ describe("ChartService", () => {
 
       const result = await chartService.getCandles({ pair: PAIR, interval: INTERVAL });
 
-      expect(prisma.candle.findMany).toHaveBeenCalledWith(expect.objectContaining({
-        where: { pair: PAIR, interval: INTERVAL },
-        orderBy: { timestamp: "desc" },
-      }));
+      expect(prisma.candle.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { pair: PAIR, interval: INTERVAL },
+          orderBy: { timestamp: "desc" },
+        }),
+      );
 
       expect(result).toHaveLength(2);
       // Verify ascending order (reverse of DB result)

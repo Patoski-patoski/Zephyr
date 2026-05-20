@@ -1,6 +1,6 @@
 // backend/tests/services/RiskService.test.ts
 
-import { PublicKey, Transaction } from "@solana/web3.js";
+import { Transaction } from "@solana/web3.js";
 import { riskService } from "../../services/RiskService";
 import { solanaService } from "@zephyr/core";
 import { copierVaultService } from "../../services/CopierVaultService";

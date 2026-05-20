@@ -10,8 +10,8 @@ import { Keypair } from "@solana/web3.js";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 import { tierService, TIER_LABELS } from "../../services/TierService";
-import { prisma, TierChangeType, Decimal } from "@zephyr/db";
-import { NotFoundError, BadRequestError, solanaService } from "@zephyr/core";
+import { prisma, Decimal } from "@zephyr/db";
+import { NotFoundError, BadRequestError } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 jest.mock("@zephyr/db", () => {

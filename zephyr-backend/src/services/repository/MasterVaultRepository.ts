@@ -39,9 +39,7 @@ class MasterVaultRepository {
    * This is useful when treating the master wallet as the primary
    * lookup key for its vault.
    */
-  public async findMasterVaultByWallet(
-    masterWallet: string,
-  ): Promise<any | null> {
+  public async findMasterVaultByWallet(masterWallet: string): Promise<any | null> {
     return prisma.masterExecutionVault.findUnique({
       where: { masterWallet },
       include: {

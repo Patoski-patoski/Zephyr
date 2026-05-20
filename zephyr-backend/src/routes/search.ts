@@ -31,17 +31,17 @@ router.get("/trader", searchLimiter, async (req, res, next) => {
   try {
     const { query } = searchTraderSchema.parse(req.query);
     const sanitizedQuery = sanitizeInput(query);
-    
+
     if (!sanitizedQuery) {
-        return res.status(400).json({ success: false, message: "Invalid search query" });
+      return res.status(400).json({ success: false, message: "Invalid search query" });
     }
 
     const result = await searchService.searchTraders(sanitizedQuery);
-    
+
     if (!result.success) {
       return res.status(404).json(result);
     }
-    
+
     res.json(result);
   } catch (error) {
     if (handleZodError(error, next)) return;

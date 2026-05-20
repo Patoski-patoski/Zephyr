@@ -20,7 +20,6 @@ import { FollowService } from "../services/FollowService";
 import { socialFeedService } from "../services/SocialFeedService";
 import { cachingService, CACHE_TTL } from "../services/RedisCachingService";
 import { serializeBigInt } from "@zephyr/core";
-import { prisma } from "@zephyr/db";
 
 // ── Helpers
 
@@ -37,7 +36,7 @@ function parseLimit(raw: unknown, max = 50): number {
 
 /** Propagates errors into Express's error-handler pipeline */
 const wrap =
-  (fn: (req: Request, res: Response, next: NextFunction) => Promise<void>) =>
+  (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) =>
   (req: Request, res: Response, next: NextFunction) =>
     fn(req, res, next).catch(next);
 
@@ -152,38 +151,35 @@ router.delete(
 /**
  * GET /api/social/masters/:address/followers
  */
-router.get(
-  "/masters/:address/followers",
-  async (req, res, next) => {
-    try {
-      const masterWallet = req.params.address;
-      const page = parsePage(req.query.page);
-      const limit = parseLimit(req.query.limit);
+router.get("/masters/:address/followers", async (req, res, next) => {
+  try {
+    const masterWallet = req.params.address;
+    const page = parsePage(req.query.page);
+    const limit = parseLimit(req.query.limit);
 
-      // Try cache first (only for page 1)
-      if (page === 1) {
-        const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
-        const cached = await cachingService.get<any>(cacheKey);
-        if (cached.cached && cached.data) {
-          res.setHeader("X-Cache", "HIT");
-          return res.json({ success: true, data: cached.data, cached: true });
-        }
+    // Try cache first (only for page 1)
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
+      const cached = await cachingService.get<any>(cacheKey);
+      if (cached.cached && cached.data) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json({ success: true, data: cached.data, cached: true });
       }
-
-      const result = await followService.getFollowers(masterWallet, page, limit);
-
-      // Cache only page 1
-      if (page === 1) {
-        const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
-        await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.SOCIAL_FEED);
-      }
-      res.setHeader("X-Cache", "MISS");
-      res.json({ success: true, data: result });
-    } catch (err) {
-      next(err);
     }
-  },
-);
+
+    const result = await followService.getFollowers(masterWallet, page, limit);
+
+    // Cache only page 1
+    if (page === 1) {
+      const cacheKey = cachingService.buildKey("followers", masterWallet, limit);
+      await cachingService.set(cacheKey, serializeBigInt(result), CACHE_TTL.SOCIAL_FEED);
+    }
+    res.setHeader("X-Cache", "MISS");
+    res.json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /**
  * GET /api/social/me/following

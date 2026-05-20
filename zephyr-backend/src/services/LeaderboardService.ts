@@ -17,8 +17,7 @@
 //   migration would improve sorting accuracy for short-term windows.
 
 import { prisma } from "@zephyr/db";
-import { PublicKey } from "@solana/web3.js";
-import { logger, fetchPythPrice, solanaService } from "@zephyr/core";
+import { logger, fetchPythPrice } from "@zephyr/core";
 import { cachingService, CACHE_KEYS, CACHE_TTL } from "./RedisCachingService";
 
 const log = logger.child({ module: "LeaderboardService" });
@@ -159,18 +158,30 @@ class LeaderboardService {
     // Build order by clause based on sort field
     const orderBy: any[] = [];
     switch (sort) {
-      case "pnl": 
+      case "pnl":
         // Sort by PnL, then by AUM as tiebreaker
         orderBy.push({ totalRealizedProfit: "desc" });
         orderBy.push({ rollingAumUsd: "desc" });
         break;
-      case "roi": orderBy.push({ rollingVolumeUsd: "desc" }); break; 
-      case "winRate": orderBy.push({ winRateBps: "desc" }); break;
-      case "maxDrawdown": orderBy.push({ maxDrawdownBps: "asc" }); break;
-      case "aum": orderBy.push({ rollingAumUsd: "desc" }); break;
-      case "copiers": orderBy.push({ copierVaults: { _count: "desc" } }); break;
-      case "volume": orderBy.push({ rollingVolumeUsd: "desc" }); break;
-      default: 
+      case "roi":
+        orderBy.push({ rollingVolumeUsd: "desc" });
+        break;
+      case "winRate":
+        orderBy.push({ winRateBps: "desc" });
+        break;
+      case "maxDrawdown":
+        orderBy.push({ maxDrawdownBps: "asc" });
+        break;
+      case "aum":
+        orderBy.push({ rollingAumUsd: "desc" });
+        break;
+      case "copiers":
+        orderBy.push({ copierVaults: { _count: "desc" } });
+        break;
+      case "volume":
+        orderBy.push({ rollingVolumeUsd: "desc" });
+        break;
+      default:
         // Default: PnL with AUM tiebreaker
         orderBy.push({ totalRealizedProfit: "desc" });
         orderBy.push({ rollingAumUsd: "desc" });
@@ -237,7 +248,7 @@ class LeaderboardService {
     // Fetch live AUM ONLY for the vaults on this page
     const vaultIds = vaults.map((v) => v.id);
     const copierVaultsByMasterId = await this.getLiveAumByVaultIds(vaultIds, solPriceUsd);
-    
+
     // Fetch Profit Factors for this page
     const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
 
@@ -255,7 +266,8 @@ class LeaderboardService {
         user: vault.user,
         currentTier: vault.currentTier,
         tierLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
-        tierShortLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+        tierShortLabel:
+          (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
         metrics,
         compositeScore,
       };
@@ -294,7 +306,11 @@ class LeaderboardService {
 
   // ── 2. Spotlight section
 
-  async getSpotlight(): Promise<{ trader: LeaderboardEntry | null; week: string; highlights: any[] }> {
+  async getSpotlight(): Promise<{
+    trader: LeaderboardEntry | null;
+    week: string;
+    highlights: any[];
+  }> {
     const startDate = periodToStartDate("7d")!;
 
     // Fetch top 10 candidates by PnL first to minimize heavy live AUM fetching
@@ -404,7 +420,10 @@ class LeaderboardService {
     });
 
     // Volume last 30d
-    const protocolVolumeUsd30d = activeVaults.reduce((acc, v) => acc + toFloat(v.rollingVolumeUsd), 0);
+    const protocolVolumeUsd30d = activeVaults.reduce(
+      (acc, v) => acc + toFloat(v.rollingVolumeUsd),
+      0,
+    );
 
     // Fetch protocol-wide Sharpe Ratio for signal
     const protocolSharpe = await this.computeProtocolSharpe();
@@ -466,10 +485,7 @@ class LeaderboardService {
   async getTraderRoiChart(identifier: string): Promise<{ intervals: any[] }> {
     const vault = await prisma.masterExecutionVault.findFirst({
       where: {
-        OR: [
-          { masterWallet: identifier },
-          { vaultPda: identifier }
-        ]
+        OR: [{ masterWallet: identifier }, { vaultPda: identifier }],
       },
       select: { id: true, totalRealizedProfit: true, totalDeposits: true, rollingAumUsd: true },
     });
@@ -491,15 +507,17 @@ class LeaderboardService {
       targetDate.setUTCDate(targetDate.getUTCDate() - day);
 
       // Find closest snapshot to target date
-      const snap = snapshots.find((s) => s.snapshotDate <= targetDate) || snapshots[snapshots.length - 1];
+      const snap =
+        snapshots.find((s) => s.snapshotDate <= targetDate) || snapshots[snapshots.length - 1];
 
       if (!snap) return { day, roiPct: 0, volumeUsd: 0, winRatePct: 0, aumUsd: 0 };
 
       // Calculate ROI relative to initial deposit or starting high water mark
       const currentProfit = toFloat(snap.cumulativeRealizedProfitUsd);
-      const roiPct = toFloat(vault.totalDeposits) > 0 
-        ? (currentProfit / (toFloat(vault.totalDeposits) / 1e9)) * 100 
-        : 0;
+      const roiPct =
+        toFloat(vault.totalDeposits) > 0
+          ? (currentProfit / (toFloat(vault.totalDeposits) / 1e9)) * 100
+          : 0;
 
       return {
         day,
@@ -523,27 +541,23 @@ class LeaderboardService {
     // 1. Attempt to find directly in MasterExecutionVault
     let vault = await prisma.masterExecutionVault.findFirst({
       where: {
-        OR: [
-          { vaultPda: cleanId },
-          { masterWallet: cleanId },
-          { id: cleanId }
-        ]
+        OR: [{ vaultPda: cleanId }, { masterWallet: cleanId }, { id: cleanId }],
       },
       include: {
-          user: {
-            select: {
-              walletAddress: true,
-              username: true,
-              displayName: true,
-              avatar: true,
-              isVerified: true,
-              twitter: true,
-              telegram: true,
-              discord: true,
-              createdAt: true,
-              updatedAt: true,
-            },
+        user: {
+          select: {
+            walletAddress: true,
+            username: true,
+            displayName: true,
+            avatar: true,
+            isVerified: true,
+            twitter: true,
+            telegram: true,
+            discord: true,
+            createdAt: true,
+            updatedAt: true,
           },
+        },
         _count: { select: { copierVaults: true } },
         performanceSnapshots: {
           orderBy: { snapshotDate: "desc" },
@@ -566,10 +580,12 @@ class LeaderboardService {
 
     // 2. If not found, maybe it's a CopierVault PDA? Resolve to its Master.
     if (!vault) {
-      log.debug("Identifier not found in MasterExecutionVault, checking CopierVault", { identifier: cleanId });
+      log.debug("Identifier not found in MasterExecutionVault, checking CopierVault", {
+        identifier: cleanId,
+      });
       const copier = await prisma.copierVault.findUnique({
         where: { vaultPda: cleanId },
-        select: { masterExecutionVaultId: true }
+        select: { masterExecutionVaultId: true },
       });
 
       if (copier) {
@@ -623,7 +639,13 @@ class LeaderboardService {
     const liveAumUsd = liveAumByVaultId.get(vault.id);
     const profitFactors = await this.calculateProfitFactors([vault.id]);
 
-    const metrics = this.computeMetrics(vault, "all", null, liveAumUsd, profitFactors.get(vault.id) || 1.0);
+    const metrics = this.computeMetrics(
+      vault,
+      "all",
+      null,
+      liveAumUsd,
+      profitFactors.get(vault.id) || 1.0,
+    );
     const compositeScore = this.computeCompositeScore(metrics);
 
     return {
@@ -637,7 +659,8 @@ class LeaderboardService {
       },
       currentTier: vault.currentTier,
       tierLabel: (vault.currentTier > 0 && TIER_LABELS[vault.currentTier]) || "Community",
-      tierShortLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+      tierShortLabel:
+        (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
       metrics,
       compositeScore,
     };
@@ -651,11 +674,11 @@ class LeaderboardService {
    * Period    → aggregate from PerformanceSnapshot rows for that window.
    */
   private computeMetrics(
-    vault: any, 
-    period: Period, 
-    startDate: Date | null, 
+    vault: any,
+    period: Period,
+    startDate: Date | null,
     liveAumUsd?: number,
-    profitFactor: number = 1.0
+    profitFactor: number = 1.0,
   ): TraderMetrics {
     const snaps = vault.performanceSnapshots || [];
     const sharpeRatio = this.computeSharpeRatio(snaps);
@@ -672,7 +695,10 @@ class LeaderboardService {
         pnlUsd: toNum(vault.totalRealizedProfit) / 1_000_000,
         roiPct:
           vault.totalDeposits > 0
-            ? (toNum(vault.totalRealizedProfit) / 1_000_000 / (toFloat(vault.totalDeposits) / 1e9)) * 100
+            ? (toNum(vault.totalRealizedProfit) /
+                1_000_000 /
+                (toFloat(vault.totalDeposits) / 1e9)) *
+              100
             : 0,
         activeCopiers: vault._count?.copierVaults || 0,
         copierRetentionPct: (vault.copierRetentionBps || 0) / 100,
@@ -694,7 +720,9 @@ class LeaderboardService {
 
     // AUM: use live if available, fallback to snapshot/cached
     const latestSnap = snaps[0]; // ordered desc
-    const cachedAumUsd = latestSnap ? toFloat(latestSnap.rolling30dAumUsd) : toFloat(vault.rollingAumUsd);
+    const cachedAumUsd = latestSnap
+      ? toFloat(latestSnap.rolling30dAumUsd)
+      : toFloat(vault.rollingAumUsd);
     const aumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
 
     const copierRetentionBps = latestSnap?.copierRetentionBps ?? vault.copierRetentionBps ?? 0;
@@ -702,7 +730,8 @@ class LeaderboardService {
     const pnlUsd = toNum(vault.totalRealizedProfit) / 1_000_000;
     const roiPct =
       vault.totalDeposits > 0
-        ? (toNum(vault.totalRealizedProfit) / 1_000_000 / (toFloat(vault.totalDeposits) / 1e9)) * 100
+        ? (toNum(vault.totalRealizedProfit) / 1_000_000 / (toFloat(vault.totalDeposits) / 1e9)) *
+          100
         : 0;
 
     return {
@@ -728,27 +757,28 @@ class LeaderboardService {
    */
   private computeCompositeScore(m: TraderMetrics): number {
     // 1. Profitability (40%)
-    const roiScore = Math.min(100, Math.max(0, m.roiPct) / 150 * 100) * 0.15;
-    const pfScore = Math.min(100, Math.max(0, m.profitFactor - 1) / 2 * 100) * 0.15;
-    const pnlScore = Math.min(100, Math.max(0, m.pnlUsd) / 250_000 * 100) * 0.10;
-    
+    const roiScore = Math.min(100, (Math.max(0, m.roiPct) / 150) * 100) * 0.15;
+    const pfScore = Math.min(100, (Math.max(0, m.profitFactor - 1) / 2) * 100) * 0.15;
+    const pnlScore = Math.min(100, (Math.max(0, m.pnlUsd) / 250_000) * 100) * 0.1;
+
     // 2. Risk (30%)
-    const sharpeScore = Math.min(100, Math.max(0, m.sharpeRatio) / 4 * 100) * 0.15;
-    const mddScore = Math.max(0, 100 - (m.maxDrawdownPct * 2.5)) * 0.15;
+    const sharpeScore = Math.min(100, (Math.max(0, m.sharpeRatio) / 4) * 100) * 0.15;
+    const mddScore = Math.max(0, 100 - m.maxDrawdownPct * 2.5) * 0.15;
 
     // 3. Consistency (20%)
     const confidenceFactor = Math.min(1, Math.log1p(m.volumeUsd) / Math.log1p(100_000));
-    const winScore = m.winRatePct * confidenceFactor * 0.20;
+    const winScore = m.winRatePct * confidenceFactor * 0.2;
 
     // 4. Popularity (10%)
     const aumScore = Math.min(100, Math.log1p(m.aumUsd / 2000) * 12) * 0.05;
     const copierScore = Math.min(100, Math.log1p(m.activeCopiers) * 20) * 0.05;
 
-    let baseScore = roiScore + pfScore + pnlScore + sharpeScore + mddScore + winScore + aumScore + copierScore;
+    let baseScore =
+      roiScore + pfScore + pnlScore + sharpeScore + mddScore + winScore + aumScore + copierScore;
 
     // 5. Severe Risk Multiplier
     if (m.maxDrawdownPct > 25) {
-      const penaltyMultiplier = Math.max(0, 1 - ((m.maxDrawdownPct - 25) / 35));
+      const penaltyMultiplier = Math.max(0, 1 - (m.maxDrawdownPct - 25) / 35);
       baseScore *= penaltyMultiplier;
     }
 
@@ -765,8 +795,8 @@ class LeaderboardService {
     const returns: number[] = [];
     for (let i = 0; i < snapshots.length - 1; i++) {
       const current = toFloat(snapshots[i].cumulativeRealizedProfitUsd);
-      const previous = toFloat(snapshots[i+1].cumulativeRealizedProfitUsd);
-      const aum = toFloat(snapshots[i+1].rolling30dAumUsd) || 100; // avoid div by zero
+      const previous = toFloat(snapshots[i + 1].cumulativeRealizedProfitUsd);
+      const aum = toFloat(snapshots[i + 1].rolling30dAumUsd) || 100; // avoid div by zero
 
       const dailyReturn = (current - previous) / aum;
       returns.push(dailyReturn);
@@ -775,10 +805,12 @@ class LeaderboardService {
     if (returns.length === 0) return 0;
 
     const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const stdDev = Math.sqrt(returns.map(x => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length);
+    const stdDev = Math.sqrt(
+      returns.map((x) => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length,
+    );
 
     if (stdDev === 0) return 0;
-    
+
     // Annualize Sharpe (assuming 365 trading days in crypto)
     return (avgReturn / stdDev) * Math.sqrt(365);
   }
@@ -815,15 +847,15 @@ class LeaderboardService {
       orderBy: { snapshotDate: "desc" },
       take: 100,
     });
-    
+
     // Group snapshots by date to get daily protocol-wide PnL and AUM
-    const dailyData = new Map<string, { pnl: number, aum: number }>();
+    const dailyData = new Map<string, { pnl: number; aum: number }>();
     for (const s of snapshots) {
-      const date = s.snapshotDate.toISOString().split('T')[0];
+      const date = s.snapshotDate.toISOString().split("T")[0];
       const current = dailyData.get(date) || { pnl: 0, aum: 0 };
       dailyData.set(date, {
         pnl: current.pnl + toFloat(s.cumulativeRealizedProfitUsd),
-        aum: current.aum + toFloat(s.rolling30dAumUsd)
+        aum: current.aum + toFloat(s.rolling30dAumUsd),
       });
     }
 
@@ -831,7 +863,7 @@ class LeaderboardService {
     const returns: number[] = [];
     for (let i = 0; i < sortedDates.length - 1; i++) {
       const today = dailyData.get(sortedDates[i])!;
-      const yesterday = dailyData.get(sortedDates[i+1])!;
+      const yesterday = dailyData.get(sortedDates[i + 1])!;
       if (yesterday.aum > 0) {
         returns.push((today.pnl - yesterday.pnl) / yesterday.aum);
       }
@@ -839,8 +871,10 @@ class LeaderboardService {
 
     if (returns.length < 2) return 0;
     const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const stdDev = Math.sqrt(returns.map(x => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length);
-    
+    const stdDev = Math.sqrt(
+      returns.map((x) => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length,
+    );
+
     return stdDev > 0 ? (avgReturn / stdDev) * Math.sqrt(365) : 0;
   }
 
@@ -849,7 +883,10 @@ class LeaderboardService {
    * Removing synchronous RPC calls significantly improves leaderboard load times.
    * Returns a map of masterExecutionVaultId -> total AUM in USD.
    */
-  private async getLiveAumByVaultIds(vaultIds: string[], solPriceUsd: number): Promise<Map<string, number>> {
+  private async getLiveAumByVaultIds(
+    vaultIds: string[],
+    solPriceUsd: number,
+  ): Promise<Map<string, number>> {
     if (vaultIds.length === 0) return new Map();
 
     const aumByVault = new Map<string, number>();
@@ -909,7 +946,9 @@ class LeaderboardService {
 
       return aumByVault;
     } catch (err) {
-      log.warn("Failed to fetch live AUM from DB/Cache, falling back to cached rolling AUM", { error: err });
+      log.warn("Failed to fetch live AUM from DB/Cache, falling back to cached rolling AUM", {
+        error: err,
+      });
       return new Map();
     }
   }

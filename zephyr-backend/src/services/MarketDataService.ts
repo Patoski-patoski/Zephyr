@@ -1,7 +1,8 @@
 import { cachingService, CACHE_TTL } from "./RedisCachingService";
 import { logger } from "@zephyr/core";
 
-const COINGECKO_API = "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true";
+const COINGECKO_API =
+  "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true";
 const TRENDING_CACHE_KEY = "market:trending_tokens";
 const PRICE_CACHE_KEY = "market:sol_price";
 
@@ -63,19 +64,22 @@ class MarketDataService {
     }, 60 * 1000);
 
     // Trending every 30 mins
-    this.trendingInterval = setInterval(() => {
-      this.refreshTrendingData();
-    }, 30 * 60 * 1000);
+    this.trendingInterval = setInterval(
+      () => {
+        this.refreshTrendingData();
+      },
+      30 * 60 * 1000,
+    );
   }
 
   public async refreshSolPrice(): Promise<SolPriceData | null> {
     try {
       const response = await fetch(COINGECKO_API);
       if (!response.ok) throw new Error(`CoinGecko API error: ${response.status}`);
-      
+
       const data = (await response.json()) as CoinGeckoSolResponse;
       const solData = data.solana;
-      
+
       const priceData: SolPriceData = {
         price: solData.usd,
         change24h: solData.usd_24h_change,
@@ -83,8 +87,10 @@ class MarketDataService {
       };
 
       await cachingService.set(PRICE_CACHE_KEY, priceData, CACHE_TTL.SOL_PRICE);
-      
-      logger.debug(`✅ Cached SOL Price: $${priceData.price.toFixed(2)}, 24h change: ${priceData.change24h.toFixed(2)}%`);
+
+      logger.debug(
+        `✅ Cached SOL Price: $${priceData.price.toFixed(2)}, 24h change: ${priceData.change24h.toFixed(2)}%`,
+      );
       return priceData;
     } catch (err: any) {
       logger.error("Failed to refresh SOL price", { message: err.message });
@@ -94,16 +100,17 @@ class MarketDataService {
 
   public async refreshTrendingData(): Promise<TrendingToken[]> {
     try {
-      const GECKOTERMINAL_API = "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=24h";
+      const GECKOTERMINAL_API =
+        "https://api.geckoterminal.com/api/v2/networks/solana/trending_pools?duration=24h";
       const response = await fetch(GECKOTERMINAL_API, {
         headers: {
-          "Accept": "application/json",
+          Accept: "application/json",
           "User-Agent": "ZephyrAlpha/1.0",
         },
       });
 
       if (!response.ok) throw new Error(`GeckoTerminal error: ${response.status}`);
-      
+
       const json = (await response.json()) as GeckoResponse;
       const rawData = json.data;
 
@@ -134,19 +141,21 @@ class MarketDataService {
   public async getSolPrice(): Promise<SolPriceData> {
     const result = await cachingService.get<SolPriceData>(PRICE_CACHE_KEY);
     if (result.data) return result.data;
-    
+
     const fresh = await this.refreshSolPrice();
-    return fresh || {
-      price: 145, // Updated fallback price to be more realistic
-      change24h: 0,
-      volume24h: 0,
-    };
+    return (
+      fresh || {
+        price: 145, // Updated fallback price to be more realistic
+        change24h: 0,
+        volume24h: 0,
+      }
+    );
   }
 
   public async getTrendingTokens(): Promise<TrendingToken[]> {
     const result = await cachingService.get<TrendingToken[]>(TRENDING_CACHE_KEY);
     if (result.data) return result.data;
-    
+
     return await this.refreshTrendingData();
   }
 }

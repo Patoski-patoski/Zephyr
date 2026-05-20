@@ -20,10 +20,10 @@ class SocialFeedService {
       where: { id: userId },
       include: {
         masterExecutionVault: { select: { id: true } },
-        copierVaults: { take: 1, select: { id: true } }
-      }
+        copierVaults: { take: 1, select: { id: true } },
+      },
     });
-    
+
     if (!user) return false;
 
     const isEligible = !!(user.masterExecutionVault || user.copierVaults.length > 0);
@@ -37,7 +37,7 @@ class SocialFeedService {
    */
   async createPost(userId: string, content: string) {
     log.info(`Creating post for user: ${userId}`);
-    
+
     const canUserPost = await this.canPost(userId);
     if (!canUserPost) {
       log.warn(`Unauthorized post attempt by user: ${userId}`);
@@ -76,9 +76,9 @@ class SocialFeedService {
             displayName: true,
             username: true,
             avatar: true,
-          }
-        }
-      }
+          },
+        },
+      },
     });
 
     log.info(`Post created: ${post.id}`);
@@ -96,7 +96,7 @@ class SocialFeedService {
       skip,
       take: limit,
       orderBy: {
-        createdAt: 'desc',
+        createdAt: "desc",
       },
       include: {
         user: {
@@ -106,9 +106,9 @@ class SocialFeedService {
             displayName: true,
             username: true,
             avatar: true,
-          }
-        }
-      }
+          },
+        },
+      },
     });
 
     return posts;

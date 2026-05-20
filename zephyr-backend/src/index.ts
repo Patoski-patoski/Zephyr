@@ -3,7 +3,6 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-import { Connection } from "@solana/web3.js";
 import express from "express";
 import cors from "cors";
 import morgan from "morgan";
@@ -228,7 +227,7 @@ class Server {
       await connectRedis();
       await rateLimiterService.connect();
       await initializeRateLimiters();
-      
+
       marketDataService.startBackgroundRefresh();
       nonceCleanupService.start();
       tradeCleanupService.start();

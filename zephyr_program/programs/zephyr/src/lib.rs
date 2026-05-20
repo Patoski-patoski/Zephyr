@@ -53,6 +53,7 @@ pub mod zephyr {
         atomic_threshold: u16,
         slot_grace_window: u8,
         protocol_version: u8,
+        trusted_executor: Pubkey,
     ) -> Result<()> {
         instructions::initialize_config::handler(
             ctx,
@@ -65,6 +66,7 @@ pub mod zephyr {
             atomic_threshold,
             slot_grace_window,
             protocol_version,
+            trusted_executor,
         )
     }
 
@@ -80,6 +82,7 @@ pub mod zephyr {
         atomic_threshold: Option<u16>,
         slot_grace_window: Option<u8>,
         protocol_version: Option<u8>,
+        trusted_executor: Option<Pubkey>,
     ) -> Result<()> {
         instructions::update_config::handler(
             ctx,
@@ -93,6 +96,7 @@ pub mod zephyr {
             atomic_threshold,
             slot_grace_window,
             protocol_version,
+            trusted_executor,
         )
     }
 

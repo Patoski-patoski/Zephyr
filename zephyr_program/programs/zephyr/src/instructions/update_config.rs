@@ -30,6 +30,7 @@ pub fn handler(
     atomic_threshold: Option<u16>,
     slot_grace_window: Option<u8>,
     protocol_version: Option<u8>,
+    trusted_executor: Option<Pubkey>,
 ) -> Result<()> {
     let config: &mut Account<'_, Config> = &mut ctx.accounts.config;
 
@@ -73,6 +74,9 @@ pub fn handler(
     }
     if let Some(v) = protocol_version {
         config.protocol_version = v;
+    }
+    if let Some(v) = trusted_executor {
+        config.trusted_executor = v;
     }
 
     Ok(())

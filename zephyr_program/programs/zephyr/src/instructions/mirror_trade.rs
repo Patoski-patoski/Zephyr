@@ -55,6 +55,20 @@ pub struct MirrorTrade<'info> {
     )]
     pub config: Account<'info, Config>,
 
+    /// The indexer backend executor — must match config.trusted_executor.
+    /// This is the same key used for trigger_profit_take and
+    /// trigger_stop_loss. One key, one backend service, one rotation path.
+    ///
+    /// To disable mirror_trade entirely during an incident:
+    ///   update_config({ trustedExecutor: PublicKey.default() })
+    /// This blocks all three executor-gated instructions simultaneously.
+    #[account(
+        constraint = config.trusted_executor != Pubkey::default()
+            @ VaultError::UnauthorizedExecutor,
+        constraint = authority.key() == config.trusted_executor
+            @ VaultError::UnauthorizedExecutor,
+    )]
+
     /// Authority that can trigger mirror trades (indexer service)
     /// todo: In production, we'll use a PDA or multisig for better security
     pub authority: Signer<'info>,
@@ -208,20 +222,6 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         return Ok(()); // Early return instead of error - this is expected for empty vaults
     }
 
-    msg!(
-        "🔄 Mirroring trade from master vault {}",
-        master_vault.key()
-    );
-    msg!("  Position ID: {}", params.master_position_id);
-    msg!("  Trade Type: {:?}", params.trade_type);
-    msg!("  Master Amount: {}", params.master_amount);
-    msg!(
-        "  Slot: {} (Execution: {}, Grace: {})",
-        current_slot,
-        execution_slot,
-        grace_window
-    );
-
     let master_capital = if master_vault.total_deposits > 0 {
         master_vault.total_deposits
     } else {
@@ -258,13 +258,6 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         filled_amount,
     });
 
-    msg!("✅ Trade mirrored successfully!");
-    msg!("  Filled: {} / {}", filled_amount, proportional_amount);
-    msg!(
-        "  New Position State: {:?}",
-        copier_vault.current_position.state
-    );
-
     Ok(())
 }
 
@@ -279,25 +272,18 @@ pub fn handle_mirror_buy(
     // Check if we should re-enter after full exit
     if vault.current_position.state == PositionState::Closed {
         if !vault.allow_reentry_after_full_exit {
-            msg!("⏭️  Re-entry disabled. Skipping trade.");
             return Err(VaultError::CopierVaultPaused.into()); // Reuse existing error
         }
 
         // start a new position matching master's position ID
         vault.current_position = PositionData::new(master_position_id, price, amount, timestamp);
 
-        msg!("📈 New position started (re-entry)");
     } else {
         // Add to existing position with weighted average entry price
         vault
             .current_position
             .update_weighted_entry_price(amount, price);
         vault.current_position.state = PositionState::Open;
-
-        msg!(
-            "📈 Position increased. New weighted entry: {}",
-            vault.current_position.entry_price
-        );
     }
 
     let filled_amount = amount;
@@ -343,8 +329,6 @@ pub fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> R
             .ok_or(VaultError::MathOverflow)?;
     }
 
-    msg!("📉 Position fully closed. P&L: {}", pnl);
-
     let filled_amount: u64 = amount;
     let slippage_bps: u16 = 0;
 
@@ -380,12 +364,6 @@ pub fn handle_mirror_partial_sell(
     if vault.total_realized_profit > (vault.high_water_mark as i64) {
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
-
-    msg!(
-        "📉 Position partially closed. Remaining: {}. P&L: {}",
-        vault.current_position.size,
-        pnl
-    );
 
     let filled_amount = amount;
     let sllipage_bps = 0;
