@@ -39,6 +39,7 @@ import { rateLimiterService } from "./services/RedisRateLimiterService";
 import { marketDataService } from "./services/MarketDataService";
 import { nonceCleanupService } from "./services/NonceCleanupService";
 import { tradeCleanupService } from "./services/TradeCleanupService";
+import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
 
 class Server {
   private app: express.Application;
@@ -231,6 +232,7 @@ class Server {
       marketDataService.startBackgroundRefresh();
       nonceCleanupService.start();
       tradeCleanupService.start();
+      profitTakeMonitorService.start();
     } catch (err) {
       logger.error("Failed to initialize background services:", err);
     }
@@ -261,6 +263,7 @@ class Server {
     process.on("SIGTERM", () => {
       logger.info("\n🛑 SIGTERM received. Shutting down gracefully...");
       nonceCleanupService.stop();
+      profitTakeMonitorService.stop();
       webSocketService.shutdown();
       httpServer.close(() => {
         logger.info("👋 Server closed.");
@@ -271,6 +274,7 @@ class Server {
     process.on("SIGINT", () => {
       logger.info("\n🛑 SIGINT (Ctrl+C) received. Shutting down gracefully...");
       nonceCleanupService.stop();
+      profitTakeMonitorService.stop();
       webSocketService.shutdown();
       httpServer.close(() => {
         logger.info("👋 Server closed.");
