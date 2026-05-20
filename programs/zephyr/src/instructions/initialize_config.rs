@@ -3,6 +3,7 @@
 use crate::errors::VaultError;
 use crate::state::config::Config;
 use anchor_lang::prelude::*;
+use blake3::traits;
 
 #[derive(Accounts)]
 pub struct InitializeConfig<'info> {
@@ -31,6 +32,7 @@ pub fn handler(
     atomic_threshold: u16,
     slot_grace_window: u8,
     protocol_version: u8,
+    trusted_executor: Pubkey,
 ) -> Result<()> {
     // Validate fee split
     if platform_fee_bps + trader_fee_bps != 10000 {
@@ -49,6 +51,6 @@ pub fn handler(
     config.atomic_threshold = atomic_threshold;
     config.slot_grace_window = slot_grace_window;
     config.protocol_version = protocol_version;
-
+    config.trusted_executor = trusted_executor;
     Ok(())
 }

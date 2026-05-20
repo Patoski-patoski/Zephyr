@@ -16,6 +16,7 @@
 // re-fire once the other has already set its flag.
 
 use crate::errors::VaultError;
+use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
 use crate::state::position_types::PositionState;
@@ -27,9 +28,17 @@ use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct TriggerStopLoss<'info> {
-    /// Account paying transaction fees (backend executor / keeper / copier).
-    /// Permissionless — program enforces rules via account constraints.
-    #[account(mut)]
+    /// Must match config.trusted_executor.
+    /// Set config.trusted_executor = Pubkey::default() to disable
+    /// this instruction entirely during an emergency key rotation.
+
+    #[account(
+        mut,
+        constraint = config.trusted_executor != Pubkey::default()
+            @ VaultError::UnauthorizedExecutor,
+        constraint = executor.key() == config.trusted_executor
+            @ VaultError::UnauthorizedExecutor,
+    )]
     pub executor: Signer<'info>,
 
     /// The copier vault whose position we are stop-lossing out of.
@@ -60,6 +69,7 @@ pub struct TriggerStopLoss<'info> {
 
     /// Protocol risk config — read to verify emergency override status.
     #[account(seeds = [RiskConfig::SEED], bump = risk_config.bump)]
+    pub config: Account<'info, Config>,
     pub risk_config: Account<'info, RiskConfig>,
 
     pub system_program: Program<'info, System>,

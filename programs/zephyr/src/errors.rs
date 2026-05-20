@@ -169,5 +169,8 @@ pub enum VaultError {
     InvalidGovernanceParams,
 
     #[msg("Invalid vault state for this operation")]
-    InvalidVaultState
+    InvalidVaultState,
+
+    #[msg("Caller is not the trusted executor for oracle-gated instructions")]
+    UnauthorizedExecutor,
 }

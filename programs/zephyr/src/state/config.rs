@@ -41,6 +41,15 @@ pub struct Config {
     pub slot_grace_window: u8,
     /// Protocol version for upgrades
     pub protocol_version: u8,
+
+    // ── Oracle Executor Whitelist ─────────────────────────────────────────
+    // The only wallet permitted to call trigger_profit_take and
+    // trigger_stop_loss. Must be your backend keeper/executor service.
+    // Rotate this key via update_config if the executor is compromised.
+    // Set to Pubkey::default() to DISABLE both instructions entirely
+    // (safe fallback if executor is compromised and you need time to rotate).
+    pub trusted_executor: Pubkey,
+
 }
 
 impl Config {
@@ -93,6 +102,7 @@ mod tests {
             atomic_threshold: 25,
             slot_grace_window: 50,
             protocol_version: 1,
+            trusted_executor: Pubkey::default(),
         };
 
         assert!(config.validate_fee_split());
@@ -112,6 +122,7 @@ mod tests {
             atomic_threshold: 25,
             slot_grace_window: 50,
             protocol_version: 1,
+            trusted_executor: Pubkey::default(),
         };
 
         let total_fee: u64 = 1_000_000; // 1 SOL in lamports
