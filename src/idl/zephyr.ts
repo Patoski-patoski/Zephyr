@@ -4511,10 +4511,6 @@ export type Zephyr = {
             "type": "pubkey"
           },
           {
-            "name": "tradeSignature",
-            "type": "string"
-          },
-          {
             "name": "totalFee",
             "type": "u64"
           },
