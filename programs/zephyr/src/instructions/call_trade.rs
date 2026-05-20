@@ -209,7 +209,6 @@ pub struct JupiterSwapEvent {
 #[event]
 pub struct FeeCollectedEvent {
     pub master_vault: Pubkey,
-    pub trade_signature: String,
     pub total_fee: u64,
     pub platform_fee: u64,
     pub trader_fee: u64,
@@ -318,11 +317,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InsufficientBalance
         );
 
-        msg!(
-            "📦 [SELF-WRAP] Wrapping {} lamports into wSOL for Vault PDA",
-            trade_params.amount_in
-        );
-
         let bump_arr = [ctx.accounts.master_vault.bump];
         let master_vault_seeds: &[&[u8]] =
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
@@ -349,7 +343,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             },
         ))?;
 
-        msg!("  ✅ [SELF-WRAP] wSOL wrapped and synced successfully");
     }
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
@@ -358,10 +351,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     // which fetches them from Jupiter's /build API
 
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
-    msg!(
-        "🚀 [JUPITER CPI] Executing Jupiter Swap CPI via Program: {}",
-        jupiter_program_key
-    );
 
     // Execution Architecture: on-chain path decision (atomic vs slot).
     //
@@ -434,11 +423,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             signer_seeds,
         )?;
 
-        msg!("  ✅ [JUPITER CPI] Swap executed successfully via PDA");
-    } else {
-        msg!(
-            "  ⚠️ [JUPITER CPI] Mock mode — jupiter_instruction_data is empty, skipping real swap"
-        );
     }
 
     emit!(JupiterSwapEvent {
@@ -458,21 +442,16 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         .saturating_sub(jupiter_account_count);
 
     if use_atomic {
-        msg!("⚡ [ATOMIC FAN-OUT] Active copiers ({}) <= threshold ({}). Executing immediate mirror.", active_copier_count, atomic_threshold);
         require!(
             copier_remaining_len == active_copier_count as usize,
             VaultError::AtomicCopierCountMismatch
         );
     } else if active_copier_count > atomic_threshold {
-        msg!("🕒 [DETERMINISTIC SLOT] Active copiers ({}) > threshold ({}). Registering MasterTrade for slot-based mirroring.", active_copier_count, atomic_threshold);
         require!(
             copier_remaining_len == 0,
             VaultError::AtomicCopierCountMismatch
         );
-    } else {
-        msg!("ℹ️  No active copiers to mirror.");
     }
-
     let block_results = {
         let master_capital = if ctx.accounts.master_vault.total_deposits > 0 {
             ctx.accounts.master_vault.total_deposits
@@ -550,8 +529,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     new_trader_fee_bps: tier_result.trader_fee_bps,
                     timestamp: clock.unix_timestamp,
                 });
-                msg!("⬆️  Tier upgrade: {} → {}", old_tier, new_tier);
-
                 tier_result.trader_fee_bps
             }
             TierTransition::DowngradeStaged { pending_tier } => {
@@ -564,12 +541,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     pending_tier,
                     timestamp: clock.unix_timestamp,
                 });
-                msg!(
-                    "⚠️  Tier downgrade staged: {} → {} (pending admin approval)",
-                    ctx.accounts.master_vault.current_tier,
-                    pending_tier
-                );
-
                 // Fee for THIS trade: use current (higher) tier's bps.
                 tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
             }
@@ -617,11 +588,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::InsufficientBalance)?;
             } else {
-                msg!(
-                    "⚠️ [FEE SKIP] Vault balance too low to pay platform fee (Spendable: {}, Need: {})",
-                    spendable,
-                    platform_fee
-                );
                 // We still deduct from the virtual ledger to represent the debt
                 ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault
                     .total_deposits
@@ -661,7 +627,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         });
         emit!(FeeCollectedEvent {
             master_vault: ctx.accounts.master_vault.key(),
-            trade_signature: "SIMULATED_TRADE".to_string(),
             total_fee: volume_fee,
             platform_fee,
             trader_fee,
@@ -705,10 +670,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         master_trade.execution_price = trade_params.oracle_price;
         master_trade.timestamp = ts;
         master_trade.bump = ctx.bumps.master_trade;
-
-        msg!("📝 MasterTrade registered/updated");
-        msg!("  Slot: {}", master_trade.execution_slot);
-        msg!("  Price: {}", master_trade.execution_price);
     }
 
     if use_atomic {
@@ -814,9 +775,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 filled_amount,
             });
         }
-        msg!(
-            "⚡ [ATOMIC FAN-OUT] SUCCESS: All copiers mirrored atomically in the same transaction."
-        );
     }
 
     Ok(())
@@ -916,7 +874,6 @@ fn execute_buy(
             vault.position_counter += 1;
             vault.current_position =
                 PositionData::new(vault.position_counter, price, amount, timestamp);
-            msg!("New Position #{} opened", vault.position_counter);
         }
         PositionState::Open | PositionState::PartialClosed => {
             // Adding to existing position
@@ -924,10 +881,6 @@ fn execute_buy(
                 .current_position
                 .update_weighted_entry_price(amount, price);
             vault.current_position.state = PositionState::Open;
-            msg!(
-                "📈 Position increased. New weighted entry: {}",
-                vault.current_position.entry_price
-            );
         }
     }
     Ok(())
@@ -956,12 +909,6 @@ fn execute_sell(vault: &mut MasterExecutionVault, _amount: u64, price: u64) -> R
     if vault.total_realized_profit > (vault.high_water_mark as i64) {
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
-
-    msg!(
-        "📉 Position partially closed. Remaining: {}. P&L: {}",
-        vault.current_position.size,
-        pnl
-    );
 
     Ok(())
 }
