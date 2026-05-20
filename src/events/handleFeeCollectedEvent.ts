@@ -1,3 +1,5 @@
+// zephyr-indexer/src/events/handleFeeCollectedEvent.ts
+
 import { ParsedTransactionWithMeta } from "@solana/web3.js";
 import { VaultEvent, VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
@@ -8,7 +10,6 @@ import { parseEventTimestamp, parseEventBigInt } from "./eventHelpers";
 
 interface FeeCollectedEventData {
   masterVault: { toBase58: () => string };
-  tradeSignature: { toString: () => string };
   totalFee: { toString: () => string };
   platformFee: { toString: () => string };
   traderFee: { toString: () => string };
@@ -43,7 +44,6 @@ export async function handleFeeCollectedEvent(
     signature: tx.transaction.signatures[0],
     data: {
       masterVault: eventData.masterVault.toBase58(),
-      tradeSignature: eventData.tradeSignature.toString(),
       totalFee: eventData.totalFee.toString(),
       platformFee: eventData.platformFee.toString(),
       traderFee: eventData.traderFee.toString(),
