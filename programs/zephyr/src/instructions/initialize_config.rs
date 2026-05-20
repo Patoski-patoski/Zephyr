@@ -3,7 +3,6 @@
 use crate::errors::VaultError;
 use crate::state::config::Config;
 use anchor_lang::prelude::*;
-use blake3::traits;
 
 #[derive(Accounts)]
 pub struct InitializeConfig<'info> {
