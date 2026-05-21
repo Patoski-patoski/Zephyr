@@ -767,14 +767,13 @@
         {
           "name": "authority",
           "writable": true,
-          "signer": true,
-          "relations": [
-            "config",
-            "risk_config"
-          ]
+          "signer": true
         },
         {
           "name": "config",
+          "docs": [
+            "We verify it is the correct PDA and owned by our program."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -794,6 +793,9 @@
         },
         {
           "name": "risk_config",
+          "docs": [
+            "We verify it is the correct PDA and owned by our program."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
