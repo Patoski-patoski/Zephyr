@@ -296,6 +296,10 @@ pub mod zephyr {
         instructions::initialize_tier_config::handler(ctx, admin)
     }
 
+    pub fn emergency_cleanup(ctx: Context<EmergencyCleanup>) -> Result<()> {
+        instructions::emergency_cleanup::handler(ctx)
+    }
+
     /// Update TierConfig thresholds or revenue splits (authority-only).
     #[allow(clippy::too_many_arguments)]
     pub fn update_tier_config(
