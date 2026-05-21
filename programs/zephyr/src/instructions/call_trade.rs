@@ -323,7 +323,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
         // ── wSOL Relay ──────────────────────────────────────────
-        // Directly move SOL from Vault PDA to wSOL ATA
+        // CRITICAL SOLANA RULE: You CANNOT use `system_program::transfer` to move lamports
+        // FROM a PDA that contains data or is owned by your program. Doing so causes the SVM
+        // to throw "sum of account balances do not match" or "ExternalAccountLamportSpend".
+        // The ONLY correct way to transfer lamports out of a PDA is manual lamport mutation.
         let vault_info = ctx.accounts.master_vault.to_account_info();
         let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
 
@@ -337,7 +340,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             .checked_add(trade_params.amount_in)
             .ok_or(VaultError::MathOverflow)?;
 
-        // 3. Sync Native to recognize the SOL as wSOL tokens
+        // Sync Native to recognize the SOL as wSOL tokens
         anchor_spl::token::sync_native(CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
             anchor_spl::token::SyncNative {
@@ -572,8 +575,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let spendable = current_balance.saturating_sub(rent_exempt);
 
             if spendable >= platform_fee {
-                // ── Fee Relay ──────────────────────────────────────────
-                // Directly move SOL from Vault PDA to Fee Wallet
+                // ── Fee Transfer ──────────────────────────────────────────
+                // CRITICAL SOLANA RULE: Manual lamport mutation must be used for PDA transfers.
                 let vault_info = ctx.accounts.master_vault.to_account_info();
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
