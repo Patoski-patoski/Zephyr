@@ -758,6 +758,74 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "emergencyCleanup",
+      "discriminator": [
+        120,
+        103,
+        221,
+        155,
+        97,
+        115,
+        16,
+        236
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "config",
+            "riskConfig"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "riskConfig",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  114,
+                  105,
+                  115,
+                  107,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "emergencyOverride",
       "docs": [
         "Week 7: Emergency override (admin-only) - toggle emergency_risk_override flag."
