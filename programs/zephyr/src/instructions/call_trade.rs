@@ -618,11 +618,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::InsufficientBalance)?;
             } else {
-                // We still deduct from the virtual ledger to represent the debt
-                ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault
-                    .total_deposits
-                    .checked_add(0) // don't sub if we didn't pay, keep it for audit
-                    .ok_or(VaultError::MathOverflow)?;
+                // Insufficient balance: log the shortfall but don't update deposits
+                // (no lamports were actually transferred, so no ledger change needed)
+                msg!("Insufficient balance for platform fee: need {}, have {}", platform_fee, spendable);
             }
         }
 
