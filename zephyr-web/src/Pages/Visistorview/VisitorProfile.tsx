@@ -26,6 +26,7 @@ export default function VisitorProfile () {
   if (address !== prevAddress) {
     setPrevAddress(address)
     if (!address) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVaultAddress(undefined)
     } else if (isPublicKey(address)) {
       setVaultAddress(address)
