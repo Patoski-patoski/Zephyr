@@ -320,34 +320,22 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let bump_arr = [ctx.accounts.master_vault.bump];
         let master_vault_seeds: &[&[u8]] =
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+        let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // ── wSOL Relay via Master ──────────────────────────────────────────
-        // 1. Move SOL from Vault PDA to Master (manual move - allowed to SystemAccount)
+        // ── wSOL Relay ──────────────────────────────────────────
+        // Directly move SOL from Vault PDA to wSOL ATA
         let vault_info = ctx.accounts.master_vault.to_account_info();
-        let master_info = ctx.accounts.master.to_account_info();
+        let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
 
         **vault_info.try_borrow_mut_lamports()? = vault_info
             .lamports()
             .checked_sub(trade_params.amount_in)
             .ok_or(VaultError::MathOverflow)?;
 
-        **master_info.try_borrow_mut_lamports()? = master_info
+        **wsol_ata_info.try_borrow_mut_lamports()? = wsol_ata_info
             .lamports()
             .checked_add(trade_params.amount_in)
             .ok_or(VaultError::MathOverflow)?;
-
-        // 2. Transfer SOL from Master to wSOL ATA (standard transfer)
-        anchor_lang::system_program::transfer(
-            CpiContext::new(
-                ctx.accounts.system_program.to_account_info(),
-                anchor_lang::system_program::Transfer {
-                    from: master_info,
-                    to: ctx.accounts.vault_wsol_ata.to_account_info(),
-                },
-            ),
-            trade_params.amount_in,
-        )?;
 
         // 3. Sync Native to recognize the SOL as wSOL tokens
         anchor_spl::token::sync_native(CpiContext::new(
@@ -572,7 +560,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let bump_arr = [master_vault_bump];
             let master_vault_seeds: &[&[u8]] =
                 &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+            let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
             // ── Non-Blocking Fee Transfer ──
             // We check the balance first to avoid crashing the whole trade.
@@ -584,10 +572,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let spendable = current_balance.saturating_sub(rent_exempt);
 
             if spendable >= platform_fee {
-                // ── Fee Relay via Master ──────────────────────────────────────────
-                // 1. Move SOL from Vault PDA to Master (manual)
+                // ── Fee Relay ──────────────────────────────────────────
+                // Directly move SOL from Vault PDA to Fee Wallet
                 let vault_info = ctx.accounts.master_vault.to_account_info();
-                let master_info = ctx.accounts.master.to_account_info();
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
                 **vault_info.try_borrow_mut_lamports()? = vault_info
@@ -595,22 +582,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::MathOverflow)?;
 
-                **master_info.try_borrow_mut_lamports()? = master_info
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
                     .lamports()
                     .checked_add(platform_fee)
                     .ok_or(VaultError::MathOverflow)?;
-
-                // 2. Transfer from Master to Fee Wallet (Standard)
-                anchor_lang::system_program::transfer(
-                    CpiContext::new(
-                        ctx.accounts.system_program.to_account_info(),
-                        anchor_lang::system_program::Transfer {
-                            from: master_info,
-                            to: fee_wallet_info,
-                        },
-                    ),
-                    platform_fee,
-                )?;
 
                 // Deduct the fee from the vault's tracking balance
                 ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault
