@@ -107,17 +107,32 @@ class JupiterService {
       const url = `${baseUrl}/quote${params}`;
       log.debug("Fetching jupiter quote", { url });
 
-      const response = await fetch(url, {
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(10_000),
-      });
+      try {
+        const response = await fetch(url, {
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(10_000),
+        });
 
-      if (!response.ok) {
-        const body = await response.text();
-        throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
+        if (!response.ok) {
+          const body = await response.text();
+          throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
+        }
+
+        const jsonData = await response.json() as JupiterQuoteResponse;
+        log.debug("Jupiter quote received", { 
+          inputMint: jsonData.inputMint, 
+          outputMint: jsonData.outputMint,
+          outAmount: jsonData.outAmount 
+        });
+        return jsonData;
+      } catch (err: any) {
+        log.error("Jupiter quote fetch failed", { 
+          url, 
+          error: err.message,
+          stack: err.stack 
+        });
+        throw err;
       }
-
-      return (await response.json()) as JupiterQuoteResponse;
     };
 
     const raw = await fetchQuote(JUPITER_QUOTE_API_URL);
