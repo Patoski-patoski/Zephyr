@@ -322,18 +322,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // 1. Transfer SOL from Vault PDA to wSOL ATA
-        anchor_lang::system_program::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.system_program.to_account_info(),
-                anchor_lang::system_program::Transfer {
-                    from: ctx.accounts.master_vault.to_account_info(),
-                    to: ctx.accounts.vault_wsol_ata.to_account_info(),
-                },
-                signer_seeds,
-            ),
-            trade_params.amount_in,
-        )?;
+        // 1. Transfer SOL from Vault PDA to wSOL ATA (manual move because PDA carries data)
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+
+        **vault_info.try_borrow_mut_lamports()? = vault_info
+            .lamports()
+            .checked_sub(trade_params.amount_in)
+            .ok_or(VaultError::MathOverflow)?;
+
+        **ata_info.try_borrow_mut_lamports()? = ata_info
+            .lamports()
+            .checked_add(trade_params.amount_in)
+            .ok_or(VaultError::MathOverflow)?;
 
         // 2. Sync Native to recognize the SOL as wSOL tokens
         anchor_spl::token::sync_native(CpiContext::new(
@@ -570,17 +571,20 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let spendable = current_balance.saturating_sub(rent_exempt);
 
             if spendable >= platform_fee {
-                anchor_lang::system_program::transfer(
-                    CpiContext::new_with_signer(
-                        ctx.accounts.system_program.to_account_info(),
-                        anchor_lang::system_program::Transfer {
-                            from: vault_info,
-                            to: ctx.accounts.platform_fee_wallet.to_account_info(),
-                        },
-                        signer_seeds,
-                    ),
-                    platform_fee,
-                )?;
+                // ── Non-Blocking Fee Transfer ──
+                // Manual lamport adjustment because from PDA carries data
+                let vault_info = ctx.accounts.master_vault.to_account_info();
+                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
 
                 // Deduct the fee from the vault's tracking balance
                 ctx.accounts.master_vault.total_deposits = ctx.accounts.master_vault

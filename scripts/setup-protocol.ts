@@ -130,9 +130,10 @@ async function setupGlobalConfig(program: any, connection: Connection, authority
         CONFIG_PARAMS.protocolVersion,
         CONFIG_PARAMS.trustedExecutor
       )
-      .accountsPartial({
+      .accounts({
         authority,
         config: configPda,
+        systemProgram: "11111111111111111111111111111111",
       })
       .rpc();
     console.log(`   Success! Sig: ${tx}`);
@@ -153,11 +154,13 @@ async function setupRiskConfig(program: any, connection: Connection, authority: 
         RISK_PARAMS.maxDailyLossBpsCap,
         RISK_PARAMS.maxStopLossBpsCap,
         RISK_PARAMS.minStopLossPct,
-        RISK_PARAMS.minVaultDepositLamports
+        RISK_PARAMS.minVaultDepositLamports,
+        authority // admin
       )
-      .accountsPartial({
+      .accounts({
         authority,
-        riskConfig: riskPda,
+        risk_config: riskPda,
+        systemProgram: "11111111111111111111111111111111",
       })
       .rpc();
     console.log(`   Success! Sig: ${tx}`);
@@ -173,9 +176,10 @@ async function setupTierConfig(program: any, connection: Connection, authority: 
     console.log("\n🔹 Initializing Tier Config...");
     const tx = await program.methods
       .initializeTierConfig(authority)
-      .accountsPartial({
+      .accounts({
         authority,
-        tierConfig: tierPda,
+        tier_config: tierPda,
+        systemProgram: "11111111111111111111111111111111",
       })
       .rpc();
     console.log(`   Success! Sig: ${tx}`);
