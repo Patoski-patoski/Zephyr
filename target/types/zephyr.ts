@@ -773,14 +773,13 @@ export type Zephyr = {
         {
           "name": "authority",
           "writable": true,
-          "signer": true,
-          "relations": [
-            "config",
-            "riskConfig"
-          ]
+          "signer": true
         },
         {
           "name": "config",
+          "docs": [
+            "We verify it is the correct PDA and owned by our program."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
@@ -800,6 +799,9 @@ export type Zephyr = {
         },
         {
           "name": "riskConfig",
+          "docs": [
+            "We verify it is the correct PDA and owned by our program."
+          ],
           "writable": true,
           "pda": {
             "seeds": [
