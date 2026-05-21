@@ -319,11 +319,11 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const handleSearch = useCallback(
     async (e: React.KeyboardEvent<HTMLInputElement>) => {
       if (e.key !== 'Enter') return
-      
+
       // Client-side sanitization: Strip HTML tags
       const rawQuery = e.currentTarget.value.trim()
       const query = rawQuery.replace(/<[^>]*>?/gm, '').trim()
-      
+
       e.currentTarget.value = ''
       if (!query) return
 
