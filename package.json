@@ -7,7 +7,10 @@
     "lint": "prettier */*.js \"*/**/*{.js,.ts}\" --check",
     "test": "anchor test --skip-local-validator",
     "test:watch": "anchor test --skip-local-validator -- --watch",
-    "init": "tsx scripts/init-program.ts"
+    "init": "tsx scripts/init-program.ts",
+    "format:rust": "cd zephyr_program && cargo fmt",
+    "lint:rust": "cd zephyr_program && cargo clippy"
+
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
