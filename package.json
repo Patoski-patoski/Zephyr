@@ -8,8 +8,8 @@
     "test": "anchor test --skip-local-validator",
     "test:watch": "anchor test --skip-local-validator -- --watch",
     "init": "tsx scripts/init-program.ts",
-    "format:rust": "cd zephyr_program && cargo fmt",
-    "lint:rust": "cd zephyr_program && cargo clippy"
+    "format:rust": "cargo fmt",
+    "lint:rust": "cargo clippy"
 
   },
   "dependencies": {
