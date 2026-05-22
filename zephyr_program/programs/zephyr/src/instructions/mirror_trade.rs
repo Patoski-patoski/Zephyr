@@ -277,7 +277,6 @@ pub fn handle_mirror_buy(
 
         // start a new position matching master's position ID
         vault.current_position = PositionData::new(master_position_id, price, amount, timestamp);
-
     } else {
         // Add to existing position with weighted average entry price
         vault
