@@ -32,7 +32,7 @@ pub fn handler(ctx: Context<EmergencyCleanup>) -> Result<()> {
     // Manually close the config account and return lamports to authority
     let config_info = ctx.accounts.config.to_account_info();
     let auth_info = ctx.accounts.authority.to_account_info();
-    
+
     let config_lamports = config_info.lamports();
     **config_info.lamports.borrow_mut() = 0;
     **auth_info.lamports.borrow_mut() = auth_info.lamports().checked_add(config_lamports).unwrap();

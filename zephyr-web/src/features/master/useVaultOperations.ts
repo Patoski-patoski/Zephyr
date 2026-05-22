@@ -604,7 +604,6 @@ export const useVaultOperations = () => {
             `Slot-based execution: ${onChainActiveCopierCount} copiers > threshold (${atomicThreshold}) or no copiers`,
           );
         }
-        // In callTrade(), after deriving masterVaultPda and before fetching the quote:
         const vaultLamports = await connection.getBalance(masterVaultPda);
         const vaultAccountInfo =
           await connection.getAccountInfo(masterVaultPda);

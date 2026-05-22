@@ -49,7 +49,6 @@ pub struct Config {
     // Set to Pubkey::default() to DISABLE both instructions entirely
     // (safe fallback if executor is compromised and you need time to rotate).
     pub trusted_executor: Pubkey,
-
 }
 
 impl Config {
