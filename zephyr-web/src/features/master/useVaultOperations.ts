@@ -613,16 +613,19 @@ export const useVaultOperations = () => {
             )
           : 0;
         const spendableLamports = vaultLamports - rentExemptMin;
+        const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
+        const estimatedPlatformFee = Math.floor(
+          (params.amountIn * volumeFeeBps * 0.2) / 10000, // 20% of volume fee goes to platform
+        );
+        const totalRequired = params.amountIn + estimatedPlatformFee;
 
-        if (spendableLamports < params.amountIn) {
-          const spendableSol = (spendableLamports / LAMPORTS_PER_SOL).toFixed(
-            6,
-          );
-          const neededSol = (params.amountIn / LAMPORTS_PER_SOL).toFixed(6);
+        if (spendableLamports < totalRequired) {
           throw new Error(
             `Vault has insufficient funds. ` +
-              `Available: ${spendableSol} SOL — Required: ${neededSol} SOL. ` +
-              `Use the Deposit button to fund your vault PDA before trading.`,
+              `Need ${(totalRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL ` +
+              `(${(params.amountIn / LAMPORTS_PER_SOL).toFixed(6)} trade + ` +
+              `${(estimatedPlatformFee / LAMPORTS_PER_SOL).toFixed(6)} fee), ` +
+              `available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
           );
         }
 
