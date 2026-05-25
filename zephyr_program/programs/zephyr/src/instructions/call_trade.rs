@@ -287,6 +287,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
+    let mut early_fee_deducted = false;
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
         let expected_wsol_ata =
             get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
@@ -334,6 +335,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .lamports()
                 .checked_sub(total_deduction)
                 .ok_or(VaultError::MathOverflow)?;
+
+            early_fee_deducted = true;
         }
 
         // ── wSOL Relay ──────────────────────────────────────────
@@ -589,6 +592,13 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .lamports()
                     .checked_add(platform_fee)
                     .ok_or(VaultError::MathOverflow)?;
+
+                if !early_fee_deducted {
+                    **vault_info.try_borrow_mut_lamports()? = vault_info
+                        .lamports()
+                        .checked_sub(platform_fee)
+                        .ok_or(VaultError::MathOverflow)?;
+                }
 
                 // Deduct the fee from the vault's tracking balance
                 ctx.accounts.master_vault.total_deposits = ctx

@@ -20,7 +20,9 @@
         "build": "npm run build --workspace=packages/zephyr-core && npm run build --workspace=packages/zephyr-db && npm run build --workspace=packages/zephyr-program && npm run build --workspace=zephyr-backend && npm run build --workspace=zephyr-indexer && npm run build --workspace=zephyr-analytics",
         "dev:all": "concurrently \"npm run backend:dev\" \"npm run indexer:dev\" \"npm run analytics:dev\"",
         "mainnet:fork": "bash scripts/mainnet-fork.sh",
-        "mainnet:fork:deploy": "cd zephyr_program && anchor deploy --provider.cluster localnet --provider.wallet ~/.config/solana/id.json"
+        "mainnet:fork:deploy": "cd zephyr_program && anchor deploy --provider.cluster localnet --provider.wallet ~/.config/solana/id.json",
+        "format:rust": "cd zephyr_program && cargo fmt",
+        "lint:rust": "cd zephyr_program && cargo clippy"
     },
     "devDependencies": {
         "concurrently": "^9.2.1"
