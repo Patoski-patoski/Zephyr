@@ -285,23 +285,27 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     // If the input is SOL, we must wrap it into wSOL inside the program
     // so the Vault PDA can provide the signature. This replaces the need for
     // the user to provide SOL from their main wallet.
+    // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
+    // If the input is SOL, we must wrap it into wSOL inside the program
+    // so the Vault PDA can provide the signature.
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
-    let mut early_fee_deducted = false;
+
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
         let expected_wsol_ata =
             get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
 
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
-            VaultError::InvalidTradeAmount // todo: Use a more specific error if needed
+            VaultError::InvalidTradeAmount
         );
 
         let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
         let rent_exempt =
             Rent::get()?.minimum_balance(ctx.accounts.master_vault.to_account_info().data_len());
         let spendable = vault_lamports.saturating_sub(rent_exempt);
+
         require!(
             spendable >= trade_params.amount_in,
             VaultError::InsufficientBalance
@@ -310,57 +314,20 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let bump_arr = [ctx.accounts.master_vault.bump];
         let master_vault_seeds: &[&[u8]] =
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-        let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        let volume_fee = calculate_volume_fee(
+        // ONLY transfer the trade amount to wSOL ATA — DO NOT deduct platform fee here
+        anchor_lang::system_program::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.system_program.to_account_info(),
+                anchor_lang::system_program::Transfer {
+                    from: ctx.accounts.master_vault.to_account_info(),
+                    to: ctx.accounts.vault_wsol_ata.to_account_info(),
+                },
+                signer_seeds,
+            ),
             trade_params.amount_in,
-            ctx.accounts.master_vault.volume_fee_percent,
         )?;
-        let platform_fee_early = config.calculate_platform_fee(volume_fee)?;
-
-        // Deduct trade amount + fee from vault, distribute to wSOL ATA and fee wallet
-        {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-            let spendable = vault_info.lamports().saturating_sub(rent_exempt);
-            let total_deduction = trade_params
-                .amount_in
-                .checked_add(platform_fee_early)
-                .ok_or(VaultError::MathOverflow)?;
-            
-            require!(
-                spendable >= total_deduction,
-                VaultError::InsufficientBalance
-            );
-
-            // Deduct total from vault
-            {
-                let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-                *vault_lamports = vault_lamports
-                    .checked_sub(total_deduction)
-                    .ok_or(VaultError::MathOverflow)?;
-            }
-
-            // Add swap amount to wSOL ATA
-            {
-                let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-                let mut wsol_lamports = wsol_ata_info.try_borrow_mut_lamports()?;
-                *wsol_lamports = wsol_lamports
-                    .checked_add(trade_params.amount_in)
-                    .ok_or(VaultError::MathOverflow)?;
-            }
-
-            // Add fee to fee wallet
-            {
-                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
-                let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
-                *fee_lamports = fee_lamports
-                    .checked_add(platform_fee_early)
-                    .ok_or(VaultError::MathOverflow)?;
-            }
-
-            early_fee_deducted = true;
-        }
 
         // Sync Native to recognize the SOL as wSOL tokens
         anchor_spl::token::sync_native(CpiContext::new(
@@ -370,6 +337,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             },
         ))?;
     }
+    
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
@@ -560,43 +528,25 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
         if platform_fee > 0 {
-            let bump_arr = [master_vault_bump];
-            let master_vault_seeds: &[&[u8]] =
-                &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-            let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
-            // ── Non-Blocking Fee Transfer ──
-            // We check the balance first to avoid crashing the whole trade.
-            // If the vault was drained by Jupiter's internal routing/rent,
-            // we'll record the fee but skip the transfer.
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let current_balance = vault_info.lamports();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
             let spendable = current_balance.saturating_sub(rent_exempt);
 
-            if early_fee_deducted || spendable >= platform_fee {
-                // ── Fee Transfer ──────────────────────────────────────────
-                // If the fee was already deducted and transferred early (during wSOL wrap), 
-                // we skip the transfer here to avoid double-charging or balance mismatches.
-                if !early_fee_deducted {
-                    let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+            if spendable >= platform_fee {
+                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                    {
-                        let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
-                        *fee_lamports = fee_lamports
-                            .checked_add(platform_fee)
-                            .ok_or(VaultError::MathOverflow)?;
-                    }
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
 
-                    {
-                        let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-                        *vault_lamports = vault_lamports
-                            .checked_sub(platform_fee)
-                            .ok_or(VaultError::MathOverflow)?;
-                    }
-                }
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
 
-                // Deduct the fee from the vault's tracking balance
+                // Deduct from tracking balance
                 ctx.accounts.master_vault.total_deposits = ctx
                     .accounts
                     .master_vault
@@ -604,14 +554,13 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::InsufficientBalance)?;
             } else {
-                // Insufficient balance: log the shortfall but don't update deposits
-                // (no lamports were actually transferred, so no ledger change needed)
                 msg!(
                     "Insufficient balance for platform fee: need {}, have {}",
                     platform_fee,
                     spendable
                 );
             }
+
         }
 
         ctx.accounts.master_vault.total_trades = ctx
