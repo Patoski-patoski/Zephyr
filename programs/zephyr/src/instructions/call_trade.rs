@@ -281,30 +281,30 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         VaultError::InvalidFeeConfig
     );
 
-    // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
-    // If the input is SOL, we must wrap it into wSOL inside the program
-    // so the Vault PDA can provide the signature. This replaces the need for
-    // the user to provide SOL from their main wallet.
+   
     // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
     // If the input is SOL, we must wrap it into wSOL inside the program
     // so the Vault PDA can provide the signature.
+    // ── wSOL Self-Wrap (Week 11) ───────────────────────────────
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
 
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
-        let expected_wsol_ata =
-            get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
+        let expected_wsol_ata = get_associated_token_address(
+            &ctx.accounts.master_vault.key(), 
+            &wsol_mint
+        );
 
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
             VaultError::InvalidTradeAmount
         );
 
-        let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
-        let rent_exempt =
-            Rent::get()?.minimum_balance(ctx.accounts.master_vault.to_account_info().data_len());
-        let spendable = vault_lamports.saturating_sub(rent_exempt);
+        // Balance check
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = vault_info.lamports().saturating_sub(rent_exempt);
 
         require!(
             spendable >= trade_params.amount_in,
@@ -312,16 +312,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         );
 
         let bump_arr = [ctx.accounts.master_vault.bump];
-        let master_vault_seeds: &[&[u8]] =
-            &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+        let master_vault_seeds: &[&[u8]] = &[
+            b"master_vault",
+            master_key.as_ref(),
+            bump_arr.as_slice(),
+        ];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // ONLY transfer the trade amount to wSOL ATA — DO NOT deduct platform fee here
+        // Transfer SOL from Master Vault PDA → wSOL ATA
         anchor_lang::system_program::transfer(
             CpiContext::new_with_signer(
                 ctx.accounts.system_program.to_account_info(),
                 anchor_lang::system_program::Transfer {
-                    from: ctx.accounts.master_vault.to_account_info(),
+                    from: vault_info,
                     to: ctx.accounts.vault_wsol_ata.to_account_info(),
                 },
                 signer_seeds,
@@ -329,7 +332,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             trade_params.amount_in,
         )?;
 
-        // Sync Native to recognize the SOL as wSOL tokens
+        // Sync wSOL balance
         anchor_spl::token::sync_native(CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
             anchor_spl::token::SyncNative {
@@ -919,8 +922,8 @@ fn execute_partial_sell(vault: &mut MasterExecutionVault, amount: u64, price: u6
 
 /// Calculate volume fee from trade amount
 /// Formula: trade_amount * volume_fee_bps / 1000
-fn calculate_volume_fee(trade_amout: u64, volume_fee_bps: u16) -> Result<u64> {
-    let fee: u64 = (trade_amout as u128)
+fn calculate_volume_fee(trade_amount: u64, volume_fee_bps: u16) -> Result<u64> {
+    let fee: u64 = (trade_amount as u128)
         .checked_mul(volume_fee_bps as u128)
         .and_then(|val: u128| -> Option<u128> { val.checked_div(10000) })
         .and_then(|val: u128| -> Option<u64> { u64::try_from(val).ok() })
