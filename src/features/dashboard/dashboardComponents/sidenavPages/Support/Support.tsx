@@ -70,12 +70,20 @@ const faqData: FAQ[] = [
   }
 ]
 
+const feedbackSubjects = [
+  'Bug Report',
+  'Feature Request',
+  'General Feedback',
+  'Trading Issue'
+]
+
 export default function Support () {
   const [open, setOpen] = useState<number | null>(null)
   const [emailModal, setEmailModal] = useState(false)
   const [emailForm, setEmailForm] = useState({
     from_name: '',
     reply_to: '',
+    subject: '',
     message: ''
   })
   const [sending, setSending] = useState(false)
@@ -91,11 +99,18 @@ export default function Support () {
 
   const handleSendEmail = async () => {
     setError(null)
-    if (!emailForm.from_name || !emailForm.reply_to || !emailForm.message)
+    if (
+      !emailForm.from_name ||
+      !emailForm.reply_to ||
+      !emailForm.subject ||
+      !emailForm.message
+    )
       return
 
     if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
-      setError('Email service is not configured. Please use Telegram for support.')
+      setError(
+        'Email service is not configured. Please use Telegram for support.'
+      )
       return
     }
 
@@ -114,7 +129,8 @@ export default function Support () {
         {
           from_name: emailForm.from_name,
           reply_to: emailForm.reply_to,
-          message: emailForm.message,
+          subject: emailForm.subject,
+          message: emailForm.message
         }
       )
 
@@ -123,17 +139,27 @@ export default function Support () {
         setTimeout(() => {
           setEmailModal(false)
           setSent(false)
-          setEmailForm({ from_name: '', reply_to: '', message: '' })
+          setEmailForm({
+            from_name: '',
+            reply_to: '',
+            subject: '',
+            message: ''
+          })
         }, 2000)
       } else {
         throw new Error(`EmailJS returned status ${result.status}`)
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('EmailJS error:', err)
-      
+
       // Check for fetch failures (common with ad-blockers)
-      if (err instanceof TypeError || (err.message && err.message.includes('fetch'))) {
-        setError('Connection blocked. Please disable ad-blockers or check your firewall.')
+      if (
+        err instanceof TypeError ||
+        (err instanceof Error && err.message.includes('fetch'))
+      ) {
+        setError(
+          'Connection blocked. Please disable ad-blockers or check your firewall.'
+        )
       } else {
         setError('Failed to send. Please check your connection and try again.')
       }
@@ -243,7 +269,9 @@ export default function Support () {
 
               <div className='bg-supportCard border border-supportBorder rounded-lg p-4 flex justify-between items-center flex-col md:flex-row gap-4 md:gap-0'>
                 <div className='w-full md:w-auto'>
-                  <p className='text-sm text-white'>Email Support/Feedback</p>
+                  <p className='text-sm text-white'>
+                    Email Share Your Feedback
+                  </p>
                   <p className='text-xs text-gray-400'>24 hour response</p>
                 </div>
 
@@ -251,7 +279,7 @@ export default function Support () {
                   onClick={() => setEmailModal(true)}
                   className='border border-[#009883] text-[#009883] text-[14px] font-[600] px-4 py-2 rounded-md hover:bg-[#0f1e1e] w-full md:w-auto'
                 >
-                  SEND EMAIL
+                  SEND FEEDBACK
                 </button>
               </div>
             </div>
@@ -310,18 +338,23 @@ export default function Support () {
 
       {/* Email Modal */}
       {emailModal && (
-        <div className='fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4'>
+        <div className='fixed inset-0 bg-black/60 flex items-center justify-center z-[100] px-4'>
           <div className='bg-[#0a1a1a] border border-[#23483b] rounded-xl w-full max-w-md p-6'>
             <div className='flex justify-between items-center mb-5'>
               <h2 className='text-white font-[700] text-[18px]'>
-                Email Support
+                SHARE YOUR FEEDBACK
               </h2>
               <button
                 onClick={() => {
                   setEmailModal(false)
                   setSent(false)
                   setError(null)
-                  setEmailForm({ from_name: '', reply_to: '', message: '' })
+                  setEmailForm({
+                    from_name: '',
+                    reply_to: '',
+                    subject: '',
+                    message: ''
+                  })
                 }}
                 className='text-gray-400 hover:text-white text-xl leading-none'
               >
@@ -359,6 +392,33 @@ export default function Support () {
                   }
                   className='bg-[#102221] border border-[#23483b] rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-[#009883] placeholder-gray-500'
                 />
+                <select
+                  value={emailForm.subject}
+                  onChange={e =>
+                    setEmailForm(p => ({ ...p, subject: e.target.value }))
+                  }
+                  className='bg-[#102221] border border-[#23483b] rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-[#009883] appearance-none cursor-pointer'
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23009883' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
+                    backgroundPosition: 'right 0.75rem center',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: '1.5em 1.5em',
+                    paddingRight: '2.5rem'
+                  }}
+                >
+                  <option value='' disabled className='text-gray-500'>
+                    Select feedback subject
+                  </option>
+                  {feedbackSubjects.map(subject => (
+                    <option
+                      key={subject}
+                      value={subject}
+                      className='bg-[#102221] text-white'
+                    >
+                      {subject}
+                    </option>
+                  ))}
+                </select>
                 <textarea
                   rows={4}
                   placeholder='Describe your issue...'
@@ -374,11 +434,12 @@ export default function Support () {
                     sending ||
                     !emailForm.from_name ||
                     !emailForm.reply_to ||
+                    !emailForm.subject ||
                     !emailForm.message
                   }
                   className='bg-[#009883] hover:bg-[#007a6a] disabled:opacity-40 disabled:cursor-not-allowed text-white font-[600] text-[14px] py-3 rounded-lg transition ease-in-out duration-300'
                 >
-                  {sending ? 'SENDING...' : 'SEND MESSAGE'}
+                  {sending ? 'SENDING...' : 'SEND FEEDBACK'}
                 </button>
               </div>
             )}
