@@ -31,7 +31,7 @@ const CONFIG_PARAMS = {
   traderFeeBps: 9500,       // 95%
   maxSuccessFeeBps: 5000,   // 50%
   maxVolumeFeeBps: 100,     // 1%
-  atomicThreshold: 25,
+  atomicThreshold: 5,       // REDUCED to 5 to avoid "Transaction too large" errors
   slotGraceWindow: 4,
   protocolVersion: 1,
   // The executor we identified from your logs
@@ -138,7 +138,19 @@ async function setupGlobalConfig(program: any, connection: Connection, authority
       .rpc();
     console.log(`   Success! Sig: ${tx}`);
   } else {
-    console.log("\n🔹 Global Config already exists. Skipping initialization.");
+    console.log("\n🔹 Global Config already exists. Updating atomicThreshold...");
+    const tx = await program.methods
+      .updateConfig(
+        null, null, null, null, null, null, null,
+        CONFIG_PARAMS.atomicThreshold,
+        null, null, null
+      )
+      .accounts({
+        authority,
+        config: configPda,
+      })
+      .rpc();
+    console.log(`   Success! Sig: ${tx}`);
   }
 }
 
