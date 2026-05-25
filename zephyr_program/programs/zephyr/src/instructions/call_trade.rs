@@ -327,33 +327,34 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .amount_in
                 .checked_add(platform_fee_early)
                 .ok_or(VaultError::MathOverflow)?;
+            
             require!(
                 spendable >= total_deduction,
                 VaultError::InsufficientBalance
             );
 
+            // 1. Subtract total from Vault
             **vault_info.try_borrow_mut_lamports()? = vault_info
                 .lamports()
                 .checked_sub(total_deduction)
                 .ok_or(VaultError::MathOverflow)?;
 
+            // 2. Add Swap Amount to wSOL ATA
+            let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+            **wsol_ata_info.try_borrow_mut_lamports()? = wsol_ata_info
+                .lamports()
+                .checked_add(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+
+            // 3. Add Fee Amount to Platform Fee Wallet
+            let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+            **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                .lamports()
+                .checked_add(platform_fee_early)
+                .ok_or(VaultError::MathOverflow)?;
+
             early_fee_deducted = true;
         }
-
-        // ── wSOL Relay ──────────────────────────────────────────
-        // CRITICAL SOLANA RULE: You CANNOT use `system_program::transfer` to move lamports
-        // FROM a PDA that contains data or is owned by your program. Doing so causes the SVM
-        // to throw "sum of account balances do not match" or "ExternalAccountLamportSpend".
-        // The ONLY correct way to transfer lamports out of a PDA is manual lamport mutation.
-        //
-        // We deducted (amount_in + platform_fee_early) from vault on line 334.
-        // Now we transfer ONLY amount_in to wsol_ata. The platform_fee_early stays with the vault
-        // (or goes to fee wallet later). Lamports must match: out = in + retained fees.
-        let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-        **wsol_ata_info.try_borrow_mut_lamports()? = wsol_ata_info
-            .lamports()
-            .checked_add(trade_params.amount_in)
-            .ok_or(VaultError::MathOverflow)?;
 
         // Sync Native to recognize the SOL as wSOL tokens
         anchor_spl::token::sync_native(CpiContext::new(
