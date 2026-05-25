@@ -318,48 +318,46 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         )?;
         let platform_fee_early = config.calculate_platform_fee(volume_fee)?;
 
-        // Transfer amount_in from vault to wSOL ATA
+        // Deduct trade amount + fee from vault, distribute to wSOL ATA and fee wallet
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
             let spendable = vault_info.lamports().saturating_sub(rent_exempt);
+            let total_deduction = trade_params
+                .amount_in
+                .checked_add(platform_fee_early)
+                .ok_or(VaultError::MathOverflow)?;
             
             require!(
-                spendable >= trade_params.amount_in + platform_fee_early,
+                spendable >= total_deduction,
                 VaultError::InsufficientBalance
             );
 
-            let bump_arr = [ctx.accounts.master_vault.bump];
-            let master_key = ctx.accounts.master.key();
-            let master_vault_seeds: &[&[u8]] =
-                &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+            // Deduct total from vault
+            {
+                let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
+                *vault_lamports = vault_lamports
+                    .checked_sub(total_deduction)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
 
-            // Transfer trade amount to wSOL ATA
-            anchor_lang::system_program::transfer(
-                CpiContext::new_with_signer(
-                    ctx.accounts.system_program.to_account_info(),
-                    anchor_lang::system_program::Transfer {
-                        from: ctx.accounts.master_vault.to_account_info(),
-                        to: ctx.accounts.vault_wsol_ata.to_account_info(),
-                    },
-                    signer_seeds,
-                ),
-                trade_params.amount_in,
-            )?;
+            // Add swap amount to wSOL ATA
+            {
+                let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+                let mut wsol_lamports = wsol_ata_info.try_borrow_mut_lamports()?;
+                *wsol_lamports = wsol_lamports
+                    .checked_add(trade_params.amount_in)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
 
-            // Transfer platform fee to fee wallet
-            anchor_lang::system_program::transfer(
-                CpiContext::new_with_signer(
-                    ctx.accounts.system_program.to_account_info(),
-                    anchor_lang::system_program::Transfer {
-                        from: ctx.accounts.master_vault.to_account_info(),
-                        to: ctx.accounts.platform_fee_wallet.to_account_info(),
-                    },
-                    signer_seeds,
-                ),
-                platform_fee_early,
-            )?;
+            // Add fee to fee wallet
+            {
+                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+                let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
+                *fee_lamports = fee_lamports
+                    .checked_add(platform_fee_early)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
 
             early_fee_deducted = true;
         }
@@ -583,15 +581,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 if !early_fee_deducted {
                     let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                    **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                        .lamports()
-                        .checked_add(platform_fee)
-                        .ok_or(VaultError::MathOverflow)?;
+                    {
+                        let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
+                        *fee_lamports = fee_lamports
+                            .checked_add(platform_fee)
+                            .ok_or(VaultError::MathOverflow)?;
+                    }
 
-                    **vault_info.try_borrow_mut_lamports()? = vault_info
-                        .lamports()
-                        .checked_sub(platform_fee)
-                        .ok_or(VaultError::MathOverflow)?;
+                    {
+                        let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
+                        *vault_lamports = vault_lamports
+                            .checked_sub(platform_fee)
+                            .ok_or(VaultError::MathOverflow)?;
+                    }
                 }
 
                 // Deduct the fee from the vault's tracking balance
