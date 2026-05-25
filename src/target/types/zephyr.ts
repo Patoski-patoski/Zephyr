@@ -6137,11 +6137,16 @@ export type Zephyr = {
           {
             "name": "jupiterInstructionData",
             "docs": [
-              "Serialized Jupiter swap instruction data (base64-decoded).",
-              "Populated from Jupiter's /v6/swap-instructions response.",
-              "Empty vec signals mock/devnet mode — no real swap is executed."
+              "Serialized Jupiter swap instruction data (base64-decoded)."
             ],
             "type": "bytes"
+          },
+          {
+            "name": "jupiterAccountCount",
+            "docs": [
+              "Number of accounts at the end of remaining_accounts that belong to Jupiter."
+            ],
+            "type": "u8"
           },
           {
             "name": "daysActive",
