@@ -132,9 +132,10 @@ pub struct TradeParams {
     pub trade_type: TradeType,
 
     /// Serialized Jupiter swap instruction data (base64-decoded).
-    /// Populated from Jupiter's /v6/swap-instructions response.
-    /// Empty vec signals mock/devnet mode — no real swap is executed.
     pub jupiter_instruction_data: Vec<u8>,
+
+    /// Number of accounts at the end of remaining_accounts that belong to Jupiter.
+    pub jupiter_account_count: u8,
 
     // ── M3: Per-trade stats for tier calculation ──────────────────────────
     // These values are computed off-chain by the backend and passed in.
@@ -365,30 +366,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
-    // The swap instructions are passed as remaining accounts from the frontend
-    // which fetches them from Jupiter's /build API
 
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
-
-    // Execution Architecture: on-chain path decision (atomic vs slot).
-    //
-    // remaining_accounts layout (set by the frontend):
-    //   Atomic path:  [copier_vault_0, ..., copier_vault_N-1, jupiter_account_0, ...]
-    //   Slot path:    [jupiter_account_0, ...]
-    //
-    // The frontend always appends Jupiter accounts AFTER copier accounts.
-    // jupiter_instruction_data.is_empty() == true in mock/devnet mode (no Jupiter accounts).
-    let jupiter_account_count = if trade_params.jupiter_instruction_data.is_empty() {
-        0usize
-    } else {
-        // We identify Jupiter accounts as those NOT owned by our own program.
-        // These appear at the end of the remaining_accounts array.
-        ctx.remaining_accounts
-            .iter()
-            .rev()
-            .take_while(|acc| acc.owner != ctx.program_id)
-            .count()
-    };
+    let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
     // Execute Jupiter swap via CPI.
     //
