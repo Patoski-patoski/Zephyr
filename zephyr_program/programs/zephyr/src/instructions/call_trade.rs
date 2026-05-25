@@ -570,15 +570,16 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
             if early_fee_deducted || spendable >= platform_fee {
                 // ── Fee Transfer ──────────────────────────────────────────
-                // CRITICAL SOLANA RULE: Manual lamport mutation must be used for PDA transfers.
-                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
-
-                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                    .lamports()
-                    .checked_add(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
-
+                // If the fee was already deducted and transferred early (during wSOL wrap), 
+                // we skip the transfer here to avoid double-charging or balance mismatches.
                 if !early_fee_deducted {
+                    let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+
+                    **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                        .lamports()
+                        .checked_add(platform_fee)
+                        .ok_or(VaultError::MathOverflow)?;
+
                     **vault_info.try_borrow_mut_lamports()? = vault_info
                         .lamports()
                         .checked_sub(platform_fee)
