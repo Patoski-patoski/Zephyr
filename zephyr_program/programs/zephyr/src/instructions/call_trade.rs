@@ -233,10 +233,10 @@ pub struct PositionStateChangedEvent {
 /// 5. Update vault stats
 pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
     let master_key: Pubkey = ctx.accounts.master.key();
-    let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
+
 
     // FIXED — validate against physical lamports, not just virtual ledger
     {
@@ -324,7 +324,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             CpiContext::new_with_signer(
                 ctx.accounts.system_program.to_account_info(),
                 anchor_lang::system_program::Transfer {
-                    from: vault_info,
+                    from: ctx.accounts.master_vault.to_account_info(),
                     to: ctx.accounts.vault_wsol_ata.to_account_info(),
                 },
                 signer_seeds,
