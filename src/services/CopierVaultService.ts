@@ -132,11 +132,12 @@ class CopierVaultService {
 
   public async syncCopierVaultFromChain(vaultPda: string) {
     log.info(vaultPda, "Syncing copier vault from chain...");
+    let dbVault;
     try {
-      await copierVaultRepository.findCopierVaultByPda(vaultPda);
+      dbVault = await copierVaultRepository.findCopierVaultByPda(vaultPda);
     } catch (err) {
       log.error(vaultPda, "Failed to fetch vault from DB:", err);
-      throw new Error(`Failed to fetch vault ${vaultPda} from DB`, { cause: err });
+      throw new Error(`Failed to fetch vault ${vaultPda} from DB`);
     }
 
     let onChainData;
