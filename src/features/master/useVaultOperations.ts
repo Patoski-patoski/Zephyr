@@ -822,7 +822,8 @@ export const useVaultOperations = () => {
           minAmountOut: new BN(quoteOutAmount),
           oraclePrice: new BN(params.oraclePrice),
           tradeType: { [tradeTypeEnum[params.tradeType]]: {} },
-          jupiterInstructionData: jupiterInstructionData, // new field
+          jupiterInstructionData: jupiterInstructionData,
+          jupiterAccountCount: jupiterSwapAccounts.length, // Send the exact count
           daysActive: metrics.daysActive || 0,
           winRateBps: metrics.winRateBps || 0,
           maxDrawdownBps: metrics.maxDrawdownBps || 0,
