@@ -344,6 +344,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         // FROM a PDA that contains data or is owned by your program. Doing so causes the SVM
         // to throw "sum of account balances do not match" or "ExternalAccountLamportSpend".
         // The ONLY correct way to transfer lamports out of a PDA is manual lamport mutation.
+        //
+        // We deducted (amount_in + platform_fee_early) from vault on line 334.
+        // Now we transfer ONLY amount_in to wsol_ata. The platform_fee_early stays with the vault
+        // (or goes to fee wallet later). Lamports must match: out = in + retained fees.
         let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
         **wsol_ata_info.try_borrow_mut_lamports()? = wsol_ata_info
             .lamports()
@@ -583,7 +587,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
             let spendable = current_balance.saturating_sub(rent_exempt);
 
-            if spendable >= platform_fee {
+            if early_fee_deducted || spendable >= platform_fee {
                 // ── Fee Transfer ──────────────────────────────────────────
                 // CRITICAL SOLANA RULE: Manual lamport mutation must be used for PDA transfers.
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
