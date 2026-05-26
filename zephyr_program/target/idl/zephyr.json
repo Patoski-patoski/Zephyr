@@ -4889,9 +4889,9 @@
             "type": "pubkey"
           },
           {
-            "name": "total_deposits",
+            "name": "nav_lamports",
             "docs": [
-              "Total deposits"
+              "Net Asset Value in lamports"
             ],
             "type": "u64"
           },

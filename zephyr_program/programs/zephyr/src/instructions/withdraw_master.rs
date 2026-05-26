@@ -48,7 +48,7 @@ pub fn handler(ctx: Context<WithdrawMaster>, amount: u64) -> Result<()> {
     // Update internal tracking (total_deposits)
     // We decrement it by the amount, but cap it at 0 to avoid underflow
     // and to handle cases where balance > total_deposits (profits/manual funding).
-    vault.total_deposits = vault.total_deposits.saturating_sub(amount);
+    vault.nav_lamports = vault.nav_lamports.saturating_sub(amount);
 
     // Transfer SOL from vault PDA to master
     **vault.to_account_info().try_borrow_mut_lamports()? = vault_lamports
@@ -73,7 +73,7 @@ pub fn handler(ctx: Context<WithdrawMaster>, amount: u64) -> Result<()> {
     msg!(
         "Withdrew {} lamports from master vault. Remaining tracking balance: {}",
         amount,
-        vault.total_deposits
+        vault.nav_lamports
     );
 
     Ok(())
