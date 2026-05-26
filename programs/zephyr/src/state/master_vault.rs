@@ -11,8 +11,8 @@ pub struct MasterExecutionVault {
     /// The master trader who owns this vault
     pub master_wallet: Pubkey,
 
-    /// Total deposits
-    pub total_deposits: u64,
+    /// Net Asset Value in lamports
+    pub nav_lamports: u64,
 
     // Fee configuration
     pub success_fee_percent: u16, // Basis points (2000 = 20%)

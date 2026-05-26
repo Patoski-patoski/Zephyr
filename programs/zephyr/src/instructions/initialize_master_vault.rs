@@ -76,7 +76,7 @@ pub fn handler(
     master_vault.total_volume = 0;
     master_vault.total_fees_earned = 0;
     master_vault.total_trades = 0;
-    master_vault.total_deposits = 0;
+    master_vault.nav_lamports = 0;
     master_vault.is_paused = false;
     master_vault.created_at = clock.unix_timestamp;
     master_vault.bump = ctx.bumps.master_vault;
