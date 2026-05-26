@@ -306,13 +306,36 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
 
         // Find the wSOL ATA in remaining_accounts
         if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
-            // 1. Transfer SOL from vault PDA to wSOL ATA via direct lamport manipulation
-            // This is required because master_vault is a PDA with data (SystemProgram.transfer fails).
+            // Route SOL through master wallet to avoid runtime balance violation.
+            // Direct add_lamports() on Token Program-owned accounts is forbidden by the
+            // Solana runtime ("sum of account balances before and after instruction do
+            // not match"). Instead:
+            //   1. Debit vault PDA → credit master wallet (both allowed: vault is ours,
+            //      master is system-owned).
+            //   2. system_program::transfer from master → wSOL ATA (master is signer).
+            //   3. SyncNative to update the SPL balance.
             let amount = trade_params.amount_in;
-            ctx.accounts.master_vault.sub_lamports(amount)?;
-            ata_info.add_lamports(amount)?;
 
-            // 2. SyncNative to update the token balance
+            // Step 1: Move lamports from vault PDA to master wallet
+            ctx.accounts.master_vault.sub_lamports(amount)?;
+            ctx.accounts.master.add_lamports(amount)?;
+
+            // Step 2: System transfer from master wallet to wSOL ATA
+            let transfer_ix = anchor_lang::solana_program::system_instruction::transfer(
+                &ctx.accounts.master.key(),
+                &vault_wsol_ata,
+                amount,
+            );
+            anchor_lang::solana_program::program::invoke(
+                &transfer_ix,
+                &[
+                    ctx.accounts.master.to_account_info(),
+                    ata_info.to_account_info(),
+                    ctx.accounts.system_program.to_account_info(),
+                ],
+            )?;
+
+            // Step 3: SyncNative to update the token balance
             let cpi_accounts = anchor_spl::token::SyncNative {
                 account: ata_info.to_account_info(),
             };
