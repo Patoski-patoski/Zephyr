@@ -305,9 +305,9 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         tokenIn,
         tokenOut,
         amountIn,
-        minAmountOut: Math.floor(amountIn * 0.99), // 1% slippage hardcoded for simplicity in params
         oraclePrice: Math.floor(currentPrice * 1e6),
-        tradeType: tradeType as 'Buy' | 'Sell'
+        tradeType: tradeType as 'Buy' | 'Sell',
+        slippage
       }
 
       await callTrade(params)
@@ -534,6 +534,15 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
                 <input
                   placeholder='Custom'
+                  value={slippageOptions.includes(slippage) ? '' : slippage.replace('%', '')}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    if (val === '') {
+                      setSlippage('0.5%')
+                    } else {
+                      setSlippage(val.endsWith('%') ? val : val + '%')
+                    }
+                  }}
                   className='bg-[#0a1414] border border-[#123F3A] px-3 py-4 rounded-2xl text-[11px] w-[40%] outline-none'
                 />
               </div>
