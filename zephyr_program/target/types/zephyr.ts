@@ -4895,9 +4895,9 @@ export type Zephyr = {
             "type": "pubkey"
           },
           {
-            "name": "totalDeposits",
+            "name": "navLamports",
             "docs": [
-              "Total deposits"
+              "Net Asset Value in lamports"
             ],
             "type": "u64"
           },

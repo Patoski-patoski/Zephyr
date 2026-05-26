@@ -49,14 +49,14 @@ pub fn handler(ctx: Context<DepositMaster>, amount: u64) -> Result<()> {
     )?;
 
     // Update internal tracking
-    // We use total_deposits as the current balance for simplicity in this version
-    vault.total_deposits = vault
-        .total_deposits
+    // We use nav_lamports as the current balance for simplicity in this version
+    vault.nav_lamports = vault
+        .nav_lamports
         .checked_add(amount)
         .ok_or(VaultError::MathOverflow)?;
 
     let clock: Clock = Clock::get()?;
-    let new_total = vault.total_deposits;
+    let new_total = vault.nav_lamports;
 
     emit!(DepositMasterEvent {
         vault: vault.key(),
