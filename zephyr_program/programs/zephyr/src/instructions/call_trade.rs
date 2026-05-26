@@ -74,7 +74,7 @@ pub struct CallTrade<'info> {
         mut,
         constraint = platform_fee_wallet.key() == config.fee_wallet @ VaultError::InvalidFeeConfig
     )]
-    pub platform_fee_wallet: SystemAccount<'info>,
+    pub platform_fee_wallet: UncheckedAccount<'info>,
 
     // TierConfig PDA (read-only)
     /// Singleton tier configuration. Used to resolve master's revenue split.
@@ -229,10 +229,10 @@ pub struct PositionStateChangedEvent {
 /// 3. Master Execution Vault executes trade via CPI (Jupiter) + Week 6
 /// 4. Emit event that copiers will listen to
 /// 5. Update vault stats
-pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
+pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_params: TradeParams) -> Result<()> {
     let master_key: Pubkey = ctx.accounts.master.key();
-    let config: &Account<'_, Config> = &ctx.accounts.config;
-    let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
+    let config: &Account<'info, Config> = &ctx.accounts.config;
+    let tier_config: &Account<'info, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
 
@@ -314,23 +314,23 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 &vault_wsol_ata,
                 trade_params.amount_in,
             );
-            invoke_signed(
+            anchor_lang::solana_program::program::invoke_signed(
                 &transfer_ix,
                 &[
                     ctx.accounts.master_vault.to_account_info(),
-                    ata_info.clone(),
+                    ata_info.to_account_info(),
                     ctx.accounts.system_program.to_account_info(),
                 ],
                 signer_seeds,
             )?;
 
             // 2. SyncNative to update the token balance
-            let sync_ix = anchor_spl::token::SyncNative {
-                account: ata_info.clone(),
+            let cpi_accounts = anchor_spl::token::SyncNative {
+                account: ata_info.to_account_info(),
             };
             let cpi_ctx = CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
-                sync_ix,
+                cpi_accounts,
                 signer_seeds,
             );
             anchor_spl::token::sync_native(cpi_ctx)?;
@@ -393,14 +393,14 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
         if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
             msg!("wSOL detected as output — unwrapping back to native SOL...");
-            let close_ix = anchor_spl::token::CloseAccount {
-                account: ata_info.clone(),
+            let cpi_accounts = anchor_spl::token::CloseAccount {
+                account: ata_info.to_account_info(),
                 destination: ctx.accounts.master_vault.to_account_info(),
                 authority: ctx.accounts.master_vault.to_account_info(),
             };
             let cpi_ctx = CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
-                close_ix,
+                cpi_accounts,
                 signer_seeds,
             );
             anchor_spl::token::close_account(cpi_ctx)?;
@@ -557,7 +557,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     &bump_arr,
                 ]];
             
-                invoke_signed(
+                anchor_lang::solana_program::program::invoke_signed(
                     &transfer_ix,
                     &[
                         ctx.accounts.master_vault.to_account_info(),
