@@ -19,7 +19,6 @@ use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
 use anchor_lang::solana_program::{
     program::invoke_signed,
-    system_instruction,
 };
 
 /// Master trader calls a trade through their Master Execution Vault
@@ -307,21 +306,16 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
 
         // Find the wSOL ATA in remaining_accounts
         if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
-            // 1. Transfer SOL from vault PDA to wSOL ATA
-            let transfer_ix = system_instruction::transfer(
-                &master_vault_key,
-                &vault_wsol_ata,
-                trade_params.amount_in,
-            );
-            anchor_lang::solana_program::program::invoke_signed(
-                &transfer_ix,
-                &[
-                    ctx.accounts.master_vault.to_account_info(),
-                    ata_info.to_account_info(),
-                    ctx.accounts.system_program.to_account_info(),
-                ],
-                signer_seeds,
-            )?;
+            // 1. Transfer SOL from vault PDA to wSOL ATA via direct lamport manipulation
+            // This is required because master_vault is a PDA with data (SystemProgram.transfer fails).
+            let amount = trade_params.amount_in;
+            **ctx.accounts.master_vault.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.master_vault.to_account_info().lamports()
+                .checked_sub(amount)
+                .ok_or(VaultError::InsufficientBalance)?;
+            
+            **ata_info.try_borrow_mut_lamports()? = ata_info.lamports()
+                .checked_add(amount)
+                .ok_or(VaultError::MathOverflow)?;
 
             // 2. SyncNative to update the token balance
             let cpi_accounts = anchor_spl::token::SyncNative {
@@ -541,30 +535,15 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
             let spendable = current_balance.saturating_sub(rent_exempt);
 
             if spendable >= platform_fee {
-
-                let transfer_ix = system_instruction::transfer(
-                    &ctx.accounts.master_vault.key(),
-                    &ctx.accounts.platform_fee_wallet.key(),
-                    platform_fee,
-                );
-            
-                let bump_arr = [ctx.accounts.master_vault.bump];
-            
-                let signer_seeds: &[&[&[u8]]] = &[&[
-                    b"master_vault",
-                    master_key.as_ref(),
-                    &bump_arr,
-                ]];
-            
-                anchor_lang::solana_program::program::invoke_signed(
-                    &transfer_ix,
-                    &[
-                        ctx.accounts.master_vault.to_account_info(),
-                        ctx.accounts.platform_fee_wallet.to_account_info(),
-                        ctx.accounts.system_program.to_account_info(),
-                    ],
-                    signer_seeds,
-                )?;
+                // Transfer SOL from vault PDA to platform fee wallet via direct lamport manipulation
+                // This is required because master_vault is a PDA with data (SystemProgram.transfer fails).
+                **ctx.accounts.master_vault.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.master_vault.to_account_info().lamports()
+                    .checked_sub(platform_fee)
+                    .ok_or(VaultError::InsufficientBalance)?;
+                
+                **ctx.accounts.platform_fee_wallet.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.platform_fee_wallet.to_account_info().lamports()
+                    .checked_add(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
             
                 ctx.accounts.master_vault.nav_lamports = ctx
                     .accounts
