@@ -222,8 +222,8 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         return Ok(()); // Early return instead of error - this is expected for empty vaults
     }
 
-    let master_capital = if master_vault.total_deposits > 0 {
-        master_vault.total_deposits
+    let master_capital = if master_vault.nav_lamports > 0 {
+        master_vault.nav_lamports
     } else {
         master_vault.to_account_info().lamports()
     }

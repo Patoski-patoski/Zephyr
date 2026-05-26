@@ -18,6 +18,10 @@ use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
 use anchor_spl::associated_token::get_associated_token_address;
+use anchor_lang::solana_program::{
+    program::invoke_signed,
+    system_instruction,
+};
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -252,8 +256,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
         // Also sync the virtual ledger if it has drifted above physical reality
         // (e.g. vault was funded via raw transfer, bypassing deposit_master)
-        if ctx.accounts.master_vault.total_deposits > spendable {
-            ctx.accounts.master_vault.total_deposits = spendable;
+        if ctx.accounts.master_vault.nav_lamports > spendable {
+            ctx.accounts.master_vault.nav_lamports = spendable;
         }
     }
 
@@ -287,10 +291,12 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     );
     
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
+
         let expected_wsol_ata = get_associated_token_address(
             &ctx.accounts.master_vault.key(),
             &wsol_mint,
         );
+    
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
             VaultError::InvalidTradeAmount
@@ -298,24 +304,39 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     
         let vault_pda_info = ctx.accounts.master_vault.to_account_info();
         let rent_exempt = Rent::get()?.minimum_balance(vault_pda_info.data_len());
-        let spendable = vault_pda_info.lamports().saturating_sub(rent_exempt);
+    
+        let spendable = vault_pda_info
+            .lamports()
+            .saturating_sub(rent_exempt);
     
         require!(
             spendable >= trade_params.amount_in,
             VaultError::InsufficientBalance
         );
     
-        // ✅ Raw lamport mutation — system_program::transfer rejects PDAs with data
-        **vault_pda_info.try_borrow_mut_lamports()? = vault_pda_info
-            .lamports()
-            .checked_sub(trade_params.amount_in)
-            .ok_or(VaultError::MathOverflow)?;
+        let transfer_ix = system_instruction::transfer(
+            &ctx.accounts.master_vault.key(),
+            &ctx.accounts.vault_wsol_ata.key(),
+            trade_params.amount_in,
+        );
     
-        **ctx.accounts.vault_wsol_ata.to_account_info().try_borrow_mut_lamports()? =
-            ctx.accounts.vault_wsol_ata.to_account_info()
-                .lamports()
-                .checked_add(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
+        let bump_arr = [ctx.accounts.master_vault.bump];
+    
+        let signer_seeds: &[&[&[u8]]] = &[&[
+            b"master_vault",
+            master_key.as_ref(),
+            &bump_arr,
+        ]];
+    
+        invoke_signed(
+            &transfer_ix,
+            &[
+                ctx.accounts.master_vault.to_account_info(),
+                ctx.accounts.vault_wsol_ata.to_account_info(),
+                ctx.accounts.system_program.to_account_info(),
+            ],
+            signer_seeds,
+        )?;
     
         anchor_spl::token::sync_native(CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
@@ -326,7 +347,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     
         msg!("✅ wSOL wrapped: {} lamports", trade_params.amount_in);
     }
-    
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
@@ -419,11 +439,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         );
     }
     let block_results = {
-        let master_capital = if ctx.accounts.master_vault.total_deposits > 0 {
-            ctx.accounts.master_vault.total_deposits
-        } else {
-            ctx.accounts.master_vault.to_account_info().lamports()
-        }
+        let master_capital = ctx.accounts.master_vault
+        .nav_lamports
         .max(1);
 
         let master_vault = &mut ctx.accounts.master_vault;
@@ -528,25 +545,38 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let spendable = current_balance.saturating_sub(rent_exempt);
 
             if spendable >= platform_fee {
-                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                    .lamports()
-                    .checked_add(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
-
-                **vault_info.try_borrow_mut_lamports()? = vault_info
-                    .lamports()
-                    .checked_sub(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
-
-                // Deduct from tracking balance
-                ctx.accounts.master_vault.total_deposits = ctx
+                let transfer_ix = system_instruction::transfer(
+                    &ctx.accounts.master_vault.key(),
+                    &ctx.accounts.platform_fee_wallet.key(),
+                    platform_fee,
+                );
+            
+                let bump_arr = [ctx.accounts.master_vault.bump];
+            
+                let signer_seeds: &[&[&[u8]]] = &[&[
+                    b"master_vault",
+                    master_key.as_ref(),
+                    &bump_arr,
+                ]];
+            
+                invoke_signed(
+                    &transfer_ix,
+                    &[
+                        ctx.accounts.master_vault.to_account_info(),
+                        ctx.accounts.platform_fee_wallet.to_account_info(),
+                        ctx.accounts.system_program.to_account_info(),
+                    ],
+                    signer_seeds,
+                )?;
+            
+                ctx.accounts.master_vault.nav_lamports = ctx
                     .accounts
                     .master_vault
-                    .total_deposits
+                    .nav_lamports
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::InsufficientBalance)?;
+            
             } else {
                 msg!(
                     "Insufficient balance for platform fee: need {}, have {}",
