@@ -309,13 +309,8 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
             // 1. Transfer SOL from vault PDA to wSOL ATA via direct lamport manipulation
             // This is required because master_vault is a PDA with data (SystemProgram.transfer fails).
             let amount = trade_params.amount_in;
-            **ctx.accounts.master_vault.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.master_vault.to_account_info().lamports()
-                .checked_sub(amount)
-                .ok_or(VaultError::InsufficientBalance)?;
-            
-            **ata_info.try_borrow_mut_lamports()? = ata_info.lamports()
-                .checked_add(amount)
-                .ok_or(VaultError::MathOverflow)?;
+            ctx.accounts.master_vault.sub_lamports(amount)?;
+            ata_info.add_lamports(amount)?;
 
             // 2. SyncNative to update the token balance
             let cpi_accounts = anchor_spl::token::SyncNative {
@@ -537,13 +532,8 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
             if spendable >= platform_fee {
                 // Transfer SOL from vault PDA to platform fee wallet via direct lamport manipulation
                 // This is required because master_vault is a PDA with data (SystemProgram.transfer fails).
-                **ctx.accounts.master_vault.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.master_vault.to_account_info().lamports()
-                    .checked_sub(platform_fee)
-                    .ok_or(VaultError::InsufficientBalance)?;
-                
-                **ctx.accounts.platform_fee_wallet.to_account_info().try_borrow_mut_lamports()? = ctx.accounts.platform_fee_wallet.to_account_info().lamports()
-                    .checked_add(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
+                ctx.accounts.master_vault.sub_lamports(platform_fee)?;
+                ctx.accounts.platform_fee_wallet.add_lamports(platform_fee)?;
             
                 ctx.accounts.master_vault.nav_lamports = ctx
                     .accounts
