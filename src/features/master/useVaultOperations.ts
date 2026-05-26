@@ -524,6 +524,16 @@ export const useVaultOperations = () => {
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
 
+        // Derive wSOL ATA for the vault
+        const [vaultWsolAta] = PublicKey.findProgramAddressSync(
+          [
+            masterVaultPda.toBuffer(),
+            new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA").toBuffer(),
+            new PublicKey(WSOL_MINT).toBuffer(),
+          ],
+          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
+        );
+
         const [configPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("config")],
           program.programId,
@@ -778,6 +788,37 @@ export const useVaultOperations = () => {
               a.pubkey === masterVaultPda.toBase58() ? false : a.isSigner,
           }));
           jupiterInstructionData = Buffer.from(swapIx.data, "base64");
+
+          // Ensure vaultWsolAta is in jupiterSwapAccounts if we are trading SOL
+          // This allows the on-chain program to find it for wrapping/unwrapping
+          if (resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT) {
+            const hasAta = jupiterSwapAccounts.some(a => a.pubkey.equals(vaultWsolAta));
+            if (!hasAta) {
+              console.log("Explicitly adding wSOL ATA to jupiterSwapAccounts");
+              jupiterSwapAccounts.push({
+                pubkey: vaultWsolAta,
+                isWritable: true,
+                isSigner: false,
+              });
+            }
+
+            // Also ensure it is initialized in setupInstructions
+            const { TransactionInstruction: JupTxIx } = await import("@solana/web3.js");
+            setupInstructions.push(
+              new JupTxIx({
+                programId: new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+                keys: [
+                  { pubkey: publicKey!, isSigner: true, isWritable: true }, // payer
+                  { pubkey: vaultWsolAta, isSigner: false, isWritable: true }, // ata
+                  { pubkey: masterVaultPda, isSigner: false, isWritable: false }, // owner
+                  { pubkey: new PublicKey(WSOL_MINT), isSigner: false, isWritable: false }, // mint
+                  { pubkey: SystemProgram.programId, isSigner: false, isWritable: false }, // system program
+                  { pubkey: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"), isSigner: false, isWritable: false }, // token program
+                ],
+                data: Buffer.from([1]), // CreateIdempotent instruction index
+              })
+            );
+          }
 
           // Fetch address lookup tables so the versioned tx can compress account indices
           if (swapIxResponse.addressLookupTableAddresses?.length) {
