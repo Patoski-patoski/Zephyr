@@ -235,9 +235,12 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
     let tier_config: &Account<'info, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
+    // ── M10: On-chain SOL Wrapping ──────────────────────────────────────────
+    // If the master is trading SOL, we must wrap it into wSOL within the vault.
+    let wsol_mint = pubkey!("So11111111111111111111111111111111111111112");
 
-    // FIXED — validate against physical lamports, not just virtual ledger
-    {
+    // FIXED — validate against physical lamports only if trading SOL
+    if trade_params.token_in == wsol_mint {
         let vault_info = ctx.accounts.master_vault.to_account_info();
         let vault_lamports = vault_info.lamports();
         let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
@@ -249,7 +252,6 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
         );
 
         // Also sync the virtual ledger if it has drifted above physical reality
-        // (e.g. vault was funded via raw transfer, bypassing deposit_master)
         if ctx.accounts.master_vault.nav_lamports > spendable {
             ctx.accounts.master_vault.nav_lamports = spendable;
         }
@@ -289,9 +291,6 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
-    // ── M10: On-chain SOL Wrapping ──────────────────────────────────────────
-    // If the master is trading SOL, we must wrap it into wSOL within the vault.
-    let wsol_mint = pubkey!("So11111111111111111111111111111111111111112");
     let master_vault_key = ctx.accounts.master_vault.key();
     let bump_arr = [ctx.accounts.master_vault.bump];
     let master_vault_seeds: &[&[u8]] =
