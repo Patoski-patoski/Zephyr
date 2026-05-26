@@ -30,6 +30,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [showImpact, setShowImpact] = useState(false)
 
   const [amount, setAmount] = useState('')
+  const [tokenDecimals, setTokenDecimals] = useState(9)
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
 
   const [manualBootstrap, setManualBootstrap] = useState(false)
@@ -186,6 +187,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             setTokenQuote(quoteToken.symbol.toUpperCase())
             setTokenPrice(parseFloat(priceUsd) || null)
             setResolvedMint(baseToken.address)
+            setTokenDecimals(baseToken.decimals || 9)
             setTokenError(null)
           } else {
             // Try Jupiter if DexScreener fails (works for mint addresses and token symbols)
@@ -209,6 +211,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               setTokenQuote('SOL')
               setTokenPrice(bestJup.usdPrice || null)
               setResolvedMint(jupAddress)
+              setTokenDecimals(bestJup.decimals || 9)
               setTokenError(null)
             } else {
               setTokenSymbol(null)
@@ -281,14 +284,15 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     setLocalError(null)
 
     try {
-      // Calculate amount in lamports
-      const amountIn = Math.floor(parseFloat(amount) * LAMPORTS_PER_SOL)
-
-      if (amountIn <= 0) throw new Error('Invalid trade amount')
-
       const isCustomToken = resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
-      const isActuallyCustom = isCustomToken && resolvedMint !== SOL_MINT && resolvedMint !== USDC_MINT
+      const isActuallyCustom = isCustomToken && resolvedMint !== SOL_MINT
 
+      // If it's a custom token (including USDC/USDT), 
+      // Buy = Spend SOL to get Token
+      // Sell = Spend Token to get SOL
+      // If it's SOL (e.g. user entered SOL mint), then we default to SOL/USDC pair
+      // Buy = Spend USDC to get SOL
+      // Sell = Spend SOL to get USDC
       const tokenIn = isActuallyCustom
         ? (tradeType === 'Buy' ? SOL_MINT : resolvedMint)
         : (tradeType === 'Buy' ? USDC_MINT : SOL_MINT)
@@ -296,6 +300,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       const tokenOut = isActuallyCustom
         ? (tradeType === 'Buy' ? resolvedMint : SOL_MINT)
         : (tradeType === 'Buy' ? SOL_MINT : USDC_MINT)
+
+      // Calculate amount in base units
+      const decimals = tokenIn === SOL_MINT ? 9 : (tokenIn === USDC_MINT ? 6 : tokenDecimals)
+      const amountIn = Math.floor(parseFloat(amount) * Math.pow(10, decimals))
+
+      if (amountIn <= 0) throw new Error('Invalid trade amount')
 
       if (!tokenIn || !tokenOut) {
         throw new Error('Please select a token to trade')
