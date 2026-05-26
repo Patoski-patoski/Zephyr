@@ -496,9 +496,9 @@ export const useVaultOperations = () => {
       tokenIn: string;
       tokenOut: string;
       amountIn: number;
-      minAmountOut: number;
       oraclePrice: number;
       tradeType: "Buy" | "Sell" | "PartialSell";
+      slippage?: string;
     }) => {
       if (!program || !publicKey)
         throw new Error("Program or wallet not initialized");
@@ -645,8 +645,10 @@ export const useVaultOperations = () => {
             ? WSOL_MINT
             : params.tokenOut;
 
+        const slippagePct = parseFloat(params.slippage || "0.5%") / 100;
         let quoteInAmount = params.amountIn.toString();
-        let quoteOutAmount = Math.floor(params.amountIn * 0.99).toString();
+        let quoteOutAmount = "0"; // Will be updated by quote or remains 0 for safety
+
         let jupiterSwapAccounts: {
           pubkey: PublicKey;
           isWritable: boolean;
@@ -662,16 +664,19 @@ export const useVaultOperations = () => {
           console.log(
             "MOCK MODE: devnet/testnet detected — skipping real Jupiter swap",
           );
+          // In mock mode, we can keep it simple as it's not verified on-chain the same way
+          quoteOutAmount = Math.floor(params.amountIn * (1 - slippagePct)).toString();
         } else {
           console.log("Fetching Jupiter quote via Backend Proxy...");
 
           // Use our backend proxy to avoid CORS and DNS issues
+          const slippageBps = slippagePct * 10000; //  "0.5%" → 50
           const quoteUrl =
             `/api/market/jupiter/quote` +
             `?inputMint=${resolvedTokenIn}` +
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
-            `&slippageBps=100`;
+            `&slippageBps=${slippageBps}`;
 
           const quoteRes = await authFetch<{
             success: boolean;
@@ -690,7 +695,17 @@ export const useVaultOperations = () => {
             throw new Error("Jupiter quote returned no outAmount");
 
           quoteInAmount = quote.inAmount;
-          quoteOutAmount = quote.outAmount;
+          // Calculate minAmountOut from the real quote's outAmount
+          const outAmountBN = new BN(quote.outAmount);
+          const slippageMultiplier = 1 - slippagePct;
+          const minOutBN = outAmountBN
+            .muln(Math.floor(slippageMultiplier * 10000))
+            .divn(10000);
+          quoteOutAmount = minOutBN.toString();
+
+          console.log(
+            `Quote Success: Expected ${quote.outAmount}, MinOut ${quoteOutAmount}`,
+          );
 
           console.log(
             "Fetching Jupiter swap instructions via Backend Proxy...",
@@ -705,7 +720,7 @@ export const useVaultOperations = () => {
             body: JSON.stringify({
               quoteResponse: quote._raw || quote, // Try to find the raw quote object
               userPublicKey: masterVaultPda.toBase58(),
-              wrapAndUnwrapSol: true,
+              wrapAndUnwrapSol: false,
             }),
           });
 
@@ -745,15 +760,9 @@ export const useVaultOperations = () => {
           // Setup instructions (create ATAs, etc.) run BEFORE call_trade
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
-              // SKIP any SystemProgram.transfer instructions.
-              // These are for wrapping SOL, which we now handle on-chain in the Zephyr program.
-              // Letting the frontend do this exhausts the user's personal wallet instead of the vault.
-              if (ix.programId === SystemProgram.programId.toBase58()) {
-                console.log(
-                  "Skipping Jupiter setup transfer (now handled on-chain by Zephyr)",
-                );
-                continue;
-              }
+              // We no longer skip SystemProgram instructions.
+              // Instead, deserializeJupiterIx handles replacing the vault with the user wallet
+              // for any instructions requiring a signature (like CreateAccount or Transfer).
               setupInstructions.push(deserializeJupiterIx(ix));
             }
           }
