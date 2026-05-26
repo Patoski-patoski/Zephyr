@@ -289,6 +289,57 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
+    // ── M10: On-chain SOL Wrapping ──────────────────────────────────────────
+    // If the master is trading SOL, we must wrap it into wSOL within the vault.
+    let wsol_mint = pubkey!("So11111111111111111111111111111111111111112");
+    let master_vault_key = ctx.accounts.master_vault.key();
+    let bump_arr = [ctx.accounts.master_vault.bump];
+    let master_vault_seeds: &[&[u8]] =
+        &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+    let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+
+    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
+        msg!("SOL detected as input — wrapping {} lamports into wSOL ATA...", trade_params.amount_in);
+        
+        let vault_wsol_ata = anchor_spl::associated_token::get_associated_token_address(
+            &master_vault_key,
+            &wsol_mint
+        );
+
+        // Find the wSOL ATA in remaining_accounts
+        if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
+            // 1. Transfer SOL from vault PDA to wSOL ATA
+            let transfer_ix = system_instruction::transfer(
+                &master_vault_key,
+                &vault_wsol_ata,
+                trade_params.amount_in,
+            );
+            invoke_signed(
+                &transfer_ix,
+                &[
+                    ctx.accounts.master_vault.to_account_info(),
+                    ata_info.clone(),
+                    ctx.accounts.system_program.to_account_info(),
+                ],
+                signer_seeds,
+            )?;
+
+            // 2. SyncNative to update the token balance
+            let sync_ix = anchor_spl::token::SyncNative {
+                account: ata_info.clone(),
+            };
+            let cpi_ctx = CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                sync_ix,
+                signer_seeds,
+            );
+            anchor_spl::token::sync_native(cpi_ctx)?;
+            msg!("SOL successfully wrapped into wSOL.");
+        } else {
+            msg!("⚠️ wSOL ATA ({}) not found in remaining_accounts — skipping on-chain wrap", vault_wsol_ata);
+        }
+    }
+
     // Execute Jupiter swap via CPI.
     //
     // Empty instruction_data means devnet / mock mode — no real swap is attempted.
@@ -307,7 +358,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             .saturating_sub(jupiter_account_count);
         let jupiter_accounts_slice = &ctx.remaining_accounts[start_idx..];
 
-        let master_vault_key = ctx.accounts.master_vault.key();
         let accounts: Vec<AccountMeta> = jupiter_accounts_slice
             .iter()
             .map(|acc| {
@@ -329,12 +379,33 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             data: trade_params.jupiter_instruction_data.clone(),
         };
 
-        let bump_arr = [ctx.accounts.master_vault.bump];
-        let master_vault_seeds: &[&[u8]] =
-            &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
         invoke_signed(&swap_instruction, jupiter_accounts_slice, signer_seeds)?;
+    }
+
+    // ── M10: On-chain SOL Unwrapping ────────────────────────────────────────
+    // If the master just traded INTO wSOL, we unwrap it back to native SOL
+    // so the vault's NAV is always primarily native SOL for easier fee calc/withdrawals.
+    if trade_params.token_out == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
+        let vault_wsol_ata = anchor_spl::associated_token::get_associated_token_address(
+            &master_vault_key,
+            &wsol_mint
+        );
+
+        if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
+            msg!("wSOL detected as output — unwrapping back to native SOL...");
+            let close_ix = anchor_spl::token::CloseAccount {
+                account: ata_info.clone(),
+                destination: ctx.accounts.master_vault.to_account_info(),
+                authority: ctx.accounts.master_vault.to_account_info(),
+            };
+            let cpi_ctx = CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                close_ix,
+                signer_seeds,
+            );
+            anchor_spl::token::close_account(cpi_ctx)?;
+            msg!("wSOL successfully unwrapped.");
+        }
     }
 
     emit!(JupiterSwapEvent {
