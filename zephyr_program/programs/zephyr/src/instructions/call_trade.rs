@@ -17,7 +17,6 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
-use anchor_spl::associated_token::get_associated_token_address;
 use anchor_lang::solana_program::{
     program::invoke_signed,
     system_instruction,
@@ -94,11 +93,6 @@ pub struct CallTrade<'info> {
     /// Jupiter program for actual trading (CPI)
     /// CHECK: This is the Jupiter V6 program ID. In tests, we'll use a mock.
     pub jupiter_program: UncheckedAccount<'info>,
-
-    /// The vault's wSOL account (only used for SOL trades)
-    /// CHECK: We verify this is the correct ATA in the handler
-    #[account(mut)]
-    pub vault_wsol_ata: UncheckedAccount<'info>,
 }
 
 // ── Events (M3 additions)
@@ -285,70 +279,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         VaultError::InvalidFeeConfig
     );
    
-    // ── wSOL Self-Wrap ───────────────────────────────
-    let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
-        "So11111111111111111111111111111111111111112",
-    );
-    
-    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
-
-        let expected_wsol_ata = get_associated_token_address(
-            &ctx.accounts.master_vault.key(),
-            &wsol_mint,
-        );
-    
-        require!(
-            ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
-            VaultError::InvalidTradeAmount
-        );
-    
-        let vault_pda_info = ctx.accounts.master_vault.to_account_info();
-        let rent_exempt = Rent::get()?.minimum_balance(vault_pda_info.data_len());
-    
-        let spendable = vault_pda_info
-            .lamports()
-            .saturating_sub(rent_exempt);
-    
-        require!(
-            spendable >= trade_params.amount_in,
-            VaultError::InsufficientBalance
-        );
-    
-        let transfer_ix = system_instruction::transfer(
-            &ctx.accounts.master_vault.key(),
-            &ctx.accounts.vault_wsol_ata.key(),
-            trade_params.amount_in,
-        );
-    
-        let bump_arr = [ctx.accounts.master_vault.bump];
-    
-        let signer_seeds: &[&[&[u8]]] = &[&[
-            b"master_vault",
-            master_key.as_ref(),
-            &bump_arr,
-        ]];
-    
-        invoke_signed(
-            &transfer_ix,
-            &[
-                ctx.accounts.master_vault.to_account_info(),
-                ctx.accounts.vault_wsol_ata.to_account_info(),
-                ctx.accounts.system_program.to_account_info(),
-            ],
-            signer_seeds,
-        )?;
-    
-        anchor_spl::token::sync_native(CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
-            anchor_spl::token::SyncNative {
-                account: ctx.accounts.vault_wsol_ata.to_account_info(),
-            },
-        ))?;
-    
-        msg!("✅ wSOL wrapped: {} lamports", trade_params.amount_in);
-    }
-
-    // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
     // Right before the Jupiter CPI block
 
@@ -404,11 +334,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        anchor_lang::solana_program::program::invoke_signed(
-            &swap_instruction,
-            jupiter_accounts_slice,
-            signer_seeds,
-        )?;
+        invoke_signed(&swap_instruction, jupiter_accounts_slice, signer_seeds)?;
     }
 
     emit!(JupiterSwapEvent {
