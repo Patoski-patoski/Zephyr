@@ -320,13 +320,6 @@ export type Zephyr = {
           "docs": [
             "Jupiter program for actual trading (CPI)"
           ]
-        },
-        {
-          "name": "vaultWsolAta",
-          "docs": [
-            "The vault's wSOL account (only used for SOL trades)"
-          ],
-          "writable": true
         }
       ],
       "args": [
@@ -4895,9 +4888,9 @@ export type Zephyr = {
             "type": "pubkey"
           },
           {
-            "name": "totalDeposits",
+            "name": "navLamports",
             "docs": [
-              "Total deposits"
+              "Net Asset Value in lamports"
             ],
             "type": "u64"
           },

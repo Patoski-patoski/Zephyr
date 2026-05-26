@@ -314,13 +314,6 @@
           "docs": [
             "Jupiter program for actual trading (CPI)"
           ]
-        },
-        {
-          "name": "vault_wsol_ata",
-          "docs": [
-            "The vault's wSOL account (only used for SOL trades)"
-          ],
-          "writable": true
         }
       ],
       "args": [
@@ -4889,9 +4882,9 @@
             "type": "pubkey"
           },
           {
-            "name": "total_deposits",
+            "name": "nav_lamports",
             "docs": [
-              "Total deposits"
+              "Net Asset Value in lamports"
             ],
             "type": "u64"
           },
