@@ -523,16 +523,6 @@ export const useVaultOperations = () => {
         );
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
-        const [vaultWsolAta] = PublicKey.findProgramAddressSync(
-          [
-            masterVaultPda.toBuffer(),
-            new PublicKey(
-              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-            ).toBuffer(),
-            new PublicKey(WSOL_MINT).toBuffer(),
-          ],
-          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
-        );
 
         const [configPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("config")],
@@ -857,7 +847,6 @@ export const useVaultOperations = () => {
             jupiterProgram: new PublicKey(
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
-            vaultWsolAta: vaultWsolAta,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
