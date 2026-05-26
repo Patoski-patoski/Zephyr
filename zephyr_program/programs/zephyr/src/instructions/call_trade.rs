@@ -280,12 +280,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         ctx.accounts.master_vault.volume_fee_percent,
         VaultError::InvalidFeeConfig
     );
-
    
-    // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
-    // If the input is SOL, we must wrap it into wSOL inside the program
-    // so the Vault PDA can provide the signature.
-    // ── wSOL Self-Wrap (Week 11) ───────────────────────────────
+    // ── wSOL Self-Wrap ───────────────────────────────
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
@@ -301,10 +297,11 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InvalidTradeAmount
         );
 
-        // Balance check
-        let vault_info = ctx.accounts.master_vault.to_account_info();
-        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-        let spendable = vault_info.lamports().saturating_sub(rent_exempt);
+        // Get fresh AccountInfo for the vault PDA
+        let vault_pda_info = ctx.accounts.master_vault.to_account_info();
+
+        let rent_exempt = Rent::get()?.minimum_balance(vault_pda_info.data_len());
+        let spendable = vault_pda_info.lamports().saturating_sub(rent_exempt);
 
         require!(
             spendable >= trade_params.amount_in,
@@ -324,7 +321,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             CpiContext::new_with_signer(
                 ctx.accounts.system_program.to_account_info(),
                 anchor_lang::system_program::Transfer {
-                    from: ctx.accounts.master_vault.to_account_info(),
+                    from: vault_pda_info,                    // Use the variable we created above
                     to: ctx.accounts.vault_wsol_ata.to_account_info(),
                 },
                 signer_seeds,
@@ -332,18 +329,25 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             trade_params.amount_in,
         )?;
 
-        // Sync wSOL balance
+        // Sync Native
         anchor_spl::token::sync_native(CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
             anchor_spl::token::SyncNative {
                 account: ctx.accounts.vault_wsol_ata.to_account_info(),
             },
         ))?;
+
+        msg!("✅ wSOL wrapped: {} lamports", trade_params.amount_in);
     }
     
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
     // Execute the actual swap via Jupiter CPI
+    // Right before the Jupiter CPI block
+
+    msg!("Executing Jupiter swap with amount_in: {}", trade_params.amount_in);
+    msg!("Token In: {}", trade_params.token_in);
+    msg!("Token Out: {}", trade_params.token_out);
 
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
