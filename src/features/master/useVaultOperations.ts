@@ -88,6 +88,17 @@ function parseSolanaError(err: unknown): string {
           return "Insufficient SOL balance for this transaction. Please add more SOL to your vault.";
         }
 
+        if (
+          logsStr.includes("custom program error: 0x1789") ||
+          logsStr.includes("insufficient funds")
+        ) {
+          return "Insufficient funds for this trade. Please ensure your vault has enough of the token you are trying to sell.";
+        }
+
+        if (logsStr.includes("custom program error: 0x1788")) {
+          return "Trade failed: Slippage tolerance exceeded or required account not initialized. Try increasing your slippage tolerance.";
+        }
+
         if (logsStr.includes("custom program error: 0x1")) {
           return "Transaction failed due to an on-chain error. Please try again.";
         }
