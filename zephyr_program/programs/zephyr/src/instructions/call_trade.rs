@@ -285,58 +285,45 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
-
+    
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
         let expected_wsol_ata = get_associated_token_address(
-            &ctx.accounts.master_vault.key(), 
-            &wsol_mint
+            &ctx.accounts.master_vault.key(),
+            &wsol_mint,
         );
-
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
             VaultError::InvalidTradeAmount
         );
-
-        // Get fresh AccountInfo for the vault PDA
+    
         let vault_pda_info = ctx.accounts.master_vault.to_account_info();
-
         let rent_exempt = Rent::get()?.minimum_balance(vault_pda_info.data_len());
         let spendable = vault_pda_info.lamports().saturating_sub(rent_exempt);
-
+    
         require!(
             spendable >= trade_params.amount_in,
             VaultError::InsufficientBalance
         );
-
-        let bump_arr = [ctx.accounts.master_vault.bump];
-        let master_vault_seeds: &[&[u8]] = &[
-            b"master_vault",
-            master_key.as_ref(),
-            bump_arr.as_slice(),
-        ];
-        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
-        // Transfer SOL from Master Vault PDA → wSOL ATA
-        anchor_lang::system_program::transfer(
-            CpiContext::new_with_signer(
-                ctx.accounts.system_program.to_account_info(),
-                anchor_lang::system_program::Transfer {
-                    from: vault_pda_info,                    // Use the variable we created above
-                    to: ctx.accounts.vault_wsol_ata.to_account_info(),
-                },
-                signer_seeds,
-            ),
-            trade_params.amount_in,
-        )?;
-
-        // Sync Native
+    
+        // ✅ Raw lamport mutation — system_program::transfer rejects PDAs with data
+        **vault_pda_info.try_borrow_mut_lamports()? = vault_pda_info
+            .lamports()
+            .checked_sub(trade_params.amount_in)
+            .ok_or(VaultError::MathOverflow)?;
+    
+        **ctx.accounts.vault_wsol_ata.to_account_info().try_borrow_mut_lamports()? =
+            ctx.accounts.vault_wsol_ata.to_account_info()
+                .lamports()
+                .checked_add(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+    
         anchor_spl::token::sync_native(CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
             anchor_spl::token::SyncNative {
                 account: ctx.accounts.vault_wsol_ata.to_account_info(),
             },
         ))?;
-
+    
         msg!("✅ wSOL wrapped: {} lamports", trade_params.amount_in);
     }
     
