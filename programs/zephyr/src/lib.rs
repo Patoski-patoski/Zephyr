@@ -141,7 +141,10 @@ pub mod zephyr {
 
     /// Master trader calls a trade through their Master Execution Vault.
     /// This is the ONLY way to execute trades that copiers will mirror.
-    pub fn call_trade(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
+    pub fn call_trade<'info>(
+        ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>,
+        trade_params: TradeParams,
+    ) -> Result<()> {
         instructions::call_trade::handler(ctx, trade_params)
     }
 
