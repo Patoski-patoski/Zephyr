@@ -118,18 +118,18 @@ class JupiterService {
           throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
         }
 
-        const jsonData = await response.json() as JupiterQuoteResponse;
-        log.debug("Jupiter quote received", { 
-          inputMint: jsonData.inputMint, 
+        const jsonData = (await response.json()) as JupiterQuoteResponse;
+        log.debug("Jupiter quote received", {
+          inputMint: jsonData.inputMint,
           outputMint: jsonData.outputMint,
-          outAmount: jsonData.outAmount 
+          outAmount: jsonData.outAmount,
         });
         return jsonData;
       } catch (err: any) {
-        log.error("Jupiter quote fetch failed", { 
-          url, 
+        log.error("Jupiter quote fetch failed", {
+          url,
           error: err.message,
-          stack: err.stack 
+          stack: err.stack,
         });
         throw err;
       }
