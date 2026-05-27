@@ -41,6 +41,10 @@ pub mod zephyr {
         )
     }
 
+    pub fn initialize_master_trade(ctx: Context<InitializeMasterTrade>) -> Result<()> {
+        instructions::initialize_master_trade::handler(ctx)
+    }
+
     /// Initialize program config.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,
