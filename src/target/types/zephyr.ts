@@ -320,6 +320,13 @@ export type Zephyr = {
           "docs": [
             "Jupiter program for actual trading (CPI)"
           ]
+        },
+        {
+          "name": "vaultWsolAta",
+          "docs": [
+            "The vault's wSOL account (only used for SOL trades)"
+          ],
+          "writable": true
         }
       ],
       "args": [
