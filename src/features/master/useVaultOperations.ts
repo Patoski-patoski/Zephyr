@@ -787,15 +787,9 @@ export const useVaultOperations = () => {
           // Setup instructions (create ATAs, etc.) run BEFORE call_trade
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
-              // Safeguard: Skip any direct SOL transfers in setup instructions.
-              // Jupiter might still include them in some edge cases.
-              // We handle all SOL logic on-chain or via explicit ATA creation.
-              if (ix.programId === SystemProgram.programId.toBase58()) {
-                console.log(
-                  "Skipping unexpected SystemProgram transfer in Jupiter setup",
-                );
-                continue;
-              }
+              // We no longer skip SystemProgram instructions.
+              // Instead, deserializeJupiterIx handles replacing the vault with the user wallet
+              // for any instructions requiring a signature (like CreateAccount or Transfer).
               setupInstructions.push(deserializeJupiterIx(ix));
             }
           }
@@ -877,6 +871,9 @@ export const useVaultOperations = () => {
         const rollingAumUsd = metrics.rollingAumUsd
           ? parseFloat(metrics.rollingAumUsd)
           : 0;
+        
+        const isSwappingWithSol = resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT;
+        const jupiterAccountCount = isMockNetwork ? 0 : jupiterSwapAccounts.length + (isSwappingWithSol ? 1 : 0);
 
         const tradeParams = {
           tokenIn: new PublicKey(resolvedTokenIn),
@@ -886,7 +883,7 @@ export const useVaultOperations = () => {
           oraclePrice: new BN(params.oraclePrice),
           tradeType: { [tradeTypeEnum[params.tradeType]]: {} },
           jupiterInstructionData: jupiterInstructionData,
-          jupiterAccountCount: jupiterSwapAccounts.length, // Send the exact count
+          jupiterAccountCount: jupiterAccountCount,
           daysActive: metrics.daysActive || 0,
           winRateBps: metrics.winRateBps || 0,
           maxDrawdownBps: metrics.maxDrawdownBps || 0,
@@ -920,7 +917,17 @@ export const useVaultOperations = () => {
           }
         });
 
-        const allRemainingAccounts = Array.from(accountMap.values());
+        const wsolAtaEntry = isSwappingWithSol && !isMockNetwork
+              ? [{ pubkey: vaultWsolAta, isWritable: true, isSigner: false }]
+              : [];
+
+
+        // const allRemainingAccounts = Array.from(accountMap.values());
+        const allRemainingAccounts = [
+          ...remainingAccounts,     // copier vaults
+          ...jupiterSwapAccounts,   // Jupiter's own accounts
+          ...wsolAtaEntry,          // wSOL ATA — last in Jupiter slice, found by on-chain search
+        ];
 
         // Build the Anchor instruction object (don't .rpc() — we need VersionedTransaction)
         const callTradeIx = await (
