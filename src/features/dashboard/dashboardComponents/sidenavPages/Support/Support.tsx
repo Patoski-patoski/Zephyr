@@ -79,6 +79,7 @@ const feedbackSubjects = [
 
 export default function Support () {
   const [open, setOpen] = useState<number | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
   const [emailModal, setEmailModal] = useState(false)
   const [emailForm, setEmailForm] = useState({
     from_name: '',
@@ -96,6 +97,13 @@ export default function Support () {
       emailjs.init(EMAILJS_PUBLIC_KEY)
     }
   }, [])
+
+  // Filter FAQs based on search query
+  const filteredFaqs = faqData.filter(
+    faq =>
+      faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   const handleSendEmail = async () => {
     setError(null)
@@ -121,8 +129,8 @@ export default function Support () {
 
     setSending(true)
     try {
-      // In v4, we can call it without the public key if we used init()
-      // But passing it again doesn't hurt.
+      // Passing public key directly to send() as a fallback for init()
+      // This can sometimes bypass issues where the global state is lost or blocked
       const result = await emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
@@ -131,7 +139,8 @@ export default function Support () {
           reply_to: emailForm.reply_to,
           subject: emailForm.subject,
           message: emailForm.message
-        }
+        },
+        EMAILJS_PUBLIC_KEY
       )
 
       if (result.status === 200) {
@@ -150,15 +159,20 @@ export default function Support () {
         throw new Error(`EmailJS returned status ${result.status}`)
       }
     } catch (err) {
-      console.error('EmailJS error:', err)
+      console.error('EmailJS Error Detail:', err)
 
-      // Check for fetch failures (common with ad-blockers)
-      if (
-        err instanceof TypeError ||
-        (err instanceof Error && err.message.includes('fetch'))
-      ) {
+      // Detailed check for fetch failures
+      const isFetchError = 
+        err instanceof TypeError || 
+        (err instanceof Error && (
+          err.message.toLowerCase().includes('fetch') || 
+          err.message.toLowerCase().includes('network') ||
+          err.message.toLowerCase().includes('blocked')
+        ))
+
+      if (isFetchError) {
         setError(
-          'Connection blocked. Please disable ad-blockers or check your firewall.'
+          'Connection blocked. This is usually caused by an Ad-Blocker or Wallet extension (like Phantom) blocking the request. Please disable them and try again.'
         )
       } else {
         setError('Failed to send. Please check your connection and try again.')
@@ -182,12 +196,22 @@ export default function Support () {
         </p>
 
         {/* Search */}
-        <div className='mb-10'>
+        <div className='mb-10 relative'>
           <input
             type='text'
             placeholder='Search articles, guides, and common issues...'
-            className='w-full bg-supportCard border border-supportBorder rounded-lg px-4 py-3 text-sm outline-none focus:border-supportAccent'
+            value={searchQuery}
+            onChange={e => {
+              console.log('Search Query Changed:', e.target.value);
+              setSearchQuery(e.target.value);
+            }}
+            className='w-full bg-supportCard border border-supportBorder rounded-lg px-4 py-3 text-sm outline-none focus:border-supportAccent text-white'
           />
+          {searchQuery && (
+            <div className='absolute right-4 top-1/2 -translate-y-1/2 text-[10px] text-[#009883] font-mono'>
+              SEARCHING...
+            </div>
+          )}
         </div>
 
         {/* FAQ */}
@@ -196,41 +220,59 @@ export default function Support () {
             <h2 className='text-sm tracking-wider text-gray-400 font-[900]'>
               FREQUENTLY ASKED QUESTIONS
             </h2>
-            <span className='text-xs text-gray-500'>8 QUESTIONS</span>
+            <span className='text-xs text-gray-500'>
+              {filteredFaqs.length} QUESTIONS
+            </span>
           </div>
 
           <div className='space-y-3'>
-            {faqData.map((faq, index) => {
-              const isOpen = open === index
+            {filteredFaqs.length > 0 ? (
+              filteredFaqs.map((faq, index) => {
+                // Find the original index in faqData for the 'open' state to work correctly
+                const originalIndex = faqData.findIndex(f => f.question === faq.question)
+                const isOpen = open === originalIndex
 
-              return (
-                <div
-                  key={index}
-                  className='bg-supportCard border border-supportBorder rounded-lg overflow-hidden'
-                >
-                  <button
-                    onClick={() => setOpen(isOpen ? null : index)}
-                    className='w-full flex justify-between items-center px-4 py-4 text-left hover:bg-[#0f1e1e] transition'
+                return (
+                  <div
+                    key={originalIndex}
+                    className='bg-supportCard border border-supportBorder rounded-lg overflow-hidden'
                   >
-                    <span className='text-sm text-[16px] font-[600] leading-[24px] text-white'>
-                      {faq.question}
-                    </span>
+                    <button
+                      onClick={() => setOpen(isOpen ? null : originalIndex)}
+                      className='w-full flex justify-between items-center px-4 py-4 text-left hover:bg-[#0f1e1e] transition'
+                    >
+                      <span className='text-sm text-[16px] font-[600] leading-[24px] text-white'>
+                        {faq.question}
+                      </span>
 
-                    <BiChevronDown
-                      size={18}
-                      className={`transition ${isOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
+                      <BiChevronDown
+                        size={18}
+                        className={`transition ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
 
-                  {isOpen && (
-                    <div className='px-4 pb-4 text-sm text-[#89ada8] font-[400] flex flex-col gap-4 mt-4'>
-                      <p className='h-[1px] bg-[#23483b] w-full'></p>
-                      <p>{faq.answer}</p>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                    {isOpen && (
+                      <div className='px-4 pb-4 text-sm text-[#89ada8] font-[400] flex flex-col gap-4 mt-4'>
+                        <p className='h-[1px] bg-[#23483b] w-full'></p>
+                        <p>{faq.answer}</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            ) : (
+              <div className='text-center py-10 bg-supportCard border border-supportBorder border-dashed rounded-lg'>
+                <p className='text-gray-500'>
+                  No results found for "{searchQuery}"
+                </p>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className='text-[#009883] text-sm mt-2 hover:underline'
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
