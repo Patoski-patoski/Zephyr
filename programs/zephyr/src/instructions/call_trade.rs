@@ -376,7 +376,26 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
             data: trade_params.jupiter_instruction_data.clone(),
         };
 
-        invoke_signed(&swap_instruction, jupiter_accounts_slice, signer_seeds)?;
+        // Fix for "sum of account balances before and after instruction do not match"
+        // Ensure that accounts with manually modified lamports are passed to the CPI 
+        // so the runtime updates their cached balances.
+        let mut cpi_account_infos = jupiter_accounts_slice.to_vec();
+        
+        if !cpi_account_infos.iter().any(|a| a.key() == master_vault_key) {
+            cpi_account_infos.push(ctx.accounts.master_vault.to_account_info());
+        }
+        
+        let vault_wsol_ata = anchor_spl::associated_token::get_associated_token_address(
+            &master_vault_key,
+            &wsol_mint
+        );
+        if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
+            if !cpi_account_infos.iter().any(|a| a.key() == ata_info.key()) {
+                cpi_account_infos.push(ata_info.clone());
+            }
+        }
+
+        invoke_signed(&swap_instruction, &cpi_account_infos, signer_seeds)?;
     }
 
     // ── M10: On-chain SOL Unwrapping ────────────────────────────────────────
