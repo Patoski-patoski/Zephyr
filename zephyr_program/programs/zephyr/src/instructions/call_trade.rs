@@ -388,22 +388,25 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
         // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
+        // Use a system_program::transfer CPI signed by the master_vault PDA instead of
+        // directly mutating lamports. Direct mutations before a CPI lead to balance
+        // mismatch errors (see Solana Tip #68).
         {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-            let new_vault_balance = (*vault_lamports)
-                .checked_sub(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
-            **vault_lamports = new_vault_balance;
-        }
+            let ix = anchor_lang::solana_program::system_instruction::transfer(
+                &ctx.accounts.master_vault.key(),
+                &ctx.accounts.vault_wsol_ata.key(),
+                trade_params.amount_in,
+            );
 
-        {
-            let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-            let mut wsol_lamports = wsol_ata_info.try_borrow_mut_lamports()?;
-            let new_wsol_balance = (*wsol_lamports)
-                .checked_add(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
-            **wsol_lamports = new_wsol_balance;
+            anchor_lang::solana_program::program::invoke_signed(
+                &ix,
+                &[
+                    ctx.accounts.master_vault.to_account_info(),
+                    ctx.accounts.vault_wsol_ata.to_account_info(),
+                    ctx.accounts.system_program.to_account_info(),
+                ],
+                signer_seeds,
+            )?;
         }
 
         // Sync Native to recognize the SOL as wSOL tokens
@@ -588,7 +591,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let bump_arr = [master_vault_bump];
             let master_vault_seeds: &[&[u8]] =
                 &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-            let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
             // ── Non-Blocking Fee Transfer ──
             // We check the balance first to avoid crashing the whole trade.
@@ -601,19 +604,43 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
             if early_fee_deducted || spendable >= platform_fee {
                 // ── Fee Transfer ──────────────────────────────────────────
-                // CRITICAL SOLANA RULE: Manual lamport mutation must be used for PDA transfers.
+                // Use system_program::transfer signed by the master_vault PDA instead of
+                // manual lamport mutation so runtime balance tracking stays consistent.
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                    .lamports()
-                    .checked_add(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
-
                 if !early_fee_deducted {
-                    **vault_info.try_borrow_mut_lamports()? = vault_info
-                        .lamports()
-                        .checked_sub(platform_fee)
-                        .ok_or(VaultError::MathOverflow)?;
+                    let ix = anchor_lang::solana_program::system_instruction::transfer(
+                        &ctx.accounts.master_vault.key(),
+                        &fee_wallet_info.key(),
+                        platform_fee,
+                    );
+
+                    anchor_lang::solana_program::program::invoke_signed(
+                        &ix,
+                        &[
+                            ctx.accounts.master_vault.to_account_info(),
+                            fee_wallet_info.clone(),
+                            ctx.accounts.system_program.to_account_info(),
+                        ],
+                        signer_seeds,
+                    )?;
+                } else {
+                    // If fee was already deducted earlier, credit the fee wallet via CPI
+                    let ix = anchor_lang::solana_program::system_instruction::transfer(
+                        &ctx.accounts.master_vault.key(),
+                        &fee_wallet_info.key(),
+                        platform_fee,
+                    );
+
+                    anchor_lang::solana_program::program::invoke_signed(
+                        &ix,
+                        &[
+                            ctx.accounts.master_vault.to_account_info(),
+                            fee_wallet_info.clone(),
+                            ctx.accounts.system_program.to_account_info(),
+                        ],
+                        signer_seeds,
+                    )?;
                 }
 
                 // Deduct the fee from the vault's tracking balance
