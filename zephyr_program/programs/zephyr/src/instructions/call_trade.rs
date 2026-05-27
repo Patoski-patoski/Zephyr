@@ -387,16 +387,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        anchor_lang::solana_program::program::invoke_signed(
-            &swap_instruction,
-            jupiter_accounts_slice,
-            signer_seeds,
-        )?;
-
-        // NOW we can safely modify lamports after the Jupiter CPI completes.
-        // This avoids the "sum of account balances do not match" error.
-        
-        // 1. Transfer trade amount to wSOL ATA
+        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
@@ -414,6 +405,27 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .ok_or(VaultError::MathOverflow)?;
             **wsol_lamports = new_wsol_balance;
         }
+
+        // Sync Native to recognize the SOL as wSOL tokens
+        // Manually construct the SyncNative instruction to explicitly include master_vault
+        // This is required to prevent the Solana runtime from throwing a balance mismatch error
+        anchor_spl::token::sync_native(CpiContext::new_with_signer(
+            ctx.accounts.token_program.to_account_info(),
+            anchor_spl::token::SyncNative {
+                account: ctx.accounts.vault_wsol_ata.to_account_info(),
+            },
+            signer_seeds,
+        ))?;
+
+        // Execute Jupiter swap via CPI AFTER the wSOL ATA has been funded.
+        let mut cpi_account_infos = jupiter_accounts_slice.to_vec();
+    
+
+        anchor_lang::solana_program::program::invoke_signed(
+            &swap_instruction,
+            &cpi_account_infos,
+            signer_seeds,
+        )?;
 
         // 2. Transfer platform fee to fee wallet
         // Recalculate platform fee here and keep in outer scope for both mutations
@@ -438,14 +450,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .ok_or(VaultError::MathOverflow)?;
             **fee_lamports = new_fee_balance;
         }
-
-        // Sync Native to recognize the SOL as wSOL tokens
-        anchor_spl::token::sync_native(CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
-            anchor_spl::token::SyncNative {
-                account: ctx.accounts.vault_wsol_ata.to_account_info(),
-            },
-        ))?;
 
         early_fee_deducted = true;
     }
