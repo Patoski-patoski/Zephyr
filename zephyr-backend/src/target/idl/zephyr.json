@@ -314,6 +314,13 @@
           "docs": [
             "Jupiter program for actual trading (CPI)"
           ]
+        },
+        {
+          "name": "vault_wsol_ata",
+          "docs": [
+            "The vault's wSOL account (only used for SOL trades)"
+          ],
+          "writable": true
         }
       ],
       "args": [
