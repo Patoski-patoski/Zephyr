@@ -227,7 +227,7 @@ export default function Support () {
 
           <div className='space-y-3'>
             {filteredFaqs.length > 0 ? (
-              filteredFaqs.map((faq, index) => {
+              filteredFaqs.map((faq) => {
                 // Find the original index in faqData for the 'open' state to work correctly
                 const originalIndex = faqData.findIndex(f => f.question === faq.question)
                 const isOpen = open === originalIndex
