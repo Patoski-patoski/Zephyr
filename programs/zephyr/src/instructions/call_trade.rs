@@ -265,13 +265,11 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
                 account: ata_info.to_account_info(),
             };
             
-            // CRITICAL: We pass master_vault as a remaining account to ensure the runtime
-            // sees the balanced lamport shift during the CPI call boundary.
             let cpi_ctx = CpiContext::new_with_signer(
                 ctx.accounts.token_program.to_account_info(),
                 cpi_accounts,
                 signer_seeds,
-            ).with_remaining_accounts(vec![ctx.accounts.master_vault.to_account_info()]);
+            );
 
             anchor_spl::token::sync_native(cpi_ctx)?;
             msg!("SOL successfully wrapped into wSOL.");
