@@ -1362,6 +1362,88 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "initializeMasterTrade",
+      "discriminator": [
+        193,
+        198,
+        127,
+        147,
+        188,
+        154,
+        125,
+        150
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterTrade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "initializeMasterVault",
       "docs": [
         "Initialize a Master Execution Vault for a master trader.",
