@@ -917,6 +917,7 @@ export const useVaultOperations = () => {
         
         const isSwappingWithSol = resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT;
         const jupiterSlice = isMockNetwork ? [] : [...jupiterSwapAccounts];
+        
         if (isSwappingWithSol && !isMockNetwork) {
           const hasAta = jupiterSlice.some(a => a.pubkey.equals(vaultWsolAta));
           if (!hasAta) {
@@ -926,9 +927,9 @@ export const useVaultOperations = () => {
               isSigner: false,
             });
           } else {
-            // Ensure the existing entry is writable
-            const existing = jupiterSlice.find(a => a.pubkey.equals(vaultWsolAta));
-            if (existing) existing.isWritable = true;
+            // Ensure existing entry is writable
+            const entry = jupiterSlice.find(a => a.pubkey.equals(vaultWsolAta));
+            if (entry) entry.isWritable = true;
           }
         }
 
