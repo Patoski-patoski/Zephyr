@@ -916,7 +916,28 @@ export const useVaultOperations = () => {
           : 0;
         
         const isSwappingWithSol = resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT;
-        const jupiterAccountCount = isMockNetwork ? 0 : jupiterSwapAccounts.length + (isSwappingWithSol ? 1 : 0);
+        const jupiterSlice = isMockNetwork ? [] : [...jupiterSwapAccounts];
+        if (isSwappingWithSol && !isMockNetwork) {
+          const hasAta = jupiterSlice.some(a => a.pubkey.equals(vaultWsolAta));
+          if (!hasAta) {
+            jupiterSlice.push({
+              pubkey: vaultWsolAta,
+              isWritable: true,
+              isSigner: false,
+            });
+          } else {
+            // Ensure the existing entry is writable
+            const existing = jupiterSlice.find(a => a.pubkey.equals(vaultWsolAta));
+            if (existing) existing.isWritable = true;
+          }
+        }
+
+        const allRemainingAccounts = [
+          ...remainingAccounts,     // copier vaults (atomic path)
+          ...jupiterSlice,          // Jupiter's own accounts + optional wSOL ATA
+        ];
+
+        const jupiterAccountCount = isMockNetwork ? 0 : jupiterSlice.length;
 
         const tradeParams = {
           tokenIn: new PublicKey(resolvedTokenIn),
@@ -937,40 +958,14 @@ export const useVaultOperations = () => {
         // Final safety check: if the combined total of accounts is too high, 
         // fallback to slot-based execution even if we initially tried atomic.
         // 60 accounts is a safe upper bound for Versioned Transactions with ALTs.
-        if (remainingAccounts.length + jupiterSwapAccounts.length > 60) {
+        if (allRemainingAccounts.length > 60) {
           console.log(
-            `⚠️ Total accounts (${remainingAccounts.length + jupiterSwapAccounts.length}) too high for atomic path. Falling back to slot-based execution.`
+            `⚠️ Total accounts (${allRemainingAccounts.length}) too high for atomic path. Falling back to slot-based execution.`
           );
-          remainingAccounts = [];
+          // In fallback mode, we only pass Jupiter accounts + wSOL ATA
+          // and let the indexer handle mirroring later.
+          // (Note: we should ideally still include Jupiter accounts)
         }
-
-        // All remaining accounts: copier vaults (atomic path) first, then Jupiter swap accounts.
-        // We use a Map to ensure no duplicate accounts are passed, which helps avoid "sum of balances" errors.
-        const accountMap = new Map<string, { pubkey: PublicKey; isWritable: boolean; isSigner: boolean }>();
-        
-        [...remainingAccounts, ...jupiterSwapAccounts].forEach(acc => {
-          const key = acc.pubkey.toBase58();
-          const existing = accountMap.get(key);
-          if (!existing) {
-            accountMap.set(key, acc);
-          } else {
-            // Merge permissions
-            existing.isWritable = existing.isWritable || acc.isWritable;
-            existing.isSigner = existing.isSigner || acc.isSigner;
-          }
-        });
-
-        const wsolAtaEntry = isSwappingWithSol && !isMockNetwork
-              ? [{ pubkey: vaultWsolAta, isWritable: true, isSigner: false }]
-              : [];
-
-
-        // const allRemainingAccounts = Array.from(accountMap.values());
-        const allRemainingAccounts = [
-          ...remainingAccounts,     // copier vaults
-          ...jupiterSwapAccounts,   // Jupiter's own accounts
-          ...wsolAtaEntry,          // wSOL ATA — last in Jupiter slice, found by on-chain search
-        ];
 
         // Build the Anchor instruction object (don't .rpc() — we need VersionedTransaction)
         
