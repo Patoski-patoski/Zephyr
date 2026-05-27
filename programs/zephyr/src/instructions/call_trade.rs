@@ -310,7 +310,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let bump_arr = [ctx.accounts.master_vault.bump];
         let master_vault_seeds: &[&[u8]] =
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-        let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+        let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
         let volume_fee = calculate_volume_fee(
             trade_params.amount_in,
@@ -318,7 +318,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         )?;
         let platform_fee_early = config.calculate_platform_fee(volume_fee)?;
 
-        // One vault deduction covering both the swap amount AND the platform fee
+        // DELAYED LAMPORT MODIFICATIONS: We validate balance now but modify lamports AFTER Jupiter CPI
+        // to avoid "sum of account balances do not match" error (Solana tip #68).
+        // The runtime tracks balances at instruction entry; modifying before CPI confuses it.
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
@@ -331,37 +333,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 spendable >= total_deduction,
                 VaultError::InsufficientBalance
             );
-
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(total_deduction)
-                .ok_or(VaultError::MathOverflow)?;
-
-            early_fee_deducted = true;
         }
-
-        // ── wSOL Relay ──────────────────────────────────────────
-        // CRITICAL SOLANA RULE: You CANNOT use `system_program::transfer` to move lamports
-        // FROM a PDA that contains data or is owned by your program. Doing so causes the SVM
-        // to throw "sum of account balances do not match" or "ExternalAccountLamportSpend".
-        // The ONLY correct way to transfer lamports out of a PDA is manual lamport mutation.
-        //
-        // We deducted (amount_in + platform_fee_early) from vault on line 334.
-        // Now we transfer ONLY amount_in to wsol_ata. The platform_fee_early stays with the vault
-        // (or goes to fee wallet later). Lamports must match: out = in + retained fees.
-        let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-        **wsol_ata_info.try_borrow_mut_lamports()? = wsol_ata_info
-            .lamports()
-            .checked_add(trade_params.amount_in)
-            .ok_or(VaultError::MathOverflow)?;
-
-        // Sync Native to recognize the SOL as wSOL tokens
-        anchor_spl::token::sync_native(CpiContext::new(
-            ctx.accounts.token_program.to_account_info(),
-            anchor_spl::token::SyncNative {
-                account: ctx.accounts.vault_wsol_ata.to_account_info(),
-            },
-        ))?;
     }
 
     // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
@@ -420,6 +392,53 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             jupiter_accounts_slice,
             signer_seeds,
         )?;
+
+        // NOW we can safely modify lamports after the Jupiter CPI completes.
+        // This avoids the "sum of account balances do not match" error.
+        
+        // 1. Transfer trade amount to wSOL ATA
+        {
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
+            *vault_lamports = vault_lamports
+                .checked_sub(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+        }
+
+        {
+            let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+            let mut wsol_lamports = wsol_ata_info.try_borrow_mut_lamports()?;
+            *wsol_lamports = wsol_lamports
+                .checked_add(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+        }
+
+        // 2. Transfer platform fee to fee wallet
+        {
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
+            *vault_lamports = vault_lamports
+                .checked_sub(platform_fee_early)
+                .ok_or(VaultError::MathOverflow)?;
+        }
+
+        {
+            let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+            let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
+            *fee_lamports = fee_lamports
+                .checked_add(platform_fee_early)
+                .ok_or(VaultError::MathOverflow)?;
+        }
+
+        // Sync Native to recognize the SOL as wSOL tokens
+        anchor_spl::token::sync_native(CpiContext::new(
+            ctx.accounts.token_program.to_account_info(),
+            anchor_spl::token::SyncNative {
+                account: ctx.accounts.vault_wsol_ata.to_account_info(),
+            },
+        ))?;
+
+        early_fee_deducted = true;
     }
 
     emit!(JupiterSwapEvent {
