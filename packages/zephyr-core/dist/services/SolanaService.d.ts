@@ -60,7 +60,7 @@ export declare class SolanaService {
      */
     getVaultAccount(vaultAddress: string): Promise<{
         masterWallet: PublicKey;
-        totalDeposits: BN;
+        navLamports: BN;
         successFeePercent: number;
         volumeFeePercent: number;
         totalVolume: BN;
