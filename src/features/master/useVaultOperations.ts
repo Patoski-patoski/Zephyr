@@ -83,7 +83,7 @@ function parseSolanaError(err: unknown): string {
           if (match) {
             const have = parseInt(match[1]) / LAMPORTS_PER_SOL;
             const need = parseInt(match[2]) / LAMPORTS_PER_SOL;
-            return `Insufficient SOL balance. You have ${have.toFixed(4)} SOL but need ${need.toFixed(4)} SOL to complete this trade. Please add more SOL to your vault.`;
+            return `Insufficient SOL in connected wallet. Your wallet has ${have.toFixed(4)} SOL but needs ${need.toFixed(4)} SOL to initialize on-chain accounts. Please add SOL to your wallet (not your vault).`;
           }
           return "Insufficient SOL balance for this transaction. Please add more SOL to your vault.";
         }
@@ -930,6 +930,7 @@ export const useVaultOperations = () => {
         ];
 
         // Build the Anchor instruction object (don't .rpc() — we need VersionedTransaction)
+        
         const callTradeIx = await (
           program.methods
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
