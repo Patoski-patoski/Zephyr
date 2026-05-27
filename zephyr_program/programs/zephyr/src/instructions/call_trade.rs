@@ -57,7 +57,7 @@ pub struct CallTrade<'info> {
     /// Initialized only when active_copier_count > atomic_threshold.
     #[account(
         init_if_needed,
-        payer = master,
+        payer = master_vault,
         space = 8 + MasterTrade::INIT_SPACE,
         seeds = [
             MasterTrade::SEED,
