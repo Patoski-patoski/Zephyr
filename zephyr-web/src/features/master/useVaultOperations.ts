@@ -580,9 +580,15 @@ export const useVaultOperations = () => {
           isSigner: boolean;
         }[] = [];
 
+        // Transaction size optimization: 
+        // Solana has a 1232-byte MTU limit. Jupiter swaps can be account-heavy.
+        // We implement a conservative limit for the atomic path to avoid "Transaction too large" errors.
+        const MAX_SAFE_ATOMIC_COPIERS = 10; 
+
         if (
           onChainActiveCopierCount > 0 &&
-          onChainActiveCopierCount <= atomicThreshold
+          onChainActiveCopierCount <= atomicThreshold &&
+          onChainActiveCopierCount <= MAX_SAFE_ATOMIC_COPIERS
         ) {
           console.log(
             `Fetching ${onChainActiveCopierCount} copiers for atomic fan-out via RPC...`,
@@ -882,11 +888,33 @@ export const useVaultOperations = () => {
           copierRetentionBps: metrics.copierRetentionBps || 0,
         };
 
-        // All remaining accounts: copier vaults (atomic path) first, then Jupiter swap accounts
-        const allRemainingAccounts = [
-          ...remainingAccounts,
-          ...jupiterSwapAccounts,
-        ];
+        // Final safety check: if the combined total of accounts is too high, 
+        // fallback to slot-based execution even if we initially tried atomic.
+        // 60 accounts is a safe upper bound for Versioned Transactions with ALTs.
+        if (remainingAccounts.length + jupiterSwapAccounts.length > 60) {
+          console.log(
+            `⚠️ Total accounts (${remainingAccounts.length + jupiterSwapAccounts.length}) too high for atomic path. Falling back to slot-based execution.`
+          );
+          remainingAccounts = [];
+        }
+
+        // All remaining accounts: copier vaults (atomic path) first, then Jupiter swap accounts.
+        // We use a Map to ensure no duplicate accounts are passed, which helps avoid "sum of balances" errors.
+        const accountMap = new Map<string, { pubkey: PublicKey; isWritable: boolean; isSigner: boolean }>();
+        
+        [...remainingAccounts, ...jupiterSwapAccounts].forEach(acc => {
+          const key = acc.pubkey.toBase58();
+          const existing = accountMap.get(key);
+          if (!existing) {
+            accountMap.set(key, acc);
+          } else {
+            // Merge permissions
+            existing.isWritable = existing.isWritable || acc.isWritable;
+            existing.isSigner = existing.isSigner || acc.isSigner;
+          }
+        });
+
+        const allRemainingAccounts = Array.from(accountMap.values());
 
         // Build the Anchor instruction object (don't .rpc() — we need VersionedTransaction)
         const callTradeIx = await (
