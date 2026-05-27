@@ -31,6 +31,7 @@ type JupiterQuote = {
   inAmount: string;
   outAmount: string;
   priceImpactPct: string;
+  otherAmountThreshold: string; 
   marketInfos: Array<{
     id: string;
     label: string;
@@ -718,6 +719,7 @@ export const useVaultOperations = () => {
         const slippagePct = parseFloat(params.slippage || "0.5%") / 100;
         let quoteInAmount = params.amountIn.toString();
         let quoteOutAmount = "0"; // Will be updated by quote or remains 0 for safety
+        
 
         let jupiterSwapAccounts: {
           pubkey: PublicKey;
@@ -748,6 +750,8 @@ export const useVaultOperations = () => {
             `&amount=${params.amountIn}` +
             `&slippageBps=${slippageBps}`;
 
+          console.log(`Jupiter quote URL: ${quoteUrl}`);
+
           const quoteRes = await authFetch<{
             success: boolean;
             data: JupiterQuote;
@@ -765,6 +769,8 @@ export const useVaultOperations = () => {
             throw new Error("Jupiter quote returned no outAmount");
 
           quoteInAmount = quote.inAmount;
+          quoteOutAmount = quote.otherAmountThreshold ?? Math.floor(Number(quote.outAmount) * 0.99).toString();
+
           // Calculate minAmountOut from the real quote's outAmount
           const outAmountBN = new BN(quote.outAmount);
           const slippageMultiplier = 1 - slippagePct;
