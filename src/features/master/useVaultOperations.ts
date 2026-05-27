@@ -989,6 +989,7 @@ export const useVaultOperations = () => {
             jupiterProgram: new PublicKey(
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
+            vaultWsolAta: vaultWsolAta,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
