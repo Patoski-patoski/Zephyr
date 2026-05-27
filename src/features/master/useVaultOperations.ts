@@ -501,6 +501,46 @@ export const useVaultOperations = () => {
       spendableLamports,
     };
   }, [program, publicKey]);
+  const initMasterTradeIfNeeded = useCallback(async (
+    masterVaultPda: PublicKey,
+    masterTradePda: PublicKey,
+  ) => {
+    if (!program || !publicKey) return;
+  
+    const existingAccount = await program.provider.connection.getAccountInfo(masterTradePda);
+    if (existingAccount) return; // already initialized, nothing to do
+  
+    console.log("First trade detected — initializing MasterTrade account...");
+  
+    // Check wallet balance
+    const connection = program.provider.connection;
+    const rentNeeded = await connection.getMinimumBalanceForRentExemption(
+      8 + 200 // approximate MasterTrade::INIT_SPACE — adjust to match your actual struct size
+    );
+    const walletBalance = await connection.getBalance(publicKey);
+    const txFee = 10_000; // buffer for tx fee
+  
+    if (walletBalance < rentNeeded + txFee) {
+      throw new Error(
+        `Your wallet needs ${((rentNeeded + txFee) / LAMPORTS_PER_SOL).toFixed(4)} SOL ` +
+        `for one-time trade account setup. This only happens once. ` +
+        `Current wallet balance: ${(walletBalance / LAMPORTS_PER_SOL).toFixed(4)} SOL.`
+      );
+    }
+  
+    await (program.methods.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      initializeMasterTrade() as any)
+      .accounts({
+        master: publicKey,
+        masterVault: masterVaultPda,
+        masterTrade: masterTradePda,
+        systemProgram: SystemProgram.programId,
+      })
+      .rpc();
+  
+    console.log("MasterTrade account initialized successfully.");
+  }, [program, publicKey]);
 
   const callTrade = useCallback(
     async (params: {
@@ -554,6 +594,9 @@ export const useVaultOperations = () => {
           [Buffer.from("master_trade"), masterVaultPda.toBuffer()],
           program.programId,
         );
+
+        // One-time init, no-op on subsequent calls
+        await initMasterTradeIfNeeded(masterVaultPda, masterTradePda);
 
         const [tierConfigPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("tier_config")],
@@ -1016,7 +1059,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey, signTransaction],
+    [program, publicKey, signTransaction, initMasterTradeIfNeeded],
   );
 
   const initializeTierConfig = useCallback(async () => {
