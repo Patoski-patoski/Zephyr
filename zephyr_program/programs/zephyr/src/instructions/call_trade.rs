@@ -400,34 +400,43 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-            *vault_lamports = vault_lamports
+            let new_vault_balance = (*vault_lamports)
                 .checked_sub(trade_params.amount_in)
                 .ok_or(VaultError::MathOverflow)?;
+            **vault_lamports = new_vault_balance;
         }
 
         {
             let wsol_ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
             let mut wsol_lamports = wsol_ata_info.try_borrow_mut_lamports()?;
-            *wsol_lamports = wsol_lamports
+            let new_wsol_balance = (*wsol_lamports)
                 .checked_add(trade_params.amount_in)
                 .ok_or(VaultError::MathOverflow)?;
+            **wsol_lamports = new_wsol_balance;
         }
 
         // 2. Transfer platform fee to fee wallet
+        // Recalculate platform fee here and keep in outer scope for both mutations
+        let pf = config.calculate_platform_fee(
+            calculate_volume_fee(trade_params.amount_in, ctx.accounts.master_vault.volume_fee_percent)?
+        )?;
+
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-            *vault_lamports = vault_lamports
-                .checked_sub(platform_fee_early)
+            let new_vault_balance = (*vault_lamports)
+                .checked_sub(pf)
                 .ok_or(VaultError::MathOverflow)?;
+            **vault_lamports = new_vault_balance;
         }
 
         {
             let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
             let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
-            *fee_lamports = fee_lamports
-                .checked_add(platform_fee_early)
+            let new_fee_balance = (*fee_lamports)
+                .checked_add(pf)
                 .ok_or(VaultError::MathOverflow)?;
+            **fee_lamports = new_fee_balance;
         }
 
         // Sync Native to recognize the SOL as wSOL tokens
