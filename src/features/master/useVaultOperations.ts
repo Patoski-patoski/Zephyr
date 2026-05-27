@@ -787,9 +787,15 @@ export const useVaultOperations = () => {
           // Setup instructions (create ATAs, etc.) run BEFORE call_trade
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
-              // We no longer skip SystemProgram instructions.
-              // Instead, deserializeJupiterIx handles replacing the vault with the user wallet
-              // for any instructions requiring a signature (like CreateAccount or Transfer).
+              // Safeguard: Skip any direct SOL transfers in setup instructions.
+              // Jupiter might still include them in some edge cases.
+              // We handle all SOL logic on-chain or via explicit ATA creation.
+              if (ix.programId === SystemProgram.programId.toBase58()) {
+                console.log(
+                  "Skipping unexpected SystemProgram transfer in Jupiter setup",
+                );
+                continue;
+              }
               setupInstructions.push(deserializeJupiterIx(ix));
             }
           }
