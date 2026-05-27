@@ -234,9 +234,51 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
     let tier_config: &Account<'info, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
-    // ── M10: On-chain SOL Wrapping ──────────────────────────────────────────
+    // ── M10: On-chain SOL Wrapping (MUST BE FIRST) ──────────────────────────
     // If the master is trading SOL, we must wrap it into wSOL within the vault.
     let wsol_mint = pubkey!("So11111111111111111111111111111111111111112");
+    let master_vault_key = ctx.accounts.master_vault.key();
+
+    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
+        msg!("SOL detected as input — wrapping {} lamports into wSOL ATA...", trade_params.amount_in);
+        
+        let vault_wsol_ata = anchor_spl::associated_token::get_associated_token_address(
+            &master_vault_key,
+            &wsol_mint
+        );
+
+        // Find the wSOL ATA in remaining_accounts
+        if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
+            let amount = trade_params.amount_in;
+            
+            // Perform the shift
+            ctx.accounts.master_vault.sub_lamports(amount)?;
+            ata_info.add_lamports(amount)?;
+
+            // 2. SyncNative to update the token balance
+            let bump_arr = [ctx.accounts.master_vault.bump];
+            let master_vault_seeds: &[&[u8]] =
+                &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+
+            let cpi_accounts = anchor_spl::token::SyncNative {
+                account: ata_info.to_account_info(),
+            };
+            
+            // CRITICAL: We pass master_vault as a remaining account to ensure the runtime
+            // sees the balanced lamport shift during the CPI call boundary.
+            let cpi_ctx = CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                cpi_accounts,
+                signer_seeds,
+            ).with_remaining_accounts(vec![ctx.accounts.master_vault.to_account_info()]);
+
+            anchor_spl::token::sync_native(cpi_ctx)?;
+            msg!("SOL successfully wrapped into wSOL.");
+        } else {
+            msg!("⚠️ wSOL ATA ({}) not found in remaining_accounts — skipping on-chain wrap", vault_wsol_ata);
+        }
+    }
 
     // FIXED — validate against physical lamports only if trading SOL
     if trade_params.token_in == wsol_mint {
@@ -290,66 +332,10 @@ pub fn handler<'info>(ctx: Context<'_, '_, '_, 'info, CallTrade<'info>>, trade_p
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
-    let master_vault_key = ctx.accounts.master_vault.key();
     let bump_arr = [ctx.accounts.master_vault.bump];
     let master_vault_seeds: &[&[u8]] =
         &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
     let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
-    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
-        msg!("SOL detected as input — wrapping {} lamports into wSOL ATA...", trade_params.amount_in);
-        
-        let vault_wsol_ata = anchor_spl::associated_token::get_associated_token_address(
-            &master_vault_key,
-            &wsol_mint
-        );
-
-        // Find the wSOL ATA in remaining_accounts
-        if let Some(ata_info) = ctx.remaining_accounts.iter().find(|acc| acc.key() == vault_wsol_ata) {
-            // Route SOL through master wallet to avoid runtime balance violation.
-            // Direct add_lamports() on Token Program-owned accounts is forbidden by the
-            // Solana runtime ("sum of account balances before and after instruction do
-            // not match"). Instead:
-            //   1. Debit vault PDA → credit master wallet (both allowed: vault is ours,
-            //      master is system-owned).
-            //   2. system_program::transfer from master → wSOL ATA (master is signer).
-            //   3. SyncNative to update the SPL balance.
-            let amount = trade_params.amount_in;
-
-            // Step 1: Move lamports from vault PDA to master wallet
-            ctx.accounts.master_vault.sub_lamports(amount)?;
-            ctx.accounts.master.add_lamports(amount)?;
-
-            // Step 2: System transfer from master wallet to wSOL ATA
-            let transfer_ix = anchor_lang::solana_program::system_instruction::transfer(
-                &ctx.accounts.master.key(),
-                &vault_wsol_ata,
-                amount,
-            );
-            anchor_lang::solana_program::program::invoke(
-                &transfer_ix,
-                &[
-                    ctx.accounts.master.to_account_info(),
-                    ata_info.to_account_info(),
-                    ctx.accounts.system_program.to_account_info(),
-                ],
-            )?;
-
-            // Step 3: SyncNative to update the token balance
-            let cpi_accounts = anchor_spl::token::SyncNative {
-                account: ata_info.to_account_info(),
-            };
-            let cpi_ctx = CpiContext::new_with_signer(
-                ctx.accounts.token_program.to_account_info(),
-                cpi_accounts,
-                signer_seeds,
-            );
-            anchor_spl::token::sync_native(cpi_ctx)?;
-            msg!("SOL successfully wrapped into wSOL.");
-        } else {
-            msg!("⚠️ wSOL ATA ({}) not found in remaining_accounts — skipping on-chain wrap", vault_wsol_ata);
-        }
-    }
 
     // Execute Jupiter swap via CPI.
     //
