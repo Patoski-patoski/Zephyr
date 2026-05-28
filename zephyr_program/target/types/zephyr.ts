@@ -238,8 +238,7 @@ export type Zephyr = {
         {
           "name": "masterTrade",
           "docs": [
-            "MasterTrade storage for Slot-based execution.",
-            "Initialized only when active_copier_count > atomic_threshold."
+            "MasterTrade storage for Slot-based execution."
           ],
           "writable": true,
           "pda": {
