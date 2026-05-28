@@ -810,6 +810,8 @@ export const useVaultOperations = () => {
           if (swapIxResponse.error)
             throw new Error(`Jupiter error: ${swapIxResponse.error}`);
 
+          console.log("Jupiter Swap Instructions Payload:", JSON.stringify(swapIxResponse, null, 2));
+
           const { TransactionInstruction: JupTxIx } =
             await import("@solana/web3.js");
 
