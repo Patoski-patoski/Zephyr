@@ -869,23 +869,6 @@ export const useVaultOperations = () => {
                 isSigner: false,
               });
             }
-
-            // Also ensure it is initialized in setupInstructions
-            const { TransactionInstruction: JupTxIx } = await import("@solana/web3.js");
-            setupInstructions.push(
-              new JupTxIx({
-                programId: new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
-                keys: [
-                  { pubkey: publicKey!, isSigner: true, isWritable: true }, // payer
-                  { pubkey: vaultWsolAta, isSigner: false, isWritable: true }, // ata
-                  { pubkey: masterVaultPda, isSigner: false, isWritable: false }, // owner
-                  { pubkey: new PublicKey(WSOL_MINT), isSigner: false, isWritable: false }, // mint
-                  { pubkey: SystemProgram.programId, isSigner: false, isWritable: false }, // system program
-                  { pubkey: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"), isSigner: false, isWritable: false }, // token program
-                ],
-                data: Buffer.from([1]), // CreateIdempotent instruction index
-              })
-            );
           }
 
           // Fetch address lookup tables so the versioned tx can compress account indices
