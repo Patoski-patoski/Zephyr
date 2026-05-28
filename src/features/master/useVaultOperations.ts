@@ -742,13 +742,15 @@ export const useVaultOperations = () => {
           console.log("Fetching Jupiter quote via Backend Proxy...");
 
           // Use our backend proxy to avoid CORS and DNS issues
-          const slippageBps = slippagePct * 10000; //  "0.5%" → 50
+          // const slippageBps = slippagePct * 10000; //  "0.5%" → 50
+          
           const quoteUrl =
-            `/api/market/jupiter/quote` +
-            `?inputMint=${resolvedTokenIn}` +
-            `&outputMint=${resolvedTokenOut}` +
-            `&amount=${params.amountIn}` +
-            `&slippageBps=${slippageBps}`;
+          `/api/market/jupiter/quote` +
+          `?inputMint=${resolvedTokenIn}` +
+          `&outputMint=${resolvedTokenOut}` +
+          `&amount=${params.amountIn}` +
+          `&autoSlippage=true` + 
+          `&maxAutoSlippageBps=500`; // Hard cap at 5% for vault protection
 
           console.log(`Jupiter quote URL: ${quoteUrl}`);
 
@@ -769,15 +771,7 @@ export const useVaultOperations = () => {
             throw new Error("Jupiter quote returned no outAmount");
 
           quoteInAmount = quote.inAmount;
-          quoteOutAmount = quote.otherAmountThreshold ?? Math.floor(Number(quote.outAmount) * 0.99).toString();
-
-          // Calculate minAmountOut from the real quote's outAmount
-          const outAmountBN = new BN(quote.outAmount);
-          const slippageMultiplier = 1 - slippagePct;
-          const minOutBN = outAmountBN
-            .muln(Math.floor(slippageMultiplier * 10000))
-            .divn(10000);
-          quoteOutAmount = minOutBN.toString();
+          quoteOutAmount = quote.otherAmountThreshold;
 
           console.log(
             `Quote Success: Expected ${quote.outAmount}, MinOut ${quoteOutAmount}`,
