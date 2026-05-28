@@ -39,6 +39,7 @@ pub mod update_tier_config;
 pub mod withdraw;
 pub mod withdraw_master;
 pub mod initialize_master_trade;
+pub mod wrap_vault_sol;
 
 pub use accept_authority::*;
 pub use approve_tier_downgrade::*;
@@ -77,3 +78,4 @@ pub use update_tier_config::*;
 pub use withdraw::*;
 pub use withdraw_master::*;
 pub use initialize_master_trade::*;
+pub use wrap_vault_sol::*;
