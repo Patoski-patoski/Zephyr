@@ -45,6 +45,10 @@ pub mod zephyr {
         instructions::initialize_master_trade::handler(ctx)
     }
 
+    pub fn wrap_vault_sol(ctx: Context<WrapVaultSol>, amount: u64) -> Result<()> {
+        instructions::wrap_vault_sol::handler(ctx, amount)
+    }
+
     /// Initialize program config.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,

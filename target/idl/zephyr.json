@@ -3390,6 +3390,44 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "wrap_vault_sol",
+      "discriminator": [
+        230,
+        88,
+        231,
+        33,
+        97,
+        158,
+        100,
+        181
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "master_vault",
+          "writable": true
+        },
+        {
+          "name": "vault_wsol_ata",
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
