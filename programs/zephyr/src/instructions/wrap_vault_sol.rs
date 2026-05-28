@@ -1,6 +1,7 @@
 use crate::errors::VaultError;
 use crate::state::master_vault::MasterExecutionVault;
 use anchor_lang::prelude::*;
+use anchor_spl::token::Token;
 
 #[derive(Accounts)]
 pub struct WrapVaultSol<'info> {
@@ -13,6 +14,9 @@ pub struct WrapVaultSol<'info> {
     /// CHECK: Validated via ATA derivation
     #[account(mut)]
     pub vault_wsol_ata: UncheckedAccount<'info>,
+
+    /// Unused — kept for on-program compatibility. SyncNative is now in CallTrade.
+    pub token_program: Program<'info, Token>,
 }
 
 pub fn handler(ctx: Context<WrapVaultSol>, amount: u64) -> Result<()> {
