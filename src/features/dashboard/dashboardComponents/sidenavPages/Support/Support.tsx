@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import emailjs from '@emailjs/browser'
 import { BiChevronDown } from 'react-icons/bi'
 import { LuMessagesSquare } from 'react-icons/lu'
-import { MdMessage } from 'react-icons/md'
+import { MdClose, MdMessage } from 'react-icons/md'
 import { Link } from 'react-router-dom'
 
 // Safely pulling environment variables using Vite's context system
@@ -205,11 +205,19 @@ export default function Support () {
               console.log('Search Query Changed:', e.target.value);
               setSearchQuery(e.target.value);
             }}
-            className='w-full bg-supportCard border border-supportBorder rounded-lg px-4 py-3 text-sm outline-none focus:border-supportAccent text-white'
+            className='w-full bg-supportCard border border-supportBorder rounded-lg pl-4 pr-32 py-3 text-sm outline-none focus:border-supportAccent text-white'
           />
           {searchQuery && (
-            <div className='absolute right-4 top-1/2 -translate-y-1/2 text-[10px] text-[#009883] font-mono'>
-              SEARCHING...
+            <div className='absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-3'>
+              <div className='text-[10px] text-[#009883] font-mono'>
+                {filteredFaqs.length > 0 ? `FOUND ${filteredFaqs.length}` : 'SEARCHING...'}
+              </div>
+              <button
+                onClick={() => setSearchQuery('')}
+                className='text-gray-400 hover:text-white bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center rounded-full p-1'
+              >
+                <MdClose size={16} />
+              </button>
             </div>
           )}
         </div>
@@ -227,7 +235,7 @@ export default function Support () {
 
           <div className='space-y-3'>
             {filteredFaqs.length > 0 ? (
-              filteredFaqs.map((faq, index) => {
+              filteredFaqs.map((faq) => {
                 // Find the original index in faqData for the 'open' state to work correctly
                 const originalIndex = faqData.findIndex(f => f.question === faq.question)
                 const isOpen = open === originalIndex
