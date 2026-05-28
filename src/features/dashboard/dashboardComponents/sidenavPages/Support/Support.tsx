@@ -320,9 +320,9 @@ export default function Support () {
               <div className='bg-supportCard border border-supportBorder rounded-lg p-4 flex justify-between items-center flex-col md:flex-row gap-4 md:gap-0'>
                 <div className='w-full md:w-auto'>
                   <p className='text-sm text-white'>
-                    Email Share Your Feedback
+                    Share Your Feedback
                   </p>
-                  <p className='text-xs text-gray-400'>24 hour response</p>
+                  <p className='text-xs text-gray-400'>24 Hour Response</p>
                 </div>
 
                 <button
