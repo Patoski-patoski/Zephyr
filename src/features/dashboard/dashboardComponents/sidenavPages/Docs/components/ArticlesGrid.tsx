@@ -1,6 +1,7 @@
 
 import ArticleCard from './ArticleCard'
 import { useGeneralContext } from '../../../../../../Context/GeneralContext'
+import { useEffect } from 'react'
 
 // const articles = new Array(12).fill(0).map((_, i) => ({
 //   title: 'Quick Start Guide',
@@ -10,7 +11,13 @@ import { useGeneralContext } from '../../../../../../Context/GeneralContext'
 //   tag: 'GUIDE'
 // }))
 
-export default function ArticlesGrid ({ searchQuery }: { searchQuery: string }) {
+export default function ArticlesGrid ({
+  searchQuery,
+  onResultsChange
+}: {
+  searchQuery: string
+  onResultsChange?: (count: number) => void
+}) {
   const articles = [
     {
       id: 1,
@@ -75,7 +82,7 @@ export default function ArticlesGrid ({ searchQuery }: { searchQuery: string }) 
       sub: 'Risk Management Tools',
       info: 'Configure stop-loss, take-profit, position limits, and portfolio-level risk controls',
       time: '13 min read'
-    },
+    }
   ]
 
   const { difficulty, category } = useGeneralContext()
@@ -83,15 +90,22 @@ export default function ArticlesGrid ({ searchQuery }: { searchQuery: string }) 
   const filteredArticles = articles.filter(article => {
     const categoryMatch = category === 'All' || article.label === category
     const difficultyMatch = difficulty === 'All' || article.level === difficulty
-    
+
     const searchLower = searchQuery.toLowerCase()
-    const searchMatch = !searchQuery || 
+    const searchMatch =
+      !searchQuery ||
       article.sub.toLowerCase().includes(searchLower) ||
       article.info.toLowerCase().includes(searchLower) ||
       article.label.toLowerCase().includes(searchLower)
 
     return categoryMatch && difficultyMatch && searchMatch
   })
+
+  useEffect(() => {
+    if (onResultsChange) {
+      onResultsChange(filteredArticles.length)
+    }
+  }, [filteredArticles.length, onResultsChange])
 
   return (
     <div>
