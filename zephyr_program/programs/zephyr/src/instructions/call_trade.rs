@@ -266,42 +266,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         "So11111111111111111111111111111111111111112",
     );
 
-    // 1. PRE-SWAP: wSOL Wrap
-    if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
-        let expected_wsol_ata = get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
-        require!(ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata, VaultError::InvalidTradeAmount);
-    
-        let volume_fee = calculate_volume_fee(trade_params.amount_in, ctx.accounts.master_vault.volume_fee_percent)?;
-        let platform_fee = config.calculate_platform_fee(volume_fee)?;
-        let total_deduction = trade_params.amount_in.checked_add(platform_fee).ok_or(VaultError::MathOverflow)?;
-    
-        let vault_info = ctx.accounts.master_vault.to_account_info();
-        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-        let spendable = vault_info.lamports().saturating_sub(rent_exempt);
-        require!(spendable >= total_deduction, VaultError::InsufficientBalance);
-    
-        // Isolate the lamport mutation in its own scope to force the RefMut to drop
-        {
-            let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-            let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-            let mut ata_lamports = ata_info.try_borrow_mut_lamports()?;
-    
-            **vault_lamports = vault_lamports.checked_sub(trade_params.amount_in).ok_or(VaultError::MathOverflow)?;
-            **ata_lamports = ata_lamports.checked_add(trade_params.amount_in).ok_or(VaultError::MathOverflow)?;
-        } // Borrows dropped here
-    
-        // Sync Native CPI
-        anchor_spl::token::sync_native(
-            CpiContext::new(
-                ctx.accounts.token_program.to_account_info(),
-                anchor_spl::token::SyncNative {
-                    account: ctx.accounts.vault_wsol_ata.to_account_info(),
-                },
-            )
-            // Keep the magic fix, it is required to balance the CPI snapshot
-            .with_remaining_accounts(vec![ctx.accounts.master_vault.to_account_info()])
-        )?;
-    }
 
     // ── 2. JUPITER SWAP CPI ──────────────────────────────────────────────
     let jupiter_program_key = ctx.accounts.jupiter_program.key();

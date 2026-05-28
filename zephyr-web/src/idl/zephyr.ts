@@ -3396,6 +3396,44 @@ export type Zephyr = {
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "wrapVaultSol",
+      "discriminator": [
+        230,
+        88,
+        231,
+        33,
+        97,
+        158,
+        100,
+        181
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true
+        },
+        {
+          "name": "vaultWsolAta",
+          "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
