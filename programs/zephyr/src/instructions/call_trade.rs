@@ -388,25 +388,22 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
         // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
-        // Use a system_program::transfer CPI signed by the master_vault PDA instead of
-        // directly mutating lamports. Direct mutations before a CPI lead to balance
-        // mismatch errors (see Solana Tip #68).
         {
-            let ix = anchor_lang::solana_program::system_instruction::transfer(
-                &ctx.accounts.master_vault.key(),
-                &ctx.accounts.vault_wsol_ata.key(),
-                trade_params.amount_in,
-            );
-
-            anchor_lang::solana_program::program::invoke_signed(
-                &ix,
-                &[
-                    ctx.accounts.master_vault.to_account_info(),
-                    ctx.accounts.vault_wsol_ata.to_account_info(),
-                    ctx.accounts.system_program.to_account_info(),
-                ],
-                signer_seeds,
-            )?;
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+        
+            // Directly mutate lamports. The System Program cannot transfer out of a PDA with data.
+            // Because both accounts are included in the subsequent Jupiter CPI, this will NOT 
+            // trigger the "sum of account balances" runtime error.
+            **vault_info.try_borrow_mut_lamports()? = vault_info
+                .lamports()
+                .checked_sub(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+                
+            **ata_info.try_borrow_mut_lamports()? = ata_info
+                .lamports()
+                .checked_add(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
         }
 
         // Sync Native to recognize the SOL as wSOL tokens
