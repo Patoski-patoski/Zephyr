@@ -234,12 +234,11 @@ pub struct PositionStateChangedEvent {
 
 pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
     let master_key: Pubkey = ctx.accounts.master.key();
-    let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
-    // Validate against physical lamports, not just virtual ledger
+    // Sync virtual ledger with physical lamports
     {
         let vault_info = ctx.accounts.master_vault.to_account_info();
         let vault_lamports = vault_info.lamports();
@@ -256,87 +255,60 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         }
     }
 
-    require_gt!(
-        trade_params.min_amount_out,
-        0,
-        VaultError::InvalidTradeAmount
-    );
-    require_neq!(
-        trade_params.token_in,
-        trade_params.token_out,
-        VaultError::InvalidTokenPair
-    );
+    require_gt!(trade_params.min_amount_out, 0, VaultError::InvalidTradeAmount);
+    require_neq!(trade_params.token_in, trade_params.token_out, VaultError::InvalidTokenPair);
 
     let active_copier_count: u32 = ctx.accounts.master_vault.active_copier_count;
 
-    require_gte!(
-        config.max_success_fee_bps,
-        ctx.accounts.master_vault.success_fee_percent,
-        VaultError::InvalidFeeConfig
-    );
-    require_gte!(
-        config.max_volume_fee_bps,
-        ctx.accounts.master_vault.volume_fee_percent,
-        VaultError::InvalidFeeConfig
-    );
+    require_gte!(config.max_success_fee_bps, ctx.accounts.master_vault.success_fee_percent, VaultError::InvalidFeeConfig);
+    require_gte!(config.max_volume_fee_bps, ctx.accounts.master_vault.volume_fee_percent, VaultError::InvalidFeeConfig);
 
-    // ── wSOL Self-Wrap Configuration ──────────────────────────────────────
+    // ── 1. PRE-SWAP: wSOL Wrap (Direct Mutation + CPI Workaround) ────────
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
+
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
-        let expected_wsol_ata =
-            get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
+        let expected_wsol_ata = get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
+        require!(ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata, VaultError::InvalidTradeAmount);
 
-        require!(
-            ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
-            VaultError::InvalidTradeAmount
-        );
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = vault_info.lamports().saturating_sub(rent_exempt);
 
-        let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
-        let rent_exempt =
-            Rent::get()?.minimum_balance(ctx.accounts.master_vault.to_account_info().data_len());
-        let spendable = vault_lamports.saturating_sub(rent_exempt);
-        require!(
-            spendable >= trade_params.amount_in,
-            VaultError::InsufficientBalance
-        );
+        let volume_fee = calculate_volume_fee(trade_params.amount_in, ctx.accounts.master_vault.volume_fee_percent)?;
+        let platform_fee = config.calculate_platform_fee(volume_fee)?;
+        let total_deduction = trade_params.amount_in.checked_add(platform_fee).ok_or(VaultError::MathOverflow)?;
 
-        let volume_fee = calculate_volume_fee(
-            trade_params.amount_in,
-            ctx.accounts.master_vault.volume_fee_percent,
+        require!(spendable >= total_deduction, VaultError::InsufficientBalance);
+
+        // Direct Lamport Mutation (bypass System Program restriction)
+        let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
+        **vault_info.try_borrow_mut_lamports()? = vault_info.lamports().checked_sub(trade_params.amount_in).ok_or(VaultError::MathOverflow)?;
+        **ata_info.try_borrow_mut_lamports()? = ata_info.lamports().checked_add(trade_params.amount_in).ok_or(VaultError::MathOverflow)?;
+
+        // Sync Native CPI
+        // MAGIC FIX: We append master_vault to the CPI context. The Token Program ignores it, 
+        // but the Solana runtime sees it and successfully synchronizes its balance cache!
+        anchor_spl::token::sync_native(
+            CpiContext::new(
+                ctx.accounts.token_program.to_account_info(),
+                anchor_spl::token::SyncNative {
+                    account: ctx.accounts.vault_wsol_ata.to_account_info(),
+                },
+            )
+            .with_remaining_accounts(vec![ctx.accounts.master_vault.to_account_info()])
         )?;
-        let platform_fee_early = config.calculate_platform_fee(volume_fee)?;
-
-        {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-            let spendable = vault_info.lamports().saturating_sub(rent_exempt);
-            let total_deduction = trade_params
-                .amount_in
-                .checked_add(platform_fee_early)
-                .ok_or(VaultError::MathOverflow)?;
-            require!(
-                spendable >= total_deduction,
-                VaultError::InsufficientBalance
-            );
-        }
     }
 
-    // ── Jupiter CPI Swap Execution ──────────────────────────────────────────
+    // ── 2. JUPITER SWAP CPI ──────────────────────────────────────────────
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
     if !trade_params.jupiter_instruction_data.is_empty() {
-        require!(
-            !ctx.remaining_accounts.is_empty(),
-            VaultError::InvalidTradeAmount
-        );
+        require!(!ctx.remaining_accounts.is_empty(), VaultError::InvalidTradeAmount);
 
-        let start_idx = ctx
-            .remaining_accounts
-            .len()
-            .saturating_sub(jupiter_account_count);
+        let start_idx = ctx.remaining_accounts.len().saturating_sub(jupiter_account_count);
         let jupiter_accounts_slice = &ctx.remaining_accounts[start_idx..];
 
         let master_vault_key = ctx.accounts.master_vault.key();
@@ -359,45 +331,14 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         };
 
         let bump_arr = [ctx.accounts.master_vault.bump];
-        let master_vault_seeds: &[&[u8]] =
-            &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+        let master_vault_seeds: &[&[u8]] = &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
-        {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-
-            // Direct lamport mutation to bypass System Program data_len restriction
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
-                
-            **ata_info.try_borrow_mut_lamports()? = ata_info
-                .lamports()
-                .checked_add(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
-        }
-
-        // Sync Native tokens
-        anchor_spl::token::sync_native(CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
-            anchor_spl::token::SyncNative {
-                account: ctx.accounts.vault_wsol_ata.to_account_info(),
-            },
-            signer_seeds,
-        ))?;
-
-        // Execute Jupiter swap via CPI
-        let cpi_account_infos = jupiter_accounts_slice.to_vec();
         anchor_lang::solana_program::program::invoke_signed(
             &swap_instruction,
-            &cpi_account_infos,
+            jupiter_accounts_slice,
             signer_seeds,
         )?;
-
-        // REMOVED: Redundant early manual lamport mutation block that broke runtime tracking.
     }
 
     emit!(JupiterSwapEvent {
@@ -411,51 +352,29 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     let atomic_threshold = config.atomic_threshold as u32;
     let use_atomic: bool = active_copier_count > 0 && active_copier_count <= atomic_threshold;
-    let copier_remaining_len = ctx
-        .remaining_accounts
-        .len()
-        .saturating_sub(jupiter_account_count);
+    let copier_remaining_len = ctx.remaining_accounts.len().saturating_sub(jupiter_account_count);
 
     if use_atomic {
-        require!(
-            copier_remaining_len == active_copier_count as usize,
-            VaultError::AtomicCopierCountMismatch
-        );
+        require!(copier_remaining_len == active_copier_count as usize, VaultError::AtomicCopierCountMismatch);
     } else if active_copier_count > atomic_threshold {
-        require!(
-            copier_remaining_len == 0,
-            VaultError::AtomicCopierCountMismatch
-        );
+        require!(copier_remaining_len == 0, VaultError::AtomicCopierCountMismatch);
     }
 
+    // ── 3. STATE UPDATES ─────────────────────────────────────────────────
     let block_results = {
         let master_capital = if ctx.accounts.master_vault.nav_lamports > 0 {
             ctx.accounts.master_vault.nav_lamports
         } else {
             ctx.accounts.master_vault.to_account_info().lamports()
-        }
-        .max(1);
+        }.max(1);
 
         let master_vault = &mut ctx.accounts.master_vault;
         let old_state: PositionState = master_vault.current_position.state;
 
         match trade_params.trade_type {
-            TradeType::Buy => execute_buy(
-                master_vault,
-                trade_params.amount_in,
-                trade_params.oracle_price,
-                clock.unix_timestamp,
-            )?,
-            TradeType::Sell => execute_sell(
-                master_vault,
-                trade_params.amount_in,
-                trade_params.oracle_price,
-            )?,
-            TradeType::PartialSell => execute_partial_sell(
-                master_vault,
-                trade_params.amount_in,
-                trade_params.oracle_price,
-            )?,
+            TradeType::Buy => execute_buy(master_vault, trade_params.amount_in, trade_params.oracle_price, clock.unix_timestamp)?,
+            TradeType::Sell => execute_sell(master_vault, trade_params.amount_in, trade_params.oracle_price)?,
+            TradeType::PartialSell => execute_partial_sell(master_vault, trade_params.amount_in, trade_params.oracle_price)?,
         }
         master_vault.current_position.last_updated = clock.unix_timestamp;
         let new_state: PositionState = master_vault.current_position.state;
@@ -472,16 +391,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         }
 
         let tier_result = calculate_trader_tier(
-            tier_config,
-            master_vault.total_trades,
-            master_vault.total_volume,
-            trade_params.rolling_aum_usd,
-            trade_params.days_active,
-            trade_params.win_rate_bps,
-            trade_params.max_drawdown_bps,
-            master_vault.active_copier_count,
-            trade_params.copier_retention_bps,
-            master_vault.verified_flags,
+            tier_config, master_vault.total_trades, master_vault.total_volume,
+            trade_params.rolling_aum_usd, trade_params.days_active, trade_params.win_rate_bps,
+            trade_params.max_drawdown_bps, master_vault.active_copier_count,
+            trade_params.copier_retention_bps, master_vault.verified_flags,
         );
 
         let transition = resolve_tier_transition(
@@ -498,118 +411,50 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 ctx.accounts.master_vault.tier_confirmed_slot = clock.slot;
 
                 emit!(TierUpgradedEvent {
-                    master_vault: ctx.accounts.master_vault.key(),
-                    master_wallet: ctx.accounts.master_vault.master_wallet,
-                    from_tier: old_tier,
-                    to_tier: new_tier,
-                    new_trader_fee_bps: tier_result.trader_fee_bps,
-                    timestamp: clock.unix_timestamp,
+                    master_vault: ctx.accounts.master_vault.key(), master_wallet: ctx.accounts.master_vault.master_wallet,
+                    from_tier: old_tier, to_tier: new_tier, new_trader_fee_bps: tier_result.trader_fee_bps, timestamp: clock.unix_timestamp,
                 });
                 tier_result.trader_fee_bps
             }
             TierTransition::DowngradeStaged { pending_tier } => {
                 ctx.accounts.master_vault.pending_downgrade_tier = pending_tier;
-
                 emit!(TierDowngradeStagedEvent {
-                    master_vault: ctx.accounts.master_vault.key(),
-                    master_wallet: ctx.accounts.master_vault.master_wallet,
-                    current_tier: ctx.accounts.master_vault.current_tier,
-                    pending_tier,
-                    timestamp: clock.unix_timestamp,
+                    master_vault: ctx.accounts.master_vault.key(), master_wallet: ctx.accounts.master_vault.master_wallet,
+                    current_tier: ctx.accounts.master_vault.current_tier, pending_tier, timestamp: clock.unix_timestamp,
                 });
                 tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
             }
-            TierTransition::NoChange => {
-                tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
-            }
+            TierTransition::NoChange => tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier),
         };
 
         let trade_volume = trade_params.amount_in;
-        let volume_fee =
-            calculate_volume_fee(trade_volume, ctx.accounts.master_vault.volume_fee_percent)?;
+        let volume_fee = calculate_volume_fee(trade_volume, ctx.accounts.master_vault.volume_fee_percent)?;
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
-        // ── Clean & Unified Platform Fee Transfer ──────────────────────────
+        // Only update the virtual ledger tracking here
         if platform_fee > 0 {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let current_balance = vault_info.lamports();
-            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-            let spendable = current_balance.saturating_sub(rent_exempt);
-
-            if spendable >= platform_fee {
-                let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
-
-                // Direct lamport mutation instead of system_program CPI
-                **vault_info.try_borrow_mut_lamports()? = vault_info
-                    .lamports()
-                    .checked_sub(platform_fee)
-                    .ok_or(VaultError::InsufficientBalance)?;
-
-                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                    .lamports()
-                    .checked_add(platform_fee)
-                    .ok_or(VaultError::MathOverflow)?;
-
-                // Deduct fee safely from virtual ledger mapping
-                ctx.accounts.master_vault.nav_lamports = ctx
-                    .accounts
-                    .master_vault
-                    .nav_lamports
-                    .checked_sub(platform_fee)
-                    .ok_or(VaultError::InsufficientBalance)?;
-            } else {
-                msg!(
-                    "Insufficient balance for platform fee: need {}, have {}",
-                    platform_fee,
-                    spendable
-                );
-            }
+            ctx.accounts.master_vault.nav_lamports = ctx.accounts.master_vault.nav_lamports
+                .checked_sub(platform_fee)
+                .ok_or(VaultError::InsufficientBalance)?;
         }
 
-        ctx.accounts.master_vault.total_trades = ctx
-            .accounts
-            .master_vault
-            .total_trades
-            .checked_add(1)
-            .ok_or(VaultError::MathOverflow)?;
-        ctx.accounts.master_vault.total_volume = ctx
-            .accounts
-            .master_vault
-            .total_volume
-            .checked_add(trade_volume)
-            .ok_or(VaultError::MathOverflow)?;
-        ctx.accounts.master_vault.total_fees_earned = ctx
-            .accounts
-            .master_vault
-            .total_fees_earned
-            .checked_add(trader_fee)
-            .ok_or(VaultError::MathOverflow)?;
+        ctx.accounts.master_vault.total_trades = ctx.accounts.master_vault.total_trades.checked_add(1).ok_or(VaultError::MathOverflow)?;
+        ctx.accounts.master_vault.total_volume = ctx.accounts.master_vault.total_volume.checked_add(trade_volume).ok_or(VaultError::MathOverflow)?;
+        ctx.accounts.master_vault.total_fees_earned = ctx.accounts.master_vault.total_fees_earned.checked_add(trader_fee).ok_or(VaultError::MathOverflow)?;
 
         emit!(TradeExecutedEvent {
-            master_vault: ctx.accounts.master_vault.key(),
-            master_wallet: ctx.accounts.master_vault.master_wallet,
-            token_in: trade_params.token_in,
-            token_out: trade_params.token_out,
-            amount_in: trade_params.amount_in,
-            min_amount_out: trade_params.min_amount_out,
-            timestamp: clock.unix_timestamp,
-            position_id: ctx.accounts.master_vault.current_position.position_id,
-            trade_type: trade_params.trade_type,
-            price: trade_params.oracle_price,
-            position_state: ctx.accounts.master_vault.current_position.state,
-            entry_price: ctx.accounts.master_vault.current_position.entry_price,
-            position_size: ctx.accounts.master_vault.current_position.size,
+            master_vault: ctx.accounts.master_vault.key(), master_wallet: ctx.accounts.master_vault.master_wallet,
+            token_in: trade_params.token_in, token_out: trade_params.token_out, amount_in: trade_params.amount_in,
+            min_amount_out: trade_params.min_amount_out, timestamp: clock.unix_timestamp,
+            position_id: ctx.accounts.master_vault.current_position.position_id, trade_type: trade_params.trade_type,
+            price: trade_params.oracle_price, position_state: ctx.accounts.master_vault.current_position.state,
+            entry_price: ctx.accounts.master_vault.current_position.entry_price, position_size: ctx.accounts.master_vault.current_position.size,
             realized_profit: ctx.accounts.master_vault.current_position.realized_profit,
         });
         emit!(FeeCollectedEvent {
-            master_vault: ctx.accounts.master_vault.key(),
-            total_fee: volume_fee,
-            platform_fee,
-            trader_fee,
-            platform_wallet: config.fee_wallet,
-            timestamp: clock.unix_timestamp,
-            tier: ctx.accounts.master_vault.current_tier,
+            master_vault: ctx.accounts.master_vault.key(), total_fee: volume_fee, platform_fee, trader_fee,
+            platform_wallet: config.fee_wallet, timestamp: clock.unix_timestamp, tier: ctx.accounts.master_vault.current_tier,
             trader_fee_bps: active_trader_fee_bps
         });
 
@@ -619,20 +464,15 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 TradeType::Buy => trade_params.token_out,
                 TradeType::Sell | TradeType::PartialSell => trade_params.token_in,
             },
-            trade_type: trade_params.trade_type,
-            master_amount: trade_params.amount_in,
-            master_price: trade_params.oracle_price,
+            trade_type: trade_params.trade_type, master_amount: trade_params.amount_in, master_price: trade_params.oracle_price,
         };
 
         (
-            ctx.accounts.master_vault.key(),
-            master_capital,
-            mirror_params,
-            clock.unix_timestamp,
+            ctx.accounts.master_vault.key(), master_capital, mirror_params, clock.unix_timestamp, platform_fee
         )
     };
 
-    let (master_vault_key, master_capital, mirror_params, ts) = block_results;
+    let (master_vault_key, master_capital, mirror_params, ts, platform_fee) = block_results;
 
     // Slot-Level Deterministic Execution State Update
     {
@@ -648,107 +488,67 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         master_trade.bump = ctx.bumps.master_trade;
     }
 
+    // ── 4. ATOMIC COPIER MIRROR ──────────────────────────────────────────
     if use_atomic {
         let program_id = ctx.program_id;
         for i in 0..copier_remaining_len {
             let acc_info = &ctx.remaining_accounts[i];
             let copier_vault_pubkey = acc_info.key();
-            require!(
-                acc_info.owner == program_id,
-                VaultError::CopierVaultMasterMismatch
-            );
+            require!(acc_info.owner == program_id, VaultError::CopierVaultMasterMismatch);
             let mut data = acc_info.try_borrow_mut_data()?;
             require!(data.len() >= 8, VaultError::CopierVaultMasterMismatch);
+            
             let mut copier_vault = CopierVault::try_deserialize(&mut &data[..])?;
-            require!(
-                copier_vault.master_vault == master_vault_key,
-                VaultError::CopierVaultMasterMismatch
-            );
+            require!(copier_vault.master_vault == master_vault_key, VaultError::CopierVaultMasterMismatch);
             require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
 
-            let copier_capital = if copier_vault.balance > 0 {
-                copier_vault.balance
-            } else {
-                acc_info.lamports()
+            let copier_capital = if copier_vault.balance > 0 { copier_vault.balance } else { acc_info.lamports() };
+            if copier_capital == 0 { continue; }
+
+            let mirror_result = apply_mirror_to_copier_atomic(&mut copier_vault, acc_info, master_capital, &mirror_params, ts);
+
+            let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) = match mirror_result {
+                Ok(res) => res,
+                Err(_) => { continue; }
             };
-
-            if copier_capital == 0 {
-                msg!(
-                    "⚠️ Skipping copier {} - zero balance, no funds to mirror",
-                    copier_vault_pubkey
-                );
-                continue;
-            }
-
-            let mirror_result = apply_mirror_to_copier_atomic(
-                &mut copier_vault,
-                acc_info,
-                master_capital,
-                &mirror_params,
-                ts,
-            );
-
-            let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
-                match mirror_result {
-                    Ok(res) => res,
-                    Err(e) => {
-                        match e {
-                            _ if e == error!(VaultError::TradeSizeExceeded).into() => msg!(
-                                "⚠️ Copier {} failed: TradeSizeExceeded",
-                                copier_vault_pubkey
-                            ),
-                            _ if e == error!(VaultError::DailyLossLimitExceeded).into() => msg!(
-                                "⚠️ Copier {} failed: DailyLossLimitExceeded",
-                                copier_vault_pubkey
-                            ),
-                            _ if e == error!(VaultError::MaxLossExceeded).into() => {
-                                msg!("⚠️ Copier {} failed: MaxLossExceeded", copier_vault_pubkey)
-                            }
-                            _ if e == error!(VaultError::MaxDrawdownExceeded).into() => msg!(
-                                "⚠️ Copier {} failed: MaxDrawdownExceeded",
-                                copier_vault_pubkey
-                            ),
-                            _ if e == error!(VaultError::CopierVaultPaused).into() => msg!(
-                                "⚠️ Copier {} failed: CopierVaultPaused",
-                                copier_vault_pubkey
-                            ),
-                            _ => msg!(
-                                "⚠️ Copier {} failed to mirror. Error: {:?}",
-                                copier_vault_pubkey,
-                                e
-                            ),
-                        }
-                        continue;
-                    }
-                };
 
             let mut out: &mut [u8] = &mut data[..];
             copier_vault.try_serialize(&mut out)?;
 
             if old_state != new_state {
                 emit!(PositionStateChangedEvent {
-                    vault: copier_vault_pubkey,
-                    position_id: copier_vault.current_position.position_id,
-                    asset_mint: mirror_params.asset_mint,
-                    old_state,
-                    new_state,
-                    timestamp: ts,
+                    vault: copier_vault_pubkey, position_id: copier_vault.current_position.position_id,
+                    asset_mint: mirror_params.asset_mint, old_state, new_state, timestamp: ts,
                 });
             }
             emit!(TradeMirroredEvent {
-                copier_vault: copier_vault_pubkey,
-                master_vault: master_vault_key,
-                master_position_id: mirror_params.master_position_id,
-                asset_mint: mirror_params.asset_mint,
-                trade_type: mirror_params.trade_type,
-                master_amount: mirror_params.master_amount,
-                copier_amount: proportional_amount,
-                price: mirror_params.master_price,
-                slippage_bps,
-                timestamp: ts,
-                fully_executed: filled_amount == proportional_amount,
-                filled_amount,
+                copier_vault: copier_vault_pubkey, master_vault: master_vault_key,
+                master_position_id: mirror_params.master_position_id, asset_mint: mirror_params.asset_mint,
+                trade_type: mirror_params.trade_type, master_amount: mirror_params.master_amount,
+                copier_amount: proportional_amount, price: mirror_params.master_price,
+                slippage_bps, timestamp: ts, fully_executed: filled_amount == proportional_amount, filled_amount,
             });
+        }
+    }
+
+    // ── 5. FINAL LAMPORT MUTATIONS ───────────────────────────────────────
+    // Put at the absolute end of the instruction to guarantee no CPIs run after it
+    if platform_fee > 0 {
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+        
+        let current_balance = vault_info.lamports();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = current_balance.saturating_sub(rent_exempt);
+        
+        if spendable >= platform_fee {
+            **vault_info.try_borrow_mut_lamports()? = vault_info.lamports()
+                .checked_sub(platform_fee)
+                .ok_or(VaultError::MathOverflow)?;
+                
+            **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info.lamports()
+                .checked_add(platform_fee)
+                .ok_or(VaultError::MathOverflow)?;
         }
     }
 
