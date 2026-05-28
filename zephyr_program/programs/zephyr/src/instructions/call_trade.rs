@@ -363,23 +363,21 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI via safe CPI
+        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
         {
-            let ix = anchor_lang::solana_program::system_instruction::transfer(
-                &ctx.accounts.master_vault.key(),
-                &ctx.accounts.vault_wsol_ata.key(),
-                trade_params.amount_in,
-            );
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
 
-            anchor_lang::solana_program::program::invoke_signed(
-                &ix,
-                &[
-                    ctx.accounts.master_vault.to_account_info(),
-                    ctx.accounts.vault_wsol_ata.to_account_info(),
-                    ctx.accounts.system_program.to_account_info(),
-                ],
-                signer_seeds,
-            )?;
+            // Direct lamport mutation to bypass System Program data_len restriction
+            **vault_info.try_borrow_mut_lamports()? = vault_info
+                .lamports()
+                .checked_sub(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
+                
+            **ata_info.try_borrow_mut_lamports()? = ata_info
+                .lamports()
+                .checked_add(trade_params.amount_in)
+                .ok_or(VaultError::MathOverflow)?;
         }
 
         // Sync Native tokens
@@ -532,13 +530,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
-        // ── Clean & Unified Platform Fee CPI Transfer ──────────────────────────
+        // ── Clean & Unified Platform Fee Transfer ──────────────────────────
         if platform_fee > 0 {
-            let bump_arr = [master_vault_bump];
-            let master_vault_seeds: &[&[u8]] =
-                &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-            let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let current_balance = vault_info.lamports();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
@@ -547,21 +540,16 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             if spendable >= platform_fee {
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                let ix = anchor_lang::solana_program::system_instruction::transfer(
-                    &ctx.accounts.master_vault.key(),
-                    &fee_wallet_info.key(),
-                    platform_fee,
-                );
+                // Direct lamport mutation instead of system_program CPI
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(platform_fee)
+                    .ok_or(VaultError::InsufficientBalance)?;
 
-                anchor_lang::solana_program::program::invoke_signed(
-                    &ix,
-                    &[
-                        ctx.accounts.master_vault.to_account_info(),
-                        fee_wallet_info.clone(),
-                        ctx.accounts.system_program.to_account_info(),
-                    ],
-                    signer_seeds,
-                )?;
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
 
                 // Deduct fee safely from virtual ledger mapping
                 ctx.accounts.master_vault.nav_lamports = ctx
