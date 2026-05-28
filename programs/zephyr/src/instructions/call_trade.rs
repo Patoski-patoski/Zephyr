@@ -52,16 +52,13 @@ pub struct CallTrade<'info> {
     pub master_vault: Account<'info, MasterExecutionVault>,
 
     /// MasterTrade storage for Slot-based execution.
-    /// Initialized only when active_copier_count > atomic_threshold.
     #[account(
-        init_if_needed,
-        payer = master,
-        space = 8 + MasterTrade::INIT_SPACE,
+        mut,
         seeds = [
             MasterTrade::SEED,
             master_vault.key().as_ref(),
         ],
-        bump
+        bump = master_trade.bump,
     )]
     pub master_trade: Account<'info, MasterTrade>,
 
@@ -233,6 +230,7 @@ pub struct PositionStateChangedEvent {
 /// 5. Update vault stats
 
 pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
+    msg!("CallTrade handler started...");
     let master_key: Pubkey = ctx.accounts.master.key();
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
@@ -336,7 +334,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
         anchor_lang::solana_program::program::invoke_signed(
             &swap_instruction,
-            jupiter_accounts_slice,
+            ctx.remaining_accounts,
             signer_seeds,
         )?;
     }
@@ -485,7 +483,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         master_trade.execution_slot = Clock::get()?.slot;
         master_trade.execution_price = trade_params.oracle_price;
         master_trade.timestamp = ts;
-        master_trade.bump = ctx.bumps.master_trade;
+        // bump is already stored on account from initialization
     }
 
     // ── 4. ATOMIC COPIER MIRROR ──────────────────────────────────────────
