@@ -231,6 +231,7 @@ pub struct PositionStateChangedEvent {
 /// 3. Master Execution Vault executes trade via CPI (Jupiter) + Week 6
 /// 4. Emit event that copiers will listen to
 /// 5. Update vault stats
+
 pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()> {
     let master_key: Pubkey = ctx.accounts.master.key();
     let master_vault_bump: u8 = ctx.accounts.master_vault.bump;
@@ -238,7 +239,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     let tier_config: &Account<'_, TierConfig> = &ctx.accounts.tier_config;
     let clock: Clock = Clock::get()?;
 
-    // FIXED — validate against physical lamports, not just virtual ledger
+    // Validate against physical lamports, not just virtual ledger
     {
         let vault_info = ctx.accounts.master_vault.to_account_info();
         let vault_lamports = vault_info.lamports();
@@ -250,8 +251,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InsufficientBalance
         );
 
-        // Also sync the virtual ledger if it has drifted above physical reality
-        // (e.g. vault was funded via raw transfer, bypassing deposit_master)
         if ctx.accounts.master_vault.nav_lamports > spendable {
             ctx.accounts.master_vault.nav_lamports = spendable;
         }
@@ -281,21 +280,17 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         VaultError::InvalidFeeConfig
     );
 
-    // ── wSOL Self-Wrap (Week 11 Architectural Fix) ──────────────────────────
-    // If the input is SOL, we must wrap it into wSOL inside the program
-    // so the Vault PDA can provide the signature. This replaces the need for
-    // the user to provide SOL from their main wallet.
+    // ── wSOL Self-Wrap Configuration ──────────────────────────────────────
     let wsol_mint = anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
         "So11111111111111111111111111111111111111112",
     );
-    let mut early_fee_deducted = false;
     if trade_params.token_in == wsol_mint && !trade_params.jupiter_instruction_data.is_empty() {
         let expected_wsol_ata =
             get_associated_token_address(&ctx.accounts.master_vault.key(), &wsol_mint);
 
         require!(
             ctx.accounts.vault_wsol_ata.key() == expected_wsol_ata,
-            VaultError::InvalidTradeAmount // todo: Use a more specific error if needed
+            VaultError::InvalidTradeAmount
         );
 
         let vault_lamports = ctx.accounts.master_vault.to_account_info().lamports();
@@ -307,20 +302,12 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::InsufficientBalance
         );
 
-        let bump_arr = [ctx.accounts.master_vault.bump];
-        let master_vault_seeds: &[&[u8]] =
-            &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-        let _signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-
         let volume_fee = calculate_volume_fee(
             trade_params.amount_in,
             ctx.accounts.master_vault.volume_fee_percent,
         )?;
         let platform_fee_early = config.calculate_platform_fee(volume_fee)?;
 
-        // DELAYED LAMPORT MODIFICATIONS: We validate balance now but modify lamports AFTER Jupiter CPI
-        // to avoid "sum of account balances do not match" error (Solana tip #68).
-        // The runtime tracks balances at instruction entry; modifying before CPI confuses it.
         {
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
@@ -336,24 +323,16 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         }
     }
 
-    // ── Week 10: Jupiter CPI for Real Swaps ───────────────────────────────────
-    // Execute the actual swap via Jupiter CPI
-
+    // ── Jupiter CPI Swap Execution ──────────────────────────────────────────
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
 
-    // Execute Jupiter swap via CPI.
-    //
-    // Empty instruction_data means devnet / mock mode — no real swap is attempted.
     if !trade_params.jupiter_instruction_data.is_empty() {
         require!(
             !ctx.remaining_accounts.is_empty(),
             VaultError::InvalidTradeAmount
         );
 
-        // IMPORTANT: We must slice remaining_accounts to only pass the accounts
-        // Jupiter expects. Passing copier vaults at the start would break Jupiter's
-        // account indexing in its serialized instruction data.
         let start_idx = ctx
             .remaining_accounts
             .len()
@@ -367,9 +346,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 let key = acc.key();
                 AccountMeta {
                     pubkey: key,
-                    // If it's the master vault, it MUST be a signer for Jupiter.
-                    // We forced it to false in the frontend for the outer tx,
-                    // so we restore it here for the CPI.
                     is_signer: acc.is_signer || key == master_vault_key,
                     is_writable: acc.is_writable,
                 }
@@ -387,28 +363,26 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
         let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI
+        // 1. Transfer trade amount to wSOL ATA BEFORE Jupiter CPI via safe CPI
         {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
-        
-            // Directly mutate lamports. The System Program cannot transfer out of a PDA with data.
-            // Because both accounts are included in the subsequent Jupiter CPI, this will NOT 
-            // trigger the "sum of account balances" runtime error.
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
-                
-            **ata_info.try_borrow_mut_lamports()? = ata_info
-                .lamports()
-                .checked_add(trade_params.amount_in)
-                .ok_or(VaultError::MathOverflow)?;
+            let ix = anchor_lang::solana_program::system_instruction::transfer(
+                &ctx.accounts.master_vault.key(),
+                &ctx.accounts.vault_wsol_ata.key(),
+                trade_params.amount_in,
+            );
+
+            anchor_lang::solana_program::program::invoke_signed(
+                &ix,
+                &[
+                    ctx.accounts.master_vault.to_account_info(),
+                    ctx.accounts.vault_wsol_ata.to_account_info(),
+                    ctx.accounts.system_program.to_account_info(),
+                ],
+                signer_seeds,
+            )?;
         }
 
-        // Sync Native to recognize the SOL as wSOL tokens
-        // Manually construct the SyncNative instruction to explicitly include master_vault
-        // This is required to prevent the Solana runtime from throwing a balance mismatch error
+        // Sync Native tokens
         anchor_spl::token::sync_native(CpiContext::new_with_signer(
             ctx.accounts.token_program.to_account_info(),
             anchor_spl::token::SyncNative {
@@ -417,41 +391,15 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             signer_seeds,
         ))?;
 
-        // Execute Jupiter swap via CPI AFTER the wSOL ATA has been funded.
-        let mut cpi_account_infos = jupiter_accounts_slice.to_vec();
-    
-
+        // Execute Jupiter swap via CPI
+        let cpi_account_infos = jupiter_accounts_slice.to_vec();
         anchor_lang::solana_program::program::invoke_signed(
             &swap_instruction,
             &cpi_account_infos,
             signer_seeds,
         )?;
 
-        // 2. Transfer platform fee to fee wallet
-        // Recalculate platform fee here and keep in outer scope for both mutations
-        let pf = config.calculate_platform_fee(
-            calculate_volume_fee(trade_params.amount_in, ctx.accounts.master_vault.volume_fee_percent)?
-        )?;
-
-        {
-            let vault_info = ctx.accounts.master_vault.to_account_info();
-            let mut vault_lamports = vault_info.try_borrow_mut_lamports()?;
-            let new_vault_balance = (*vault_lamports)
-                .checked_sub(pf)
-                .ok_or(VaultError::MathOverflow)?;
-            **vault_lamports = new_vault_balance;
-        }
-
-        {
-            let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
-            let mut fee_lamports = fee_wallet_info.try_borrow_mut_lamports()?;
-            let new_fee_balance = (*fee_lamports)
-                .checked_add(pf)
-                .ok_or(VaultError::MathOverflow)?;
-            **fee_lamports = new_fee_balance;
-        }
-
-        early_fee_deducted = true;
+        // REMOVED: Redundant early manual lamport mutation block that broke runtime tracking.
     }
 
     emit!(JupiterSwapEvent {
@@ -481,6 +429,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             VaultError::AtomicCopierCountMismatch
         );
     }
+
     let block_results = {
         let master_capital = if ctx.accounts.master_vault.nav_lamports > 0 {
             ctx.accounts.master_vault.nav_lamports
@@ -570,7 +519,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     pending_tier,
                     timestamp: clock.unix_timestamp,
                 });
-                // Fee for THIS trade: use current (higher) tier's bps.
                 tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
             }
             TierTransition::NoChange => {
@@ -584,63 +532,38 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
+        // ── Clean & Unified Platform Fee CPI Transfer ──────────────────────────
         if platform_fee > 0 {
             let bump_arr = [master_vault_bump];
             let master_vault_seeds: &[&[u8]] =
                 &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
             let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
 
-            // ── Non-Blocking Fee Transfer ──
-            // We check the balance first to avoid crashing the whole trade.
-            // If the vault was drained by Jupiter's internal routing/rent,
-            // we'll record the fee but skip the transfer.
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let current_balance = vault_info.lamports();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
             let spendable = current_balance.saturating_sub(rent_exempt);
 
-            if early_fee_deducted || spendable >= platform_fee {
-                // ── Fee Transfer ──────────────────────────────────────────
-                // Use system_program::transfer signed by the master_vault PDA instead of
-                // manual lamport mutation so runtime balance tracking stays consistent.
+            if spendable >= platform_fee {
                 let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-                if !early_fee_deducted {
-                    let ix = anchor_lang::solana_program::system_instruction::transfer(
-                        &ctx.accounts.master_vault.key(),
-                        &fee_wallet_info.key(),
-                        platform_fee,
-                    );
+                let ix = anchor_lang::solana_program::system_instruction::transfer(
+                    &ctx.accounts.master_vault.key(),
+                    &fee_wallet_info.key(),
+                    platform_fee,
+                );
 
-                    anchor_lang::solana_program::program::invoke_signed(
-                        &ix,
-                        &[
-                            ctx.accounts.master_vault.to_account_info(),
-                            fee_wallet_info.clone(),
-                            ctx.accounts.system_program.to_account_info(),
-                        ],
-                        signer_seeds,
-                    )?;
-                } else {
-                    // If fee was already deducted earlier, credit the fee wallet via CPI
-                    let ix = anchor_lang::solana_program::system_instruction::transfer(
-                        &ctx.accounts.master_vault.key(),
-                        &fee_wallet_info.key(),
-                        platform_fee,
-                    );
+                anchor_lang::solana_program::program::invoke_signed(
+                    &ix,
+                    &[
+                        ctx.accounts.master_vault.to_account_info(),
+                        fee_wallet_info.clone(),
+                        ctx.accounts.system_program.to_account_info(),
+                    ],
+                    signer_seeds,
+                )?;
 
-                    anchor_lang::solana_program::program::invoke_signed(
-                        &ix,
-                        &[
-                            ctx.accounts.master_vault.to_account_info(),
-                            fee_wallet_info.clone(),
-                            ctx.accounts.system_program.to_account_info(),
-                        ],
-                        signer_seeds,
-                    )?;
-                }
-
-                // Deduct the fee from the vault's tracking balance
+                // Deduct fee safely from virtual ledger mapping
                 ctx.accounts.master_vault.nav_lamports = ctx
                     .accounts
                     .master_vault
@@ -648,8 +571,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                     .checked_sub(platform_fee)
                     .ok_or(VaultError::InsufficientBalance)?;
             } else {
-                // Insufficient balance: log the shortfall but don't update deposits
-                // (no lamports were actually transferred, so no ledger change needed)
                 msg!(
                     "Insufficient balance for platform fee: need {}, have {}",
                     platform_fee,
@@ -725,8 +646,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     let (master_vault_key, master_capital, mirror_params, ts) = block_results;
 
-    // 3. Slot-Level Deterministic Execution: Record MasterTrade
-    // We update this even in the atomic path to allow the indexer to retry any failed atomic mirrors.
+    // Slot-Level Deterministic Execution State Update
     {
         let master_trade = &mut ctx.accounts.master_trade;
         master_trade.master_vault = master_vault_key;
@@ -758,7 +678,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             );
             require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
 
-            // Skip copiers with zero balance - no funds to mirror with
             let copier_capital = if copier_vault.balance > 0 {
                 copier_vault.balance
             } else {
