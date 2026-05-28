@@ -874,6 +874,7 @@ export const useVaultOperations = () => {
               master: publicKey,
               masterVault: masterVaultPda,
               vaultWsolAta: vaultWsolAta,
+              tokenProgram: TOKEN_PROGRAM_ID,
             })
             .instruction();
         }
