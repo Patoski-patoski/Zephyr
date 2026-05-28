@@ -761,29 +761,73 @@ export const useVaultOperations = () => {
 
           const { TransactionInstruction: JupTxIx } = await import("@solana/web3.js");
 
-          // Helper: PDA must never be set to isSigner in the frontend Tx
-          const deserializeJupiterIx = (ix: ApiInstruction) =>
+          // Normalize signer/writable flags across ALL Jupiter-related accounts to avoid
+          // "signer privilege escalated" errors. Build a map of pubkey -> flags where
+          // isSigner is true if ANY instruction requires it (except masterVault PDA, which must be false)
+          const allJupiterIxs: ApiInstruction[] = [
+            ...(swapIxResponse.setupInstructions || []),
+            swapIxResponse.swapInstruction,
+          ];
+
+          const accountFlags = new Map<string, { isSigner: boolean; isWritable: boolean }>();
+          for (const ix of allJupiterIxs) {
+            for (const a of ix.accounts) {
+              const key = a.pubkey;
+              // Treat masterVaultPda as non-signer in outer tx always
+              const explicitSigner =
+                key === masterVaultPda.toBase58()
+                  ? false
+                  : key === publicKey?.toBase58()
+                  ? true
+                  : a.isSigner;
+              const existing = accountFlags.get(key);
+              if (!existing) {
+                accountFlags.set(key, { isSigner: explicitSigner, isWritable: a.isWritable });
+              } else {
+                accountFlags.set(key, {
+                  isSigner: existing.isSigner || explicitSigner,
+                  isWritable: existing.isWritable || a.isWritable,
+                });
+              }
+            }
+          }
+
+          const deserializeJupiterIx = (ix: ApiInstruction, isSetup = false) =>
             new JupTxIx({
               programId: new PublicKey(ix.programId),
-              keys: ix.accounts.map((a: ApiAccount) => ({
-                  pubkey: new PublicKey(a.pubkey),
-                  isSigner: a.pubkey === masterVaultPda.toBase58() ? false : a.isSigner,
-                  isWritable: a.isWritable,
-              })),
+              keys: ix.accounts.map((a: ApiAccount) => {
+                const pk = new PublicKey(a.pubkey);
+                // For setup instructions (e.g. ATA CreateIdempotent), replace the
+                // vault PDA with the user wallet ONLY in the payer slot (isSigner=true).
+                // PDAs cannot sign top-level instructions. Non-signer references
+                // (e.g., ATA owner field) must stay as the vault PDA.
+                if (isSetup && pk.equals(masterVaultPda) && a.isSigner) {
+                  return {
+                    pubkey: publicKey!,
+                    isSigner: true,
+                    isWritable: a.isWritable,
+                  };
+                }
+                return {
+                  pubkey: pk,
+                  isSigner: accountFlags.get(a.pubkey)?.isSigner ?? a.isSigner,
+                  isWritable: accountFlags.get(a.pubkey)?.isWritable ?? a.isWritable,
+                };
+              }),
               data: Buffer.from(ix.data, "base64"),
             });
 
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
-              setupInstructions.push(deserializeJupiterIx(ix));
+              setupInstructions.push(deserializeJupiterIx(ix, true));
             }
           }
 
           const swapIx = swapIxResponse.swapInstruction;
           jupiterSwapAccounts = swapIx.accounts.map((a: ApiAccount) => ({
             pubkey: new PublicKey(a.pubkey),
-            isWritable: a.isWritable,
-            isSigner: a.pubkey === masterVaultPda.toBase58() ? false : a.isSigner,
+            isWritable: accountFlags.get(a.pubkey)?.isWritable ?? a.isWritable,
+            isSigner: accountFlags.get(a.pubkey)?.isSigner ?? a.isSigner,
           }));
           jupiterInstructionData = Buffer.from(swapIx.data, "base64");
 
@@ -928,6 +972,29 @@ export const useVaultOperations = () => {
             "No instructions - setupInstructions empty, callTradeIx may be undefined",
           );
         }
+
+        // Debug: print account flags and remaining accounts to diagnose signer escalation
+        try {
+          // accountFlags may be undefined in some branches; safe-guard it
+          // Build a small snapshot of account flags from jupiterSwapAccounts if needed
+          const flagsSnapshot = jupiterSwapAccounts.map((a) => [a.pubkey.toBase58(), { isSigner: a.isSigner, isWritable: a.isWritable }]);
+          console.log("Normalized Jupiter accountFlags:", flagsSnapshot);
+        } catch (e) {
+          // ignore
+        }
+        try {
+          console.log(
+            "AllRemainingAccounts:",
+            allRemainingAccounts.map((a) => ({
+              pubkey: a.pubkey.toBase58(),
+              isSigner: a.isSigner,
+              isWritable: a.isWritable,
+            })),
+          );
+        } catch (e) {}
+        try {
+          console.log("SetupInstructions count:", setupInstructions.length, "wrapIx:", !!wrapIx, "callTradeIx:", !!callTradeIx, "lookupTables:", lookupTableAccounts?.length ?? 0);
+        } catch (e) {}
 
         const message = new TransactionMessage({
           payerKey: publicKey,
