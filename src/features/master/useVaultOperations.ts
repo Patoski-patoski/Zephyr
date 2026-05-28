@@ -875,6 +875,7 @@ export const useVaultOperations = () => {
               masterVault: masterVaultPda,
               vaultWsolAta: vaultWsolAta,
               tokenProgram: TOKEN_PROGRAM_ID,
+              systemProgram: SystemProgram.programId,
             })
             .instruction();
         }
@@ -951,6 +952,8 @@ export const useVaultOperations = () => {
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
+        
+          
 
         console.log("callTradeIx built:", !!callTradeIx);
 
@@ -979,7 +982,7 @@ export const useVaultOperations = () => {
           // Build a small snapshot of account flags from jupiterSwapAccounts if needed
           const flagsSnapshot = jupiterSwapAccounts.map((a) => [a.pubkey.toBase58(), { isSigner: a.isSigner, isWritable: a.isWritable }]);
           console.log("Normalized Jupiter accountFlags:", flagsSnapshot);
-        } catch (e) {
+        } catch  {
           // ignore
         }
         try {
@@ -991,10 +994,14 @@ export const useVaultOperations = () => {
               isWritable: a.isWritable,
             })),
           );
-        } catch (e) {}
+        } catch  {
+          // ignore
+        }
         try {
           console.log("SetupInstructions count:", setupInstructions.length, "wrapIx:", !!wrapIx, "callTradeIx:", !!callTradeIx, "lookupTables:", lookupTableAccounts?.length ?? 0);
-        } catch (e) {}
+        } catch  {
+          // ignore
+        }
 
         const message = new TransactionMessage({
           payerKey: publicKey,
