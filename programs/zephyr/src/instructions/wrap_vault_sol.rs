@@ -26,12 +26,14 @@ pub fn handler(ctx: Context<WrapVaultSol>, amount: u64) -> Result<()> {
     let vault_info = ctx.accounts.master_vault.to_account_info();
     let ata_info = ctx.accounts.vault_wsol_ata.to_account_info();
 
-    // Transfer lamports from the vault PDA to the wSOL ATA via a signed system transfer CPI
-    let ix = system_instruction::transfer(
-        &vault_info.key(),
-        &ata_info.key(),
-        amount,
+    require!(
+        vault_info.lamports() >= amount,
+        VaultError::InsufficientBalance
     );
+
+    // Direct lamport transfer since we own the PDA and it has data
+    **vault_info.try_borrow_mut_lamports()? -= amount;
+    **ata_info.try_borrow_mut_lamports()? += amount;
 
     // Derive signer seeds from the master_vault account (assumes bump field exists on MasterExecutionVault)
     let bump = ctx.accounts.master_vault.bump;
@@ -41,16 +43,6 @@ pub fn handler(ctx: Context<WrapVaultSol>, amount: u64) -> Result<()> {
         &[bump],
     ];
     let signer_seeds: &[&[&[u8]]] = &[vault_seeds];
-
-    invoke_signed(
-        &ix,
-        &[
-            vault_info.clone(),
-            ata_info.clone(),
-            ctx.accounts.system_program.to_account_info().clone(),
-        ],
-        signer_seeds,
-    )?;
 
     // Sync Native so the Token Program registers the new balance
     anchor_spl::token::sync_native(
