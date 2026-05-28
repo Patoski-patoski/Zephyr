@@ -3422,10 +3422,6 @@ export type Zephyr = {
         {
           "name": "vaultWsolAta",
           "writable": true
-        },
-        {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": [
