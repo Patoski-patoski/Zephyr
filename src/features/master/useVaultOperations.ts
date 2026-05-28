@@ -1002,12 +1002,15 @@ export const useVaultOperations = () => {
 
         console.log("callTradeIx built:", !!callTradeIx);
 
+        const { blockhash, lastValidBlockHeight } =
+        await connection.getLatestBlockhash("confirmed");
+
         // ── Build and send VersionedTransaction ────────────────────
         const { TransactionMessage, VersionedTransaction } =
           await import("@solana/web3.js");
 
-        const { blockhash, lastValidBlockHeight } =
-          await connection.getLatestBlockhash("confirmed");
+        
+
 
         const allInstructions = [
           ...setupInstructions,
@@ -1044,7 +1047,15 @@ export const useVaultOperations = () => {
         console.log("Trade execution successful:", signature);
         return signature;
       } catch (err: unknown) {
-        console.error("Trade failed:", err);
+        console.error("Trade failed with raw error:", err);
+        
+        // Debugging: Log full SendTransactionError logs if available
+        if (err instanceof SendTransactionError && err.logs) {
+          console.group("🚀 RAW TRANSACTION LOGS");
+          err.logs.forEach((log, i) => console.log(`[${i}] ${log}`));
+          console.groupEnd();
+        }
+
         const friendlyError = parseSolanaError(err);
 
         // If the error indicates success (transaction confirmed on chain), treat it as success
