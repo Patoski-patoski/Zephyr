@@ -3425,11 +3425,10 @@ export type Zephyr = {
         },
         {
           "name": "tokenProgram",
+          "docs": [
+            "Unused — kept for on-program compatibility. SyncNative is now in CallTrade."
+          ],
           "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
-        },
-        {
-          "name": "systemProgram",
-          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
