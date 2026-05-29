@@ -141,7 +141,7 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
           
           return (
             <div className='w-full rounded-lg border-[1px] border-[#1c3535] p-3 flex justify-between items-center flex-col md:flex-row gap-5 md:gap-0'>
-              <div className='flex justify-between gap-2 w-full md:w-auto'>
+              <div className='flex gap-2 w-full md:w-auto '>
                 <span
                   className='h-[48px] w-[48px] rounded-full bg-cover bg-center'
                   style={{ backgroundImage: `url(${selectedTrader?.image})` }}
