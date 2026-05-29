@@ -7,19 +7,20 @@ import 'swiper/css'
 import 'swiper/css/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 
-import { useState, useMemo } from 'react'
-import { useGeneralContext } from '../../../../../Context/GeneralContext'
+import { useState, useMemo, useEffect } from 'react'
+import { useGeneralContext } from '@/Context/GeneralContext'
+import { useTokenMetadata } from '@core/hooks/useTokenMetadata'
 import SocialFeed from '../../SocialFeed/SocialFeed'
 
 import { Link } from 'react-router-dom'
 import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
-import { useMarketStats } from '../../../../../core/hooks/useMarketStats'
+import { useMarketStats } from '@core/hooks/useMarketStats'
 import { useFirstCallers } from './hooks/useFirstCallers'
-// import { useRecentTrades } from '../../../../trades/useTrades'
-import SearchModeDropdown from '../../../../../shared/SearchModeDropdown'
+import { TokenLogo } from '@shared/TokenLogo'
+import SearchModeDropdown from '@shared/SearchModeDropdown'
 import { useTypewriter } from './hooks/useTypewriter'
-import { profileUrl } from '../../../../../utils/formatters'
-import { explorerClusterParam } from '../../../../../core/config/solanaWallet'
+import { profileUrl } from '@utils/formatters'
+import { explorerClusterParam } from '@core/config/solanaWallet'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 
@@ -54,6 +55,49 @@ const DashboardView = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [showModal, setShowModal] = useState(false)
   const [openIndex, setOpenIndex] = useState<number | null>(null)
+
+  const allMints = useMemo(() => {
+    const mints: string[] = []
+    if (firstCallers) {
+      for (const t of firstCallers) {
+        mints.push(t.tokenIn, t.tokenOut)
+      }
+    }
+    return mints
+  }, [firstCallers])
+  const { metadata } = useTokenMetadata(allMints)
+
+  const JUPITER_PRICE_API = 'https://api.jup.ag/price/v2'
+  const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+  const [tokenPrices, setTokenPrices] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    const fetchPrices = async () => {
+      if (document.hidden || !firstCallers?.length) return
+      const mints = new Set<string>([USDC_MINT])
+      for (const t of firstCallers) {
+        mints.add(t.tokenIn)
+        mints.add(t.tokenOut)
+      }
+      const ids = [...mints].join(',')
+      try {
+        const res = await fetch(`${JUPITER_PRICE_API}?ids=${ids}`)
+        const data = await res.json()
+        if (data.data) {
+          const prices: Record<string, number> = {}
+          for (const key of Object.keys(data.data)) {
+            prices[key] = parseFloat(data.data[key].price)
+          }
+          setTokenPrices(prices)
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    fetchPrices()
+    const interval = setInterval(fetchPrices, 60000)
+    return () => clearInterval(interval)
+  }, [firstCallers])
   // const getAvatarUrl = (url: string) =>
   //   url.replace('/svg?', '/png?').replace('seed=', 'size=128&seed=')
 
@@ -78,7 +122,11 @@ const DashboardView = () => {
       value: networkVolumeAllTime,
       change: 0
     },
-    { title: 'SOL Volume (24h)' as const, value: solVolume, change: solChange },
+    {
+      title: 'Network Volume' as const,
+      value: solVolume,
+      change: solChange
+    },
     {
       title: 'Trending Token' as const,
       value: trendingToken,
@@ -103,21 +151,49 @@ const DashboardView = () => {
             ? `${timeAgo} HOURS`
             : `${Math.floor(timeAgo / 24)} DAYS`
 
+        const tokenOutMeta = metadata[trade.tokenOut]
+        const symbol = tokenOutMeta?.symbol || trade.tokenOut.slice(0, 4).toUpperCase()
+        const tokenName = tokenOutMeta?.name || symbol
+        const tokenImage = tokenOutMeta?.logoURI || '/images/solana.svg'
+
+        const amountIn = parseFloat(trade.amountInDecimal) || 0
+        const amountOut = parseFloat(trade.amountOutDecimal) || 0
+
+        const priceIn = tokenPrices[trade.tokenIn] || 0
+        const priceOut = tokenPrices[trade.tokenOut] || 0
+        const entryPriceUsd = amountIn > 0 && amountOut > 0 && priceIn > 0
+          ? (amountIn / amountOut) * priceIn
+          : 0
+        const multiple = entryPriceUsd > 0 && priceOut > 0
+          ? priceOut / entryPriceUsd
+          : 0
+        const gainPercent = multiple > 0 ? (multiple - 1) * 100 : 0
+        
+        // Always show multiplier if possible, baseline at 1.00x for recent trades
+        const displayMultiple = multiple > 0 
+          ? `${multiple.toFixed(2)}x` 
+          : (timeText === 'RECENT' ? '1.00x' : '1.00x')
+        
+        const displayGain = gainPercent !== 0
+          ? `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}%`
+          : '0.0%'
+
         return {
-          name: `Token ${trade.tokenOut.slice(0, 4)}`,
+          name: tokenName,
           person:
             trade.masterExecutionVault?.user?.displayName ||
             `Trader ${
               trade.masterExecutionVault?.masterWallet?.slice(0, 4) || '??'
             }`,
-          img:
-            trade.masterExecutionVault?.user?.avatar ||
-            `https://api.dicebear.com/7.x/avataaars/svg?seed=${
-              trade.masterExecutionVault?.masterWallet || trade.id
-            }`,
-          text: trade.tokenOut.slice(0, 4).toUpperCase(),
+          img: tokenImage,
+          fallbackURIs: tokenOutMeta?.fallbackURIs || ['/images/solana.svg'],
+          text: symbol,
           time: timeText,
-          num: parseFloat(trade.amountOutDecimal) || 0,
+          num: multiple > 0 ? multiple : 1.0,
+          multiple: displayMultiple,
+          multipleNum: multiple > 0 ? multiple : 1.0,
+          gainPercent: displayGain,
+          isGreen: gainPercent >= 0,
           col: 'yel',
           wallet: trade.masterExecutionVault?.masterWallet
             ? `${trade.masterExecutionVault.masterWallet.slice(
@@ -138,7 +214,7 @@ const DashboardView = () => {
         }
       }) || []
     )
-  }, [firstCallers, now])
+  }, [firstCallers, now, metadata, tokenPrices])
 
   // const formatTimeAgo = (ms: number): string => {
   //   const minutes = Math.floor(ms / (60 * 1000))
@@ -209,7 +285,7 @@ const DashboardView = () => {
       if (range === '30D') return true
       return true
     })
-    .sort((a, b) => (sortDir === 'desc' ? b.num - a.num : a.num - b.num))
+    .sort((a, b) => (sortDir === 'desc' ? b.multipleNum - a.multipleNum : a.multipleNum - b.multipleNum))
 
   return (
     <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5 mb-28 lg:mb-0  '>
@@ -479,7 +555,7 @@ const DashboardView = () => {
                 No first callers in the last 24h
               </div>
             ) : (
-              firstCall.slice(0, 3).map((item, i) => (
+              firstCall.slice(0, 6).map((item, i) => (
                 <div className='' key={i}>
                   {/* MAIN ROW */}
                   <div
@@ -487,10 +563,12 @@ const DashboardView = () => {
                     className='main flex justify-between border-[#23483B] border-t p-4 cursor-pointer'
                   >
                     <div className='flex items-center gap-3'>
-                      <div
-                        className='h-8 w-8 rounded-full bg-cover bg-center'
-                        style={{ backgroundImage: `url(${item.img})` }}
-                      ></div>
+                      <TokenLogo 
+                        key={item.img}
+                        src={item.img} 
+                        alt={item.text} 
+                        fallbacks={item.fallbackURIs} 
+                      />
 
                       <div>
                         <p className='text-[11px] font-bold text-white uppercase'>
@@ -502,11 +580,11 @@ const DashboardView = () => {
 
                     <div className='flex items-center gap-4'>
                       <div>
-                        <p className={`text-[13px] font-black text-white`}>
-                          {item.num.toFixed(1)}
+                        <p className={`text-[13px] font-black ${item.isGreen ? 'text-green-400' : item.gainPercent ? 'text-red-400' : 'text-white'}`}>
+                          {item.multiple}
                         </p>
                         <p className='text-[7px] text-[#B0E4DD99] font-bold uppercase'>
-                          Tokens Out
+                          {item.gainPercent || 'MULTIPLE'}
                         </p>
                       </div>
 
@@ -723,7 +801,7 @@ const DashboardView = () => {
                         </button>
                       </div>
                       <span className='text-xs font-bold text-[#9fd5cc]'>
-                        SORT: TOP X
+                        SORT: GAIN
                       </span>
                     </div>
                   </div>
@@ -735,10 +813,12 @@ const DashboardView = () => {
                         className='flex justify-between border-t border-[#23483B] p-4 min-w-[500px]    lg:min-w-[700px]  flex-nowrap cursor-pointer'
                       >
                         <div className='flex items-center gap-3 '>
-                          <div
-                            className=' h-8 w-8 rounded-full bg-cover bg-center'
-                            style={{ backgroundImage: `url(${item.img})` }}
-                          ></div>
+                          <TokenLogo 
+                            key={item.img}
+                            src={item.img} 
+                            alt={item.name} 
+                            fallbacks={item.fallbackURIs} 
+                          />
 
                           <div>
                             <p className='text-[11px] font-bold text-white uppercase'>
@@ -752,11 +832,11 @@ const DashboardView = () => {
 
                         <div className='flex items-center gap-4 lg:gap-8 '>
                           <div>
-                            <p className={`text-[13px] font-black text-white`}>
-                              {item.num.toFixed(1)}
+                            <p className={`text-[13px] font-black ${item.isGreen ? 'text-green-400' : item.gainPercent ? 'text-red-400' : 'text-white'}`}>
+                              {item.multiple}
                             </p>
                             <p className='text-[7px] text-[#B0E4DD99] font-bold uppercase'>
-                              Tokens Out
+                              {item.gainPercent || 'MULTIPLE'}
                             </p>
                           </div>
 
