@@ -1,10 +1,8 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import emailjs from '@emailjs/browser'
 import { BiChevronDown } from 'react-icons/bi'
-// import { FaWarehouse } from 'react-icons/fa'
-// import { GiCheckedShield } from 'react-icons/gi'
 import { LuMessagesSquare } from 'react-icons/lu'
-import { MdMessage } from 'react-icons/md'
+import { MdClose, MdMessage } from 'react-icons/md'
 import { Link } from 'react-router-dom'
 
 // Safely pulling environment variables using Vite's context system
@@ -12,28 +10,22 @@ const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID
 const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID
 const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY
 
+// Debugging: Log if any required env vars are missing
+if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+  console.warn(
+    'EmailJS environment variables are missing. Email functionality will not work.',
+    {
+      SERVICE_ID: !!EMAILJS_SERVICE_ID,
+      TEMPLATE_ID: !!EMAILJS_TEMPLATE_ID,
+      PUBLIC_KEY: !!EMAILJS_PUBLIC_KEY
+    }
+  )
+}
+
 type FAQ = {
   question: string
   answer: string
 }
-
-// const knowledge = [
-//   {
-//     title: 'Vault Security',
-//     text: 'Multi-sig escrow and institutional custody',
-//     icon: <GiCheckedShield className='w-[32px] h-[48px] text-[#009883]' />
-//   },
-//   {
-//     title: 'Risk Management',
-//     text: 'Position sizing and drawdown controls',
-//     icon: <FaWarehouse className='w-[32px] h-[48px] text-[#009883]' />
-//   },
-//   {
-//     title: 'Performance Metrics',
-//     text: 'Understanding PNL and analytics',
-//     icon: <BiNetworkChart className='w-[32px] h-[48px] text-[#009883]' />
-//   }
-// ]
 
 const faqData: FAQ[] = [
   {
@@ -78,37 +70,113 @@ const faqData: FAQ[] = [
   }
 ]
 
+const feedbackSubjects = [
+  'Bug Report',
+  'Feature Request',
+  'General Feedback',
+  'Trading Issue'
+]
+
 export default function Support () {
   const [open, setOpen] = useState<number | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
   const [emailModal, setEmailModal] = useState(false)
   const [emailForm, setEmailForm] = useState({
     from_name: '',
     reply_to: '',
+    subject: '',
     message: ''
   })
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  // Initialize EmailJS on mount
+  useEffect(() => {
+    if (EMAILJS_PUBLIC_KEY) {
+      emailjs.init(EMAILJS_PUBLIC_KEY)
+    }
+  }, [])
+
+  // Filter FAQs based on search query
+  const filteredFaqs = faqData.filter(
+    faq =>
+      faq.question.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      faq.answer.toLowerCase().includes(searchQuery.toLowerCase())
+  )
 
   const handleSendEmail = async () => {
-    if (!emailForm.from_name || !emailForm.reply_to || !emailForm.message)
+    setError(null)
+    if (
+      !emailForm.from_name ||
+      !emailForm.reply_to ||
+      !emailForm.subject ||
+      !emailForm.message
+    )
       return
+
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+      setError(
+        'Email service is not configured. Please use Telegram for support.'
+      )
+      return
+    }
+
+    if (!navigator.onLine) {
+      setError('No internet connection detected.')
+      return
+    }
+
     setSending(true)
     try {
-      await emailjs.send(
+      // Passing public key directly to send() as a fallback for init()
+      // This can sometimes bypass issues where the global state is lost or blocked
+      const result = await emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
-        emailForm,
+        {
+          from_name: emailForm.from_name,
+          reply_to: emailForm.reply_to,
+          subject: emailForm.subject,
+          message: emailForm.message
+        },
         EMAILJS_PUBLIC_KEY
       )
-      setSent(true)
-      setTimeout(() => {
-        setEmailModal(false)
-        setSent(false)
-        setEmailForm({ from_name: '', reply_to: '', message: '' })
-      }, 2000)
+
+      if (result.status === 200) {
+        setSent(true)
+        setTimeout(() => {
+          setEmailModal(false)
+          setSent(false)
+          setEmailForm({
+            from_name: '',
+            reply_to: '',
+            subject: '',
+            message: ''
+          })
+        }, 2000)
+      } else {
+        throw new Error(`EmailJS returned status ${result.status}`)
+      }
     } catch (err) {
-      console.error('EmailJS error:', err)
-      alert('Failed to send. Please try again.')
+      console.error('EmailJS Error Detail:', err)
+
+      // Detailed check for fetch failures
+      const isFetchError = 
+        err instanceof TypeError || 
+        (err instanceof Error && (
+          err.message.toLowerCase().includes('fetch') || 
+          err.message.toLowerCase().includes('network') ||
+          err.message.toLowerCase().includes('blocked')
+        ))
+
+      if (isFetchError) {
+        setError(
+          'Connection blocked. This is usually caused by an Ad-Blocker or Wallet extension (like Phantom) blocking the request. Please disable them and try again.'
+        )
+      } else {
+        setError('Failed to send. Please check your connection and try again.')
+      }
     } finally {
       setSending(false)
     }
@@ -128,12 +196,30 @@ export default function Support () {
         </p>
 
         {/* Search */}
-        <div className='mb-10'>
+        <div className='mb-10 relative'>
           <input
             type='text'
             placeholder='Search articles, guides, and common issues...'
-            className='w-full bg-supportCard border border-supportBorder rounded-lg px-4 py-3 text-sm outline-none focus:border-supportAccent'
+            value={searchQuery}
+            onChange={e => {
+              console.log('Search Query Changed:', e.target.value);
+              setSearchQuery(e.target.value);
+            }}
+            className='w-full bg-supportCard border border-supportBorder rounded-lg pl-4 pr-32 py-3 text-sm outline-none focus:border-supportAccent text-white'
           />
+          {searchQuery && (
+            <div className='absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-3'>
+              <div className='text-[10px] text-[#009883] font-mono'>
+                {filteredFaqs.length > 0 ? `FOUND ${filteredFaqs.length}` : 'SEARCHING...'}
+              </div>
+              <button
+                onClick={() => setSearchQuery('')}
+                className='text-gray-400 hover:text-white bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center rounded-full p-1'
+              >
+                <MdClose size={16} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* FAQ */}
@@ -142,41 +228,59 @@ export default function Support () {
             <h2 className='text-sm tracking-wider text-gray-400 font-[900]'>
               FREQUENTLY ASKED QUESTIONS
             </h2>
-            <span className='text-xs text-gray-500'>8 QUESTIONS</span>
+            <span className='text-xs text-gray-500'>
+              {filteredFaqs.length} QUESTIONS
+            </span>
           </div>
 
           <div className='space-y-3'>
-            {faqData.map((faq, index) => {
-              const isOpen = open === index
+            {filteredFaqs.length > 0 ? (
+              filteredFaqs.map((faq) => {
+                // Find the original index in faqData for the 'open' state to work correctly
+                const originalIndex = faqData.findIndex(f => f.question === faq.question)
+                const isOpen = open === originalIndex
 
-              return (
-                <div
-                  key={index}
-                  className='bg-supportCard border border-supportBorder rounded-lg overflow-hidden'
-                >
-                  <button
-                    onClick={() => setOpen(isOpen ? null : index)}
-                    className='w-full flex justify-between items-center px-4 py-4 text-left hover:bg-[#0f1e1e] transition'
+                return (
+                  <div
+                    key={originalIndex}
+                    className='bg-supportCard border border-supportBorder rounded-lg overflow-hidden'
                   >
-                    <span className='text-sm text-[16px] font-[600] leading-[24px] text-white'>
-                      {faq.question}
-                    </span>
+                    <button
+                      onClick={() => setOpen(isOpen ? null : originalIndex)}
+                      className='w-full flex justify-between items-center px-4 py-4 text-left hover:bg-[#0f1e1e] transition'
+                    >
+                      <span className='text-sm text-[16px] font-[600] leading-[24px] text-white'>
+                        {faq.question}
+                      </span>
 
-                    <BiChevronDown
-                      size={18}
-                      className={`transition ${isOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
+                      <BiChevronDown
+                        size={18}
+                        className={`transition ${isOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
 
-                  {isOpen && (
-                    <div className='px-4 pb-4 text-sm text-[#89ada8] font-[400] flex flex-col gap-4 mt-4'>
-                      <p className='h-[1px] bg-[#23483b] w-full'></p>
-                      <p>{faq.answer}</p>
-                    </div>
-                  )}
-                </div>
-              )
-            })}
+                    {isOpen && (
+                      <div className='px-4 pb-4 text-sm text-[#89ada8] font-[400] flex flex-col gap-4 mt-4'>
+                        <p className='h-[1px] bg-[#23483b] w-full'></p>
+                        <p>{faq.answer}</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })
+            ) : (
+              <div className='text-center py-10 bg-supportCard border border-supportBorder border-dashed rounded-lg'>
+                <p className='text-gray-500'>
+                  No results found for "{searchQuery}"
+                </p>
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className='text-[#009883] text-sm mt-2 hover:underline'
+                >
+                  Clear search
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -215,15 +319,17 @@ export default function Support () {
 
               <div className='bg-supportCard border border-supportBorder rounded-lg p-4 flex justify-between items-center flex-col md:flex-row gap-4 md:gap-0'>
                 <div className='w-full md:w-auto'>
-                  <p className='text-sm text-white'>Email Support/Feedback</p>
-                  <p className='text-xs text-gray-400'>24 hour response</p>
+                  <p className='text-sm text-white'>
+                    Share Your Feedback
+                  </p>
+                  <p className='text-xs text-gray-400'>24 Hour Response</p>
                 </div>
 
                 <button
                   onClick={() => setEmailModal(true)}
                   className='border border-[#009883] text-[#009883] text-[14px] font-[600] px-4 py-2 rounded-md hover:bg-[#0f1e1e] w-full md:w-auto'
                 >
-                  SEND EMAIL
+                  SEND FEEDBACK
                 </button>
               </div>
             </div>
@@ -282,17 +388,23 @@ export default function Support () {
 
       {/* Email Modal */}
       {emailModal && (
-        <div className='fixed inset-0 bg-black/60 flex items-center justify-center z-50 px-4'>
+        <div className='fixed inset-0 bg-black/60 flex items-center justify-center z-[100] px-4'>
           <div className='bg-[#0a1a1a] border border-[#23483b] rounded-xl w-full max-w-md p-6'>
             <div className='flex justify-between items-center mb-5'>
               <h2 className='text-white font-[700] text-[18px]'>
-                Email Support
+                SHARE YOUR FEEDBACK
               </h2>
               <button
                 onClick={() => {
                   setEmailModal(false)
                   setSent(false)
-                  setEmailForm({ from_name: '', reply_to: '', message: '' })
+                  setError(null)
+                  setEmailForm({
+                    from_name: '',
+                    reply_to: '',
+                    subject: '',
+                    message: ''
+                  })
                 }}
                 className='text-gray-400 hover:text-white text-xl leading-none'
               >
@@ -306,6 +418,12 @@ export default function Support () {
               </p>
             ) : (
               <div className='flex flex-col gap-4'>
+                {error && (
+                  <div className='bg-red-500/10 border border-red-500/20 text-red-400 text-xs py-2 px-3 rounded-lg flex items-center gap-2'>
+                    <span>⚠️</span>
+                    {error}
+                  </div>
+                )}
                 <input
                   type='text'
                   placeholder='Your name'
@@ -324,6 +442,33 @@ export default function Support () {
                   }
                   className='bg-[#102221] border border-[#23483b] rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-[#009883] placeholder-gray-500'
                 />
+                <select
+                  value={emailForm.subject}
+                  onChange={e =>
+                    setEmailForm(p => ({ ...p, subject: e.target.value }))
+                  }
+                  className='bg-[#102221] border border-[#23483b] rounded-lg px-4 py-3 text-sm text-white outline-none focus:border-[#009883] appearance-none cursor-pointer'
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%23009883' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E")`,
+                    backgroundPosition: 'right 0.75rem center',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: '1.5em 1.5em',
+                    paddingRight: '2.5rem'
+                  }}
+                >
+                  <option value='' disabled className='text-gray-500'>
+                    Select feedback subject
+                  </option>
+                  {feedbackSubjects.map(subject => (
+                    <option
+                      key={subject}
+                      value={subject}
+                      className='bg-[#102221] text-white'
+                    >
+                      {subject}
+                    </option>
+                  ))}
+                </select>
                 <textarea
                   rows={4}
                   placeholder='Describe your issue...'
@@ -339,11 +484,12 @@ export default function Support () {
                     sending ||
                     !emailForm.from_name ||
                     !emailForm.reply_to ||
+                    !emailForm.subject ||
                     !emailForm.message
                   }
                   className='bg-[#009883] hover:bg-[#007a6a] disabled:opacity-40 disabled:cursor-not-allowed text-white font-[600] text-[14px] py-3 rounded-lg transition ease-in-out duration-300'
                 >
-                  {sending ? 'SENDING...' : 'SEND MESSAGE'}
+                  {sending ? 'SENDING...' : 'SEND FEEDBACK'}
                 </button>
               </div>
             )}

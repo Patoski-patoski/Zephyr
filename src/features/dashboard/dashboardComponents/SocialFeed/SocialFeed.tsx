@@ -87,7 +87,7 @@ export default function SocialFeed () {
 
       <div className='bg-[#0f1a18] rounded-xl overflow-hidden shadow-xl border border-[#1a2e2a]'>
         {/* Feed Content */}
-        <div className='flex flex-col max-h-[420px] overflow-y-auto scrollbar-hide'>
+        <div className='flex flex-col h-[300px] overflow-y-auto scrollbar-hide side'>
           {loadingPosts && loadingTrades && unifiedFeed.length === 0 ? (
             <div className='flex flex-col items-center py-12 gap-3'>
               <div className='w-8 h-8 border-2 border-teal-500/20 border-t-teal-500 rounded-full animate-spin'></div>
