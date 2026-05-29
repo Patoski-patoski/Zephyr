@@ -10,7 +10,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { useState, useMemo, useEffect } from 'react'
 import { useGeneralContext } from '@/Context/GeneralContext'
 import { useTokenMetadata } from '@core/hooks/useTokenMetadata'
-import SocialFeed from '../../SocialFeed/SocialFeed'
+import SocialFeed from '@features/dashboard/dashboardComponents/SocialFeed/SocialFeed'
 
 import { Link } from 'react-router-dom'
 import { useDashboardLeaderboard } from '../Leaderboard/useLeaderboard'
@@ -54,7 +54,7 @@ const DashboardView = () => {
   const [range, setRange] = useState<TimeRange>('ALL')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [showModal, setShowModal] = useState(false)
-  const [openIndex, setOpenIndex] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
 
   const allMints = useMemo(() => {
     const mints: string[] = []
@@ -819,11 +819,12 @@ const DashboardView = () => {
                       </span>
                     </div>
                   </div>
-                  {filteredCalls.map((item, i) => (
-                    <div key={i} className=' overflow-x-auto'>
+                  {filteredCalls.length > 0 ? (
+                    filteredCalls.map((item, i) => (
+                      <div key={i} className=' overflow-x-auto'>
                       {/* MAIN ROW */}
                       <div
-                        onClick={() => toggleRow(i)}
+                        onClick={() => toggleRow(item.signature)}
                         className='flex justify-between border-t border-[#23483B] p-4 min-w-[500px]    lg:min-w-[700px]  flex-nowrap cursor-pointer'
                       >
                         <div className='flex items-center gap-3 '>
@@ -842,6 +843,7 @@ const DashboardView = () => {
                               {item.text}
                             </p>
                           </div>
+                        </div>
 
                         <div className='flex items-center gap-4 lg:gap-8 '>
                           <div>
