@@ -2,7 +2,7 @@
 
 import { Navigation, Autoplay } from 'swiper/modules'
 import { Swiper, SwiperSlide } from 'swiper/react'
-import { MdKeyboardArrowLeft, MdKeyboardArrowRight } from 'react-icons/md'
+import { MdKeyboardArrowLeft, MdKeyboardArrowRight, MdClose } from 'react-icons/md'
 import 'swiper/css'
 import 'swiper/css/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -134,8 +134,8 @@ const DashboardView = () => {
     }
   ]
 
-  const toggleRow = (index: number) => {
-    setOpenIndex(prev => (prev === index ? null : index))
+  const toggleRow = (signature: string) => {
+    setOpenId(prev => (prev === signature ? null : signature))
   }
 
   const firstCall = useMemo(() => {
@@ -303,6 +303,7 @@ const DashboardView = () => {
             </div>
             
             <input
+            
               placeholder={animatedPlaceholder}
               onKeyDown={handleSearch}
               className='bg-[#102221] px-4 py-2 rounded-lg w-[75%] placeholder:text-white text-white'
@@ -559,7 +560,7 @@ const DashboardView = () => {
                 <div className='' key={i}>
                   {/* MAIN ROW */}
                   <div
-                    onClick={() => toggleRow(i)}
+                    onClick={() => toggleRow(item.signature)}
                     className='main flex justify-between border-[#23483B] border-t p-4 cursor-pointer'
                   >
                     <div className='flex items-center gap-3'>
@@ -618,7 +619,7 @@ const DashboardView = () => {
                       {/* DROPDOWN */}
                       <div
                         className={`cursor-pointer h-5 w-5 bg-center bg-cover transition-transform duration-300 ${
-                          openIndex === i ? 'rotate-180' : ''
+                          openId === item.signature ? 'rotate-180' : ''
                         }`}
                         style={{
                           backgroundImage: `url('/images/dropdown.svg')`
@@ -628,7 +629,7 @@ const DashboardView = () => {
                   </div>
 
                   {/* EXPANDED DETAILS */}
-                  {openIndex === i && (
+                  {openId === item.signature && (
                     <div className='mx-4 mb-4 rounded-xl border border-[#23483B] bg-[#0b1513] p-4'>
                       <div className='grid grid-cols-3 gap-6 text-xs'>
                         <div>
@@ -743,14 +744,27 @@ const DashboardView = () => {
                   {/* SEARCH + FILTERS */}
                   <div className='mb-5 flex flex-wrap items-center gap-3 p-4'>
                     {/* SEARCH (WIDER) */}
-                    <div className='flex items-center gap-3 rounded-xl border border-[#23483B] bg-[#0b1513] px-4 py-3.5 w-full md:w-[48.5%]'>
+                    <div className='relative flex items-center gap-3 rounded-xl border border-[#23483B] bg-[#0b1513] px-4 py-3.5 w-full md:w-[48.5%]'>
                       <span className='text-[#6f9f97] text-sm'>🔍</span>
                       <input
                         value={search}
                         onChange={e => setSearch(e.target.value)}
                         placeholder='Search token or symbol'
-                        className='w-full bg-transparent text-sm outline-none placeholder:text-[#6f9f97]'
+                        className='w-full bg-transparent text-sm outline-none text-white placeholder:text-[#6f9f97] pr-28'
                       />
+                      {search && (
+                        <div className='absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-3'>
+                          <div className='text-[10px] text-[#009883] font-mono'>
+                            {filteredCalls.length > 0 ? `FOUND ${filteredCalls.length}` : 'SEARCHING...'}
+                          </div>
+                          <button
+                            onClick={() => setSearch('')}
+                            className='text-gray-400 hover:text-white bg-white/10 hover:bg-white/20 transition-colors flex items-center justify-center rounded-full p-1'
+                          >
+                            <MdClose size={16} />
+                          </button>
+                        </div>
+                      )}
                     </div>
 
                     {/* FILTER GROUP */}
@@ -828,7 +842,6 @@ const DashboardView = () => {
                               {item.text}
                             </p>
                           </div>
-                        </div>
 
                         <div className='flex items-center gap-4 lg:gap-8 '>
                           <div>
@@ -840,163 +853,176 @@ const DashboardView = () => {
                             </p>
                           </div>
 
-                          <p className='font-[700] text-[9px] text-white'>
-                            {item.time}
-                          </p>
-                          <div className='flex  gap-2 justify-between items-center'>
-                            <p className='text-[9px] font-bold text-white'>
-                              {item.person}
+                            <p className='font-[700] text-[9px] text-white'>
+                              {item.time}
                             </p>
-                            <div
-                              className={`${
-                                item.titer === 'community'
-                                  ? 'bg-verircom'
-                                  : 'bg-veriris'
-                              } w-[16px] h-[16px] rounded-full p-1 flex justify-center items-center`}
-                            >
-                              <span
-                                className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
-                                style={{
-                                  backgroundImage: `url(${
-                                    item.titer === 'community'
-                                      ? '/images/checkgreen.svg'
-                                      : item.titer === 'rising'
-                                      ? '/images/rising.svg'
-                                      : item.titer === 'Verifieda'
-                                      ? '/images/Verifieda.svg'
-                                      : ''
-                                  })`
-                                }}
-                              ></span>
+                            <div className='flex  gap-2 justify-between items-center'>
+                              <p className='text-[9px] font-bold text-white'>
+                                {item.person}
+                              </p>
+                              <div
+                                className={`${
+                                  item.titer === 'community'
+                                    ? 'bg-verircom'
+                                    : 'bg-veriris'
+                                } w-[16px] h-[16px] rounded-full p-1 flex justify-center items-center`}
+                              >
+                                <span
+                                  className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
+                                  style={{
+                                    backgroundImage: `url(${
+                                      item.titer === 'community'
+                                        ? '/images/checkgreen.svg'
+                                        : item.titer === 'rising'
+                                        ? '/images/rising.svg'
+                                        : item.titer === 'Verifieda'
+                                        ? '/images/Verifieda.svg'
+                                        : ''
+                                    })`
+                                  }}
+                                ></span>
+                              </div>
                             </div>
-                          </div>
 
-                          <div>
-                            <p className='text-[9px] font-[500] text-[#B0E4DD80]'>
-                              DATE
-                            </p>
-                            <p className='text-[11px] font-[700] text-white'>
-                              {item.date}
-                            </p>
+                            <div>
+                              <p className='text-[9px] font-[500] text-[#B0E4DD80]'>
+                                DATE
+                              </p>
+                              <p className='text-[11px] font-[700] text-white'>
+                                {item.date}
+                              </p>
+                            </div>
+                            {/* DROPDOWN */}
+                            <button
+                              className={`h-5 w-5 bg-cover bg-center transition-transform ml-0 md:ml-8 cursor-pointer ${
+                                openId === item.signature ? 'rotate-180' : ''
+                              }`}
+                              style={{
+                                backgroundImage: `url('/images/dropdown.svg')`
+                              }}
+                            ></button>
                           </div>
-                          {/* DROPDOWN */}
-                          <button
-                            className={`h-5 w-5 bg-cover bg-center transition-transform ml-0 md:ml-8 cursor-pointer ${
-                              openIndex === i ? 'rotate-180' : ''
-                            }`}
-                            style={{
-                              backgroundImage: `url('/images/dropdown.svg')`
-                            }}
-                          ></button>
                         </div>
-                      </div>
 
-                      {/* EXPANDED DETAILS (animated) */}
-                      <AnimatePresence>
-                        {openIndex === i && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: 'auto', opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.25 }}
-                            className='overflow-hidden'
-                          >
-                            <div className=''>
-                              <div className='mx-4 mb-4   flex justify-between flex-col md:flex-row '>
-                                <div className='flex justify-between gap-6 md:gap-24 flex-col md:flex-row  '>
-                                  <div className='flex flex-col gap-4'>
-                                    <div>
-                                      <p className='text-[#6f9f97] text-[8px]  uppercase'>
-                                        Execution Status
-                                      </p>
-                                      <p className='font-[700] text-[10px] text-white '>
-                                        CONFIRMED
-                                      </p>
+                        {/* EXPANDED DETAILS (animated) */}
+                        <AnimatePresence>
+                          {openId === item.signature && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.25 }}
+                              className='overflow-hidden'
+                            >
+                              <div className=''>
+                                <div className='mx-4 mb-4   flex justify-between flex-col md:flex-row '>
+                                  <div className='flex justify-between gap-6 md:gap-24 flex-col md:flex-row  '>
+                                    <div className='flex flex-col gap-4'>
+                                      <div>
+                                        <p className='text-[#6f9f97] text-[8px]  uppercase'>
+                                          Execution Status
+                                        </p>
+                                        <p className='font-[700] text-[10px] text-white '>
+                                          CONFIRMED
+                                        </p>
+                                      </div>
+
+                                      <div>
+                                        <p className='text-[#6f9f97] text-[8px] font-[900]'>
+                                          Caller Wallet
+                                        </p>
+                                        <div className='flex items-center gap-1'>
+                                          <p className='font-[400] text-[9px] text-[#9fd5cc]'>
+                                            {item.wallet}
+                                          </p>
+                                          <span
+                                            className='w-[10px] h-[10px] bg-center bg-cover'
+                                            style={{
+                                              backgroundImage: `url("/images/copy.svg")`
+                                            }}
+                                          ></span>
+                                        </div>
+                                      </div>
                                     </div>
 
-                                    <div>
-                                      <p className='text-[#6f9f97] text-[8px] font-[900]'>
-                                        Caller Wallet
-                                      </p>
-                                      <div className='flex items-center gap-1'>
-                                        <p className='font-[400] text-[9px] text-[#9fd5cc]'>
-                                          {item.wallet}
+                                    <div className='flex flex-col gap-4'>
+                                      <div className=''>
+                                        <p className='text-[#6f9f97] text-[8px] uppercase font-[900]'>
+                                          On-Chain Proof
                                         </p>
-                                        <span
-                                          className='w-[10px] h-[10px] bg-center bg-cover'
-                                          style={{
-                                            backgroundImage: `url("/images/copy.svg")`
-                                          }}
-                                        ></span>
+                                        <a
+                                          href={`https://solscan.io/tx/${item.signature}${explorerClusterParam}`}
+                                          target='_blank'
+                                          rel='noopener noreferrer'
+                                          className=' text-[#22C55E] text-[10px] font-[700] hover:underline'
+                                        >
+                                          VIEW TRANSACTION ↗
+                                        </a>
+                                      </div>
+
+                                      <div className=''>
+                                        <p className='text-[8px] font-[900] text-[#587774]'>
+                                          Timestamp
+                                        </p>
+                                        <p className='text-[10px] text-white font-[700]'>
+                                          {item.timestamp}
+                                        </p>
                                       </div>
                                     </div>
                                   </div>
 
-                                  <div className='flex flex-col gap-4'>
-                                    <div className=''>
-                                      <p className='text-[#6f9f97] text-[8px] uppercase font-[900]'>
-                                        On-Chain Proof
-                                      </p>
-                                      <a
-                                        href={`https://solscan.io/tx/${item.signature}${explorerClusterParam}`}
-                                        target='_blank'
-                                        rel='noopener noreferrer'
-                                        className=' text-[#22C55E] text-[10px] font-[700] hover:underline'
-                                      >
-                                        VIEW TRANSACTION ↗
-                                      </a>
-                                    </div>
-
-                                    <div className=''>
-                                      <p className='text-[8px] font-[900] text-[#587774]'>
-                                        Timestamp
-                                      </p>
-                                      <p className='text-[10px] text-white font-[700]'>
-                                        {item.timestamp}
-                                      </p>
-                                    </div>
+                                  <p className='mt-4 w-full lg:w-1/2 rounded-lg  bg-[#FFFFFF08] p-3 text-[11px] text-[#9fd5cc]'>
+                                    This trader was the FIRST to execute a trade
+                                    on this token in the last 24h. Zephyr verifies
+                                    all entries against on-chain transaction data
+                                    to ensure accuracy.
+                                  </p>
+                                </div>
+                                <div className='flex  items-center p-4 gap-2'>
+                                  <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
+                                    <span
+                                      className='h-[14px] w-[14px] inline-block'
+                                      style={{
+                                        backgroundImage: `url("/images/twitter.svg")`
+                                      }}
+                                    ></span>
+                                  </div>
+                                  <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
+                                    <span
+                                      className='h-[14px] w-[14px] inline-block'
+                                      style={{
+                                        backgroundImage: `url("/images/telegram.svg")`
+                                      }}
+                                    ></span>
+                                  </div>
+                                  <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
+                                    <span
+                                      className='h-[14px] w-[14px] inline-block'
+                                      style={{
+                                        backgroundImage: `url("/images/redir.svg")`
+                                      }}
+                                    ></span>
                                   </div>
                                 </div>
-
-                                <p className='mt-4 w-full lg:w-1/2 rounded-lg  bg-[#FFFFFF08] p-3 text-[11px] text-[#9fd5cc]'>
-                                  This trader was the FIRST to execute a trade
-                                  on this token in the last 24h. Zephyr verifies
-                                  all entries against on-chain transaction data
-                                  to ensure accuracy.
-                                </p>
                               </div>
-                              <div className='flex  items-center p-4 gap-2'>
-                                <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
-                                  <span
-                                    className='h-[14px] w-[14px] inline-block'
-                                    style={{
-                                      backgroundImage: `url("/images/twitter.svg")`
-                                    }}
-                                  ></span>
-                                </div>
-                                <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
-                                  <span
-                                    className='h-[14px] w-[14px] inline-block'
-                                    style={{
-                                      backgroundImage: `url("/images/telegram.svg")`
-                                    }}
-                                  ></span>
-                                </div>
-                                <div className=' px-5 py-2 rounded-md bg-socials border-[1px] border-socialsb flex justify-center items-center'>
-                                  <span
-                                    className='h-[14px] w-[14px] inline-block'
-                                    style={{
-                                      backgroundImage: `url("/images/redir.svg")`
-                                    }}
-                                  ></span>
-                                </div>
-                              </div>
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    ))
+                  ) : (
+                    <div className='text-center py-10 border-t border-[#23483B]'>
+                      <p className='text-gray-500'>
+                        No results found for "{search}"
+                      </p>
+                      <button
+                        onClick={() => setSearch('')}
+                        className='text-[#00A991] text-sm mt-2 hover:underline'
+                      >
+                        Clear search
+                      </button>
                     </div>
-                  ))}
+                  )}
 
                   <div className='border-t border-[#23483B]'>
                     <div
