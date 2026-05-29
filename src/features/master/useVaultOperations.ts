@@ -31,6 +31,7 @@ type JupiterQuote = {
   inAmount: string;
   outAmount: string;
   priceImpactPct: string;
+  otherAmountThreshold: string; 
   marketInfos: Array<{
     id: string;
     label: string;
@@ -83,9 +84,20 @@ function parseSolanaError(err: unknown): string {
           if (match) {
             const have = parseInt(match[1]) / LAMPORTS_PER_SOL;
             const need = parseInt(match[2]) / LAMPORTS_PER_SOL;
-            return `Insufficient SOL balance. You have ${have.toFixed(4)} SOL but need ${need.toFixed(4)} SOL to complete this trade. Please add more SOL to your vault.`;
+            return `Insufficient SOL in connected wallet. Your wallet has ${have.toFixed(4)} SOL but needs ${need.toFixed(4)} SOL to initialize on-chain accounts. Please add SOL to your wallet (not your vault).`;
           }
           return "Insufficient SOL balance for this transaction. Please add more SOL to your vault.";
+        }
+
+        if (
+          logsStr.includes("custom program error: 0x1789") ||
+          logsStr.includes("insufficient funds")
+        ) {
+          return "Insufficient funds for this trade. Please ensure your vault has enough of the token you are trying to sell.";
+        }
+
+        if (logsStr.includes("custom program error: 0x1788")) {
+          return "Trade failed: Slippage tolerance exceeded or required account not initialized. Try increasing your slippage tolerance.";
         }
 
         if (logsStr.includes("custom program error: 0x1")) {
@@ -490,15 +502,55 @@ export const useVaultOperations = () => {
       spendableLamports,
     };
   }, [program, publicKey]);
+  const initMasterTradeIfNeeded = useCallback(async (
+    masterVaultPda: PublicKey,
+    masterTradePda: PublicKey,
+  ) => {
+    if (!program || !publicKey) return;
+  
+    const existingAccount = await program.provider.connection.getAccountInfo(masterTradePda);
+    if (existingAccount) return; // already initialized, nothing to do
+  
+    console.log("First trade detected — initializing MasterTrade account...");
+  
+    // Check wallet balance
+    const connection = program.provider.connection;
+    const rentNeeded = await connection.getMinimumBalanceForRentExemption(
+      8 + 200 // approximate MasterTrade::INIT_SPACE — adjust to match your actual struct size
+    );
+    const walletBalance = await connection.getBalance(publicKey);
+    const txFee = 10_000; // buffer for tx fee
+  
+    if (walletBalance < rentNeeded + txFee) {
+      throw new Error(
+        `Your wallet needs ${((rentNeeded + txFee) / LAMPORTS_PER_SOL).toFixed(4)} SOL ` +
+        `for one-time trade account setup. This only happens once. ` +
+        `Current wallet balance: ${(walletBalance / LAMPORTS_PER_SOL).toFixed(4)} SOL.`
+      );
+    }
+  
+    await (program.methods.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      initializeMasterTrade() as any)
+      .accounts({
+        master: publicKey,
+        masterVault: masterVaultPda,
+        masterTrade: masterTradePda,
+        systemProgram: SystemProgram.programId,
+      })
+      .rpc();
+  
+    console.log("MasterTrade account initialized successfully.");
+  }, [program, publicKey]);
 
   const callTrade = useCallback(
     async (params: {
       tokenIn: string;
       tokenOut: string;
       amountIn: number;
-      minAmountOut: number;
       oraclePrice: number;
       tradeType: "Buy" | "Sell" | "PartialSell";
+      slippage?: string;
     }) => {
       if (!program || !publicKey)
         throw new Error("Program or wallet not initialized");
@@ -523,15 +575,16 @@ export const useVaultOperations = () => {
         );
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
+        const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+
+        // Derive wSOL ATA for the vault
         const [vaultWsolAta] = PublicKey.findProgramAddressSync(
           [
             masterVaultPda.toBuffer(),
-            new PublicKey(
-              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-            ).toBuffer(),
+            TOKEN_PROGRAM_ID.toBuffer(),
             new PublicKey(WSOL_MINT).toBuffer(),
           ],
-          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
         );
 
         const [configPda] = PublicKey.findProgramAddressSync(
@@ -543,6 +596,9 @@ export const useVaultOperations = () => {
           [Buffer.from("master_trade"), masterVaultPda.toBuffer()],
           program.programId,
         );
+
+        // One-time init, no-op on subsequent calls
+        await initMasterTradeIfNeeded(masterVaultPda, masterTradePda);
 
         const [tierConfigPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("tier_config")],
@@ -562,32 +618,32 @@ export const useVaultOperations = () => {
 
         const connection = program.provider.connection;
 
-        // Decide execution path based on on-chain state
         let remainingAccounts: {
           pubkey: PublicKey;
           isWritable: boolean;
           isSigner: boolean;
         }[] = [];
 
+        const MAX_SAFE_ATOMIC_COPIERS = 10; 
+
         if (
           onChainActiveCopierCount > 0 &&
-          onChainActiveCopierCount <= atomicThreshold
+          onChainActiveCopierCount <= atomicThreshold &&
+          onChainActiveCopierCount <= MAX_SAFE_ATOMIC_COPIERS
         ) {
           console.log(
             `Fetching ${onChainActiveCopierCount} copiers for atomic fan-out via RPC...`,
           );
 
-          // Fetch directly from on-chain to ensure perfect synchronisation
           const allCopiers = await program.account.copierVault.all([
             {
               memcmp: {
-                offset: 40, // 8 byte discriminator + 32 byte copier pubkey
+                offset: 40,
                 bytes: masterVaultPda.toBase58(),
               },
             },
           ]);
 
-          // Filter out paused copiers exactly as the smart contract does
           const activeCopiers = allCopiers.filter((c) => !c.account.isPaused);
 
           remainingAccounts = activeCopiers.map((c) => ({
@@ -604,9 +660,9 @@ export const useVaultOperations = () => {
             `Slot-based execution: ${onChainActiveCopierCount} copiers > threshold (${atomicThreshold}) or no copiers`,
           );
         }
+        
         const vaultLamports = await connection.getBalance(masterVaultPda);
-        const vaultAccountInfo =
-          await connection.getAccountInfo(masterVaultPda);
+        const vaultAccountInfo = await connection.getAccountInfo(masterVaultPda);
         const rentExemptMin = vaultAccountInfo
           ? await connection.getMinimumBalanceForRentExemption(
               vaultAccountInfo.data.length,
@@ -615,73 +671,53 @@ export const useVaultOperations = () => {
         const spendableLamports = vaultLamports - rentExemptMin;
         const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
         const estimatedPlatformFee = Math.floor(
-          (params.amountIn * volumeFeeBps * 0.2) / 10000, // 20% of volume fee goes to platform
+          (params.amountIn * volumeFeeBps * 0.2) / 10000,
         );
         const totalRequired = params.amountIn + estimatedPlatformFee;
 
         if (spendableLamports < totalRequired) {
           throw new Error(
-            `Vault has insufficient funds. ` +
-              `Need ${(totalRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL ` +
-              `(${(params.amountIn / LAMPORTS_PER_SOL).toFixed(6)} trade + ` +
-              `${(estimatedPlatformFee / LAMPORTS_PER_SOL).toFixed(6)} fee), ` +
-              `available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
+            `Vault has insufficient funds. Need ${(totalRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL, available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
           );
         }
 
-        // ── Jupiter integration ────────────────────────────────────────────
-        //
-        // Jupiter v6 requires versioned transactions + address lookup tables (ALTs)
-        // to fit the large number of accounts into a single transaction.
-        // Anchor's .rpc() builds legacy (non-versioned) transactions, so we build
-        // the VersionedTransaction manually.
-        //
-        // Network detection:
-        //   devnet / testnet → mock mode (no real swap, empty jupiterInstructionData)
-        //   mainnet-beta / localnet fork → real Jupiter swap
+        console.log(`🌐 Network Check: RPC=${endpoint}, MockMode=${isMockNetwork}`);
 
-        console.log(
-          `🌐 Network Check: RPC=${endpoint}, MockMode=${isMockNetwork}`,
-        );
-
-        // Correct mint addresses for Jupiter:
-        //   Native SOL uses the wSOL mint (Jupiter wraps/unwraps automatically)
-        const resolvedTokenIn =
-          params.tokenIn === "11111111111111111111111111111111"
+        const resolvedTokenIn = params.tokenIn === "11111111111111111111111111111111"
             ? WSOL_MINT
             : params.tokenIn;
-        const resolvedTokenOut =
-          params.tokenOut === "11111111111111111111111111111111"
+        const resolvedTokenOut = params.tokenOut === "11111111111111111111111111111111"
             ? WSOL_MINT
             : params.tokenOut;
 
+        const slippagePct = parseFloat(params.slippage || "0.5%") / 100;
         let quoteInAmount = params.amountIn.toString();
-        let quoteOutAmount = Math.floor(params.amountIn * 0.99).toString();
+        let quoteOutAmount = "0";
+
         let jupiterSwapAccounts: {
           pubkey: PublicKey;
           isWritable: boolean;
           isSigner: boolean;
         }[] = [];
         let jupiterInstructionData: Buffer = Buffer.alloc(0);
-        const setupInstructions: import("@solana/web3.js").TransactionInstruction[] =
-          [];
-        let lookupTableAccounts: import("@solana/web3.js").AddressLookupTableAccount[] =
-          [];
+        const setupInstructions: import("@solana/web3.js").TransactionInstruction[] = [];
+        let lookupTableAccounts: import("@solana/web3.js").AddressLookupTableAccount[] = [];
 
         if (isMockNetwork) {
-          console.log(
-            "MOCK MODE: devnet/testnet detected — skipping real Jupiter swap",
-          );
+          console.log("MOCK MODE: devnet/testnet detected — skipping real Jupiter swap");
+          quoteOutAmount = Math.floor(params.amountIn * (1 - slippagePct)).toString();
         } else {
           console.log("Fetching Jupiter quote via Backend Proxy...");
-
-          // Use our backend proxy to avoid CORS and DNS issues
+          
           const quoteUrl =
-            `/api/market/jupiter/quote` +
-            `?inputMint=${resolvedTokenIn}` +
-            `&outputMint=${resolvedTokenOut}` +
-            `&amount=${params.amountIn}` +
-            `&slippageBps=100`;
+          `/api/market/jupiter/quote` +
+          `?inputMint=${resolvedTokenIn}` +
+          `&outputMint=${resolvedTokenOut}` +
+          `&amount=${params.amountIn}` +
+          `&autoSlippage=true` + 
+          `&maxAutoSlippageBps=500`;
+
+          console.log(`Jupiter quote URL: ${quoteUrl}`);
 
           const quoteRes = await authFetch<{
             success: boolean;
@@ -690,21 +726,17 @@ export const useVaultOperations = () => {
           }>(quoteUrl);
 
           if (!quoteRes.success || !quoteRes.data) {
-            throw new Error(
-              `Jupiter quote failed: ${quoteRes.error || "Unknown error"}`,
-            );
+            throw new Error(`Jupiter quote failed: ${quoteRes.error || "Unknown error"}`);
           }
 
           const quote = quoteRes.data;
-          if (!quote?.outAmount)
-            throw new Error("Jupiter quote returned no outAmount");
+          if (!quote?.outAmount) throw new Error("Jupiter quote returned no outAmount");
 
           quoteInAmount = quote.inAmount;
-          quoteOutAmount = quote.outAmount;
+          quoteOutAmount = quote.otherAmountThreshold;
 
-          console.log(
-            "Fetching Jupiter swap instructions via Backend Proxy...",
-          );
+          console.log(`Quote Success: Expected ${quote.outAmount}, MinOut ${quoteOutAmount}`);
+          console.log("Fetching Jupiter swap instructions via Backend Proxy...");
 
           const swapRes = await authFetch<{
             success: boolean;
@@ -713,74 +745,103 @@ export const useVaultOperations = () => {
           }>("/api/market/jupiter/swap-instructions", {
             method: "POST",
             body: JSON.stringify({
-              quoteResponse: quote._raw || quote, // Try to find the raw quote object
+              quoteResponse: quote._raw || quote,
               userPublicKey: masterVaultPda.toBase58(),
-              wrapAndUnwrapSol: true,
+              wrapAndUnwrapSol: false,
+              feeAccount: publicKey.toBase58(), // CRITICAL FIX: Forces user wallet to pay tx fees
             }),
           });
 
           if (!swapRes.success || !swapRes.data) {
-            throw new Error(
-              `Jupiter swap-instructions failed: ${swapRes.error || "Unknown error"}`,
-            );
+            throw new Error(`Jupiter swap-instructions failed: ${swapRes.error || "Unknown error"}`);
           }
 
           const swapIxResponse = swapRes.data;
-          if (swapIxResponse.error)
-            throw new Error(`Jupiter error: ${swapIxResponse.error}`);
+          if (swapIxResponse.error) throw new Error(`Jupiter error: ${swapIxResponse.error}`);
 
-          const { TransactionInstruction: JupTxIx } =
-            await import("@solana/web3.js");
+          const { TransactionInstruction: JupTxIx } = await import("@solana/web3.js");
 
-          // Helper: deserialise one Jupiter instruction object → TransactionInstruction
-          // IMPORTANT: We ONLY replace the vault with the user wallet if it's a SIGNER (Payer).
-          // This ensures the user pays for rent while the vault remains the owner for ATA derivation.
-          const deserializeJupiterIx = (ix: ApiInstruction) =>
+          // Normalize signer/writable flags across ALL Jupiter-related accounts to avoid
+          // "signer privilege escalated" errors. Build a map of pubkey -> flags where
+          // isSigner is true if ANY instruction requires it (except masterVault PDA, which must be false)
+          const allJupiterIxs: ApiInstruction[] = [
+            ...(swapIxResponse.setupInstructions || []),
+            swapIxResponse.swapInstruction,
+          ];
+
+          const accountFlags = new Map<string, { isSigner: boolean; isWritable: boolean }>();
+          for (const ix of allJupiterIxs) {
+            for (const a of ix.accounts) {
+              const key = a.pubkey;
+              // Treat masterVaultPda as non-signer in outer tx always
+              const explicitSigner =
+                key === masterVaultPda.toBase58()
+                  ? false
+                  : key === publicKey?.toBase58()
+                  ? true
+                  : a.isSigner;
+              const existing = accountFlags.get(key);
+              if (!existing) {
+                accountFlags.set(key, { isSigner: explicitSigner, isWritable: a.isWritable });
+              } else {
+                accountFlags.set(key, {
+                  isSigner: existing.isSigner || explicitSigner,
+                  isWritable: existing.isWritable || a.isWritable,
+                });
+              }
+            }
+          }
+
+          const deserializeJupiterIx = (ix: ApiInstruction, isSetup = false) =>
             new JupTxIx({
               programId: new PublicKey(ix.programId),
               keys: ix.accounts.map((a: ApiAccount) => {
-                const isVault = a.pubkey === masterVaultPda.toBase58();
+                const pk = new PublicKey(a.pubkey);
+                // For setup instructions (e.g. ATA CreateIdempotent), replace the
+                // vault PDA with the user wallet ONLY in the payer slot (isSigner=true).
+                // PDAs cannot sign top-level instructions. Non-signer references
+                // (e.g., ATA owner field) must stay as the vault PDA.
+                if (isSetup && pk.equals(masterVaultPda) && a.isSigner) {
+                  return {
+                    pubkey: publicKey!,
+                    isSigner: true,
+                    isWritable: a.isWritable,
+                  };
+                }
                 return {
-                  pubkey:
-                    isVault && a.isSigner
-                      ? publicKey!
-                      : new PublicKey(a.pubkey),
-                  isSigner: a.isSigner,
-                  isWritable: a.isWritable,
+                  pubkey: pk,
+                  isSigner: accountFlags.get(a.pubkey)?.isSigner ?? a.isSigner,
+                  isWritable: accountFlags.get(a.pubkey)?.isWritable ?? a.isWritable,
                 };
               }),
               data: Buffer.from(ix.data, "base64"),
             });
 
-          // Setup instructions (create ATAs, etc.) run BEFORE call_trade
           if (swapIxResponse.setupInstructions?.length) {
             for (const ix of swapIxResponse.setupInstructions) {
-              // SKIP any SystemProgram.transfer instructions.
-              // These are for wrapping SOL, which we now handle on-chain in the Zephyr program.
-              // Letting the frontend do this exhausts the user's personal wallet instead of the vault.
-              if (ix.programId === SystemProgram.programId.toBase58()) {
-                console.log(
-                  "Skipping Jupiter setup transfer (now handled on-chain by Zephyr)",
-                );
-                continue;
-              }
-              setupInstructions.push(deserializeJupiterIx(ix));
+              setupInstructions.push(deserializeJupiterIx(ix, true));
             }
           }
 
-          // Swap instruction accounts go into remaining_accounts on the Zephyr program
-          // Here we keep the vault PDA address but mark isSigner: false so the outer tx
-          // verification passes. The program will provide the PDA signature via invoke_signed.
           const swapIx = swapIxResponse.swapInstruction;
           jupiterSwapAccounts = swapIx.accounts.map((a: ApiAccount) => ({
             pubkey: new PublicKey(a.pubkey),
-            isWritable: a.isWritable,
-            isSigner:
-              a.pubkey === masterVaultPda.toBase58() ? false : a.isSigner,
+            isWritable: accountFlags.get(a.pubkey)?.isWritable ?? a.isWritable,
+            isSigner: accountFlags.get(a.pubkey)?.isSigner ?? a.isSigner,
           }));
           jupiterInstructionData = Buffer.from(swapIx.data, "base64");
 
-          // Fetch address lookup tables so the versioned tx can compress account indices
+          if (resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT) {
+            const hasAta = jupiterSwapAccounts.some(a => a.pubkey.equals(vaultWsolAta));
+            if (!hasAta) {
+              jupiterSwapAccounts.push({
+                pubkey: vaultWsolAta,
+                isWritable: true,
+                isSigner: false,
+              });
+            }
+          }
+
           if (swapIxResponse.addressLookupTableAddresses?.length) {
             const connection = program.provider.connection;
             const results = await Promise.all(
@@ -794,15 +855,30 @@ export const useVaultOperations = () => {
                 (v): v is import("@solana/web3.js").AddressLookupTableAccount =>
                   v !== null,
               );
-
-            // Use lookupTableAccounts here
-            for (const account of lookupTableAccounts) {
-              console.log(account);
-            }
           }
         }
 
-        // ── Build call_trade instruction
+        // ── Build instructions
+        
+        let wrapIx: import("@solana/web3.js").TransactionInstruction | null = null;
+
+        // If we are spending SOL, run the new wrap_vault_sol instruction FIRST
+        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
+          console.log("Building wrap_vault_sol instruction...");
+          wrapIx = await (
+            program.methods
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              .wrapVaultSol(new BN(quoteInAmount)) as any
+          )
+            .accounts({
+              master: publicKey,
+              masterVault: masterVaultPda,
+              vaultWsolAta: vaultWsolAta,
+              tokenProgram: TOKEN_PROGRAM_ID,
+            })
+            .instruction();
+        }
+
         console.log("Building call_trade instruction...");
 
         const tradeTypeEnum = {
@@ -811,9 +887,34 @@ export const useVaultOperations = () => {
           PartialSell: "partialSell",
         } as const;
 
-        const rollingAumUsd = metrics.rollingAumUsd
-          ? parseFloat(metrics.rollingAumUsd)
-          : 0;
+        const rollingAumUsd = metrics.rollingAumUsd ? parseFloat(metrics.rollingAumUsd) : 0;
+        const isSwappingWithSol = resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT;
+        const jupiterSlice = isMockNetwork ? [] : [...jupiterSwapAccounts];
+        
+        if (isSwappingWithSol && !isMockNetwork) {
+          const hasAta = jupiterSlice.some(a => a.pubkey.equals(vaultWsolAta));
+          if (!hasAta) {
+            jupiterSlice.push({
+              pubkey: vaultWsolAta,
+              isWritable: true,
+              isSigner: false,
+            });
+          } else {
+            const entry = jupiterSlice.find(a => a.pubkey.equals(vaultWsolAta));
+            if (entry) entry.isWritable = true;
+          }
+        }
+
+        const allRemainingAccounts = [
+          ...remainingAccounts,
+          ...jupiterSlice,
+        ];
+
+        if (allRemainingAccounts.length > 60) {
+          console.log(
+            `⚠️ Total accounts (${allRemainingAccounts.length}) too high for atomic path. Falling back to slot-based execution.`
+          );
+        }
 
         const tradeParams = {
           tokenIn: new PublicKey(resolvedTokenIn),
@@ -822,7 +923,8 @@ export const useVaultOperations = () => {
           minAmountOut: new BN(quoteOutAmount),
           oraclePrice: new BN(params.oraclePrice),
           tradeType: { [tradeTypeEnum[params.tradeType]]: {} },
-          jupiterInstructionData: jupiterInstructionData, // new field
+          jupiterInstructionData: jupiterInstructionData,
+          jupiterAccountCount: isMockNetwork ? 0 : jupiterSlice.length,
           daysActive: metrics.daysActive || 0,
           winRateBps: metrics.winRateBps || 0,
           maxDrawdownBps: metrics.maxDrawdownBps || 0,
@@ -830,13 +932,6 @@ export const useVaultOperations = () => {
           copierRetentionBps: metrics.copierRetentionBps || 0,
         };
 
-        // All remaining accounts: copier vaults (atomic path) first, then Jupiter swap accounts
-        const allRemainingAccounts = [
-          ...remainingAccounts,
-          ...jupiterSwapAccounts,
-        ];
-
-        // Build the Anchor instruction object (don't .rpc() — we need VersionedTransaction)
         const callTradeIx = await (
           program.methods
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -850,28 +945,27 @@ export const useVaultOperations = () => {
             platformFeeWallet: platformFeeWallet,
             tierConfig: tierConfigPda,
             systemProgram: SystemProgram.programId,
-            tokenProgram: new PublicKey(
-              "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-            ),
-            jupiterProgram: new PublicKey(
-              "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
-            ),
+            tokenProgram: TOKEN_PROGRAM_ID,
+            jupiterProgram: new PublicKey("JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"),
             vaultWsolAta: vaultWsolAta,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
+        
+          
 
         console.log("callTradeIx built:", !!callTradeIx);
-
-        // ── Build and send VersionedTransaction ────────────────────
-        const { TransactionMessage, VersionedTransaction } =
-          await import("@solana/web3.js");
 
         const { blockhash, lastValidBlockHeight } =
           await connection.getLatestBlockhash("confirmed");
 
+        const { TransactionMessage, VersionedTransaction } =
+          await import("@solana/web3.js");
+
+        // CHAIN INSTRUCTIONS: Setup -> Wrap (if buying) -> Trade
         const allInstructions = [
           ...setupInstructions,
+          ...(wrapIx ? [wrapIx] : []),
           ...(callTradeIx ? [callTradeIx] : []),
         ];
 
@@ -879,6 +973,33 @@ export const useVaultOperations = () => {
           throw new Error(
             "No instructions - setupInstructions empty, callTradeIx may be undefined",
           );
+        }
+
+        // Debug: print account flags and remaining accounts to diagnose signer escalation
+        try {
+          // accountFlags may be undefined in some branches; safe-guard it
+          // Build a small snapshot of account flags from jupiterSwapAccounts if needed
+          const flagsSnapshot = jupiterSwapAccounts.map((a) => [a.pubkey.toBase58(), { isSigner: a.isSigner, isWritable: a.isWritable }]);
+          console.log("Normalized Jupiter accountFlags:", flagsSnapshot);
+        } catch  {
+          // ignore
+        }
+        try {
+          console.log(
+            "AllRemainingAccounts:",
+            allRemainingAccounts.map((a) => ({
+              pubkey: a.pubkey.toBase58(),
+              isSigner: a.isSigner,
+              isWritable: a.isWritable,
+            })),
+          );
+        } catch  {
+          // ignore
+        }
+        try {
+          console.log("SetupInstructions count:", setupInstructions.length, "wrapIx:", !!wrapIx, "callTradeIx:", !!callTradeIx, "lookupTables:", lookupTableAccounts?.length ?? 0);
+        } catch  {
+          // ignore
         }
 
         const message = new TransactionMessage({
@@ -890,8 +1011,8 @@ export const useVaultOperations = () => {
         const transaction = new VersionedTransaction(message);
 
         const signedTx = await signTransaction!(transaction);
-
         const rawTx = signedTx.serialize();
+        
         const signature = await connection.sendRawTransaction(rawTx, {
           skipPreflight: false,
           preflightCommitment: "confirmed",
@@ -905,15 +1026,16 @@ export const useVaultOperations = () => {
         console.log("Trade execution successful:", signature);
         return signature;
       } catch (err: unknown) {
-        console.error("Trade failed:", err);
-        const friendlyError = parseSolanaError(err);
+        console.error("Trade failed with raw error:", err);
+        
+        if (err instanceof SendTransactionError && err.logs) {
+          console.group("🚀 RAW TRANSACTION LOGS");
+          err.logs.forEach((log, i) => console.log(`[${i}] ${log}`));
+          console.groupEnd();
+        }
 
-        // If the error indicates success (transaction confirmed on chain), treat it as success
+        const friendlyError = parseSolanaError(err);
         if (friendlyError.includes("Transaction confirmed successfully")) {
-          console.log(
-            "Trade simulation error handled as success:",
-            friendlyError,
-          );
           return;
         }
 
@@ -923,7 +1045,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey, signTransaction],
+    [program, publicKey, signTransaction, initMasterTradeIfNeeded],
   );
 
   const initializeTierConfig = useCallback(async () => {

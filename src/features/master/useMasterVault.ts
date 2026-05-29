@@ -153,7 +153,7 @@ export const useMasterVault = () => {
           1000, // atomic_threshold
           50, // slot_grace_window (20 seconds)
           1, // protocol_version
-          publicKey, // pauser/authority (add this missing argument)
+          publicKey, // trusted_executor (set to self for now)
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
         ) as any
       )
