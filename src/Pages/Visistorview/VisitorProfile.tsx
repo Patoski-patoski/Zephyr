@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
+import { useConnection } from '@solana/wallet-adapter-react'
+import { PublicKey } from '@solana/web3.js'
 
 import { ProfileSkeleton } from './components/Skeletons'
 import ProfileHeader from './components/ProfileHeader'
@@ -7,6 +9,7 @@ import StatsGrid from './components/StatsGrid'
 import PerformanceSection from './components/PerformanceSection'
 import RiskSection from './components/RiskSection'
 import { useTraderProfile } from '../../features/dashboard/dashboardComponents/sidenavPages/Leaderboard/useLeaderboard'
+import { useSolPrice } from '../../core/hooks/usePrice'
 import { API_BASE } from '../../core/query/authClient'
 
 type Params = {
@@ -21,12 +24,16 @@ export default function VisitorProfile () {
   const { address } = useParams<Params>()
   const [vaultAddress, setVaultAddress] = useState<string | undefined>(undefined)
   const [resolving, setResolving] = useState(false)
+  const [onChainAum, setOnChainAum] = useState<number | null>(null)
+
+  const { connection } = useConnection()
+  const { data: solPriceData } = useSolPrice()
+  const solPrice = solPriceData?.price ?? 150
 
   const [prevAddress, setPrevAddress] = useState<string | undefined>(address)
   if (address !== prevAddress) {
     setPrevAddress(address)
     if (!address) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVaultAddress(undefined)
     } else if (isPublicKey(address)) {
       setVaultAddress(address)
@@ -62,17 +69,43 @@ export default function VisitorProfile () {
   const { trader, loading, error } = useTraderProfile(vaultAddress)
   const isLoading = resolving || loading
 
+  useEffect(() => {
+    if (!trader?.vaultAddress || !trader.aum || trader.aum !== '$0') return
+    const fetchOnChain = async () => {
+      try {
+        const pk = new PublicKey(trader.vaultAddress!)
+        const balanceLamports = await connection.getBalance(pk)
+        const aumUsd = (balanceLamports / 1e9) * solPrice
+        if (aumUsd > 0) setOnChainAum(aumUsd)
+      } catch { /* ignore */ }
+    }
+    fetchOnChain()
+  }, [trader?.vaultAddress, trader?.aum, connection, solPrice])
+
+  const displayTrader = useMemo(() => {
+    if (!trader) return null
+    if (onChainAum !== null) {
+      const fmt = onChainAum >= 1_000_000
+        ? `${(onChainAum / 1_000_000).toFixed(1)}M`
+        : onChainAum >= 1_000
+          ? `${(onChainAum / 1_000).toFixed(1)}K`
+          : onChainAum.toFixed(0)
+      return { ...trader, aum: `$${fmt}` }
+    }
+    return trader
+  }, [trader, onChainAum])
+
   if (isLoading) return <ProfileSkeleton />
   if (error) return <div className='text-white'>{error}</div>
-  if (!trader) return <div className='text-white'>Trader not found</div>
+  if (!displayTrader) return <div className='text-white'>Trader not found</div>
 
   return (
     <div className='min-h-screen bg-[#061414] text-white p-4 md:p-6 pb-40 lg:pb-0'>
       <div className='max-w-7xl mx-auto space-y-6'>
-        <ProfileHeader trader={trader} />
-        <StatsGrid trader={trader} />
-        <PerformanceSection trader={trader} />
-        <RiskSection trader={trader} />
+        <ProfileHeader trader={displayTrader} />
+        <StatsGrid trader={displayTrader} />
+        <PerformanceSection trader={displayTrader} />
+        <RiskSection trader={displayTrader} />
       </div>
     </div>
   )

@@ -4,7 +4,9 @@ import { useUserVaults } from '../../../master/useUserVaults';
 
 import { useRecentTrades } from '../../../trades/useTrades';
 import type { Trade } from '../../../trades/useTrades';
-import { explorerClusterParam } from '../../../../core/config/solanaWallet';
+import { explorerClusterParam } from '@core/config/solanaWallet';
+import { useTokenMetadata } from '@core/hooks/useTokenMetadata';
+import { TokenLogo } from '@shared/TokenLogo';
 
 /**
  * Formats a date string into a relative time representation (e.g., "5M AGO").
@@ -32,6 +34,9 @@ type FeedItem =
 export default function SocialFeed () {
   const { feed: posts, isLoading: loadingPosts, post, isPosting } = useSocialFeed();
   const { trades, loading: loadingTrades, refetch: refetchTrades } = useRecentTrades(30);
+
+  const tradeMints = useMemo(() => (trades || []).map(t => t.tokenOut), [trades]);
+  const { metadata } = useTokenMetadata(tradeMints);
   
   // Refresh trades periodically
   useEffect(() => {
@@ -160,24 +165,31 @@ export default function SocialFeed () {
                           </span>
                         </div>
                         
-                        <div className='bg-[#122421] border border-[#23483b] rounded-lg flex justify-between items-center p-3'>
+                        <div className='bg-[#122421] border border-[#23483b] rounded-lg flex justify-between items-center p-3 gap-3'>
                           <div className='flex flex-col'>
-                            <span className='text-[8px] text-[#4a6b66] uppercase font-bold'>Amount In</span>
+                            <span className='text-[8px] text-[#4a6b66] uppercase font-bold'>SELL</span>
                             <span className='text-[11px] text-[#FA6938] font-bold'>
                               {Number(trade.amountInDecimal).toFixed(3)} {trade.tokenInSymbol || 'SOL'}
                             </span>
                           </div>
 
-                          <div className='flex flex-col items-center px-2'>
-                            <span className='w-4 h-4 text-[#009883]'>→</span>
-                          </div>
+                          <span className='text-[#009883] text-xs'>→</span>
 
                           <div className='flex flex-col text-right'>
-                            <span className='text-[8px] text-[#4a6b66] uppercase font-bold'>Tokens Out</span>
-                            <div className='flex flex-col'>
-                              <span className='text-[11px] text-[#13EC5F] font-bold'>
-                                {Number(trade.amountOutDecimal).toFixed(3)} {trade.tokenOutSymbol || trade.tokenOut.slice(0, 4).toUpperCase()}
-                              </span>
+                            <span className='text-[8px] text-[#4a6b66] uppercase font-bold'>BUY</span>
+                            <div className='flex flex-col gap-1'>
+                              <div className='flex items-center justify-end gap-2'>
+                                <span className='text-[11px] text-[#13EC5F] font-bold'>
+                                  {Number(trade.amountOutDecimal).toFixed(3)} {trade.tokenOutSymbol || metadata[trade.tokenOut]?.symbol || trade.tokenOut.slice(0, 4).toUpperCase()}
+                                </span>
+                                <TokenLogo 
+                                  key={metadata[trade.tokenOut]?.logoURI}
+                                  src={metadata[trade.tokenOut]?.logoURI || '/images/solana.svg'}
+                                  alt={trade.tokenOut}
+                                  className='w-4 h-4 rounded-full'
+                                  fallbacks={metadata[trade.tokenOut]?.fallbackURIs}
+                                />
+                              </div>
                               <a
                                 href={`https://solscan.io/tx/${trade.signature}${explorerClusterParam}`}
                                 target='_blank'

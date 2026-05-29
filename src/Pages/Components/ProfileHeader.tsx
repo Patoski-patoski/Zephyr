@@ -178,12 +178,24 @@ export default function ProfileHeader () {
                 </p>
               </div>
               <div className='flex items-center gap-2'>
-                <Link to={""} className='rounded-full h-8 w-8 flex justify-center items-center p-2 bg-blue-300 text-white'>
-                  <FaTelegram className='h-6 w-6' />
-                </Link>
-                <Link to={""} className='rounded-full h-9 w-9 flex justify-center items-center p-2 bg-black text-white'>
-                  <FaXTwitter className='h-5 w-5' />
-                </Link>
+                {userProfile?.telegram ? (
+                  <a href={userProfile.telegram} target='_blank' rel='noopener noreferrer' className='rounded-full h-8 w-8 flex justify-center items-center p-2 bg-blue-300 text-white hover:bg-blue-400 transition-colors'>
+                    <FaTelegram className='h-6 w-6' />
+                  </a>
+                ) : (
+                  <div className='rounded-full h-8 w-8 flex justify-center items-center p-2 bg-blue-300/30 text-white/30'>
+                    <FaTelegram className='h-6 w-6' />
+                  </div>
+                )}
+                {userProfile?.twitter ? (
+                  <a href={userProfile.twitter} target='_blank' rel='noopener noreferrer' className='rounded-full h-9 w-9 flex justify-center items-center p-2 bg-black text-white hover:bg-gray-800 transition-colors'>
+                    <FaXTwitter className='h-5 w-5' />
+                  </a>
+                ) : (
+                  <div className='rounded-full h-9 w-9 flex justify-center items-center p-2 bg-black/30 text-white/30'>
+                    <FaXTwitter className='h-5 w-5' />
+                  </div>
+                )}
               </div>
             </div>
           )}

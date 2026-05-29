@@ -8,6 +8,10 @@ import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, useMasterTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 import { profileUrl } from '../../../../../utils/formatters'
+import { useUserVaults } from '../../../../master/useUserVaults'
+
+const JUPITER_PRICE_API = 'https://api.jup.ag/price/v2'
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
 import { explorerClusterParam } from '../../../../../core/config/solanaWallet'
 
@@ -63,11 +67,41 @@ const LiveTrade = () => {
   const { setWalletModal } = useGeneralContext()
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 150
+  const { masterVault } = useUserVaults()
 
   const { activeTab, setActiveTab } = useLiveTradeStore()
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
     null
   )
+
+  const [tokenPrices, setTokenPrices] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    const fetchPrices = async () => {
+      if (document.hidden) return
+      const tokensToFetch = new Set<string>([USDC_MINT])
+      if (masterVault?.currentPosition?.assetMint) {
+        tokensToFetch.add(masterVault.currentPosition.assetMint)
+      }
+      const ids = [...tokensToFetch].join(',')
+      try {
+        const res = await fetch(`${JUPITER_PRICE_API}?ids=${ids}`)
+        const data = await res.json()
+        if (data.data) {
+          const prices: Record<string, number> = {}
+          for (const key of Object.keys(data.data)) {
+            prices[key] = parseFloat(data.data[key].price)
+          }
+          setTokenPrices(prices)
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    fetchPrices()
+    const interval = setInterval(fetchPrices, 30000)
+    return () => clearInterval(interval)
+  }, [masterVault?.currentPosition?.assetMint])
 
   const { trades: recentTrades, refetch: refetchRecent } = useRecentTrades(20)
   const { trades: copierTrades, refetch: refetchCopier } = useCopierTrades(
@@ -88,7 +122,9 @@ const LiveTrade = () => {
   }, [refetchRecent, refetchCopier, refetchMaster, publicKey])
 
   useEffect(() => {
-    const interval = setInterval(refreshTrades, 10000)
+    const interval = setInterval(() => {
+      if (!document.hidden) refreshTrades()
+    }, 10000)
     return () => clearInterval(interval)
   }, [refreshTrades])
 
@@ -176,6 +212,18 @@ const LiveTrade = () => {
    
   }), [recentTrades, getTokenSymbol, formatAmount])
 
+  const vaultPosition = masterVault?.currentPosition
+  const assetMint = vaultPosition?.assetMint
+  const entryPriceUsd = vaultPosition && assetMint ? vaultPosition.entryPrice / 1_000_000 : 0
+  const positionSize = vaultPosition?.size || 0
+  const currentPrice = assetMint && tokenPrices[assetMint] ? tokenPrices[assetMint] : 0
+  const unrealizedPnl = entryPriceUsd > 0 && currentPrice > 0
+    ? (currentPrice - entryPriceUsd) * positionSize
+    : 0
+  const pnlPercent = entryPriceUsd > 0 && currentPrice > 0
+    ? ((currentPrice - entryPriceUsd) / entryPriceUsd) * 100
+    : 0
+
   const positions: Position[] = useMemo(() => {
     const allUserTrades = [
       ...copierTrades.map(t => ({ ...t, role: 'copier' as const })),
@@ -189,27 +237,54 @@ const LiveTrade = () => {
       const amountIn = toNumber(trade.amountInDecimal)
       const amountOut = toNumber(trade.amountOutDecimal)
       
+      const isMaster = trade.role === 'master'
+      const hasActivePosition = isMaster && assetMint && entryPriceUsd > 0
+
+      const entry = hasActivePosition
+        ? `$${entryPriceUsd.toFixed(2)}`
+        : trade.tokenIn.includes(USDC_MINT)
+          ? `$${amountIn.toFixed(2)}`
+          : `${amountIn.toFixed(2)} ${tokenInSymbol}`
+
+      const current = hasActivePosition && currentPrice > 0
+        ? `$${currentPrice.toFixed(2)}`
+        : trade.tokenOut.includes(USDC_MINT)
+          ? `$${amountOut.toFixed(2)}`
+          : `${amountOut.toFixed(2)} ${tokenOutSymbol}`
+
+      const pnlStr = hasActivePosition
+        ? `${unrealizedPnl >= 0 ? '+' : ''}$${unrealizedPnl.toFixed(2)}`
+        : '+$0.00'
+
+      const pnlPercentStr = hasActivePosition
+        ? `${pnlPercent >= 0 ? '+' : ''}${pnlPercent.toFixed(1)}%`
+        : '0.0%'
+
+      const drawdownStr = hasActivePosition && unrealizedPnl < 0
+        ? `${Math.abs(pnlPercent).toFixed(1)}%`
+        : pnlPercentStr.startsWith('+') ? '0.0%' : pnlPercentStr
+
       return {
         pair: `${tokenInSymbol}/${tokenOutSymbol}`,
         type: tokenOutSymbol === 'SOL' ? 'BUY' as const : 'SELL' as const,
-        mirror: trade.role === 'master' 
+        mirror: isMaster 
           ? 'Self (Master)' 
           : (trade.masterExecutionVault?.user?.displayName || 
              formatWallet(trade.masterExecutionVault?.masterWallet || '')),
-        entry: trade.tokenIn.includes('EPjFWdd5') ? `$${amountIn.toFixed(2)}` : `${amountIn.toFixed(2)} ${tokenInSymbol}`,
-        current: trade.tokenOut.includes('EPjFWdd5') ? `$${amountOut.toFixed(2)}` : `${amountOut.toFixed(2)} ${tokenOutSymbol}`,
+        entry,
+        current,
         allocation: `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`,
-        pnl: '+$0.00', // Still simplified until we have historic price context
-        pnlPercent: '0.0%',
-        drawdown: '0.0%',
+        pnl: pnlStr,
+        pnlPercent: pnlPercentStr,
+        drawdown: drawdownStr,
         tp: 'N/A',
         sl: 'N/A',
         opened: formatTimeAgo(trade.executedAt),
         mode: trade.role,
         callTrade: {
-          active: trade.role === 'master',
+          active: isMaster,
           openedAt: formatTimeAgo(trade.executedAt),
-          masterTrader: trade.role === 'master' ? 'Self' : (trade.masterTradeId || ''),
+          masterTrader: isMaster ? 'Self' : (trade.masterTradeId || ''),
           protectionActive: false
         },
         tokenInAddress: trade.tokenIn,
@@ -218,7 +293,8 @@ const LiveTrade = () => {
         vaultPda: trade.vaultPda
       }
     });
-  }, [copierTrades, masterTrades, getTokenSymbol, formatAmount])
+  }, [copierTrades, masterTrades, getTokenSymbol, formatAmount,
+      assetMint, entryPriceUsd, currentPrice, positionSize])
 
   const activeAllocation = useMemo(() => {
     const allTrades = [...copierTrades, ...masterTrades];
@@ -229,7 +305,7 @@ const LiveTrade = () => {
     }, 0)
   }, [copierTrades, masterTrades, getTokenSymbol])
 
-  const totalPnl = 0
+  const totalPnl = unrealizedPnl
   
   const stats: Stat[] = useMemo(() => [
     {
@@ -240,20 +316,20 @@ const LiveTrade = () => {
     {
       label: 'UNREALIZED PNL',
       value: totalPnl >= 0 ? `+$${totalPnl.toFixed(2)}` : `-$${Math.abs(totalPnl).toFixed(2)}`,
-      sub: '0.0% Total',
+      sub: `${pnlPercent >= 0 ? '+' : ''}${pnlPercent.toFixed(1)}% Total`,
       green: totalPnl >= 0
     },
     {
       label: 'MAX DRAWDOWN',
-      value: '0.0%',
+      value: unrealizedPnl < 0 ? `${Math.abs(pnlPercent).toFixed(1)}%` : '0.0%',
       sub: 'Current Session'
     },
     {
       label: 'ACTIVE POSITIONS',
-      value: String(copierTrades.length),
+      value: String(vaultPosition?.state ? 1 : 0),
       sub: '0 Pending Exits'
     }
-  ], [activeAllocation, solPrice, totalPnl, copierTrades.length])
+  ], [activeAllocation, solPrice, totalPnl, pnlPercent, unrealizedPnl, vaultPosition?.state])
 
   // 🔥 Filter based on active tab
   // const filteredTrades =
