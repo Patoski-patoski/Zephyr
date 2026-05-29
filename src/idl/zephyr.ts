@@ -238,8 +238,7 @@ export type Zephyr = {
         {
           "name": "masterTrade",
           "docs": [
-            "MasterTrade storage for Slot-based execution.",
-            "Initialized only when active_copier_count > atomic_threshold."
+            "MasterTrade storage for Slot-based execution."
           ],
           "writable": true,
           "pda": {
@@ -1367,6 +1366,88 @@ export type Zephyr = {
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "initializeMasterTrade",
+      "discriminator": [
+        193,
+        198,
+        127,
+        147,
+        188,
+        154,
+        125,
+        150
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterTrade",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  116,
+                  114,
+                  97,
+                  100,
+                  101
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
     },
     {
       "name": "initializeMasterVault",
@@ -3315,6 +3396,47 @@ export type Zephyr = {
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "wrapVaultSol",
+      "discriminator": [
+        230,
+        88,
+        231,
+        33,
+        97,
+        158,
+        100,
+        181
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true
+        },
+        {
+          "name": "vaultWsolAta",
+          "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "docs": [
+            "Unused — kept for on-program compatibility. SyncNative is now in CallTrade."
+          ],
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
     }
   ],
   "accounts": [
@@ -4895,9 +5017,9 @@ export type Zephyr = {
             "type": "pubkey"
           },
           {
-            "name": "totalDeposits",
+            "name": "navLamports",
             "docs": [
-              "Total deposits"
+              "Net Asset Value in lamports"
             ],
             "type": "u64"
           },
@@ -6137,11 +6259,16 @@ export type Zephyr = {
           {
             "name": "jupiterInstructionData",
             "docs": [
-              "Serialized Jupiter swap instruction data (base64-decoded).",
-              "Populated from Jupiter's /v6/swap-instructions response.",
-              "Empty vec signals mock/devnet mode — no real swap is executed."
+              "Serialized Jupiter swap instruction data (base64-decoded)."
             ],
             "type": "bytes"
+          },
+          {
+            "name": "jupiterAccountCount",
+            "docs": [
+              "Number of accounts at the end of remaining_accounts that belong to Jupiter."
+            ],
+            "type": "u8"
           },
           {
             "name": "daysActive",
