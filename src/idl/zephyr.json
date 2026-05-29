@@ -3416,6 +3416,13 @@
         {
           "name": "vault_wsol_ata",
           "writable": true
+        },
+        {
+          "name": "token_program",
+          "docs": [
+            "Unused — kept for on-program compatibility. SyncNative is now in CallTrade."
+          ],
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": [

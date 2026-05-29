@@ -3422,6 +3422,13 @@ export type Zephyr = {
         {
           "name": "vaultWsolAta",
           "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "docs": [
+            "Unused — kept for on-program compatibility. SyncNative is now in CallTrade."
+          ],
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": [
