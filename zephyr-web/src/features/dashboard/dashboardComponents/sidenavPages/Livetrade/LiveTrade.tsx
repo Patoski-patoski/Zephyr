@@ -9,6 +9,8 @@ import { useRecentTrades, useCopierTrades, useMasterTrades, type Trade, getTierL
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 import { profileUrl } from '../../../../../utils/formatters'
 import { useUserVaults } from '../../../../master/useUserVaults'
+import { useTokenMetadata } from '../../../../../core/hooks/useTokenMetadata'
+import { TokenLogo } from '../../../../../shared/TokenLogo'
 
 const JUPITER_PRICE_API = 'https://api.jup.ag/price/v2'
 const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
@@ -113,6 +115,16 @@ const LiveTrade = () => {
     50
   )
 
+  const allTradeMints = useMemo(() => {
+    const mints = new Set<string>()
+    for (const t of [...copierTrades, ...recentTrades, ...masterTrades]) {
+      if (!t.tokenInSymbol) mints.add(t.tokenIn)
+      if (!t.tokenOutSymbol) mints.add(t.tokenOut)
+    }
+    return [...mints]
+  }, [copierTrades, recentTrades, masterTrades])
+  const { metadata } = useTokenMetadata(allTradeMints)
+
   const refreshTrades = useCallback(() => {
     refetchRecent()
     if (publicKey) {
@@ -143,42 +155,9 @@ const LiveTrade = () => {
     return `${Math.floor(seconds / 86400)}d ago`
   }
 
-  const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
-
-  const [tokenSymbols, setTokenSymbols] = useState<Record<string, string>>({})
-
   const getTokenSymbol = useCallback((address: string, preResolved?: string) => {
-    return preResolved || tokenSymbols[address] || `${address.slice(0, 4)}..${address.slice(-4)}`
-  }, [tokenSymbols])
-
-  useEffect(() => {
-    const unknown = [...new Set(
-      copierTrades.concat(recentTrades).flatMap(t => {
-        const addrs: string[] = []
-        if (!t.tokenInSymbol) addrs.push(t.tokenIn)
-        if (!t.tokenOutSymbol) addrs.push(t.tokenOut)
-        return addrs
-      })
-    )].filter(addr => !tokenSymbols[addr])
-
-    if (unknown.length === 0) return
-
-    unknown.forEach(async (addr) => {
-      try {
-        const res = await fetch(`${JUPITER_TOKEN_API}/${addr}`)
-        const data = await res.json()
-        setTokenSymbols(prev => ({
-          ...prev,
-          [addr]: data?.symbol?.toUpperCase() || `${addr.slice(0, 4)}..${addr.slice(-4)}`,
-        }))
-      } catch {
-        setTokenSymbols(prev => ({
-          ...prev,
-          [addr]: `${addr.slice(0, 4)}..${addr.slice(-4)}`,
-        }))
-      }
-    })
-  }, [copierTrades, recentTrades, tokenSymbols])
+    return preResolved || metadata[address]?.symbol || `${address.slice(0, 4)}..${address.slice(-4)}`
+  }, [metadata])
 
 
   const formatAmount = useCallback((val: unknown) => toNumber(val).toFixed(2), [])
