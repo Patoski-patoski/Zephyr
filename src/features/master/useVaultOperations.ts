@@ -956,17 +956,35 @@ export const useVaultOperations = () => {
 
         console.log("callTradeIx built:", !!callTradeIx);
 
+        // ── Close empty wSOL ATA to reclaim rent ──────────────────────────
+        let closeWsolAtaIx: import("@solana/web3.js").TransactionInstruction | null = null;
+        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
+          console.log("Building close_vault_wsol_ata instruction...");
+          closeWsolAtaIx = await (
+            program.methods
+              .closeVaultWsolAta() as any
+          )
+            .accounts({
+              master: publicKey,
+              masterVault: masterVaultPda,
+              vaultWsolAta: vaultWsolAta,
+              tokenProgram: TOKEN_PROGRAM_ID,
+            })
+            .instruction();
+        }
+
         const { blockhash, lastValidBlockHeight } =
           await connection.getLatestBlockhash("confirmed");
 
         const { TransactionMessage, VersionedTransaction } =
           await import("@solana/web3.js");
 
-        // CHAIN INSTRUCTIONS: Setup -> Wrap (if buying) -> Trade
+        // CHAIN INSTRUCTIONS: Setup -> Wrap -> Trade -> Close wSOL ATA
         const allInstructions = [
           ...setupInstructions,
           ...(wrapIx ? [wrapIx] : []),
           ...(callTradeIx ? [callTradeIx] : []),
+          ...(closeWsolAtaIx ? [closeWsolAtaIx] : []),
         ];
 
         if (allInstructions.length === 0) {
