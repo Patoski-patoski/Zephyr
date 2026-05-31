@@ -585,7 +585,12 @@ const LiveTrade = () => {
                     {/* Header */}
                     <div className='flex flex-col md:flex-row md:justify-between gap-4'>
                       <div className='flex gap-3 bg-'>
-                        <span className='bg-center bg-cover inline-block h-[56px] w-[56px] rounded-lg bg-[#0a1414]'></span>
+                        <TokenLogo
+                          src={metadata[pos.tokenOutAddress]?.logoURI || '/images/solana.svg'}
+                          alt={pos.tokenOutAddress}
+                          className='h-[56px] w-[56px] rounded-lg'
+                          fallbacks={metadata[pos.tokenOutAddress]?.fallbackURIs}
+                        />
                         <div className=''>
                           <div className='flex items-center gap-2'>
                             <h3 className='font-bold text-lg'>{pos.pair} </h3>

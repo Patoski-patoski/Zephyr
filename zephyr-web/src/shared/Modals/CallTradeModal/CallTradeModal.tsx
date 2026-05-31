@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 
-const JUPITER_TOKEN_API = 'https://api.jup.ag/tokens/v2'
+const JUPITER_TOKEN_API = 'https://lite-api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
 
 type Props = {
