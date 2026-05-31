@@ -962,6 +962,7 @@ export const useVaultOperations = () => {
           console.log("Building close_vault_wsol_ata instruction...");
           closeWsolAtaIx = await (
             program.methods
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
               .closeVaultWsolAta() as any
           )
             .accounts({
