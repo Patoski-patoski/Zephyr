@@ -49,6 +49,11 @@ pub mod zephyr {
         instructions::wrap_vault_sol::handler(ctx, amount)
     }
 
+    /// Close the vault's empty wSOL ATA to reclaim rent (0.002 SOL).
+    pub fn close_vault_wsol_ata(ctx: Context<CloseVaultWsolAta>) -> Result<()> {
+        instructions::close_vault_wsol_ata::handler(ctx)
+    }
+
     /// Initialize program config.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,

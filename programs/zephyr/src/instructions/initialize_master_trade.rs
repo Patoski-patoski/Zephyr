@@ -1,6 +1,6 @@
-use anchor_lang::prelude::*;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
 pub struct InitializeMasterTrade<'info> {
