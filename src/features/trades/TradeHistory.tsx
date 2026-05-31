@@ -1,8 +1,10 @@
 // zephyr-web/src/features/trades/TradeHistory.tsx
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useVaultTrades, useMasterTrades, useCopierTrades } from './useTrades';
 import type { Trade } from './useTrades';
+import { useTokenMetadata } from '../../core/hooks/useTokenMetadata';
+import { TokenLogo } from '../../shared/TokenLogo';
 
 interface TradeHistoryProps {
   vaultPda?: string;
@@ -44,28 +46,37 @@ const getStatusColor = (status: string) => {
   }
 };
 
-const TradeRow = ({ trade, showMasterInfo, showCopierInfo }: { 
+const TradeRow = ({ trade, showMasterInfo, showCopierInfo, tokenInSymbol, tokenOutSymbol }: { 
   trade: Trade; 
   showMasterInfo?: boolean;
   showCopierInfo?: boolean;
+  tokenInSymbol?: string;
+  tokenOutSymbol?: string;
 }) => {
   const isCopier = trade.vaultType === 'COPIER';
   const masterName = trade.masterExecutionVault?.user?.displayName || 
     trade.masterExecutionVault?.masterWallet?.slice(0, 8) + '...';
   const copierName = trade.copierVault?.copier?.displayName || 
     trade.copierVault?.copier?.walletAddress?.slice(0, 8) + '...';
+  const inSym = tokenInSymbol || trade.tokenInSymbol || 'SOL';
+  const outSym = tokenOutSymbol || trade.tokenOutSymbol || '???';
 
   return (
     <div className="bg-[#102221] border border-teal-900/40 rounded-xl p-4 hover:border-teal-500/40 transition">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
+          <TokenLogo
+            src={trade.tokenInSymbol ? `/images/solana.svg` : `/images/solana.svg`}
+            alt={trade.tokenIn}
+            className='w-6 h-6 rounded-full'
+          />
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="text-white font-semibold">
-                {formatAmount(trade.amountInDecimal)} SOL
+                {formatAmount(trade.amountInDecimal)} {inSym}
               </span>
               <span className="text-xs text-gray-400">
-                → {formatAmount(trade.amountOutDecimal)} {trade.tokenOut.slice(0, 4)}...
+                → {formatAmount(trade.amountOutDecimal)} {outSym}
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-400">
@@ -138,6 +149,16 @@ const TradeHistory = ({
   const trades = vaultTrades || masterTrades || copierTrades || [];
   const loading = vaultLoading || masterLoading || copierLoading;
 
+  const tradeMints = useMemo(() => {
+    const mints = new Set<string>()
+    for (const t of trades) {
+      if (t.tokenOut) mints.add(t.tokenOut)
+      if (t.tokenIn) mints.add(t.tokenIn)
+    }
+    return [...mints]
+  }, [trades])
+  const { metadata } = useTokenMetadata(tradeMints)
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -179,6 +200,8 @@ const TradeHistory = ({
               trade={trade}
               showMasterInfo={showMasterInfo}
               showCopierInfo={showCopierInfo}
+              tokenInSymbol={metadata[trade.tokenIn]?.symbol || trade.tokenInSymbol}
+              tokenOutSymbol={metadata[trade.tokenOut]?.symbol || trade.tokenOutSymbol}
             />
           ))}
         </div>
