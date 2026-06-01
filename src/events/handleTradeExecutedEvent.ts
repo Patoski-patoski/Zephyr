@@ -15,6 +15,8 @@ interface TradeExecutedEventData {
   amountIn: { toString: () => string };
   minAmountOut: { toString: () => string };
   timestamp: { toNumber: () => number };
+  price?: { toString: () => string };
+  entryPrice?: { toString: () => string };
 }
 
 export async function handleTradeExecutedEvent(
@@ -32,6 +34,7 @@ export async function handleTradeExecutedEvent(
   const masterVault = tradeExecutedEventData.masterVault ?? tradeExecutedEventData.master_vault;
   const amountIn = tradeExecutedEventData.amountIn ?? tradeExecutedEventData.amount_in;
   const minAmountOut = tradeExecutedEventData.minAmountOut ?? tradeExecutedEventData.min_amount_out;
+  const price = tradeExecutedEventData.price ?? tradeExecutedEventData.price;
   const timestamp = tradeExecutedEventData.timestamp;
 
   if (!tokenIn || !tokenOut || !masterVault) {
@@ -59,6 +62,7 @@ export async function handleTradeExecutedEvent(
       tokenOut: typeof tokenOut === 'string' ? tokenOut : tokenOut.toBase58(),
       amountIn: amountIn?.toString() ?? "0",
       minAmountOut: minAmountOut?.toString() ?? "0",
+      oraclePrice: price?.toString() ?? null,
     },
   };
   await eventListener.handleTradeExecuted(vaultEvent);
