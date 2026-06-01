@@ -17,7 +17,6 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
-use anchor_spl::associated_token::get_associated_token_address;
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -238,18 +237,38 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     // Sync virtual ledger with physical lamports
     {
-        let vault_info = ctx.accounts.master_vault.to_account_info();
-        let vault_lamports = vault_info.lamports();
-        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-        let spendable = vault_lamports.saturating_sub(rent_exempt);
+        let is_sol_trade = trade_params.token_in
+            == anchor_lang::solana_program::pubkey::Pubkey::from_str_const(
+                "So11111111111111111111111111111111111111112",
+            );
 
-        require!(
-            spendable >= trade_params.amount_in,
-            VaultError::InsufficientBalance
-        );
+        if is_sol_trade {
+            // WrapVaultSol already moved lamports to vault_wsol_ata.
+            // Check the wSOL ATA balance (wSOL is 1:1 with lamports).
+            let ata_rent = Rent::get()?.minimum_balance(ctx.accounts.vault_wsol_ata.data_len());
+            let wsol_balance = ctx
+                .accounts
+                .vault_wsol_ata
+                .lamports()
+                .saturating_sub(ata_rent);
+            require!(
+                wsol_balance >= trade_params.amount_in,
+                VaultError::InsufficientBalance
+            );
+        } else {
+            let vault_info = ctx.accounts.master_vault.to_account_info();
+            let vault_lamports = vault_info.lamports();
+            let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+            let spendable = vault_lamports.saturating_sub(rent_exempt);
 
-        if ctx.accounts.master_vault.nav_lamports > spendable {
-            ctx.accounts.master_vault.nav_lamports = spendable;
+            require!(
+                spendable >= trade_params.amount_in,
+                VaultError::InsufficientBalance
+            );
+
+            if ctx.accounts.master_vault.nav_lamports > spendable {
+                ctx.accounts.master_vault.nav_lamports = spendable;
+            }
         }
     }
 
