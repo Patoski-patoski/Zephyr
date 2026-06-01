@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import BottomStats from './Components/BottomStats'
 import PerformanceChart from './Components/PerformanceChart'
 import ProfileHeader from './Components/ProfileHeader'
@@ -9,6 +10,9 @@ import { useMasterRoiChart, useMasterTierState } from '../features/master/useMas
 import { useUserVaults } from '../features/master/useUserVaults'
 import { useUserProfile } from '../features/users/useUserProfile'
 import { useTradingModeStore } from '../features/dashboard/useTradingModeStore'
+import { useMasterTrades } from '../features/trades/useTrades'
+import { useSolPrice } from '../core/hooks/usePrice'
+import { useTokenMetadata } from '../core/hooks/useTokenMetadata'
 
 export default function Profile () {
   const { publicKey } = useWallet()
@@ -18,12 +22,52 @@ export default function Profile () {
   const { data: userProfile } = useUserProfile(masterWalletAddress)
   const { data: tierState } = useMasterTierState(masterWalletAddress)
   const { data: roiChartData } = useMasterRoiChart(masterWalletAddress)
+  const { data: solPriceData } = useSolPrice()
+  const solPrice = solPriceData?.price ?? 150
+  const { trades: masterTrades } = useMasterTrades(masterWalletAddress || '', 100)
 
-  const copierTotalPnL = (copierVaults?.reduce((acc, vault) => acc + parseFloat(vault.totalRealizedProfit?.toString() ?? '0'), 0) ?? 0) / 1_000_000
+  const tradeMints = useMemo(() => {
+    const m = new Set<string>()
+    for (const t of masterTrades) {
+      m.add(t.tokenIn)
+      m.add(t.tokenOut)
+    }
+    return [...m]
+  }, [masterTrades])
+  const { metadata } = useTokenMetadata(tradeMints)
 
-  const allTimePnlValue = masterMode 
-    ? parseFloat(masterVault?.totalRealizedProfit?.toString() ?? '0') / 1_000_000 
-    : copierTotalPnL;
+  const { allTimePnlValue, tradeCount } = useMemo(() => {
+    const copierPnL = (copierVaults?.reduce((acc, vault) => acc + parseFloat(vault.totalRealizedProfit?.toString() ?? '0'), 0) ?? 0) / 1_000_000
+    const onChainPnL = masterMode
+      ? parseFloat(masterVault?.totalRealizedProfit?.toString() ?? '0') / 1_000_000
+      : copierPnL
+
+    const SOL = 'So11111111111111111111111111111111111111112'
+    const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+    let tradesPnL = 0
+    let hasTrades = false
+
+    for (const trade of masterTrades) {
+      hasTrades = true
+      const amtIn = typeof trade.amountInDecimal === 'number' ? trade.amountInDecimal : parseFloat(String(trade.amountInDecimal))
+      const amtOut = typeof trade.amountOutDecimal === 'number' ? trade.amountOutDecimal : parseFloat(String(trade.amountOutDecimal))
+      const oracle = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
+      const isBuy = trade.tokenIn === SOL || trade.tokenIn === USDC
+      const currentPriceOut = metadata[trade.tokenOut]?.usdPrice || 0
+
+      if (isBuy && currentPriceOut > 0) {
+        const entryPrice = oracle || ((amtIn * solPrice) / amtOut)
+        tradesPnL += amtOut * (currentPriceOut - entryPrice)
+      } else if (!isBuy && currentPriceOut > 0 && oracle > 0) {
+        tradesPnL += (amtOut * currentPriceOut) - (amtIn * oracle)
+      }
+    }
+
+    return {
+      allTimePnlValue: hasTrades ? tradesPnL : onChainPnL,
+      tradeCount: masterTrades?.length ?? tierState?.totalTrades ?? 0,
+    }
+  }, [masterMode, masterVault, copierVaults, masterTrades, metadata, solPrice, tierState?.totalTrades])
 
   const joinedDateCalculated = userProfile?.createdAt 
     ? `Since ${new Date(userProfile.createdAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` 
@@ -51,7 +95,7 @@ export default function Profile () {
     {
       time: 'Win Rate',
       value: parseFloat(tierState?.metrics.winRatePct ?? '0'),
-      duration: `${tierState?.totalTrades ?? 0} total trades`,
+      duration: `${tradeCount} total trades`,
       unit: '%'
     }
   ]
@@ -92,7 +136,7 @@ export default function Profile () {
           ))}
         </div>
         {/* Tier Progression */}
-        <TierProgression />
+        <TierProgression tradeCount={tradeCount} />
         {/* CHART */}
         <PerformanceChart roiChartData={roiChartData} />
         {/* RISK */}
