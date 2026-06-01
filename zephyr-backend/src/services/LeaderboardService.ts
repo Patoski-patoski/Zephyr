@@ -37,6 +37,8 @@ export interface TraderMetrics {
   pnlUsd: number;
   roiPct: number;
   activeCopiers: number;
+  totalTrades: number;
+  daysActive: number;
   copierRetentionPct: number;
   profitFactor: number;
   sharpeRatio: number;
@@ -68,6 +70,7 @@ export interface AlphaSignals {
   totalActiveMasters: number;
   totalActiveCopiers: number;
   protocolVolumeUsd30d: number;
+  protocolVolumeUsdAllTime: number;
 }
 
 // ── Constants
@@ -252,11 +255,23 @@ class LeaderboardService {
     // Fetch Profit Factors for this page
     const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
 
+    // Fetch live trade counts for vaults where totalTrades is 0
+    const tradeCountRows = await prisma.$queryRaw<{ vaultId: string; count: bigint }[]>`
+      SELECT mev.id AS "vaultId", COUNT(t.id)::bigint AS count
+      FROM master_execution_vaults mev
+      LEFT JOIN trades t ON t.master_execution_vault_id = mev.id AND t.status IN ('CONFIRMED', 'PENDING')
+      WHERE mev.id = ANY(${vaultIds})
+      GROUP BY mev.id
+    `;
+    const tradeCountByVaultId = new Map<string, number>(
+      tradeCountRows.map(r => [r.vaultId, Number(r.count)]),
+    );
+
     // Compute metrics for every vault
     const traders: LeaderboardEntry[] = vaults.map((vault, idx) => {
       const liveAumUsd = copierVaultsByMasterId.get(vault.id);
       const profitFactor = profitFactorsByVaultId.get(vault.id) || 1.0;
-      const metrics = this.computeMetrics(vault, period, startDate, liveAumUsd, profitFactor);
+      const metrics = this.computeMetrics(vault, period, startDate, liveAumUsd, profitFactor, tradeCountByVaultId.get(vault.id));
       const compositeScore = this.computeCompositeScore(metrics);
 
       return {
@@ -419,11 +434,23 @@ class LeaderboardService {
       where: { isPaused: false },
     });
 
-    // Volume last 30d
+    // Volume last 30d (from analytics-aggregated rollingVolumeUsd)
     const protocolVolumeUsd30d = activeVaults.reduce(
       (acc, v) => acc + toFloat(v.rollingVolumeUsd),
       0,
     );
+
+    // All-time protocol volume (direct DB query — immediate, no analytics dependency)
+    const allTimeVolumeRow = await prisma.$queryRaw<{ vol: string | null }[]>`
+      SELECT SUM(amount_in_decimal)::text AS vol
+      FROM trades
+      WHERE status IN ('CONFIRMED', 'PENDING')
+      AND vault_type = 'MASTER'
+    `;
+    const allTimeVolSol = parseFloat(allTimeVolumeRow[0]?.vol ?? "0") || 0;
+    const solPriceMicroUsd = await this.getCachedSolPrice();
+    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
+    const protocolVolumeUsdAllTime = parseFloat((allTimeVolSol * solPriceUsd).toFixed(2));
 
     // Fetch protocol-wide Sharpe Ratio for signal
     const protocolSharpe = await this.computeProtocolSharpe();
@@ -445,10 +472,6 @@ class LeaderboardService {
       }
     }
     const avgHold = count > 0 ? Number((totalHours / count).toFixed(1)) : 0;
-
-    // Get current SOL price (cached)
-    const solPriceMicroUsd = await this.getCachedSolPrice();
-    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
 
     // Total copier equity (Live AUM for all)
     const copierVaults = await prisma.copierVault.findMany({
@@ -477,6 +500,7 @@ class LeaderboardService {
       totalActiveMasters: activeVaults.length,
       totalActiveCopiers: activeCopiersCount,
       protocolVolumeUsd30d,
+      protocolVolumeUsdAllTime,
     };
   }
 
@@ -679,6 +703,7 @@ class LeaderboardService {
     startDate: Date | null,
     liveAumUsd?: number,
     profitFactor: number = 1.0,
+    liveTradeCount?: number,
   ): TraderMetrics {
     const snaps = vault.performanceSnapshots || [];
     const sharpeRatio = this.computeSharpeRatio(snaps);
@@ -701,6 +726,8 @@ class LeaderboardService {
               100
             : 0,
         activeCopiers: vault._count?.copierVaults || 0,
+        totalTrades: vault.totalTrades || liveTradeCount || 0,
+        daysActive: vault.daysActive || 0,
         copierRetentionPct: (vault.copierRetentionBps || 0) / 100,
         profitFactor,
         sharpeRatio,
@@ -742,6 +769,8 @@ class LeaderboardService {
       pnlUsd,
       roiPct,
       activeCopiers: vault._count?.copierVaults || 0,
+      totalTrades: trades || vault.totalTrades || liveTradeCount || 0,
+      daysActive: vault.daysActive || 0,
       copierRetentionPct: copierRetentionBps / 100,
       profitFactor,
       sharpeRatio,
