@@ -146,6 +146,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const isOverBalance = totalSolRequired > vaultSpendable
 
   const isInvalidAmount = tradeSizeNum <= 0
+
+  const isTokenValid = resolvedMint.length > 0 && tokenSymbol !== null && !tokenError
   
 
   const defaultChartPair = 'SOL/USDC'
@@ -157,84 +159,90 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
   useEffect(() => {
     const trimmed = tokenAddress.trim()
-    
-    if (trimmed.length === 0) {
+
+    if (trimmed.length < 2) {
       return
     }
-
-    if (trimmed.length < 2) return
 
     let cancelled = false
     let timeoutId: ReturnType<typeof setTimeout> | null = null
 
-    if (trimmed.length >= 2) {
-      const fetchToken = async () => {
-        try {
-          // Try DexScreener first (works for pool addresses like 5rCf1DM8...)
-          const dexRes = await fetch(
-            `${DEXSCREENER_API}/pairs/solana/${trimmed}`
-          )
-          const dexData = await dexRes.json()
+    const tryJupiter = async (): Promise<boolean> => {
+      try {
+        const jupRes = await fetch(
+          `${JUPITER_TOKEN_API}/search?query=${encodeURIComponent(trimmed)}`
+        )
+        if (cancelled) return false
+        const jupData = await jupRes.json()
+        if (cancelled) return false
 
-          if (cancelled) return
+        const list = Array.isArray(jupData) ? jupData : []
+        const bestJup = list.length > 0 ? list[0] : null
+        const jupAddress = bestJup?.id || bestJup?.address
 
-          if (dexData?.pairs && dexData.pairs.length > 0) {
-            const pair = dexData.pairs[0]
-            const baseToken = pair.baseToken
-            const quoteToken = pair.quoteToken
-            const priceUsd = pair.priceUsd
+        if (bestJup && jupAddress) {
+          if (!cancelled) {
+            setTokenSymbol(bestJup.symbol?.toUpperCase() || bestJup.name?.toUpperCase())
+            setTokenQuote('SOL')
+            setTokenPrice(bestJup.usdPrice || null)
+            setResolvedMint(jupAddress)
+            setTokenDecimals(bestJup.decimals || 9)
+            setTokenError(null)
+          }
+          return true
+        }
+        return false
+      } catch {
+        return false
+      }
+    }
+
+    const fetchToken = async () => {
+      // Try DexScreener first (works for pool addresses)
+      let dexResolved = false
+      try {
+        const dexRes = await fetch(`${DEXSCREENER_API}/pairs/solana/${trimmed}`)
+        if (cancelled) return
+        const dexData = await dexRes.json()
+        if (cancelled) return
+
+        if (dexData?.pairs && dexData.pairs.length > 0) {
+          const pair = dexData.pairs[0]
+          const baseToken = pair.baseToken
+          const quoteToken = pair.quoteToken
+          if (!cancelled) {
             setTokenSymbol(baseToken.symbol.toUpperCase())
             setTokenQuote(quoteToken.symbol.toUpperCase())
-            setTokenPrice(parseFloat(priceUsd) || null)
+            setTokenPrice(parseFloat(pair.priceUsd) || null)
             setResolvedMint(baseToken.address)
             setTokenDecimals(baseToken.decimals || 9)
             setTokenError(null)
-          } else {
-            // Try Jupiter if DexScreener fails (works for mint addresses and token symbols)
-            const jupRes = await fetch(
-              `${JUPITER_TOKEN_API}/search?query=${encodeURIComponent(trimmed)}`
-            )
-
-            if (cancelled) return
-
-            const jupData = await jupRes.json()
-
-            if (cancelled) return
-
-            const bestJup = jupData && jupData.length > 0 ? jupData[0] : null
-            const jupAddress = bestJup?.id || bestJup?.address
-
-            if (bestJup && jupAddress) {
-              setTokenSymbol(
-                bestJup.symbol?.toUpperCase() || bestJup.name?.toUpperCase()
-              )
-              setTokenQuote('SOL')
-              setTokenPrice(bestJup.usdPrice || null)
-              setResolvedMint(jupAddress)
-              setTokenDecimals(bestJup.decimals || 9)
-              setTokenError(null)
-            } else {
-              setTokenSymbol(null)
-              setTokenPrice(null)
-              setResolvedMint('')
-              setTokenError('Token not found')
-            }
           }
-        } catch {
-          if (cancelled) return
-          setTokenSymbol(null)
-          setTokenPrice(null)
-          setResolvedMint('')
-          setTokenError('Search failed')
+          dexResolved = true
         }
+      } catch {
+        // DexScreener failed — fall through to Jupiter
       }
-      // Debounce: wait 500ms after last keystroke before fetching
-      timeoutId = setTimeout(() => {
-        if (!cancelled) {
-          fetchToken()
-        }
-      }, 500)
+
+      if (cancelled) return
+      if (dexResolved) return
+
+      // Try Jupiter as fallback (works for mint addresses and token symbols)
+      const jupResolved = await tryJupiter()
+
+      if (cancelled) return
+      if (!jupResolved) {
+        setTokenSymbol(null)
+        setTokenPrice(null)
+        setResolvedMint('')
+        setTokenError('Token not found')
+      }
     }
+
+    timeoutId = setTimeout(() => {
+      if (!cancelled) fetchToken()
+    }, 500)
+
     return () => {
       cancelled = true
       if (timeoutId) clearTimeout(timeoutId)
@@ -460,8 +468,14 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 <input
                   value={tokenAddress}
                   onChange={e => setTokenAddress(e.target.value)}
-                  placeholder='Enter token mint address'
-                  className='w-full bg-[#0a1414] border border-[#123F3A] pl-3 pr-3 py-3 rounded-xl mb-3  outline-none text-[#E8F6F3] font-mono text-[10px]'
+                  placeholder='Paste token mint address (required)'
+                  className={`w-full bg-[#0a1414] border pl-3 pr-3 py-3 rounded-xl mb-3 outline-none text-[#E8F6F3] font-mono text-[10px] transition-shadow duration-300 ${
+                    tokenAddress.trim().length === 0
+                      ? 'border-[#123F3A] shadow-none'
+                      : isTokenValid
+                        ? 'border-green-500/60 shadow-[0_0_3px_theme(colors.green.500/0.5)]'
+                        : 'border-red-500/60 shadow-[0_0_3px_theme(colors.red.500/0.5)]'
+                  }`}
                 />
               </div>
               {/* DIRECTION */}
@@ -660,33 +674,51 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             )}
 
             {/* BUTTON */}
-            <button
-              disabled={status === 'loading' || !masterVault || isOverBalance || isInvalidAmount}
-              onClick={handleExecuteTrade}
-              className={`mt-4 w-full py-3 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.35)] transition-all font-semibold
-                ${
-                  (status === 'loading' || isOverBalance || isInvalidAmount)
-                    ? 'bg-gray-800 cursor-not-allowed text-gray-500 shadow-none'
-                    : status === 'success'
-                    ? 'bg-green-500 text-black'
-                    : 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black hover:brightness-110'
-                }`}
-            >
-              <span className='flex items-center justify-center gap-2'>
-                {status === 'loading' ? (
-                  'EXECUTING TRADE...'
-                ) : status === 'success' ? (
-                  'TRADE SUCCESSFUL!'
-                ) : isOverBalance ? (
-                  'INSUFFICIENT BALANCE'
-                ) : (
-                  <>
-                    <HiOutlineLightningBolt size={16} />
-                    EXECUTE {tradeType.toUpperCase()} CALL
-                  </>
-                )}
-              </span>
-            </button>
+            {(() => {
+              const isTokenEmpty = tokenAddress.trim().length === 0
+              const isTokenResolving = !isTokenEmpty && !isTokenValid && !tokenError
+              const isTokenInvalid = !isTokenEmpty && !isTokenValid && !!tokenError
+              const canExecute = isTokenValid && !isInvalidAmount && !isOverBalance && !!masterVault
+              const isDisabled = status === 'loading' || !canExecute
+
+              let label: React.ReactNode
+              if (status === 'loading') {
+                label = 'EXECUTING TRADE...'
+              } else if (status === 'success') {
+                label = 'TRADE SUCCESSFUL!'
+              } else if (!masterVault) {
+                label = 'VAULT NOT READY'
+              } else if (isTokenEmpty) {
+                label = 'ENTER TOKEN ADDRESS'
+              } else if (isTokenResolving) {
+                label = 'RESOLVING TOKEN...'
+              } else if (isTokenInvalid) {
+                label = 'INVALID TOKEN ADDRESS'
+              } else if (isOverBalance) {
+                label = 'INSUFFICIENT BALANCE'
+              } else if (isInvalidAmount) {
+                label = 'ENTER TRADE SIZE'
+              } else {
+                label = <><HiOutlineLightningBolt size={16} /> EXECUTE {tradeType.toUpperCase()} CALL</>
+              }
+
+              return (
+                <button
+                  disabled={isDisabled}
+                  onClick={handleExecuteTrade}
+                  className={`mt-4 w-full py-3 rounded-xl transition-all font-semibold
+                    ${
+                      isDisabled
+                        ? 'bg-gray-800 cursor-not-allowed text-gray-500 shadow-none'
+                        : status === 'success'
+                        ? 'bg-green-500 text-black shadow-[0_0_20px_rgba(34,197,94,0.35)]'
+                        : 'bg-gradient-to-r from-[#F59E0B] to-[#F97316] text-black hover:brightness-110 shadow-[0_0_20px_rgba(249,115,22,0.35)]'
+                    }`}
+                >
+                  <span className='flex items-center justify-center gap-2'>{label}</span>
+                </button>
+              )
+            })()}
 
             <div className='text-[10px] text-[#6B8F88] mt-3 text-center font-[900] flex justify-center items-center'>
               <div className='w-[60%] flex flex-col gap-3 lg:flex-row justify-between  items-center'>

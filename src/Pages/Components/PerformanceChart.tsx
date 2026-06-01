@@ -51,8 +51,8 @@ export default function PerformanceChart ({ roiChartData }: PerformanceChartProp
         </span>
       </div>
 
-      <div className='h-[260px]'>
-        <ResponsiveContainer width='100%' height='100%'>
+      <div className='h-[260px] w-full relative' style={{ minWidth: 0 }}>
+        <ResponsiveContainer width='100%' height='100%' minWidth={0}>
           <LineChart data={formattedData}>
             <XAxis dataKey='name' stroke='#3e6d6d' />
 
