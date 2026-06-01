@@ -582,6 +582,67 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "closeVaultWsolAta",
+      "docs": [
+        "Close the vault's empty wSOL ATA to reclaim rent (0.002 SOL)."
+      ],
+      "discriminator": [
+        34,
+        118,
+        135,
+        195,
+        113,
+        59,
+        194,
+        139
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vaultWsolAta",
+          "writable": true
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "deposit",
       "docs": [
         "Deposit funds into copier vault."
