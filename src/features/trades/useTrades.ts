@@ -18,6 +18,7 @@ export interface Trade {
   amountInDecimal: number;
   amountOutDecimal: number;
   slippage: number;
+  oraclePrice?: number | null;
   status: "PENDING" | "CONFIRMED" | "FAILED";
   executedAt: string;
   confirmedAt?: string;
