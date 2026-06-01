@@ -18,11 +18,14 @@ router.get("/jupiter/quote", async (req, res, next) => {
       return res.status(400).json({ success: false, error: "Missing required parameters" });
     }
 
+    const onlyDirectRoutes = (req.query.onlyDirectRoutes as string) === 'true';
+
     const quote = await jupiterService.getQuote(
       inputMint as string,
       outputMint as string,
       BigInt(amount as string),
       slippageBps ? parseInt(slippageBps as string) : undefined,
+      onlyDirectRoutes,
     );
 
     res.json({
