@@ -385,7 +385,7 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, vaultAddress } = event.data;
+    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, vaultAddress, oraclePrice } = event.data;
     const signature = event.signature;
 
     log.info("🔄 Trade Executed Event Detected", {
@@ -442,9 +442,15 @@ class EventListenerService {
     const amountInDecimal = new Decimal(parseBigInt(amountIn).toString()).div(Math.pow(10, metaIn.decimals));
     const amountOutDecimal = new Decimal(parseBigInt(minAmountOut).toString()).div(Math.pow(10, metaOut.decimals));
 
+    // Convert oracle price from micro-USD (u64 * 1_000_000) to Decimal USD
+    const oraclePriceDecimal = oraclePrice
+      ? new Decimal(oraclePrice.toString()).div(1_000_000)
+      : null;
+
     log.debug("Decimals calculated", { 
       in: amountInDecimal.toString(), 
-      out: amountOutDecimal.toString() 
+      out: amountOutDecimal.toString(),
+      oraclePrice: oraclePriceDecimal?.toString() ?? null,
     });
 
     // Create the Trade Record (idempotent - use upsert to handle duplicates)
@@ -466,6 +472,7 @@ class EventListenerService {
           amountInDecimal: amountInDecimal,
           amountOutDecimal: amountOutDecimal,
           slippage: new Decimal(0),
+          oraclePrice: oraclePriceDecimal,
           status: TradeStatus.CONFIRMED,
           executedAt: event.timestamp || new Date(),
         },
@@ -479,6 +486,7 @@ class EventListenerService {
           tokenOut: tokenOut,
           tokenInSymbol: metaIn.symbol,
           tokenOutSymbol: metaOut.symbol,
+          oraclePrice: oraclePriceDecimal,
           status: TradeStatus.CONFIRMED,
         },
       });

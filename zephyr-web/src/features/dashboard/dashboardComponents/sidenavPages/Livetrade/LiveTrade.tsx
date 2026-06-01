@@ -12,9 +12,6 @@ import { useUserVaults } from '../../../../master/useUserVaults'
 import { useTokenMetadata } from '../../../../../core/hooks/useTokenMetadata'
 import { TokenLogo } from '../../../../../shared/TokenLogo'
 
-const JUPITER_PRICE_API = 'https://api.jup.ag/price/v2'
-const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
-
 import { explorerClusterParam } from '../../../../../core/config/solanaWallet'
 
 const SOLSCAN_BASE_URL = `https://solscan.io/tx`
@@ -76,35 +73,6 @@ const LiveTrade = () => {
     null
   )
 
-  const [tokenPrices, setTokenPrices] = useState<Record<string, number>>({})
-
-  useEffect(() => {
-    const fetchPrices = async () => {
-      if (document.hidden) return
-      const tokensToFetch = new Set<string>([USDC_MINT])
-      if (masterVault?.currentPosition?.assetMint) {
-        tokensToFetch.add(masterVault.currentPosition.assetMint)
-      }
-      const ids = [...tokensToFetch].join(',')
-      try {
-        const res = await fetch(`${JUPITER_PRICE_API}?ids=${ids}`)
-        const data = await res.json()
-        if (data.data) {
-          const prices: Record<string, number> = {}
-          for (const key of Object.keys(data.data)) {
-            prices[key] = parseFloat(data.data[key].price)
-          }
-          setTokenPrices(prices)
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-    fetchPrices()
-    const interval = setInterval(fetchPrices, 30000)
-    return () => clearInterval(interval)
-  }, [masterVault?.currentPosition?.assetMint])
-
   const { trades: recentTrades, refetch: refetchRecent } = useRecentTrades(20)
   const { trades: copierTrades, refetch: refetchCopier } = useCopierTrades(
     publicKey?.toBase58() || '',
@@ -118,8 +86,8 @@ const LiveTrade = () => {
   const allTradeMints = useMemo(() => {
     const mints = new Set<string>()
     for (const t of [...copierTrades, ...recentTrades, ...masterTrades]) {
-      if (!t.tokenInSymbol) mints.add(t.tokenIn)
-      if (!t.tokenOutSymbol) mints.add(t.tokenOut)
+      mints.add(t.tokenIn)
+      mints.add(t.tokenOut)
     }
     return [...mints]
   }, [copierTrades, recentTrades, masterTrades])
@@ -195,7 +163,7 @@ const LiveTrade = () => {
   const assetMint = vaultPosition?.assetMint
   const entryPriceUsd = vaultPosition && assetMint ? vaultPosition.entryPrice / 1_000_000 : 0
   const positionSize = vaultPosition?.size || 0
-  const currentPrice = assetMint && tokenPrices[assetMint] ? tokenPrices[assetMint] : 0
+  const currentPrice = assetMint ? (metadata[assetMint]?.usdPrice || 0) : 0
   const unrealizedPnl = entryPriceUsd > 0 && currentPrice > 0
     ? (currentPrice - entryPriceUsd) * positionSize
     : 0
@@ -219,29 +187,56 @@ const LiveTrade = () => {
       const isMaster = trade.role === 'master'
       const hasActivePosition = isMaster && assetMint && entryPriceUsd > 0
 
-      const entry = hasActivePosition
-        ? `$${entryPriceUsd.toFixed(2)}`
-        : trade.tokenIn.includes(USDC_MINT)
-          ? `$${amountIn.toFixed(2)}`
-          : `${amountIn.toFixed(2)} ${tokenInSymbol}`
+      const SOL_MINT = 'So11111111111111111111111111111111111111112'
+      const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+      const isBuy = trade.tokenIn === SOL_MINT || trade.tokenIn === USDC_MINT
 
-      const current = hasActivePosition && currentPrice > 0
-        ? `$${currentPrice.toFixed(2)}`
-        : trade.tokenOut.includes(USDC_MINT)
-          ? `$${amountOut.toFixed(2)}`
-          : `${amountOut.toFixed(2)} ${tokenOutSymbol}`
+      const priceOut = metadata[trade.tokenOut]?.usdPrice || 0
+      const rawOraclePrice = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
+      const computedEntry = amountIn > 0 && amountOut > 0 ? (amountIn * solPrice) / amountOut : 0
+
+      // For BUY: entry price is price per tokenOut (oraclePrice directly)
+      // For SELL: entry price per tokenOut = (amountIn * oraclePrice) / amountOut
+      const positionEntryPrice = isBuy
+        ? (rawOraclePrice || computedEntry)
+        : (rawOraclePrice ? (amountIn * rawOraclePrice) / amountOut : computedEntry)
+      const positionCurrentPrice = hasActivePosition ? currentPrice : priceOut
+
+      const entry = positionEntryPrice > 0
+        ? `$${positionEntryPrice.toFixed(2)}`
+        : '--'
+      const current = positionCurrentPrice > 0
+        ? `$${positionCurrentPrice.toFixed(2)}`
+        : '--'
+
+      // PnL = current value - entry value (always in total USD)
+      // BUY: entry value = amountOut * oraclePrice, current value = amountOut * currentPrice
+      // SELL: entry value = amountIn * oraclePrice, current value = amountOut * currentPrice
+      let tradePnl = 0
+      let tradePnlPercent = 0
+      if (isBuy && positionCurrentPrice > 0 && positionEntryPrice > 0) {
+        tradePnl = amountOut * (positionCurrentPrice - positionEntryPrice)
+        tradePnlPercent = ((positionCurrentPrice - positionEntryPrice) / positionEntryPrice) * 100
+      } else if (!isBuy && rawOraclePrice > 0 && positionCurrentPrice > 0) {
+        const entryValue = amountIn * rawOraclePrice
+        const currentValue = amountOut * positionCurrentPrice
+        tradePnl = currentValue - entryValue
+        tradePnlPercent = entryValue > 0 ? (tradePnl / entryValue) * 100 : 0
+      }
 
       const pnlStr = hasActivePosition
         ? `${unrealizedPnl >= 0 ? '+' : ''}$${unrealizedPnl.toFixed(2)}`
-        : '+$0.00'
+        : `${tradePnl >= 0 ? '+' : ''}$${tradePnl.toFixed(2)}`
 
       const pnlPercentStr = hasActivePosition
         ? `${pnlPercent >= 0 ? '+' : ''}${pnlPercent.toFixed(1)}%`
-        : '0.0%'
+        : `${tradePnlPercent >= 0 ? '+' : ''}${tradePnlPercent.toFixed(1)}%`
 
       const drawdownStr = hasActivePosition && unrealizedPnl < 0
         ? `${Math.abs(pnlPercent).toFixed(1)}%`
-        : pnlPercentStr.startsWith('+') ? '0.0%' : pnlPercentStr
+        : tradePnl < 0
+          ? `${Math.abs(tradePnlPercent).toFixed(1)}%`
+          : '0.0%'
 
       return {
         pair: `${tokenInSymbol}/${tokenOutSymbol}`,
@@ -273,7 +268,7 @@ const LiveTrade = () => {
       }
     });
   }, [copierTrades, masterTrades, getTokenSymbol, formatAmount,
-      assetMint, entryPriceUsd, currentPrice, positionSize])
+      assetMint, entryPriceUsd, currentPrice, metadata, solPrice, unrealizedPnl, pnlPercent])
 
   const activeAllocation = useMemo(() => {
     const allTrades = [...copierTrades, ...masterTrades];
@@ -284,8 +279,51 @@ const LiveTrade = () => {
     }, 0)
   }, [copierTrades, masterTrades, getTokenSymbol])
 
-  const totalPnl = unrealizedPnl
-  
+  const totalPnlAgg = useMemo(() => {
+    let pnl = 0
+    let entryValue = 0
+    const SOL = 'So11111111111111111111111111111111111111112'
+    const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
+
+    for (const trade of [...copierTrades, ...masterTrades]) {
+      const amtIn = toNumber(trade.amountInDecimal)
+      const amtOut = toNumber(trade.amountOutDecimal)
+      const pOut = metadata[trade.tokenOut]?.usdPrice || 0
+      const oracle = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
+      const isBuy = trade.tokenIn === SOL || trade.tokenIn === USDC
+
+      if (isBuy && pOut > 0 && oracle > 0) {
+        const pnl_ = amtOut * (pOut - oracle)
+        pnl += pnl_
+        entryValue += amtOut * oracle
+      } else if (isBuy && pOut > 0 && amtIn > 0 && amtOut > 0) {
+        const ePrice = (amtIn * solPrice) / amtOut
+        const pnl_ = amtOut * (pOut - ePrice)
+        pnl += pnl_
+        entryValue += amtOut * ePrice
+      } else if (!isBuy && pOut > 0 && oracle > 0) {
+        const eVal = amtIn * oracle
+        const cVal = amtOut * pOut
+        pnl += cVal - eVal
+        entryValue += eVal
+      }
+    }
+
+    // Include active on-chain position PnL if it exists
+    if (unrealizedPnl !== 0) {
+      pnl += unrealizedPnl
+      if (entryPriceUsd > 0 && positionSize > 0) {
+        entryValue += entryPriceUsd * positionSize
+      }
+    }
+
+    return {
+      totalPnl: pnl,
+      totalPnlPercent: entryValue > 0 ? (pnl / entryValue) * 100 : 0,
+      totalDrawdown: pnl < 0 && entryValue > 0 ? Math.abs((pnl / entryValue) * 100) : 0,
+    }
+  }, [copierTrades, masterTrades, metadata, solPrice, unrealizedPnl, entryPriceUsd, positionSize])
+
   const stats: Stat[] = useMemo(() => [
     {
       label: 'ACTIVE ALLOCATION',
@@ -294,13 +332,13 @@ const LiveTrade = () => {
     },
     {
       label: 'UNREALIZED PNL',
-      value: totalPnl >= 0 ? `+$${totalPnl.toFixed(2)}` : `-$${Math.abs(totalPnl).toFixed(2)}`,
-      sub: `${pnlPercent >= 0 ? '+' : ''}${pnlPercent.toFixed(1)}% Total`,
-      green: totalPnl >= 0
+      value: totalPnlAgg.totalPnl >= 0 ? `+$${totalPnlAgg.totalPnl.toFixed(2)}` : `-$${Math.abs(totalPnlAgg.totalPnl).toFixed(2)}`,
+      sub: `${totalPnlAgg.totalPnlPercent >= 0 ? '+' : ''}${totalPnlAgg.totalPnlPercent.toFixed(1)}% Total`,
+      green: totalPnlAgg.totalPnl >= 0
     },
     {
       label: 'MAX DRAWDOWN',
-      value: unrealizedPnl < 0 ? `${Math.abs(pnlPercent).toFixed(1)}%` : '0.0%',
+      value: totalPnlAgg.totalDrawdown > 0 ? `${totalPnlAgg.totalDrawdown.toFixed(1)}%` : '0.0%',
       sub: 'Current Session'
     },
     {
@@ -308,7 +346,7 @@ const LiveTrade = () => {
       value: String(vaultPosition?.state ? 1 : 0),
       sub: '0 Pending Exits'
     }
-  ], [activeAllocation, solPrice, totalPnl, pnlPercent, unrealizedPnl, vaultPosition?.state])
+  ], [activeAllocation, solPrice, totalPnlAgg, vaultPosition?.state])
 
   // 🔥 Filter based on active tab
   // const filteredTrades =
