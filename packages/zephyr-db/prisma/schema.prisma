@@ -150,6 +150,7 @@ model MasterExecutionVault {
   volumeFeeBps  Int @default(50) @map("volume_fee_bps")
 
   // Performance Tracking
+  balance         BigInt @default(0)
   totalDeposits   BigInt @default(0) @map("total_deposits")
   totalVolume     BigInt @default(0) @map("total_volume")
   totalFeesEarned BigInt @default(0) @map("total_fees_earned")

@@ -415,11 +415,12 @@ class EventListenerService {
 
     log.debug("Found master vault record", { masterVaultId: masterVaultRecord.id });
 
-    // Update Master Vault updatedAt
+    // Update Master Vault updatedAt and increment totalTrades
     await prisma.masterExecutionVault.update({
       where: { vaultPda: masterVault },
       data: {
         updatedAt: new Date(),
+        totalTrades: { increment: 1 },
       },
     });
 
