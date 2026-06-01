@@ -94,13 +94,14 @@ class JupiterService {
     outputMint: string,
     amount: bigint,
     slippageBps: number = DEFAULT_SLIPPAGE_BPS,
+    onlyDirectRoutes: boolean = false,
   ): Promise<SwapQuote> {
     const params =
       `?inputMint=${inputMint}` +
       `&outputMint=${outputMint}` +
       `&amount=${amount.toString()}` +
       `&slippageBps=${slippageBps}` +
-      `&onlyDirectRoutes=false` +
+      `&onlyDirectRoutes=${onlyDirectRoutes}` +
       `&asLegacyTransaction=false`;
 
     const fetchQuote = async (baseUrl: string) => {
