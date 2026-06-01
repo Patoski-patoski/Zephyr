@@ -7,14 +7,19 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { formatCurrency, formatPercentage } from '../../../utils/formatters'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 
-export default function TierProgression () {
+interface TierProgressionProps {
+  tradeCount?: number
+}
+
+export default function TierProgression ({ tradeCount }: TierProgressionProps) {
   const { publicKey } = useWallet()
   const masterWalletAddress = publicKey?.toBase58()
   const { data: tierState } = useMasterTierState(masterWalletAddress)
   const { data: protocolTierConfig } = useProtocolTierConfig()
   const { metrics } = useUserVaults()
 
-  const currentTier = tierState?.currentTier || 1
+  const displayTradeCount = tierState?.totalTrades || tradeCount || 0
+const currentTier = tierState?.currentTier || 1
   const isMaxTier = currentTier >= 5
 
   const progression = protocolTierConfig?.tiers.map((tier) => {
@@ -140,9 +145,9 @@ export default function TierProgression () {
           <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
             <RequirementBar
               title='Trade Count'
-              progress={getProgress(tierState?.totalTrades || 0, nextTierConfig.minTrackRecordDays)}
-              value={`${tierState?.totalTrades || 0} / ${nextTierConfig.minTrackRecordDays}`}
-              info={`${Math.max(0, nextTierConfig.minTrackRecordDays - (tierState?.totalTrades || 0))} trades remaining`}
+              progress={getProgress(displayTradeCount, nextTierConfig.minTrackRecordDays)}
+              value={`${displayTradeCount} / ${nextTierConfig.minTrackRecordDays}`}
+              info={`${Math.max(0, nextTierConfig.minTrackRecordDays - displayTradeCount)} trades remaining`}
             />
             <RequirementBar
               title='Assets Under Management'
@@ -183,9 +188,16 @@ export default function TierProgression () {
       {/* BOTTOM GRID */}
 
       <div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
-        <RemainingCard />
-
-        <BenefitCard />
+        <RemainingCard
+          tierState={tierState ?? null}
+          nextTierConfig={nextTierConfig}
+          nextTierLabel={nextTierLabel}
+          tradeCount={tradeCount}
+        />
+        <BenefitCard
+          nextTierConfig={nextTierConfig}
+          nextTierLabel={nextTierLabel}
+        />
       </div>
     </div>
   )
