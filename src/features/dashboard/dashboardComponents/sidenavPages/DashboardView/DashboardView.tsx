@@ -21,6 +21,8 @@ import SearchModeDropdown from '@shared/SearchModeDropdown'
 import { useTypewriter } from './hooks/useTypewriter'
 import { profileUrl } from '@utils/formatters'
 import { explorerClusterParam } from '@core/config/solanaWallet'
+import { useConnection } from '@solana/wallet-adapter-react'
+import { PublicKey } from '@solana/web3.js'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 
@@ -55,6 +57,8 @@ const DashboardView = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [showModal, setShowModal] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
+  const { connection } = useConnection()
+  const [onChainAum, setOnChainAum] = useState<Record<string, string>>({})
 
   const allMints = useMemo(() => {
     const mints: string[] = []
@@ -98,6 +102,36 @@ const DashboardView = () => {
     const interval = setInterval(fetchPrices, 60000)
     return () => clearInterval(interval)
   }, [firstCallers])
+
+  const zeroAumVaults = useMemo(
+    () => leaders.filter(t => t.aum === '$0' && t.vaultAddress).map(t => t.vaultAddress!),
+    [leaders]
+  )
+
+  useEffect(() => {
+    if (zeroAumVaults.length === 0) return
+    const fetchOnChainAum = async () => {
+      try {
+        const pks = zeroAumVaults.map(v => new PublicKey(v))
+        const infos = await connection.getMultipleAccountsInfo(pks)
+        const map: Record<string, string> = {}
+        for (let i = 0; i < pks.length; i++) {
+          const balanceLamports = infos[i]?.lamports ?? 0
+          const aumUsd = (balanceLamports / 1e9) * (solPrice || 150)
+          if (aumUsd > 0) {
+            const fmt = aumUsd >= 1_000_000
+              ? `${(aumUsd / 1_000_000).toFixed(1)}M`
+              : aumUsd >= 1_000
+                ? `${(aumUsd / 1_000).toFixed(1)}K`
+                : aumUsd.toFixed(0)
+            map[zeroAumVaults[i]] = `$${fmt}`
+          }
+        }
+        if (Object.keys(map).length > 0) setOnChainAum(map)
+      } catch { /* ignore */ }
+    }
+    fetchOnChainAum()
+  }, [zeroAumVaults, connection, solPrice])
   // const getAvatarUrl = (url: string) =>
   //   url.replace('/svg?', '/png?').replace('seed=', 'size=128&seed=')
 
@@ -511,7 +545,7 @@ const DashboardView = () => {
                               AUM
                             </p>
                             <p className='text-[10.5px] text-white font-[700]'>
-                              {item.aum}
+                              {onChainAum[item.vaultAddress || ''] || item.aum}
                             </p>
                           </div>
                           <button
