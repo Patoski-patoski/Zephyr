@@ -1,8 +1,7 @@
 // zephyr-web/src/features/trades/useTrades.ts
 
-import { useState, useEffect, useCallback } from "react";
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "https://zephyr-np09.onrender.com";
+import { useQuery } from "@tanstack/react-query";
+import { authFetch } from "../../core/query/authClient";
 
 export interface Trade {
   id: string;
@@ -69,217 +68,144 @@ export interface TradeStats {
   pendingTrades: number;
 }
 
+/**
+ * Standard configuration for trades queries to ensure seamless navigation.
+ * staleTime: 30 seconds (consider data fresh for 30s)
+ * gcTime: 5 minutes (keep data in memory for 5m after unmount)
+ */
+const TRADES_QUERY_CONFIG = {
+  staleTime: 30000,
+  gcTime: 300000,
+  refetchOnWindowFocus: false,
+};
+
 export const useRecentTrades = (limit = 20) => {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTrades = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/recent?limit=${limit}`,
+  const query = useQuery({
+    queryKey: ["trades", "recent", limit],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: Trade[] }>(
+        `/api/trades/recent?limit=${limit}`
       );
-      const data = await response.json();
-      if (data.success) {
-        setTrades(data.data ?? []);
-      } else {
-        setError(data.message || "Failed to fetch trades");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [limit]);
+      if (!res.success) throw new Error("Failed to fetch recent trades");
+      return res.data ?? [];
+    },
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchTrades();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchTrades]);
-
-  return { trades, loading, error, refetch: fetchTrades };
+  return { 
+    trades: query.data ?? [], 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
 
 export const useVaultTrades = (vaultPda: string, limit = 50) => {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTrades = useCallback(async () => {
-    if (!vaultPda) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/vault/${vaultPda}?limit=${limit}`,
+  const query = useQuery({
+    queryKey: ["trades", "vault", vaultPda, limit],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: Trade[] }>(
+        `/api/trades/vault/${vaultPda}?limit=${limit}`
       );
-      const data = await response.json();
-      if (data.success) {
-        setTrades(data.data ?? []);
-      } else {
-        setError(data.message || "Failed to fetch trades");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [vaultPda, limit]);
+      if (!res.success) throw new Error("Failed to fetch vault trades");
+      return res.data ?? [];
+    },
+    enabled: !!vaultPda,
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchTrades();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchTrades]);
-
-  return { trades, loading, error, refetch: fetchTrades };
+  return { 
+    trades: query.data ?? [], 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
 
 export const useMasterTrades = (masterWallet: string, limit = 50) => {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTrades = useCallback(async () => {
-    if (!masterWallet) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/master/${masterWallet}?limit=${limit}`,
+  const query = useQuery({
+    queryKey: ["trades", "master", masterWallet, limit],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: Trade[] }>(
+        `/api/trades/master/${masterWallet}?limit=${limit}`
       );
-      const data = await response.json();
-      if (data.success) {
-        setTrades(data.data ?? []);
-      } else {
-        setError(data.message || "Failed to fetch trades");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [masterWallet, limit]);
+      if (!res.success) throw new Error("Failed to fetch master trades");
+      return res.data ?? [];
+    },
+    enabled: !!masterWallet,
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchTrades();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchTrades]);
-
-  return { trades, loading, error, refetch: fetchTrades };
+  return { 
+    trades: query.data ?? [], 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
 
 export const useCopierTrades = (copierWallet: string, limit = 50) => {
-  const [trades, setTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchTrades = useCallback(async () => {
-    if (!copierWallet) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/copier/${copierWallet}?limit=${limit}`,
+  const query = useQuery({
+    queryKey: ["trades", "copier", copierWallet, limit],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: Trade[] }>(
+        `/api/trades/copier/${copierWallet}?limit=${limit}`
       );
-      const data = await response.json();
-      if (data.success) {
-        setTrades(data.data ?? []);
-      } else {
-        setError(data.message || "Failed to fetch trades");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [copierWallet, limit]);
+      if (!res.success) throw new Error("Failed to fetch copier trades");
+      return res.data ?? [];
+    },
+    enabled: !!copierWallet,
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchTrades();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchTrades]);
-
-  return { trades, loading, error, refetch: fetchTrades };
+  return { 
+    trades: query.data ?? [], 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
 
 export const useVaultStats = (vaultPda: string) => {
-  const [stats, setStats] = useState<TradeStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchStats = useCallback(async () => {
-    if (!vaultPda) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/vault/${vaultPda}/stats`,
+  const query = useQuery({
+    queryKey: ["trades", "stats", vaultPda],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: TradeStats }>(
+        `/api/trades/vault/${vaultPda}/stats`
       );
-      const data = await response.json();
-      if (data.success) {
-        setStats(data.data);
-      } else {
-        setError(data.message || "Failed to fetch stats");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [vaultPda]);
+      if (!res.success) throw new Error("Failed to fetch vault stats");
+      return res.data;
+    },
+    enabled: !!vaultPda,
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchStats();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchStats]);
-
-  return { stats, loading, error, refetch: fetchStats };
+  return { 
+    stats: query.data ?? null, 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
 
 export const useCopiedTrades = (masterSignature: string) => {
-  const [copiedTrades, setCopiedTrades] = useState<Trade[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchCopiedTrades = useCallback(async () => {
-    if (!masterSignature) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/api/trades/master/${masterSignature}/copiers`,
+  const query = useQuery({
+    queryKey: ["trades", "copied", masterSignature],
+    queryFn: async () => {
+      const res = await authFetch<{ success: boolean; data: Trade[] }>(
+        `/api/trades/master/${masterSignature}/copiers`
       );
-      const data = await response.json();
-      if (data.success) {
-        setCopiedTrades(data.data ?? []);
-      } else {
-        setError(data.message || "Failed to fetch copied trades");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
-    } finally {
-      setLoading(false);
-    }
-  }, [masterSignature]);
+      if (!res.success) throw new Error("Failed to fetch copied trades");
+      return res.data ?? [];
+    },
+    enabled: !!masterSignature,
+    ...TRADES_QUERY_CONFIG,
+  });
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchCopiedTrades();
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [fetchCopiedTrades]);
-
-  return { copiedTrades, loading, error, refetch: fetchCopiedTrades };
+  return { 
+    copiedTrades: query.data ?? [], 
+    loading: query.isLoading, 
+    error: query.error instanceof Error ? query.error.message : null, 
+    refetch: query.refetch 
+  };
 };
