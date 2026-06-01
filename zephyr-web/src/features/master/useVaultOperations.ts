@@ -725,13 +725,19 @@ export const useVaultOperations = () => {
         } else {
           console.log("Fetching Jupiter quote via Backend Proxy...");
 
+          // Prefer direct route for common pairs (fewer intermediate accounts / cheaper)
+          const isDirectPair =
+            (resolvedTokenIn === WSOL_MINT && resolvedTokenOut === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") ||
+            (resolvedTokenOut === WSOL_MINT && resolvedTokenIn === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+
           const quoteUrl =
             `/api/market/jupiter/quote` +
             `?inputMint=${resolvedTokenIn}` +
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
             `&autoSlippage=true` +
-            `&maxAutoSlippageBps=500`;
+            `&maxAutoSlippageBps=500` +
+            `&onlyDirectRoutes=${isDirectPair}`;
 
           console.log(`Jupiter quote URL: ${quoteUrl}`);
 
@@ -1001,7 +1007,10 @@ export const useVaultOperations = () => {
         let closeWsolAtaIx:
           | import("@solana/web3.js").TransactionInstruction
           | null = null;
-        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
+        // Default: do NOT close the vault's wSOL ATA after each trade. Close only when
+        // the vault is being destroyed to reclaim rent. This avoids repeated ATA re-creation.
+        const shouldCloseWsolAta = false;
+        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork && shouldCloseWsolAta) {
           console.log("Building close_vault_wsol_ata instruction...");
           closeWsolAtaIx = await (
             program.methods
@@ -1023,7 +1032,7 @@ export const useVaultOperations = () => {
         const { TransactionMessage, VersionedTransaction } =
           await import("@solana/web3.js");
 
-        // CHAIN INSTRUCTIONS: Setup -> Wrap -> Trade -> Close wSOL ATA
+        // CHAIN INSTRUCTIONS: Setup -> Wrap -> Trade -> (Close wSOL ATA if requested)
         const allInstructions = [
           ...setupInstructions,
           ...(wrapIx ? [wrapIx] : []),
