@@ -58,7 +58,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
-  const { prefilledTokenAddress, setPrefilledTokenAddress } =
+  const { prefilledTokenAddress, setPrefilledTokenAddress, prefilledTradeType, setPrefilledTradeType, selectedVaultPda, setSelectedVaultPda } =
     useGeneralContext()
 
   // Track both total and spendable balances
@@ -112,6 +112,22 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     } else {
       setTokenAddress('')
     }
+
+    // If a prefilled trade type exists (from ExitPositionModal), set it and clear
+    if (prefilledTradeType) {
+      setTradeType(prefilledTradeType)
+      setPrefilledTradeType(null)
+    }
+
+    // If a selectedVaultPda is set in context, ensure that masterVault selection
+    // inside the CallTrade modal will use it. The modal's vault hooks will read
+    // selectedVaultPda from context elsewhere; ensure its value stays set.
+    // (No-op here aside from ensuring the context value exists.)
+    // NOTE: setSelectedVaultPda is a no-op if the same value is already set.
+    if (selectedVaultPda) {
+      setSelectedVaultPda(selectedVaultPda)
+    }
+
   } else if (!open && prevOpen) {
     setPrevOpen(false)
   }
