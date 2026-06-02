@@ -13,7 +13,8 @@
     "test": "jest",
     "test:unit": "jest",
     "test:integration": "dotenv -e .env.test -- mocha --config .mocharc.integration.json",
-    "test:all": "npm run test:unit --detectOpenHandles && npm run test:integration --detectOpenHandles"
+    "test:all": "npm run test:unit --detectOpenHandles && npm run test:integration --detectOpenHandles",
+    "migrate:stop-loss": "dotenv -e .env -- npx tsx ../zephyr_program/scripts/configure-master-stop-loss.ts"
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
