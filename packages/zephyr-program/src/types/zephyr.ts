@@ -643,6 +643,82 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "configureMasterStopLoss",
+      "docs": [
+        "Configure stop-loss for a master vault (executor-only).",
+        "Uses realloc so existing vaults are safely resized."
+      ],
+      "discriminator": [
+        214,
+        178,
+        137,
+        194,
+        71,
+        211,
+        48,
+        206
+      ],
+      "accounts": [
+        {
+          "name": "executor",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "masterWallet"
+              }
+            ]
+          }
+        },
+        {
+          "name": "masterWallet"
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "riskConfig"
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "stopLossTriggerBps",
+          "type": "u16"
+        },
+        {
+          "name": "stopLossSellBps",
+          "type": "u16"
+        }
+      ]
+    },
+    {
       "name": "deposit",
       "docs": [
         "Deposit funds into copier vault."
@@ -4122,146 +4198,151 @@ export type Zephyr = {
     },
     {
       "code": 6019,
+      "name": "insufficientFeeBalance",
+      "msg": "Insufficient balance to pay platform fee"
+    },
+    {
+      "code": 6020,
       "name": "mathOverflow",
       "msg": "Arithmetic overflow or underflow occurred"
     },
     {
-      "code": 6020,
+      "code": 6021,
       "name": "invalidAmount",
       "msg": "Invalid amount - must be greater than 0"
     },
     {
-      "code": 6021,
+      "code": 6022,
       "name": "invalidTradeAmount",
       "msg": "Invalid trade amount"
     },
     {
-      "code": 6022,
+      "code": 6023,
       "name": "invalidTokenPair",
       "msg": "Invalid token pair - source and destination tokens cannot be the same"
     },
     {
-      "code": 6023,
+      "code": 6024,
       "name": "tradeFromWalletNotAllowed",
       "msg": "Direct wallet trades not allowed - must use Master Execution Vault"
     },
     {
-      "code": 6024,
+      "code": 6025,
       "name": "profitThresholdNotMet",
       "msg": "Profit threshold not yet met - current price is below take-profit trigger"
     },
     {
-      "code": 6025,
+      "code": 6026,
       "name": "positionNotOpen",
       "msg": "No open position to take profit on"
     },
     {
-      "code": 6026,
+      "code": 6027,
       "name": "sellQuantityZero",
       "msg": "Sell quantity is zero - position size too small for partial sell"
     },
     {
-      "code": 6027,
+      "code": 6028,
       "name": "invalidOraclePrice",
       "msg": "Invalid oracle price provided"
     },
     {
-      "code": 6028,
+      "code": 6029,
       "name": "oracleDisagreement",
       "msg": "Oracle prices diverge beyond maximum allowed threshold"
     },
     {
-      "code": 6029,
+      "code": 6030,
       "name": "atomicCopierCountMismatch",
       "msg": "Atomic path requires exactly active_copier_count copier vault accounts"
     },
     {
-      "code": 6030,
+      "code": 6031,
       "name": "copierVaultMasterMismatch",
       "msg": "Copier vault does not belong to this master vault"
     },
     {
-      "code": 6031,
+      "code": 6032,
       "name": "slotGraceWindowExceeded",
       "msg": "Slot grace window exceeded - copier execution too late"
     },
     {
-      "code": 6032,
+      "code": 6033,
       "name": "vaultMustBeEmptyToClose",
       "msg": "Vault must have zero balance and closed position before close"
     },
     {
-      "code": 6033,
+      "code": 6034,
       "name": "riskParamExceedsCap",
       "msg": "Requested risk parameter exceeds the protocol-level cap."
     },
     {
-      "code": 6034,
+      "code": 6035,
       "name": "depositBelowMinimum",
       "msg": "Deposit below minimum required by RiskConfig"
     },
     {
-      "code": 6035,
+      "code": 6036,
       "name": "stopLossConditionNotMet",
       "msg": "Stop-loss conditions are not yet met - no risk limit has been breached"
     },
     {
-      "code": 6036,
+      "code": 6037,
       "name": "dailyLossLimitExceeded",
       "msg": "Daily loss limit exceeded - vault has lost more than the configured daily maximum"
     },
     {
-      "code": 6037,
+      "code": 6038,
       "name": "emergencyWithdrawZeroBalance",
       "msg": "No balance available for emergency withdrawal"
     },
     {
-      "code": 6038,
+      "code": 6039,
       "name": "invalidDailyLossBps",
       "msg": "Invalid daily loss limit basis points - must be between 1 and 10000"
     },
     {
-      "code": 6039,
+      "code": 6040,
       "name": "globalPause",
       "msg": "Protocol is globally paused — no new operations allowed."
     },
     {
-      "code": 6040,
+      "code": 6041,
       "name": "noPendingDowngrade",
       "msg": "No pending tier downgrade to approve or reject"
     },
     {
-      "code": 6041,
+      "code": 6042,
       "name": "unauthorizedEmergencyAdmin",
       "msg": "Only the emergency admin can toggle the protocol emergency pause"
     },
     {
-      "code": 6042,
+      "code": 6043,
       "name": "timelockNotExpired",
       "msg": "Authority transfer timelock has not yet expired — wait before accepting"
     },
     {
-      "code": 6043,
+      "code": 6044,
       "name": "noPendingAuthorityTransfer",
       "msg": "No pending authority transfer exists to accept or cancel"
     },
     {
-      "code": 6044,
+      "code": 6045,
       "name": "protocolEmergencyPaused",
       "msg": "Protocol is under emergency pause — new operations are blocked"
     },
     {
-      "code": 6045,
+      "code": 6046,
       "name": "invalidGovernanceParams",
       "msg": "Invalid governance parameter provided"
     },
     {
-      "code": 6046,
+      "code": 6047,
       "name": "invalidVaultState",
       "msg": "Invalid vault state for this operation"
     },
     {
-      "code": 6047,
+      "code": 6048,
       "name": "unauthorizedExecutor",
       "msg": "Caller is not the trusted executor for oracle-gated instructions"
     }
@@ -5165,6 +5246,27 @@ export type Zephyr = {
               "High-water mark for fee calculation"
             ],
             "type": "u64"
+          },
+          {
+            "name": "stopLossTriggerBps",
+            "docs": [
+              "Stop-loss trigger threshold in basis points (0 = disabled)"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stopLossSellBps",
+            "docs": [
+              "Percentage of position to sell when stop-loss triggers (bps, max 10000)"
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "stopLossTriggered",
+            "docs": [
+              "Whether stop-loss has already been triggered (prevents re-trigger)"
+            ],
+            "type": "bool"
           },
           {
             "name": "activeCopierCount",

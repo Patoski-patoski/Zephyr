@@ -164,6 +164,9 @@ model MasterExecutionVault {
   totalRealizedProfit  BigInt @default(0) @map("total_realized_profit")
   takeProfitTriggerBps Int    @default(0) @map("take_profit_trigger_bps")
   takeProfitSellBps    Int    @default(0) @map("take_profit_sell_bps")
+  stopLossTriggerBps   Int    @default(0) @map("stop_loss_trigger_bps")
+  stopLossSellBps      Int    @default(0) @map("stop_loss_sell_bps")
+  stopLossTriggered    Boolean @default(false) @map("stop_loss_triggered")
   highWaterMark        BigInt @default(0) @map("high_water_mark")
 
   // ── M3: Tier system (mirrors MasterExecutionVault on-chain fields) ──────────

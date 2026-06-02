@@ -49,6 +49,15 @@ pub struct MasterExecutionVault {
     /// High-water mark for fee calculation
     pub high_water_mark: u64,
 
+    /// Stop-loss trigger threshold in basis points (0 = disabled)
+    pub stop_loss_trigger_bps: u16,
+
+    /// Percentage of position to sell when stop-loss triggers (bps, max 10000)
+    pub stop_loss_sell_bps: u16,
+
+    /// Whether stop-loss has already been triggered (prevents re-trigger)
+    pub stop_loss_triggered: bool,
+
     /// Number of active copier vaults (for execution path: atomic vs slot)
     /// Incremented on initialize_copier_vault; decremented when copier vault is closed
     pub active_copier_count: u32,

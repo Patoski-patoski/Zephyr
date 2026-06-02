@@ -497,7 +497,9 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         if platform_fee > 0 {
             let vault_info_check = ctx.accounts.master_vault.to_account_info();
             let rent_exempt_check = Rent::get()?.minimum_balance(vault_info_check.data_len());
-            let spendable_check = vault_info_check.lamports().saturating_sub(rent_exempt_check);
+            let spendable_check = vault_info_check
+                .lamports()
+                .saturating_sub(rent_exempt_check);
 
             require!(
                 spendable_check >= platform_fee,
@@ -549,7 +551,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             realized_profit: ctx.accounts.master_vault.current_position.realized_profit,
         });
 
-
         let mirror_params = MirrorTradeParams {
             master_position_id: ctx.accounts.master_vault.current_position.position_id,
             asset_mint: match trade_params.trade_type {
@@ -567,10 +568,22 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             mirror_params,
             clock.unix_timestamp,
             platform_fee,
+            volume_fee,
+            trader_fee,
+            active_trader_fee_bps,
         )
     };
 
-    let (master_vault_key, master_capital, mirror_params, ts, platform_fee) = block_results;
+    let (
+        master_vault_key,
+        master_capital,
+        mirror_params,
+        ts,
+        platform_fee,
+        volume_fee,
+        trader_fee,
+        active_trader_fee_bps,
+    ) = block_results;
 
     // Slot-Level Deterministic Execution State Update
     {
