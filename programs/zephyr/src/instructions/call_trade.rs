@@ -492,8 +492,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
-        // Only update the virtual ledger tracking here
+        // Enforce that the vault has enough physical spendable lamports to pay platform fee.
+        // This prevents emitting FeeCollectedEvent without a successful on-chain transfer.
         if platform_fee > 0 {
+            let vault_info_check = ctx.accounts.master_vault.to_account_info();
+            let rent_exempt_check = Rent::get()?.minimum_balance(vault_info_check.data_len());
+            let spendable_check = vault_info_check.lamports().saturating_sub(rent_exempt_check);
+
+            require!(
+                spendable_check >= platform_fee,
+                VaultError::InsufficientFeeBalance
+            );
+
+            // Update the virtual ledger tracking now that fee collection is guaranteed
             ctx.accounts.master_vault.nav_lamports = ctx
                 .accounts
                 .master_vault
@@ -537,16 +548,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             position_size: ctx.accounts.master_vault.current_position.size,
             realized_profit: ctx.accounts.master_vault.current_position.realized_profit,
         });
-        emit!(FeeCollectedEvent {
-            master_vault: ctx.accounts.master_vault.key(),
-            total_fee: volume_fee,
-            platform_fee,
-            trader_fee,
-            platform_wallet: config.fee_wallet,
-            timestamp: clock.unix_timestamp,
-            tier: ctx.accounts.master_vault.current_tier,
-            trader_fee_bps: active_trader_fee_bps
-        });
+
 
         let mirror_params = MirrorTradeParams {
             master_position_id: ctx.accounts.master_vault.current_position.position_id,
@@ -679,6 +681,22 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .lamports()
                 .checked_add(platform_fee)
                 .ok_or(VaultError::MathOverflow)?;
+
+            // Emit FeeCollectedEvent only after the on-chain transfer succeeded
+            emit!(FeeCollectedEvent {
+                master_vault: ctx.accounts.master_vault.key(),
+                total_fee: volume_fee,
+                platform_fee,
+                trader_fee,
+                platform_wallet: config.fee_wallet,
+                timestamp: clock.unix_timestamp,
+                tier: ctx.accounts.master_vault.current_tier,
+                trader_fee_bps: active_trader_fee_bps
+            });
+        } else {
+            // This branch should be unreachable due to the earlier require!,
+            // but keep a defensive log/message in case of race conditions
+            return Err(error!(VaultError::InsufficientFeeBalance));
         }
     }
 
