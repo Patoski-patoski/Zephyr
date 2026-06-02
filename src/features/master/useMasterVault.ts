@@ -96,13 +96,19 @@ export const useMasterVault = () => {
           "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
         ];
 
-        const { getAssociatedTokenAddress, createAssociatedTokenAccountInstruction } =
-          await import("@solana/spl-token");
+        const {
+          getAssociatedTokenAddress,
+          createAssociatedTokenAccountInstruction,
+        } = await import("@solana/spl-token");
         const { Transaction } = await import("@solana/web3.js");
 
         const setupIxs: import("@solana/web3.js").TransactionInstruction[] = [];
         for (const mint of tokensToPrecreate) {
-          const ata = await getAssociatedTokenAddress(new PublicKey(mint), masterVaultPda, true);
+          const ata = await getAssociatedTokenAddress(
+            new PublicKey(mint),
+            masterVaultPda,
+            true,
+          );
           const info = await program.provider.connection.getAccountInfo(ata);
           if (!info) {
             setupIxs.push(
@@ -120,7 +126,10 @@ export const useMasterVault = () => {
           const txSetup = new Transaction();
           txSetup.add(...setupIxs);
           await sendTransaction(txSetup, program.provider.connection);
-          console.log("Pre-created vault ATAs for common tokens", masterVaultPda.toString());
+          console.log(
+            "Pre-created vault ATAs for common tokens",
+            masterVaultPda.toString(),
+          );
         }
       } catch (err) {
         console.warn("Pre-create ATAs failed (non-fatal)", err);
