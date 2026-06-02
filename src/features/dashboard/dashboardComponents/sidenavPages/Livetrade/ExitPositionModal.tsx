@@ -82,8 +82,9 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
   const handleOpenCallTrade = () => {
     if (!position) return
     // Prefill Call Trade modal for master SELL so copiers mirror the action
-    // Use tokenInAddress as the asset to sell
-    const tokenToSell = position.tokenInAddress || ''
+    // Prefer tokenOutAddress (the asset acquired when buying) as the asset to sell.
+    // Fallback to tokenInAddress if tokenOutAddress is not available.
+    const tokenToSell = position.tokenOutAddress || position.tokenInAddress || ''
     // If masterVaultPda exists, prefer that as selected vault
     const vaultPda = position.masterVaultPda || position.vaultPda || null
 
