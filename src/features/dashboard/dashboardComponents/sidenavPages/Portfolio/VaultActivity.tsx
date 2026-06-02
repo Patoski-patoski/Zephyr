@@ -1,7 +1,20 @@
+import { useMemo } from 'react'
 import { useVaultActivities, useAllVaultActivities, formatVaultActivity } from './useVaultActivities'
 import type { VaultActivity } from './useVaultActivities'
 import { FiClock } from 'react-icons/fi'
-import { explorerClusterParam } from '../../../../../core/config/solanaWallet'
+import { explorerClusterParam } from '@/core/config/solanaWallet'
+import { useTokenMetadata } from '@/core/hooks/useTokenMetadata'
+
+interface ActivityData {
+  tokenIn?: string
+  token_in?: string
+  tokenOut?: string
+  token_out?: string
+  inputMint?: string
+  outputMint?: string
+  assetMint?: string
+  asset_mint?: string
+}
 
 export const VaultActivityList = ({ vaultPda, vaultPdas }: { vaultPda?: string, vaultPdas?: string[] }) => {
   const singleVault = useVaultActivities(vaultPda || null)
@@ -12,6 +25,24 @@ export const VaultActivityList = ({ vaultPda, vaultPdas }: { vaultPda?: string, 
     : vaultPdas 
       ? allVaults 
       : { activities: [], isLoading: false }
+
+  const activityMints = useMemo(() => {
+    const mints = new Set<string>()
+    activities.forEach(activity => {
+      const data = activity.data as ActivityData | null
+      if (data?.tokenIn) mints.add(data.tokenIn)
+      if (data?.token_in) mints.add(data.token_in)
+      if (data?.tokenOut) mints.add(data.tokenOut)
+      if (data?.token_out) mints.add(data.token_out)
+      if (data?.inputMint) mints.add(data.inputMint)
+      if (data?.outputMint) mints.add(data.outputMint)
+      if (data?.assetMint) mints.add(data.assetMint)
+      if (data?.asset_mint) mints.add(data.asset_mint)
+    })
+    return Array.from(mints)
+  }, [activities])
+
+  const { metadata } = useTokenMetadata(activityMints)
 
   if (isLoading) return (
     <div className='flex flex-col items-center justify-center py-10 gap-3'>
@@ -39,7 +70,7 @@ export const VaultActivityList = ({ vaultPda, vaultPdas }: { vaultPda?: string, 
       {/* Activity Rows */}
       <div className="flex flex-col">
         {activities.map((activity: VaultActivity) => {
-          const formatted = formatVaultActivity(activity);
+          const formatted = formatVaultActivity(activity, metadata);
           return (
             <div 
               key={formatted.id} 
