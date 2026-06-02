@@ -3,6 +3,7 @@ import { useEffect, useState, useMemo } from 'react'
 import { FiX } from 'react-icons/fi'
 import { RiErrorWarningLine } from 'react-icons/ri'
 import { useVaultOperations } from '../../../../master/useVaultOperations'
+import { useGeneralContext } from '../../../../../Context/GeneralContext'
 
 type Position = {
   pair: string
@@ -27,6 +28,7 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
   const { withdrawFromCopierVault, loading, error: vaultError } = useVaultOperations()
 
   const isMaster = position?.mode === 'master'
+  const { setPrefilledTokenAddress, setPrefilledTradeType, setSelectedVaultPda, setOpenCallTrade } = useGeneralContext()
 
   // Extract numeric allocation
   const maxAmount = useMemo(() => {
@@ -75,6 +77,23 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
     } catch (err) {
       console.error('Failed to exit position:', err);
     }
+  }
+
+  const handleOpenCallTrade = () => {
+    if (!position) return
+    // Prefill Call Trade modal for master SELL so copiers mirror the action
+    // Use tokenInAddress as the asset to sell
+    const tokenToSell = position.tokenInAddress || ''
+    // If masterVaultPda exists, prefer that as selected vault
+    const vaultPda = position.masterVaultPda || position.vaultPda || null
+
+    setPrefilledTokenAddress(tokenToSell)
+    setPrefilledTradeType('Sell')
+    setSelectedVaultPda(vaultPda)
+    // Open the Call Trade modal
+    setOpenCallTrade(true)
+    // Close this modal
+    onClose()
   }
 
   return (
@@ -168,15 +187,15 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
             </div>
             {/* Footer */}
             <button 
-              onClick={handleConfirmSell}
-              disabled={loading || !amount || parseFloat(amount) <= 0 || isMaster}
+              onClick={isMaster ? handleOpenCallTrade : handleConfirmSell}
+              disabled={loading || (!isMaster && (!amount || parseFloat(amount) <= 0))}
               className={`w-full py-4 rounded-xl font-bold uppercase tracking-widest transition-all ${
-                loading || !amount || parseFloat(amount) <= 0 || isMaster
+                loading || (!isMaster && (!amount || parseFloat(amount) <= 0))
                 ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
                 : 'bg-orange-500 hover:bg-orange-600 text-white shadow-[0_0_20px_rgba(249,115,22,0.3)]'
               }`}
             >
-              {loading ? 'Processing...' : isMaster ? 'Use Call Trade Modal' : 'Confirm Sell →'}
+              {loading ? 'Processing...' : isMaster ? 'Open Call Trade Modal' : 'Confirm Sell →'}
             </button>
           </motion.div>
         </motion.div>
