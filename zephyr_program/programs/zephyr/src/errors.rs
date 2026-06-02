@@ -65,6 +65,9 @@ pub enum VaultError {
     #[msg("Insufficient balance for this operation")]
     InsufficientBalance,
 
+    #[msg("Insufficient balance to pay platform fee")]
+    InsufficientFeeBalance,
+
     #[msg("Arithmetic overflow or underflow occurred")]
     MathOverflow,
 
