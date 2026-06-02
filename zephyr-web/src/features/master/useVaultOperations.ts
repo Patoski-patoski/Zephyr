@@ -727,8 +727,12 @@ export const useVaultOperations = () => {
 
           // Prefer direct route for common pairs (fewer intermediate accounts / cheaper)
           const isDirectPair =
-            (resolvedTokenIn === WSOL_MINT && resolvedTokenOut === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") ||
-            (resolvedTokenOut === WSOL_MINT && resolvedTokenIn === "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+            (resolvedTokenIn === WSOL_MINT &&
+              resolvedTokenOut ===
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") ||
+            (resolvedTokenOut === WSOL_MINT &&
+              resolvedTokenIn ===
+                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
           const quoteUrl =
             `/api/market/jupiter/quote` +
@@ -1010,7 +1014,11 @@ export const useVaultOperations = () => {
         // Default: do NOT close the vault's wSOL ATA after each trade. Close only when
         // the vault is being destroyed to reclaim rent. This avoids repeated ATA re-creation.
         const shouldCloseWsolAta = false;
-        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork && shouldCloseWsolAta) {
+        if (
+          resolvedTokenIn === WSOL_MINT &&
+          !isMockNetwork &&
+          shouldCloseWsolAta
+        ) {
           console.log("Building close_vault_wsol_ata instruction...");
           closeWsolAtaIx = await (
             program.methods
