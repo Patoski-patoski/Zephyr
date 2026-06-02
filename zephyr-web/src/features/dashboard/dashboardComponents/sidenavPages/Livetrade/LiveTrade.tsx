@@ -674,12 +674,12 @@ const LiveTrade = () => {
                     {/* Stats Row */}
                     <div className='grid md:grid-cols-4 gap-4'>
                       <div className='row p-4 rounded-xl'>
-                        <p className='text-xs text-[#B0E4DD66]'>ALLOCATION</p>
+                        <p className='text-xs my-1 text-[#B0E4DD66]'>ALLOCATION</p>
                         <p className='font-semibold'>{pos.allocation}</p>
                       </div>
 
                       <div className='row p-4 rounded-xl'>
-                        <p className='text-xs text-[#B0E4DD66]'>
+                        <p className='text-xs my-1 text-[#B0E4DD66]'>
                           UNREALIZED PNL
                         </p>
                         <p
@@ -691,20 +691,20 @@ const LiveTrade = () => {
                         >
                           {pos.pnl}
                         </p>
-                        <p className='text-xs text-[#B0E4DD4D]'>
+                        <p className='text-xs my-0.5 text-[#B0E4DD4D]'>
                           {pos.pnlPercent}
                         </p>
                       </div>
 
                       <div className=' row p-4 rounded-xl'>
-                        <p className='text-xs text-[#B0E4DD66]'>DRAWDOWN</p>
+                        <p className='text-xs my-1 text-[#B0E4DD66]'>DRAWDOWN</p>
                         <p className='font-semibold'>{pos.drawdown}</p>
                       </div>
 
                       <div className='row p-4 rounded-xl'>
-                        <p className='text-xs text-[#B0E4DD66]'>SAFETY NET</p>
+                        <p className='text-xs my-1 text-[#B0E4DD66]'>SAFETY NET</p>
                         <p className='font-semibold'>TP: {pos.tp}</p>
-                        <p className='text-xs text-[#B0E4DD4D]'>SL: {pos.sl}</p>
+                        <p className='text-xs my-1 text-[#B0E4DD4D]'>SL: {pos.sl}</p>
                       </div>
                     </div>
                     {/* Footer */}
