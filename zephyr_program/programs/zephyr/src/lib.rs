@@ -300,6 +300,20 @@ pub mod zephyr {
 
     // ── Stop-Loss System ──────────────────────────────────────────────────────
 
+    /// Configure stop-loss for a master vault (executor-only).
+    /// Uses realloc so existing vaults are safely resized.
+    pub fn configure_master_stop_loss(
+        ctx: Context<ConfigureMasterStopLoss>,
+        stop_loss_trigger_bps: u16,
+        stop_loss_sell_bps: u16,
+    ) -> Result<()> {
+        instructions::configure_master_stop_loss::handler(
+            ctx,
+            stop_loss_trigger_bps,
+            stop_loss_sell_bps,
+        )
+    }
+
     /// Permissionless stop-loss trigger.
     pub fn trigger_stop_loss(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         instructions::trigger_stop_loss::handler(ctx, oracle_price)

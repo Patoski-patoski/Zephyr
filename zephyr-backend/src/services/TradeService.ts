@@ -36,6 +36,11 @@ class TradeService {
           select: {
             vaultPda: true,
             masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
+            stopLossTriggerBps: true,
+            stopLossSellBps: true,
+            stopLossTriggered: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -54,6 +59,11 @@ class TradeService {
           select: {
             vaultPda: true,
             masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
+            stopLossTriggerBps: true,
+            stopLossSellBps: true,
+            stopLossTriggered: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -75,6 +85,11 @@ class TradeService {
           select: {
             vaultPda: true,
             masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
+            stopLossTriggerBps: true,
+            stopLossSellBps: true,
+            stopLossTriggered: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -153,6 +168,8 @@ class TradeService {
             masterWallet: true,
             vaultPda: true,
             currentTier: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -174,6 +191,8 @@ class TradeService {
               masterWallet: true,
               vaultPda: true,
               currentTier: true,
+              takeProfitTriggerBps: true,
+              takeProfitSellBps: true,
               user: { select: { displayName: true, avatar: true } },
             },
           },
@@ -254,6 +273,11 @@ class TradeService {
           select: {
             vaultPda: true,
             masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
+            stopLossTriggerBps: true,
+            stopLossSellBps: true,
+            stopLossTriggered: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -278,6 +302,8 @@ class TradeService {
             masterWallet: true,
             vaultPda: true,
             currentTier: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
             user: { select: { displayName: true, avatar: true } },
           },
         },
@@ -324,6 +350,14 @@ class TradeService {
       take: limit,
       skip: offset,
       include: {
+        masterExecutionVault: {
+          select: {
+            vaultPda: true,
+            masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
+          },
+        },
         copiedTrades: {
           include: {
             copierVault: {
@@ -357,6 +391,8 @@ class TradeService {
           select: {
             vaultPda: true,
             masterWallet: true,
+            takeProfitTriggerBps: true,
+            takeProfitSellBps: true,
             user: { select: { displayName: true, avatar: true, walletAddress: true } },
           },
         },

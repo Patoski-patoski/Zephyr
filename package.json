@@ -22,7 +22,8 @@
         "mainnet:fork": "bash scripts/mainnet-fork.sh",
         "mainnet:fork:deploy": "cd zephyr_program && anchor deploy --provider.cluster localnet --provider.wallet ~/.config/solana/id.json",
         "format:rust": "cd zephyr_program && cargo fmt",
-        "lint:rust": "cd zephyr_program && cargo clippy"
+        "lint:rust": "cd zephyr_program && cargo clippy",
+        "migrate:stop-loss": "cd zephyr_program && tsx scripts/configure-master-stop-loss.ts"
     },
     "devDependencies": {
         "concurrently": "^9.2.1"
