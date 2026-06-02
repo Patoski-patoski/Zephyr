@@ -37,6 +37,11 @@ const COMMON_TOKENS: Record<
     name: "dogwifhat",
     decimals: 6,
   },
+  "6p6xgHyF7AeE6TZkJRmBVJmN9hJDduVhKdcgLxn7x4YX": {
+    symbol: "TRUMP",
+    name: "Official Trump",
+    decimals: 6,
+  },
 };
 
 export interface TokenMetadata {
