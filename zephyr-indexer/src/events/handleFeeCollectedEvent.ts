@@ -69,14 +69,31 @@ export async function handleFeeCollectedEvent(
     },
   });
 
-  // Find and update the associated trade if it exists
-  const trade = await prisma.trade.findFirst({
-    where: {
-      vaultPda: eventData.masterVault.toBase58(),
-      status: "CONFIRMED",
-    },
-    orderBy: { executedAt: "desc" },
-  });
+  // Find and update the associated trade if it exists.
+  // Prefer matching by exact transaction signature (most robust). Fallback to
+  // the most-recent confirmed trade for the vault if signature match not found
+  // (backwards compatibility with older indexing runs).
+  const signature = tx.transaction.signatures[0];
+
+  let trade = null;
+  try {
+    trade = await prisma.trade.findUnique({
+      where: { signature },
+    });
+  } catch (err) {
+    // findUnique may throw if signature indexing not ready; ignore and fallback
+    trade = null as any;
+  }
+
+  if (!trade) {
+    trade = await prisma.trade.findFirst({
+      where: {
+        vaultPda: eventData.masterVault.toBase58(),
+        status: "CONFIRMED",
+      },
+      orderBy: { executedAt: "desc" },
+    });
+  }
 
   if (trade) {
     await prisma.trade.update({
@@ -85,6 +102,11 @@ export async function handleFeeCollectedEvent(
         feesCollectedRaw: totalFeeRaw,
         feesCollectedDecimal: totalFeeDecimal,
       },
+    });
+  } else {
+    log.warn("Could not find matching trade to attach fees to", {
+      vault: eventData.masterVault.toBase58(),
+      signature,
     });
   }
 
