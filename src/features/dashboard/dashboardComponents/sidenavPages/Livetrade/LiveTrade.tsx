@@ -238,6 +238,16 @@ const LiveTrade = () => {
           ? `${Math.abs(tradePnlPercent).toFixed(1)}%`
           : '0.0%'
 
+      const tpBps = isMaster
+        ? (trade.masterExecutionVault?.takeProfitTriggerBps || 0)
+        : (trade.copierVault?.takeProfitTriggerBps || 0)
+      const slBps = isMaster
+        ? (trade.masterExecutionVault?.stopLossTriggerBps || 0)
+        : (trade.copierVault?.stopLossTriggerBps || 0)
+
+      const tpStr = !tpBps || tpBps <= 0 ? 'N/A' : `${(tpBps / 100).toFixed(1)}%`
+      const slStr = !slBps || slBps <= 0 ? 'N/A' : `${(slBps / 100).toFixed(1)}%`
+
       return {
         pair: `${tokenInSymbol}/${tokenOutSymbol}`,
         type: tokenOutSymbol === 'SOL' ? 'BUY' as const : 'SELL' as const,
@@ -251,8 +261,8 @@ const LiveTrade = () => {
         pnl: pnlStr,
         pnlPercent: pnlPercentStr,
         drawdown: drawdownStr,
-        tp: 'N/A',
-        sl: 'N/A',
+        tp: tpStr,
+        sl: slStr,
         opened: formatTimeAgo(trade.executedAt),
         mode: trade.role,
         callTrade: {
