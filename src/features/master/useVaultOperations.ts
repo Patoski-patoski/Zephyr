@@ -675,18 +675,36 @@ export const useVaultOperations = () => {
             )
           : 0;
         const spendableLamports = vaultLamports - rentExemptMin;
-        const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
-        const estimatedPlatformFee = Math.floor(
-          (params.amountIn * volumeFeeBps * 0.2) / 10000,
-        );
-        const totalRequired = params.amountIn + estimatedPlatformFee;
 
-        if (spendableLamports < totalRequired) {
-          throw new Error(
-            `Vault has insufficient funds. Need ${(totalRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL, available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
-          );
+        const isSpendingSol = params.tokenIn === "11111111111111111111111111111111" || 
+                              params.tokenIn === WSOL_MINT;
+
+        const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
+
+        // ── Platform Fee Calculation ──────────────────────────────────
+        // If spending SOL, fee is calculated directly from lamports.
+        // If spending a token, we use the oraclePrice (price of token in SOL/microUSD) 
+        // to estimate the lamport fee, since the contract deducts fees in lamports.
+        let estimatedFeeInLamports = 0;
+        if (isSpendingSol) {
+          estimatedFeeInLamports = Math.floor((params.amountIn * volumeFeeBps * 0.2) / 10000);
+        } else {
+          // params.oraclePrice is in microUSD (1e6). SOL is also ~microUSD scale.
+          // For now, we'll use a conservative fallback or the provided price.
+          // We need volume in lamports to calculate SOL fee
+          // If we have an oracle price (price of token in USD) and SOL price
+          // we could convert, but for simplicity and safety, we'll use a fixed 
+          // small amount for non-SOL trades until the protocol handles multi-token fees.
+          estimatedFeeInLamports = 1000000; // 0.001 SOL base fee for non-SOL trades
         }
 
+        const totalSolRequired = (isSpendingSol ? params.amountIn : 0) + estimatedFeeInLamports;
+
+        if (spendableLamports < totalSolRequired) {
+          throw new Error(
+            `Vault has insufficient SOL for this trade. Need ${(totalSolRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL (including protocol fee), available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
+          );
+        }
         console.log(
           `🌐 Network Check: RPC=${endpoint}, MockMode=${isMockNetwork}`,
         );
