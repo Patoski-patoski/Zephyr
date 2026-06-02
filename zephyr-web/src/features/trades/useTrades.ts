@@ -84,7 +84,7 @@ export const useRecentTrades = (limit = 20) => {
     queryKey: ["trades", "recent", limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/recent?limit=${limit}`
+        `/api/trades/recent?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch recent trades");
       return res.data ?? [];
@@ -92,11 +92,11 @@ export const useRecentTrades = (limit = 20) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    trades: query.data ?? [], 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    trades: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
 
@@ -105,7 +105,7 @@ export const useVaultTrades = (vaultPda: string, limit = 50) => {
     queryKey: ["trades", "vault", vaultPda, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/vault/${vaultPda}?limit=${limit}`
+        `/api/trades/vault/${vaultPda}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch vault trades");
       return res.data ?? [];
@@ -114,11 +114,11 @@ export const useVaultTrades = (vaultPda: string, limit = 50) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    trades: query.data ?? [], 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    trades: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
 
@@ -127,7 +127,7 @@ export const useMasterTrades = (masterWallet: string, limit = 50) => {
     queryKey: ["trades", "master", masterWallet, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/master/${masterWallet}?limit=${limit}`
+        `/api/trades/master/${masterWallet}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch master trades");
       return res.data ?? [];
@@ -136,11 +136,11 @@ export const useMasterTrades = (masterWallet: string, limit = 50) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    trades: query.data ?? [], 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    trades: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
 
@@ -149,7 +149,7 @@ export const useCopierTrades = (copierWallet: string, limit = 50) => {
     queryKey: ["trades", "copier", copierWallet, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/copier/${copierWallet}?limit=${limit}`
+        `/api/trades/copier/${copierWallet}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch copier trades");
       return res.data ?? [];
@@ -158,11 +158,11 @@ export const useCopierTrades = (copierWallet: string, limit = 50) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    trades: query.data ?? [], 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    trades: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
 
@@ -171,7 +171,7 @@ export const useVaultStats = (vaultPda: string) => {
     queryKey: ["trades", "stats", vaultPda],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: TradeStats }>(
-        `/api/trades/vault/${vaultPda}/stats`
+        `/api/trades/vault/${vaultPda}/stats`,
       );
       if (!res.success) throw new Error("Failed to fetch vault stats");
       return res.data;
@@ -180,11 +180,11 @@ export const useVaultStats = (vaultPda: string) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    stats: query.data ?? null, 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    stats: query.data ?? null,
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
 
@@ -193,7 +193,7 @@ export const useCopiedTrades = (masterSignature: string) => {
     queryKey: ["trades", "copied", masterSignature],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/master/${masterSignature}/copiers`
+        `/api/trades/master/${masterSignature}/copiers`,
       );
       if (!res.success) throw new Error("Failed to fetch copied trades");
       return res.data ?? [];
@@ -202,10 +202,10 @@ export const useCopiedTrades = (masterSignature: string) => {
     ...TRADES_QUERY_CONFIG,
   });
 
-  return { 
-    copiedTrades: query.data ?? [], 
-    loading: query.isLoading, 
-    error: query.error instanceof Error ? query.error.message : null, 
-    refetch: query.refetch 
+  return {
+    copiedTrades: query.data ?? [],
+    loading: query.isLoading,
+    error: query.error instanceof Error ? query.error.message : null,
+    refetch: query.refetch,
   };
 };
