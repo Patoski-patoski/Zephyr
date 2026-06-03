@@ -7,7 +7,7 @@ import type { MasterVaultBackendResponse } from "../../utils/MasterVaultBackendR
 
 export const useMasterVault = () => {
   const { program } = useProgram();
-  const { publicKey } = useWallet();
+  const { publicKey, sendTransaction } = useWallet();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,6 +88,52 @@ export const useMasterVault = () => {
       }
 
       console.log("Backend sync successful");
+
+      // Pre-create common ATAs (wSOL, USDC) so future trades don't incur rent creation costs
+      try {
+        const tokensToPrecreate = [
+          "So11111111111111111111111111111111111111112", // wSOL
+          "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
+        ];
+
+        const {
+          getAssociatedTokenAddress,
+          createAssociatedTokenAccountInstruction,
+        } = await import("@solana/spl-token");
+        const { Transaction } = await import("@solana/web3.js");
+
+        const setupIxs: import("@solana/web3.js").TransactionInstruction[] = [];
+        for (const mint of tokensToPrecreate) {
+          const ata = await getAssociatedTokenAddress(
+            new PublicKey(mint),
+            masterVaultPda,
+            true,
+          );
+          const info = await program.provider.connection.getAccountInfo(ata);
+          if (!info) {
+            setupIxs.push(
+              createAssociatedTokenAccountInstruction(
+                publicKey!,
+                ata,
+                masterVaultPda,
+                new PublicKey(mint),
+              ),
+            );
+          }
+        }
+
+        if (setupIxs.length > 0 && publicKey && sendTransaction) {
+          const txSetup = new Transaction();
+          txSetup.add(...setupIxs);
+          await sendTransaction(txSetup, program.provider.connection);
+          console.log(
+            "Pre-created vault ATAs for common tokens",
+            masterVaultPda.toString(),
+          );
+        }
+      } catch (err) {
+        console.warn("Pre-create ATAs failed (non-fatal)", err);
+      }
 
       return { tx, vault: response?.data, address: response?.data?.vaultPda };
     } catch (err: unknown) {
