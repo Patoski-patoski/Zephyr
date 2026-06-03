@@ -19,7 +19,9 @@ class RedisCachingService {
 
   // L1 In-memory Cache to reduce Redis hits
   private l1Cache = new Map<string, { data: any; expiresAt: number }>();
-  private l1TTL = 10; // 10 seconds L1 TTL
+  private l1TTL = 30; // Increased to 30s to further reduce Redis hits in dev
+  private isDev = process.env.NODE_ENV === "development";
+  private isQuotaLimited = process.env.REDIS_URL?.includes("upstash.io");
 
   // Circuit Breaker for Redis
   private isRedisDown = false;
@@ -160,7 +162,15 @@ class RedisCachingService {
 
     if (!this.checkRedisHealth()) return l1Count;
 
+    // Optimization: Skip expensive Redis pattern deletes for non-critical caches in dev
+    // especially if it's a broad wildcard like '*'
+    if (this.isQuotaLimited && (pattern === "*" || pattern === "")) {
+      logger.debug("Redis Caching: Skipping broad pattern delete to save quota");
+      return l1Count;
+    }
+
     try {
+      // Use KEYS only for specific patterns
       const keys = await redisClient.keys(`${this.cachePrefix}${pattern}*`);
       if (keys.length > 0) {
         const stringKeys = keys.map((k) => String(k));
