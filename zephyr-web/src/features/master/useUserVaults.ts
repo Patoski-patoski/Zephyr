@@ -7,16 +7,19 @@ import { endpoint } from "../../core/config/solanaWallet";
 import { useGeneralContext } from "../../Context/GeneralContext";
 import { useSolPrice } from "../../core/hooks/usePrice";
 
-export const PositionState = {
-  Open: "Open",
-  Closed: "Closed",
-  PartialClosed: "PartialClosed",
-} as const;
+// Anchor deserializes fieldless enums as lowercase variant names
+export type PositionStateType = "open" | "closed" | "partialClosed";
+
+export const PositionState: Record<string, PositionStateType> = {
+  Open: "open",
+  Closed: "closed",
+  PartialClosed: "partialClosed",
+};
 
 export interface PositionData {
   id: number;
   assetMint: string;
-  state: typeof PositionState;
+  state: PositionStateType;
   entryPrice: number;
   size: number;
   realizedProfit: number;
@@ -34,6 +37,8 @@ export interface MasterVault {
   totalTrades: number;
   isPaused: boolean;
   currentTier: number;
+  takeProfitTriggerBps?: number;
+  stopLossTriggerBps?: number;
   balance?: number; // In SOL
   positionCounter?: number;
   currentPosition?: PositionData;
