@@ -672,6 +672,14 @@ export type Zephyr = {
           "name": "masterWallet"
         },
         {
+          "name": "rentPayer",
+          "docs": [
+            "Payer for the realloc rent increase (any wallet with SOL)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
           "name": "config"
         },
         {

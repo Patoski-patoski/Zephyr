@@ -666,6 +666,14 @@
           "name": "master_wallet"
         },
         {
+          "name": "rent_payer",
+          "docs": [
+            "Payer for the realloc rent increase (any wallet with SOL)."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
           "name": "config"
         },
         {

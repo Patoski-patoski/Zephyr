@@ -666,35 +666,18 @@ export type Zephyr = {
         },
         {
           "name": "masterVault",
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  109,
-                  97,
-                  115,
-                  116,
-                  101,
-                  114,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "masterWallet"
-              }
-            ]
-          }
+          "writable": true
         },
         {
           "name": "masterWallet"
+        },
+        {
+          "name": "rentPayer",
+          "docs": [
+            "Payer for the realloc rent increase (any wallet with SOL)."
+          ],
+          "writable": true,
+          "signer": true
         },
         {
           "name": "config"
