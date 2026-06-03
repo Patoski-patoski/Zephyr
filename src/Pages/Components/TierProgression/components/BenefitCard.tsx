@@ -1,21 +1,14 @@
-import { useMasterTierState, useProtocolTierConfig } from '../../../../features/master/useMasterTier'
-import { useWallet } from '@solana/wallet-adapter-react'
+interface BenefitCardProps {
+  nextTierConfig: { label?: string; traderFeePct?: string; tierIndex?: number } | undefined
+  nextTierLabel: string
+}
 
-export default function BenefitCard () {
-  const { publicKey } = useWallet()
-  const masterWalletAddress = publicKey?.toBase58()
-  const { data: tierState } = useMasterTierState(masterWalletAddress)
-  const { data: protocolTierConfig } = useProtocolTierConfig()
-
-  const currentTier = tierState?.currentTier || 1
-  const nextTierIndex = currentTier < 5 ? currentTier + 1 : currentTier
-  const nextTierConfig = protocolTierConfig?.tiers.find(t => t.tierIndex === nextTierIndex)
-  const nextTierLabel = nextTierConfig?.label || 'Next Tier'
+export default function BenefitCard ({ nextTierConfig, nextTierLabel }: BenefitCardProps) {
   const traderFeePct = nextTierConfig?.traderFeePct || 'N/A'
 
-  const isInstitutional = nextTierIndex === 5
-  const isElite = nextTierIndex === 4
-  const isVerified = nextTierIndex === 3
+  const isInstitutional = nextTierConfig?.tierIndex === 5
+  const isElite = nextTierConfig?.tierIndex === 4
+  const isVerified = nextTierConfig?.tierIndex === 3
 
   return (
     <div className='bg-gradient-to-br from-purple-600/10 to-indigo-600/10 border border-purple-500/20 rounded-xl p-4'>
