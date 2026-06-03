@@ -88,8 +88,10 @@ export async function handleTradeMirroredEvent(
       signature,
       vaultPda: eventData.copierVault.toBase58(),
       vaultType: VaultType.COPIER,
-      tokenIn: "Gh9ZwEmdLJ8DscKNTkTqPbNwLNNBjuSzaG9Vp2KGtKJr", // USDC mint
-      tokenOut: eventData.assetMint.toBase58(),
+      // Determine tokenIn/tokenOut from event direction. Event provides assetMint (the traded asset) and tradeType.
+      // For buy: tokenIn is quote (likely SOL/USDC), tokenOut is assetMint. For sell: tokenIn is assetMint, tokenOut is quote.
+      tokenIn: eventData.tradeType.buy ? (eventData.quoteMint?.toBase58 ? eventData.quoteMint.toBase58() : eventData.quoteMint) : eventData.assetMint.toBase58(),
+      tokenOut: eventData.tradeType.buy ? eventData.assetMint.toBase58() : (eventData.quoteMint?.toBase58 ? eventData.quoteMint.toBase58() : eventData.quoteMint),
       amountInRaw,
       amountOutRaw,
       amountInDecimal,
