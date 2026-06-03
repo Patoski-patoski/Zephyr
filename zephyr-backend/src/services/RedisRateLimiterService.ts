@@ -16,9 +16,12 @@ export interface RateLimiterConfig {
 
 class RedisRateLimiterService {
   private redisClient: Redis;
-  private limiters: Map<string, RateLimiterRedis> = new Map();
+  private limiters: Map<string, RateLimiterRedis | RateLimiterMemory> = new Map();
   private insuranceLimiters: Map<string, RateLimiterMemory> = new Map();
   private isConnected: boolean = false;
+  private useMemoryOnly = 
+    (process.env.NODE_ENV === "development" || !process.env.REDIS_URL) && 
+    (process.env.REDIS_USE_MEMORY_ONLY === "true" || redisUrl.includes("upstash.io") || !process.env.REDIS_URL);
 
   // Circuit Breaker for Redis
   private isRedisDown = false;
@@ -29,28 +32,30 @@ class RedisRateLimiterService {
     const isTls = redisUrl.startsWith("rediss://");
 
     this.redisClient = new Redis(redisUrl, {
+      lazyConnect: true,
       enableOfflineQueue: false,
-      maxRetriesPerRequest: null, // Increase stability, avoid MaxRetriesPerRequestError
+      maxRetriesPerRequest: null,
       tls: isTls ? { rejectUnauthorized: false } : undefined,
-      family: 4, // Force IPv4 to avoid resets on local macOS environments
+      family: 4,
       retryStrategy: (times) => {
-        // If Redis is down, wait longer
         if (this.isRedisDown) return this.redisRetryInterval;
         return Math.min(times * 2000, 30000);
       },
-      connectTimeout: 5000,
-      keepAlive: 30000,
     });
 
-    this.redisClient.on("connect", () => {
-      this.isConnected = true;
-      this.isRedisDown = false;
-      logger.info("Redis Rate Limiter Connected");
-    });
+    if (!this.useMemoryOnly) {
+      this.redisClient.on("connect", () => {
+        this.isConnected = true;
+        this.isRedisDown = false;
+        logger.info("Redis Rate Limiter Connected");
+      });
 
-    this.redisClient.on("error", (err) => {
-      this.handleError(err);
-    });
+      this.redisClient.on("error", (err) => {
+        this.handleError(err);
+      });
+    } else {
+      logger.info("Redis Rate Limiter: Running in MEMORY ONLY mode (Development)");
+    }
   }
 
   private handleError(err: any) {
@@ -73,6 +78,7 @@ class RedisRateLimiterService {
   }
 
   private checkHealth(): boolean {
+    if (this.useMemoryOnly) return false; // Force fallback to insurance (memory)
     if (this.isRedisDown) {
       const now = Date.now();
       if (now - this.lastRedisError > this.redisRetryInterval) {
@@ -85,17 +91,27 @@ class RedisRateLimiterService {
   }
 
   public async connect(): Promise<void> {
+    if (this.useMemoryOnly) return;
     if (!this.isConnected && !this.isRedisDown) {
-      await this.redisClient.connect();
+      try {
+        await this.redisClient.connect();
+      } catch (err) {
+        this.handleError(err);
+      }
     }
   }
 
-  public createLimiter(name: string, config: RateLimiterConfig): RateLimiterRedis {
+  public createLimiter(name: string, config: RateLimiterConfig): RateLimiterRedis | RateLimiterMemory {
     const insuranceLimiter = new RateLimiterMemory({
       points: config.points,
       duration: config.duration,
       blockDuration: config.blockDuration ?? 0,
     });
+
+    if (this.useMemoryOnly) {
+      this.limiters.set(name, insuranceLimiter);
+      return insuranceLimiter;
+    }
 
     const limiter = new RateLimiterRedis({
       storeClient: this.redisClient,
@@ -109,16 +125,16 @@ class RedisRateLimiterService {
     this.limiters.set(name, limiter);
     this.insuranceLimiters.set(name, insuranceLimiter);
 
-    logger.debug(`Rate limiter '${name}' initialized`);
+    logger.debug(`Rate limiter '${name}' initialized (Redis + Memory fallback)`);
     return limiter;
   }
 
-  public getLimiter(name: string): RateLimiterRedis | undefined {
+  public getLimiter(name: string): RateLimiterRedis | RateLimiterMemory | undefined {
     return this.limiters.get(name);
   }
 
   public middleware(
-    limiter: RateLimiterRedis | undefined,
+    limiter: RateLimiterRedis | RateLimiterMemory | undefined,
     customKeyGenerator?: (req: Request) => string,
   ) {
     return async (req: Request, res: Response, next: NextFunction) => {
@@ -126,26 +142,30 @@ class RedisRateLimiterService {
 
       const key = customKeyGenerator ? customKeyGenerator(req) : this.defaultKeyGenerator(req);
 
-      // ── Circuit Breaker Check ──
-      // If Redis is down, we use the insurance limiter directly to avoid blocking
-      if (!this.checkHealth() || !this.isConnected) {
-        const insurance = this.insuranceLimiters.get(
-          Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "",
-        );
+      // ── Circuit Breaker / Memory Mode Check ──
+      if (this.useMemoryOnly || !this.checkHealth() || !this.isConnected) {
+        // If we are in memory mode, 'limiter' is already a RateLimiterMemory
+        // If we are falling back, we use the insurance limiter
+        const insurance = this.useMemoryOnly 
+          ? (limiter as RateLimiterMemory)
+          : this.insuranceLimiters.get(
+              Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "",
+            );
+
         if (insurance) {
           try {
             await insurance.consume(key);
             return next();
           } catch (rej: any) {
-            return this.handleLimitExceeded(rej, res, limiter.points);
+            return this.handleLimitExceeded(rej, res, this.getPoints(limiter));
           }
         }
-        return next(); // Fail open if no insurance
+        return next();
       }
 
       try {
-        const result: RateLimiterRes = await limiter.consume(key);
-        res.setHeader("X-RateLimit-Limit", limiter.points);
+        const result: RateLimiterRes = await (limiter as RateLimiterRedis).consume(key);
+        res.setHeader("X-RateLimit-Limit", this.getPoints(limiter));
         res.setHeader("X-RateLimit-Remaining", result.remainingPoints);
         res.setHeader(
           "X-RateLimit-Reset",
@@ -155,9 +175,9 @@ class RedisRateLimiterService {
       } catch (rejRes: any) {
         if (rejRes instanceof Error) {
           this.handleError(rejRes);
-          return next(); // Fail open on real error
+          return next();
         }
-        return this.handleLimitExceeded(rejRes, res, limiter.points);
+        return this.handleLimitExceeded(rejRes, res, this.getPoints(limiter));
       }
     };
   }
@@ -173,6 +193,10 @@ class RedisRateLimiterService {
       message: "Too many requests. Please try again later.",
       retryAfter,
     });
+  }
+
+  private getPoints(limiter: RateLimiterRedis | RateLimiterMemory): number {
+    return (limiter as any).points || 100;
   }
 
   private defaultKeyGenerator(req: Request): string {
