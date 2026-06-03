@@ -23,9 +23,13 @@ import * as fs from "fs";
 import * as path from "path";
 import * as dotenv from "dotenv";
 
+const PROGRAM_DIR = path.resolve(__dirname, "..");
+
+// Try loading .env from multiple locations
+dotenv.config({ path: path.join(__dirname, ".env") });
+dotenv.config({ path: path.join(PROGRAM_DIR, ".env") });
 dotenv.config();
 
-const PROGRAM_DIR = path.resolve(__dirname, "..");
 const ANCHOR_TOML = path.join(PROGRAM_DIR, "Anchor.toml");
 const IDL_PATH = path.join(PROGRAM_DIR, "target/idl/zephyr.json");
 
