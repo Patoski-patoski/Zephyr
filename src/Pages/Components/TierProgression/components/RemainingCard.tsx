@@ -1,18 +1,14 @@
-import { useMasterTierState, useProtocolTierConfig } from '../../../../features/master/useMasterTier'
-import { useWallet } from '@solana/wallet-adapter-react'
+interface RemainingCardProps {
+  tierState: { currentTier: number; totalTrades: number; metrics?: { rollingAumUsd?: string; daysActive?: number } } | null
+  nextTierConfig: { minTrackRecordDays?: number; minAumUsd?: string } | undefined
+  nextTierLabel: string
+  tradeCount?: number
+}
 
-export default function RemainingCard () {
-  const { publicKey } = useWallet()
-  const masterWalletAddress = publicKey?.toBase58()
-  const { data: tierState } = useMasterTierState(masterWalletAddress)
-  const { data: protocolTierConfig } = useProtocolTierConfig()
+export default function RemainingCard ({ tierState, nextTierConfig, nextTierLabel, tradeCount }: RemainingCardProps) {
+  const displayTradeCount = tierState?.totalTrades || tradeCount || 0
 
-  const currentTier = tierState?.currentTier || 1
-  const nextTierIndex = currentTier < 5 ? currentTier + 1 : currentTier
-  const nextTierConfig = protocolTierConfig?.tiers.find(t => t.tierIndex === nextTierIndex)
-  const nextTierLabel = nextTierConfig?.label || 'Next Tier'
-
-  const tradesRemaining = Math.max(0, (nextTierConfig?.minTrackRecordDays || 0) - (tierState?.totalTrades || 0))
+  const tradesRemaining = Math.max(0, (nextTierConfig?.minTrackRecordDays || 0) - displayTradeCount)
   const aumRemaining = Math.max(0, parseFloat(nextTierConfig?.minAumUsd || '0') - parseFloat(tierState?.metrics?.rollingAumUsd || '0'))
   const aumRemainingFormatted = aumRemaining >= 1000000 
     ? `$${(aumRemaining / 1000000).toFixed(1)}M` 
