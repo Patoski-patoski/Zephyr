@@ -23,6 +23,10 @@ pub struct ConfigureMasterStopLoss<'info> {
     /// CHECK: seeds derivation validates this is the correct master wallet
     pub master_wallet: UncheckedAccount<'info>,
 
+    /// Payer for the realloc rent increase (any wallet with SOL).
+    #[account(mut)]
+    pub rent_payer: Signer<'info>,
+
     pub config: Account<'info, Config>,
     pub risk_config: Account<'info, RiskConfig>,
     pub system_program: Program<'info, System>,
@@ -84,7 +88,7 @@ pub fn handler(
                 CpiContext::new(
                     ctx.accounts.system_program.to_account_info(),
                     system_program::Transfer {
-                        from: ctx.accounts.executor.to_account_info(),
+                        from: ctx.accounts.rent_payer.to_account_info(),
                         to: vault_info.clone(),
                     },
                 ),

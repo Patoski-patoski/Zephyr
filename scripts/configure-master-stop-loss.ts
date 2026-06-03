@@ -12,13 +12,15 @@
 //   DATABASE_URL="postgresql://..." npm run migrate:stop-loss
 //
 // Optional env vars:
-//   STOP_LOSS_TRIGGER_BPS=500   (default: 500 = 5%)
-//   STOP_LOSS_SELL_BPS=9900     (default: 9900 = 99%)
-//   SOLANA_RPC_URL              (default: from Anchor.toml cluster)
+//   EXECUTOR_PRIVATE_KEY=<base58>  (default: uses wallet from Anchor.toml)
+//   STOP_LOSS_TRIGGER_BPS=500      (default: 500 = 5%)
+//   STOP_LOSS_SELL_BPS=9900        (default: 9900 = 99%)
+//   SOLANA_RPC_URL                 (default: from Anchor.toml cluster)
 
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import { Pool } from "pg";
+import bs58 from "bs58";
 import * as fs from "fs";
 import * as path from "path";
 import * as dotenv from "dotenv";
@@ -75,13 +77,20 @@ async function main() {
   // ── 1. Load Anchor config ──────────────────────────────────
   const anchorConfig = parseAnchorToml(ANCHOR_TOML);
   const rpcUrl = SOLANA_RPC_URL || getClusterRpc(anchorConfig.cluster);
+
+  // Use EXECUTOR_PRIVATE_KEY if provided, otherwise fall back to Anchor wallet
+  const executorKeypair = process.env.EXECUTOR_PRIVATE_KEY
+    ? Keypair.fromSecretKey(bs58.decode(process.env.EXECUTOR_PRIVATE_KEY))
+    : loadKeypair(anchorConfig.wallet);
+
   const deployerKeypair = loadKeypair(anchorConfig.wallet);
 
   const IDL = JSON.parse(fs.readFileSync(IDL_PATH, "utf8"));
   const programId = new PublicKey(IDL.address);
   const connection = new Connection(rpcUrl, "confirmed");
-  const wallet = new Wallet(deployerKeypair);
-  const provider = new AnchorProvider(connection, wallet, { commitment: "confirmed" });
+
+  // Provider uses the deployer wallet (pays tx fees + realloc rent)
+  const provider = new AnchorProvider(connection, new Wallet(deployerKeypair), { commitment: "confirmed" });
   const program = new Program(IDL as any, provider);
 
   const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], programId);
@@ -89,7 +98,8 @@ async function main() {
 
   console.log(`  Cluster:       ${anchorConfig.cluster}`);
   console.log(`  RPC:           ${rpcUrl}`);
-  console.log(`  Executor:      ${deployerKeypair.publicKey.toBase58()}`);
+  console.log(`  Executor:      ${executorKeypair.publicKey.toBase58()}`);
+  console.log(`  Rent payer:    ${deployerKeypair.publicKey.toBase58()}`);
   console.log(`  Program ID:    ${programId.toBase58()}`);
   console.log(`  Config PDA:    ${configPda.toBase58()}`);
   console.log(`  RiskConfig PDA: ${riskConfigPda.toBase58()}`);
@@ -107,9 +117,9 @@ async function main() {
   if (!riskAcct) throw new Error("RiskConfig PDA not found on-chain");
   console.log(`  ✅ RiskConfig (owner: ${riskAcct.owner.toBase58()})`);
 
-  const bal = await connection.getBalance(deployerKeypair.publicKey);
-  console.log(`  Deployer balance: ${(bal / 1e9).toFixed(4)} SOL`);
-  if (bal < 1_000_000) {
+  const payerBal = await connection.getBalance(deployerKeypair.publicKey);
+  console.log(`  Rent payer balance: ${(payerBal / 1e9).toFixed(4)} SOL`);
+  if (payerBal < 10_000_000) {
     console.warn("  ⚠️  Low balance — may not have enough for realloc rent + tx fees");
   }
   console.log("=".repeat(50));
@@ -156,14 +166,15 @@ async function main() {
       const signature = await program.methods
         .configureMasterStopLoss(STOP_LOSS_TRIGGER_BPS, STOP_LOSS_SELL_BPS)
         .accountsPartial({
-          executor: deployerKeypair.publicKey,
+          executor: executorKeypair.publicKey,
           masterVault: vaultPubkey,
           masterWallet: masterWalletPubkey,
+          rentPayer: deployerKeypair.publicKey,
           config: configPda,
           riskConfig: riskConfigPda,
           systemProgram: "11111111111111111111111111111111",
         })
-        .signers([deployerKeypair])
+        .signers([executorKeypair])
         .rpc({ commitment: "confirmed" });
 
       console.log(`  ✅ ${signature}`);
