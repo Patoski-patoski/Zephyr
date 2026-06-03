@@ -170,6 +170,8 @@ const LiveTrade = () => {
   const pnlPercent = entryPriceUsd > 0 && currentPrice > 0
     ? ((currentPrice - entryPriceUsd) / entryPriceUsd) * 100
     : 0
+  const SOL_MINT = 'So11111111111111111111111111111111111111112'
+  const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
   const positions: Position[] = useMemo(() => {
     const allUserTrades = [
@@ -177,7 +179,9 @@ const LiveTrade = () => {
       ...masterTrades.map(t => ({ ...t, role: 'master' as const }))
     ];
 
-    return allUserTrades.map((trade) => {
+    return allUserTrades
+      .filter(trade => trade.tokenOut !== SOL_MINT)
+      .map((trade) => {
       const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
       const tokenOutSymbol = getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)
       
@@ -187,16 +191,12 @@ const LiveTrade = () => {
       const isMaster = trade.role === 'master'
       const hasActivePosition = isMaster && assetMint && entryPriceUsd > 0
 
-      const SOL_MINT = 'So11111111111111111111111111111111111111112'
-      const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
       const isBuy = trade.tokenIn === SOL_MINT || trade.tokenIn === USDC_MINT
 
       const priceOut = metadata[trade.tokenOut]?.usdPrice || 0
       const rawOraclePrice = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
       const computedEntry = amountIn > 0 && amountOut > 0 ? (amountIn * solPrice) / amountOut : 0
 
-      // For BUY: entry price is price per tokenOut (oraclePrice directly)
-      // For SELL: entry price per tokenOut = (amountIn * oraclePrice) / amountOut
       const positionEntryPrice = isBuy
         ? (rawOraclePrice || computedEntry)
         : (rawOraclePrice ? (amountIn * rawOraclePrice) / amountOut : computedEntry)
@@ -209,9 +209,6 @@ const LiveTrade = () => {
         ? `$${positionCurrentPrice.toFixed(2)}`
         : '--'
 
-      // PnL = current value - entry value (always in total USD)
-      // BUY: entry value = amountOut * oraclePrice, current value = amountOut * currentPrice
-      // SELL: entry value = amountIn * oraclePrice, current value = amountOut * currentPrice
       let tradePnl = 0
       let tradePnlPercent = 0
       if (isBuy && positionCurrentPrice > 0 && positionEntryPrice > 0) {
@@ -281,13 +278,8 @@ const LiveTrade = () => {
       assetMint, entryPriceUsd, currentPrice, metadata, solPrice, unrealizedPnl, pnlPercent])
 
   const activeAllocation = useMemo(() => {
-    const allTrades = [...copierTrades, ...masterTrades];
-    return allTrades.reduce((acc, t) => {
-      // Sum up SOL allocation specifically for the stat
-      if (getTokenSymbol(t.tokenIn, t.tokenInSymbol) === 'SOL') return acc + Number(t.amountInDecimal)
-      return acc
-    }, 0)
-  }, [copierTrades, masterTrades, getTokenSymbol])
+    return masterVault?.balance || 0
+  }, [masterVault?.balance])
 
   const totalPnlAgg = useMemo(() => {
     let pnl = 0

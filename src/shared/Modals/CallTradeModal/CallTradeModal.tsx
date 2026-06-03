@@ -159,12 +159,19 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       // When buying a token with SOL, SOL is the token_in.
       const maxAmount = vaultSpendable / (1 + platformFeeRate)
       setAmount(Math.max(0, maxAmount - 0.000001).toFixed(6))
+    setLocalError(null)
     } else {
       // When selling a token for SOL, prefer vault token balance if known
       if (vaultTokenBalance !== null && vaultTokenBalance !== undefined) {
-        // If token is SOL (wSOL), it's simple
+        const feeRate = platformFeeRate
+        const safetyBuffer = 0.0001
+
+        // If token is SOL, fee is paid in the same token → simpler calculation
         if (resolvedMint === SOL_MINT) {
-          setAmount(vaultTokenBalance.toString())
+          const maxAmount = vaultTokenBalance / (1 + feeRate)
+          const truncated = Math.floor(Math.max(0, maxAmount - safetyBuffer) * 1_000_000) / 1_000_000
+          setAmount(truncated.toString())
+          setLocalError(null)
           return
         }
 
@@ -172,7 +179,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         // We must estimate the platform fee in SOL: convert token amount -> USD -> SOL.
         const tokenPriceUsd = tokenPrice // USD per token
         const solPriceUsd = solPrice?.price
-        const feeRate = platformFeeRate // fraction already (e.g., 0.00002)
 
         if (!tokenPriceUsd || !solPriceUsd || feeRate <= 0) {
           // Unable to safely compute - fall back to token balance but warn user
@@ -184,7 +190,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         // Compute maximum token amount that keeps estimated fee + ATA rent <= vaultSpendable
         // feeSol = (amount * tokenPriceUsd) * feeRate / solPriceUsd
         // We reserve ataRentSol + a small safety buffer so transaction does not fail due to account creation or rounding.
-        const safetyBuffer = 0.0001
         const effectiveSpendable = Math.max(0, vaultSpendable - ataRentSol - safetyBuffer)
         const maxByFee = (effectiveSpendable * solPriceUsd) / (tokenPriceUsd * feeRate)
 
@@ -199,6 +204,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
           const factor = Math.pow(10, Math.max(0, tokenDecimals || 0))
           const truncated = Math.floor(allowed * factor) / factor
           setAmount(truncated.toString())
+          setLocalError(null)
         }
       } else {
         setAmount('0')
@@ -353,9 +359,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
         const vaultPub = new PublicKey(masterVault.vaultPda)
 
         if (resolvedMint === SOL_MINT) {
-          const bal = await connection.getBalance(vaultPub)
           if (cancelled) return
-          setVaultTokenBalance(bal / LAMPORTS_PER_SOL)
+          setVaultTokenBalance(vaultSpendable)
           return
         }
 
@@ -439,6 +444,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       const amountIn = Math.floor(parseFloat(amount) * Math.pow(10, decimals))
 
       if (amountIn <= 0) throw new Error('Invalid trade amount')
+
+      // Guard against buying SOL (base currency)
+      if (resolvedMint === SOL_MINT && tradeType === 'Buy') {
+        throw new Error('SOL is the base currency and cannot be bought as a position. SOL returns to vault capital automatically. To exit an existing position, use the SELL button on the position card.')
+      }
 
       if (!tokenIn || !tokenOut) {
         throw new Error('Please select a token to trade')
@@ -667,10 +677,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 </button>
               </div>
 
-              {tradeType === 'Sell' && vaultTokenBalance !== null && (
+              {tradeType === 'Sell' && (
                 <div className='text-[11px] text-[#607572] mt-2'>
-                  {tokenSymbol ? `${tokenSymbol} Balance:` : 'Vault Balance:'} <span className='text-white font-[900]'>
-                    {vaultTokenBalance} {tokenSymbol || ''}
+                  {resolvedMint === SOL_MINT ? 'SOL Balance:' : resolvedMint === USDC_MINT ? 'USDC Balance:' : tokenSymbol ? `${tokenSymbol} Balance:` : 'Token Balance:'} <span className='text-white font-[900]'>
+                    {vaultTokenBalance !== null ? vaultTokenBalance.toFixed(Math.max(0, Math.min(6, tokenDecimals))) : 'Fetching...'} {resolvedMint === SOL_MINT ? 'SOL' : tokenSymbol || (resolvedMint ? `${resolvedMint.slice(0,4)}...` : '')}
                   </span>
                 </div>
               )}
@@ -712,6 +722,23 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 />
               </div>
             </div>
+
+            {/* WARNING: Buying SOL is not allowed */}
+            {resolvedMint === SOL_MINT && tradeType === 'Buy' && (
+              <div className='bg-yellow-900/20 border border-yellow-500/50 p-3 rounded-lg flex items-start gap-2 mb-4'>
+                <FiAlertTriangle
+                  className='text-yellow-500 shrink-0 mt-0.5'
+                  size={14}
+                />
+                <div className='text-[11px] text-yellow-200 leading-tight'>
+                  <p className='font-bold'>Cannot buy SOL directly</p>
+                  <p>
+                    SOL is the base currency and returns to vault capital automatically. 
+                    If you want to exit an existing position, use the <span className='text-white font-bold'>SELL</span> button on the position card in My Positions.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* ERROR MESSAGE */}
             {(localError || opError || isOverBalance) && (
@@ -819,9 +846,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               const isTokenEmpty = tokenAddress.trim().length === 0
               const isTokenResolving = !isTokenEmpty && !isTokenValid && !tokenError
               const isTokenInvalid = !isTokenEmpty && !isTokenValid && !!tokenError
+              const isBuyingSol = resolvedMint === SOL_MINT && tradeType === 'Buy'
               const amountFloat = parseFloat(amount) || 0
               const hasEnoughToken = !(tradeType === 'Sell' && resolvedMint && resolvedMint !== SOL_MINT && vaultTokenBalance !== null && amountFloat > vaultTokenBalance)
-              const canExecute = isTokenValid && !isInvalidAmount && !isOverBalance && !!masterVault && hasEnoughToken
+              const canExecute = isTokenValid && !isInvalidAmount && !isOverBalance && !!masterVault && hasEnoughToken && !isBuyingSol
               const isDisabled = status === 'loading' || !canExecute
 
               let label: React.ReactNode
@@ -837,6 +865,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                 label = 'RESOLVING TOKEN...'
               } else if (isTokenInvalid) {
                 label = 'INVALID TOKEN ADDRESS'
+              } else if (isBuyingSol) {
+                label = 'CANNOT BUY SOL'
               } else if (isOverBalance) {
                 label = 'INSUFFICIENT BALANCE'
               } else if (!hasEnoughToken) {
