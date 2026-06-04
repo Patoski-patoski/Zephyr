@@ -2,7 +2,7 @@
 
 import { Connection, PublicKey } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
-import { VaultEventType, VaultType, TradeStatus, NotificationType } from "@zephyr/db";
+import { VaultEventType, VaultType, TradeStatus, TradeType as TradeTypeDb, PositionStateDb, NotificationType } from "@zephyr/db";
 import { logger, getTokenMetadata } from "@zephyr/core";
 import { ohlcService } from "./OHLCService";
 
@@ -12,6 +12,61 @@ const log = logger.child({ module: "EventListener" });
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+
+/**
+ * Coerce an Anchor-decoded enum variant into the Prisma `TradeType`.
+ */
+function coerceTradeTypeDb(raw: unknown): TradeTypeDb {
+  if (raw == null) return TradeTypeDb.BUY;
+  if (typeof raw === "string") {
+    const upper = raw.toUpperCase();
+    if (upper === "BUY") return TradeTypeDb.BUY;
+    if (upper === "SELL") return TradeTypeDb.SELL;
+    if (upper === "PARTIAL_SELL" || upper === "PARTIALSELL") return TradeTypeDb.PARTIAL_SELL;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if ("buy" in obj) return TradeTypeDb.BUY;
+    if ("sell" in obj) return TradeTypeDb.SELL;
+    if ("partialSell" in obj || "partial_sell" in obj) return TradeTypeDb.PARTIAL_SELL;
+  }
+  return TradeTypeDb.BUY;
+}
+
+/**
+ * Coerce an Anchor-decoded enum variant into the Prisma `PositionStateDb`.
+ * Falls back to the trade direction when the slot state isn't provided.
+ */
+function coercePositionStateDb(
+  raw: unknown,
+  tradeType: TradeTypeDb,
+): PositionStateDb {
+  if (raw == null) {
+    return tradeType === TradeTypeDb.SELL ? PositionStateDb.CLOSED : PositionStateDb.OPEN;
+  }
+  if (typeof raw === "string") {
+    const upper = raw.toUpperCase();
+    if (upper === "OPEN") return PositionStateDb.OPEN;
+    if (upper === "CLOSED") return PositionStateDb.CLOSED;
+    if (upper === "PARTIAL_CLOSED" || upper === "PARTIALCLOSED") return PositionStateDb.PARTIAL_CLOSED;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if ("open" in obj) return PositionStateDb.OPEN;
+    if ("closed" in obj) return PositionStateDb.CLOSED;
+    if ("partialClosed" in obj || "partial_closed" in obj) return PositionStateDb.PARTIAL_CLOSED;
+  }
+  return tradeType === TradeTypeDb.SELL ? PositionStateDb.CLOSED : PositionStateDb.OPEN;
+}
+
+/**
+ * Convert the on-chain oracle_price field (u64 micro-USD) to BigInt for
+ * the Position.entry_price column. Accepts string | number | bigint | null.
+ */
+function oraclePriceRawToBigInt(raw: unknown): bigint {
+  if (raw == null) return 0n;
+  return parseBigInt(raw as string | number | bigint);
+}
 
 /**
  * Safely parse a string to BigInt, handling both decimal and hex formats.
@@ -385,7 +440,28 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, vaultAddress, oraclePrice } = event.data;
+    const {
+      tokenIn,
+      tokenOut,
+      amountIn,
+      minAmountOut,
+      masterVault,
+      vaultAddress,
+      oraclePrice,
+      tradeType: tradeTypeRaw,
+      assetMint: assetMintRaw,
+      positionId: positionIdRaw,
+      positionState: positionStateRaw,
+      positionSize: positionSizeRaw,
+      realizedProfit: realizedProfitRaw,
+    } = event.data as typeof event.data & {
+      tradeType?: unknown;
+      assetMint?: unknown;
+      positionId?: unknown;
+      positionState?: unknown;
+      positionSize?: unknown;
+      realizedProfit?: unknown;
+    };
     const signature = event.signature;
 
     log.info("🔄 Trade Executed Event Detected", {
@@ -435,9 +511,9 @@ class EventListenerService {
       getTokenMetadata(this.connection, tokenOut),
     ]);
 
-    log.debug("Token metadata resolved", { 
-      in: `${metaIn.symbol} (${metaIn.decimals} dec)`, 
-      out: `${metaOut.symbol} (${metaOut.decimals} dec)` 
+    log.debug("Token metadata resolved", {
+      in: `${metaIn.symbol} (${metaIn.decimals} dec)`,
+      out: `${metaOut.symbol} (${metaOut.decimals} dec)`
     });
 
     const amountInDecimal = new Decimal(parseBigInt(amountIn).toString()).div(Math.pow(10, metaIn.decimals));
@@ -448,11 +524,17 @@ class EventListenerService {
       ? new Decimal(oraclePrice.toString()).div(1_000_000)
       : null;
 
-    log.debug("Decimals calculated", { 
-      in: amountInDecimal.toString(), 
+    log.debug("Decimals calculated", {
+      in: amountInDecimal.toString(),
       out: amountOutDecimal.toString(),
       oraclePrice: oraclePriceDecimal?.toString() ?? null,
     });
+
+    // Multi-position migration: derive the asset_mint this trade affects.
+    const tradeType = coerceTradeTypeDb(tradeTypeRaw);
+    const assetMint =
+      (typeof assetMintRaw === "string" && assetMintRaw) ||
+      (tradeType === TradeTypeDb.BUY ? tokenOut : tokenIn);
 
     // Create the Trade Record (idempotent - use upsert to handle duplicates)
     try {
@@ -467,6 +549,8 @@ class EventListenerService {
           tokenOut: tokenOut,
           tokenInSymbol: metaIn.symbol,
           tokenOutSymbol: metaOut.symbol,
+          tradeType,
+          assetMint,
 
           amountInRaw: amountInRaw,
           amountOutRaw: amountOutRaw,
@@ -487,6 +571,8 @@ class EventListenerService {
           tokenOut: tokenOut,
           tokenInSymbol: metaIn.symbol,
           tokenOutSymbol: metaOut.symbol,
+          tradeType,
+          assetMint,
           oraclePrice: oraclePriceDecimal,
           status: TradeStatus.CONFIRMED,
         },
@@ -495,6 +581,50 @@ class EventListenerService {
     } catch (err: any) {
       log.error("❌ Failed to upsert trade record", { signature, error: err.message });
       throw err;
+    }
+
+    // Multi-position migration: upsert the Position row for the affected
+    // asset slot. The on-chain TradeExecutedEvent carries the slot's
+    // post-state (position_id, state, size, realized_profit), so we trust
+    // those values here.
+    if (assetMint) {
+      try {
+        const positionId = parseBigInt((positionIdRaw ?? "0") as string | number | bigint);
+        const size = parseBigInt((positionSizeRaw ?? "0") as string | number | bigint);
+        const realizedProfit = parseBigInt((realizedProfitRaw ?? "0") as string | number | bigint);
+        const state = coercePositionStateDb(positionStateRaw, tradeType);
+        await prisma.position.upsert({
+          where: {
+            vaultPda_vaultType_assetMint: {
+              vaultPda: masterVault,
+              vaultType: VaultType.MASTER,
+              assetMint,
+            },
+          },
+          create: {
+            vaultPda: masterVault,
+            vaultType: VaultType.MASTER,
+            assetMint,
+            positionId,
+            state,
+            entryPrice: oraclePriceRawToBigInt(oraclePrice),
+            size,
+            realizedProfit,
+            openedAt: state === "OPEN" ? event.timestamp || new Date() : null,
+            masterExecutionVaultId: masterVaultRecord.id,
+          },
+          update: {
+            positionId,
+            state,
+            size,
+            realizedProfit,
+            lastUpdated: new Date(),
+          },
+        });
+        log.debug("✅ Position slot upserted", { masterVault, assetMint, state });
+      } catch (err: any) {
+        log.error("❌ Failed to upsert position", { masterVault, assetMint, error: err.message });
+      }
     }
 
     // ── M4: Record OHLC data for charting ────────────────────────────────────
