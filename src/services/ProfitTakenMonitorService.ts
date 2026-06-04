@@ -180,18 +180,37 @@ class ProfitTakeMonitorService {
     const onChain = await this.fetchOnChainMasterVault(vault.vaultPda);
     if (!onChain) return;
 
-    const pos = onChain.currentPosition;
-    if (!pos || (pos.state && "closed" in pos.state) || pos.profitTaken) return;
+    // Multi-position migration: iterate over active_positions[] and
+    // find the first eligible slot. The on-chain trigger_profit_take
+    // instruction takes a `target_mint` arg so we know which slot to
+    // operate on. Trigger fires once per slot that crosses the threshold.
+    const slots: Array<{
+      assetMint: { toString: () => string };
+      state: unknown;
+      entryPrice: { toString: () => string };
+      profitTaken: boolean;
+    }> = onChain.activePositions ?? [];
 
-    const entryPrice: bigint = BigInt(pos.entryPrice.toString());
-    const currentPrice = await this.getCurrentPrice(onChain.tokenMint?.toString());
-    if (!currentPrice || currentPrice <= entryPrice) return;
+    for (const slot of slots) {
+      if (!slot) continue;
+      const isClosed = slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
+      if (isClosed || slot.profitTaken) continue;
 
-    const profitBps = ((currentPrice - entryPrice) * 10_000n) / entryPrice;
-    if (profitBps < BigInt(vault.takeProfitTriggerBps)) return;
+      const assetMintStr = slot.assetMint.toString();
+      const entryPrice: bigint = BigInt(slot.entryPrice.toString());
+      const currentPrice = await this.getCurrentPrice(assetMintStr);
+      if (!currentPrice || currentPrice <= entryPrice) continue;
 
-    log.info("🎯 Master Profit-take threshold crossed!", { vaultPda: vault.vaultPda });
-    await this.submitMasterTrigger(vault.vaultPda, currentPrice);
+      const profitBps = ((currentPrice - entryPrice) * 10_000n) / entryPrice;
+      if (profitBps < BigInt(vault.takeProfitTriggerBps)) continue;
+
+      log.info("🎯 Master Profit-take threshold crossed!", {
+        vaultPda: vault.vaultPda,
+        assetMint: assetMintStr,
+        profitBps: profitBps.toString(),
+      });
+      await this.submitMasterTrigger(vault.vaultPda, assetMintStr, currentPrice);
+    }
   }
 
   private async checkCopierVault(vault: {
@@ -203,24 +222,36 @@ class ProfitTakeMonitorService {
     const onChain = await this.fetchOnChainCopierVault(vault.vaultPda);
     if (!onChain) return;
 
-    const pos = onChain.currentPosition;
-    if (
-      !pos ||
-      (pos.state && "closed" in pos.state) ||
-      onChain.stopLossTriggered ||
-      pos.profitTaken
-    )
-      return;
+    // Multi-position migration: iterate over active_positions[].
+    if (onChain.stopLossTriggered) return;
 
-    const entryPrice: bigint = BigInt(pos.entryPrice.toString());
-    const currentPrice = await this.getCurrentPrice(onChain.tokenMint?.toString());
-    if (!currentPrice || currentPrice >= entryPrice) return;
+    const slots: Array<{
+      assetMint: { toString: () => string };
+      state: unknown;
+      entryPrice: { toString: () => string };
+      profitTaken: boolean;
+    }> = onChain.activePositions ?? [];
 
-    const lossBps = ((entryPrice - currentPrice) * 10_000n) / entryPrice;
-    if (lossBps < BigInt(vault.stopLossTriggerBps)) return;
+    for (const slot of slots) {
+      if (!slot) continue;
+      const isClosed = slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
+      if (isClosed || slot.profitTaken) continue;
 
-    log.info("🛑 Copier Stop-loss threshold crossed!", { vaultPda: vault.vaultPda });
-    await this.submitCopierTrigger(vault.vaultPda, currentPrice);
+      const assetMintStr = slot.assetMint.toString();
+      const entryPrice: bigint = BigInt(slot.entryPrice.toString());
+      const currentPrice = await this.getCurrentPrice(assetMintStr);
+      if (!currentPrice || currentPrice >= entryPrice) continue;
+
+      const lossBps = ((entryPrice - currentPrice) * 10_000n) / entryPrice;
+      if (lossBps < BigInt(vault.stopLossTriggerBps)) continue;
+
+      log.info("🛑 Copier Stop-loss threshold crossed!", {
+        vaultPda: vault.vaultPda,
+        assetMint: assetMintStr,
+        lossBps: lossBps.toString(),
+      });
+      await this.submitCopierTrigger(vault.vaultPda, assetMintStr, currentPrice);
+    }
   }
 
   private async getCurrentPrice(tokenMint?: string): Promise<bigint | null> {
@@ -252,49 +283,59 @@ class ProfitTakeMonitorService {
     }
   }
 
-  private async submitMasterTrigger(vaultPda: string, oraclePriceMicroUsd: bigint): Promise<void> {
+  private async submitMasterTrigger(
+    vaultPda: string,
+    targetMint: string,
+    oraclePriceMicroUsd: bigint,
+  ): Promise<void> {
     try {
       const masterVaultPubkey = new PublicKey(vaultPda);
+      const targetMintPubkey = new PublicKey(targetMint);
       const [configPda] = await solanaService.getConfigPDA();
 
       const signature = await this.program.methods
-        .triggerProfitTake(new BN(oraclePriceMicroUsd.toString()))
+        .triggerProfitTake(targetMintPubkey, new BN(oraclePriceMicroUsd.toString()))
         .accountsPartial({
           executor: this.executorKeypair.publicKey,
           masterVault: masterVaultPubkey,
           config: configPda,
-          systemProgram: "11111111111111111111111111111111",
+          systemProgram: "11111111111111111111111111111111111111111",
         })
         .signers([this.executorKeypair])
         .rpc({ commitment: "confirmed" });
 
-      log.info("✅ master trigger_profit_take submitted", { signature, vaultPda });
-      await this.executePostTriggerSwap(vaultPda, "MASTER", signature);
+      log.info("✅ master trigger_profit_take submitted", { signature, vaultPda, targetMint });
+      await this.executePostTriggerSwap(vaultPda, "MASTER", signature, targetMint);
     } catch (error: any) {
-      log.error("master trigger_profit_take failed", { vaultPda, err: error.message });
+      log.error("master trigger_profit_take failed", { vaultPda, targetMint, err: error.message });
     }
   }
 
-  private async submitCopierTrigger(vaultPda: string, oraclePriceMicroUsd: bigint): Promise<void> {
+  private async submitCopierTrigger(
+    vaultPda: string,
+    targetMint: string,
+    oraclePriceMicroUsd: bigint,
+  ): Promise<void> {
     try {
       const copierVaultPubkey = new PublicKey(vaultPda);
+      const targetMintPubkey = new PublicKey(targetMint);
       const [riskConfigPda] = await solanaService.getRiskConfigPDA();
 
       const signature = await this.program.methods
-        .triggerStopLoss(new BN(oraclePriceMicroUsd.toString()))
+        .triggerStopLoss(targetMintPubkey, new BN(oraclePriceMicroUsd.toString()))
         .accountsPartial({
           executor: this.executorKeypair.publicKey,
           copierVault: copierVaultPubkey,
           riskConfig: riskConfigPda,
-          systemProgram: "11111111111111111111111111111111",
+          systemProgram: "11111111111111111111111111111111111111111",
         })
         .signers([this.executorKeypair])
         .rpc({ commitment: "confirmed" });
 
-      log.info("✅ copier trigger_stop_loss submitted", { signature, vaultPda });
-      await this.executePostTriggerSwap(vaultPda, "COPIER", signature);
+      log.info("✅ copier trigger_stop_loss submitted", { signature, vaultPda, targetMint });
+      await this.executePostTriggerSwap(vaultPda, "COPIER", signature, targetMint);
     } catch (error: any) {
-      log.error("copier trigger_stop_loss failed", { vaultPda, err: error.message });
+      log.error("copier trigger_stop_loss failed", { vaultPda, targetMint, err: error.message });
     }
   }
 
@@ -302,12 +343,17 @@ class ProfitTakeMonitorService {
     vaultPda: string,
     vaultType: "MASTER" | "COPIER",
     triggerSignature: string,
+    targetMint: string,
   ): Promise<void> {
     try {
       let sellQuantity: bigint = 0n;
+      let targetAssetMint: string = targetMint;
       const SOL_MINT = "So11111111111111111111111111111111111111112";
       const USDC_MINT_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 
+      // Multi-position migration: look up the slot for `targetMint` in the
+      // vault's active_positions[] to compute the sell quantity, instead of
+      // the single `currentPosition` field.
       if (vaultType === "MASTER") {
         const onChain = await this.fetchOnChainMasterVault(vaultPda);
         const vaultDb = await prisma.masterExecutionVault.findUnique({
@@ -315,7 +361,12 @@ class ProfitTakeMonitorService {
           select: { takeProfitSellBps: true },
         });
         if (!onChain || !vaultDb) return;
-        const remainingSize: bigint = BigInt(onChain.currentPosition.size.toString());
+        const targetSlot = (onChain.activePositions as Array<{
+          assetMint: { toString: () => string };
+          size: { toString: () => string };
+        }>).find((s) => s.assetMint.toString() === targetAssetMint);
+        if (!targetSlot) return;
+        const remainingSize: bigint = BigInt(targetSlot.size.toString());
         const sellBps = BigInt(vaultDb.takeProfitSellBps);
         sellQuantity = (remainingSize * sellBps) / (10_000n - sellBps);
       } else {
@@ -325,7 +376,12 @@ class ProfitTakeMonitorService {
           select: { stopLossSellBps: true },
         });
         if (!onChain || !vaultDb) return;
-        const remainingSize: bigint = BigInt(onChain.currentPosition.size.toString());
+        const targetSlot = (onChain.activePositions as Array<{
+          assetMint: { toString: () => string };
+          size: { toString: () => string };
+        }>).find((s) => s.assetMint.toString() === targetAssetMint);
+        if (!targetSlot) return;
+        const remainingSize: bigint = BigInt(targetSlot.size.toString());
         const sellBps = BigInt(vaultDb.stopLossSellBps);
         sellQuantity = (remainingSize * sellBps) / (10_000n - sellBps);
       }
