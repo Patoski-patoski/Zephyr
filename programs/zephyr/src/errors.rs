@@ -176,4 +176,9 @@ pub enum VaultError {
 
     #[msg("Caller is not the trusted executor for oracle-gated instructions")]
     UnauthorizedExecutor,
+
+    /// Returned when a vault would need to open an 9th position slot.
+    /// With multi-position vaults, MAX_ACTIVE_POSITIONS (8) is the hard cap.
+    #[msg("Too many active positions — close one before opening another")]
+    TooManyActivePositions,
 }

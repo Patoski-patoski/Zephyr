@@ -19,7 +19,7 @@ use crate::errors::VaultError;
 use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
-use crate::state::position_types::PositionState;
+use crate::state::position_types::{find_position_slot, PositionState};
 use crate::state::risk_config::RiskConfig;
 use crate::utils::risk_checks::RiskChecker;
 use anchor_lang::prelude::*;
@@ -126,7 +126,11 @@ pub struct StopLossSettledEvent {
 /// 10. Reduce position size; update state
 /// 11. Check and auto-pause if daily loss limit is now breached
 /// 12. Emit StopLossTriggeredEvent for backend
-pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
+pub fn handler(
+    ctx: Context<TriggerStopLoss>,
+    target_mint: Pubkey, // asset mint of the slot to stop-loss out of
+    oracle_price: u64,
+) -> Result<()> {
     let vault_key = ctx.accounts.copier_vault.key();
     let vault = &mut ctx.accounts.copier_vault;
     let clock = Clock::get()?;
@@ -143,11 +147,17 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
     );
 
     // ─────────────────────────────────────────────────────────────────────
+    // 1.5 LOCATE: Find the slot for target_mint
+    // ─────────────────────────────────────────────────────────────────────
+    let slot_idx = find_position_slot(&vault.active_positions, &target_mint)
+        .ok_or(VaultError::PositionNotOpen)?;
+    let pos = &vault.active_positions[slot_idx];
+
+    // ─────────────────────────────────────────────────────────────────────
     // 2. VALIDATE: Position must be open and not already triggered this cycle
     // ─────────────────────────────────────────────────────────────────────
     require!(
-        vault.current_position.state == PositionState::Open
-            || vault.current_position.state == PositionState::PartialClosed,
+        pos.state == PositionState::Open || pos.state == PositionState::PartialClosed,
         VaultError::PositionNotOpen
     );
     require!(
@@ -155,14 +165,11 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         VaultError::PositionNotOpen // already fired this cycle
     );
     // Profit-take and stop-loss are mutually exclusive within one position cycle
-    require!(
-        !vault.current_position.profit_taken,
-        VaultError::PositionNotOpen
-    );
+    require!(!pos.profit_taken, VaultError::PositionNotOpen);
 
-    let entry_price = vault.current_position.entry_price;
-    let position_size = vault.current_position.size;
-    let position_id = vault.current_position.position_id;
+    let entry_price = pos.entry_price;
+    let position_size = pos.size;
+    let position_id = pos.position_id;
 
     // ─────────────────────────────────────────────────────────────────────
     // 3. VALIDATE: Oracle price must be BELOW entry price
@@ -224,17 +231,16 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
     // 9. UPDATE: Position size and state
     // ─────────────────────────────────────────────────────────────────────
     let remaining_size = position_size.saturating_sub(sell_quantity);
-    vault.current_position.size = remaining_size;
+    vault.active_positions[slot_idx].size = remaining_size;
 
     if remaining_size == 0 {
-        vault.current_position.state = PositionState::Closed;
+        vault.active_positions[slot_idx].state = PositionState::Closed;
     } else {
-        vault.current_position.state = PositionState::PartialClosed;
+        vault.active_positions[slot_idx].state = PositionState::PartialClosed;
     }
 
     // Accumulate realized loss into position
-    vault.current_position.realized_profit = vault
-        .current_position
+    vault.active_positions[slot_idx].realized_profit = vault.active_positions[slot_idx]
         .realized_profit
         .checked_add(unrealized_loss)
         .ok_or(VaultError::MathOverflow)?;
@@ -244,7 +250,7 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         .checked_add(unrealized_loss)
         .ok_or(VaultError::MathOverflow)?;
 
-    vault.current_position.last_updated = clock.unix_timestamp;
+    vault.active_positions[slot_idx].last_updated = clock.unix_timestamp;
 
     // ─────────────────────────────────────────────────────────────────────
     // 10. AUTO-PAUSE: Check daily loss limit after stop-loss fires
@@ -289,7 +295,7 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
         master_trade.master_vault = vault.master_vault;
         master_trade.position_id = position_id;
         // In stop-loss, the asset being "mirrored" is the one being sold
-        master_trade.asset_mint = Pubkey::default(); // TODO: get real mint from position
+        master_trade.asset_mint = target_mint;
         master_trade.trade_type = 2; // PartialSell (or full if remaining_size == 0)
         master_trade.master_amount = sell_quantity;
         master_trade.execution_slot = clock.slot;
@@ -314,6 +320,7 @@ pub fn handler(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
     });
 
     msg!("🛑 Stop-loss triggered!");
+    msg!("  Asset Mint       : {}", target_mint);
     msg!("  Position ID      : {}", position_id);
     msg!("  Entry Price      : {} µUSD", entry_price);
     msg!("  Oracle Price     : {} µUSD", oracle_price);

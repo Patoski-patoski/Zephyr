@@ -6,7 +6,7 @@ use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
-use crate::state::position_types::{PositionData, PositionState, TradeType};
+use crate::state::position_types::{find_position_slot, PositionData, PositionState, TradeType};
 use crate::utils::risk_checks::RiskChecker;
 use anchor_lang::prelude::*;
 
@@ -116,7 +116,19 @@ pub fn apply_mirror_to_copier(
     };
 
     let copier_vault = &mut **copier_vault_account;
-    let old_state = copier_vault.current_position.state;
+
+    // Snapshot the old state of the slot we'll be operating on (Buy: target
+    // mint's slot, Closed if new; Sell/PartialSell: must already exist).
+    let old_state: PositionState =
+        match find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+            Some(idx) => copier_vault.active_positions[idx].state,
+            None => match params.trade_type {
+                TradeType::Buy => PositionState::Closed,
+                TradeType::Sell | TradeType::PartialSell => {
+                    return Err(VaultError::PositionNotOpen.into());
+                }
+            },
+        };
 
     // Reset daily window if needed
     RiskChecker::sync_daily_loss(copier_vault, timestamp);
@@ -136,20 +148,30 @@ pub fn apply_mirror_to_copier(
     let (filled_amount, slippage_bps) = match params.trade_type {
         TradeType::Buy => handle_mirror_buy(
             copier_vault,
+            params.asset_mint,
             proportional_amount,
             params.master_price,
             params.master_position_id,
             timestamp,
         )?,
-        TradeType::Sell => {
-            handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?
-        }
-        TradeType::PartialSell => {
-            handle_mirror_partial_sell(copier_vault, proportional_amount, params.master_price)?
-        }
+        TradeType::Sell => handle_mirror_sell(
+            copier_vault,
+            params.asset_mint,
+            proportional_amount,
+            params.master_price,
+        )?,
+        TradeType::PartialSell => handle_mirror_partial_sell(
+            copier_vault,
+            params.asset_mint,
+            proportional_amount,
+            params.master_price,
+        )?,
     };
     copier_vault.last_synced_position_id = params.master_position_id;
-    copier_vault.current_position.last_updated = timestamp;
+    // Update last_updated on the affected slot
+    if let Some(idx) = find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+        copier_vault.active_positions[idx].last_updated = timestamp;
+    }
     copier_vault.stats.total_trades = copier_vault
         .stats
         .total_trades
@@ -161,7 +183,11 @@ pub fn apply_mirror_to_copier(
         .checked_add(1)
         .ok_or(VaultError::MathOverflow)?;
     RiskChecker::update_peak_balance(copier_vault);
-    let new_state = copier_vault.current_position.state;
+    let new_state: PositionState =
+        match find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+            Some(idx) => copier_vault.active_positions[idx].state,
+            None => PositionState::Closed,
+        };
     Ok((
         filled_amount,
         proportional_amount,
@@ -233,9 +259,13 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         apply_mirror_to_copier(copier_vault, master_capital, &params, clock.unix_timestamp)?;
 
     if old_state != new_state {
+        // Look up the affected slot's position_id for the event
+        let position_id = find_position_slot(&copier_vault.active_positions, &params.asset_mint)
+            .map(|idx| copier_vault.active_positions[idx].position_id)
+            .unwrap_or(0);
         emit!(call_trade::PositionStateChangedEvent {
             vault: copier_vault.key(),
-            position_id: copier_vault.current_position.position_id,
+            position_id,
             asset_mint: params.asset_mint,
             old_state,
             new_state,
@@ -262,27 +292,52 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
 }
 
 /// handle mirroring a buy trade
+///
+/// For a Buy, the copier opens (or adds to) the slot whose `asset_mint` equals
+/// `asset_mint`. If the copier has no active slot for this mint, but has a
+/// closed slot for the same mint, we re-open it with the master's
+/// `position_id`. If neither, we allocate the first empty slot.
 pub fn handle_mirror_buy(
     vault: &mut CopierVault,
+    asset_mint: Pubkey,
     amount: u64,
     price: u64,
     master_position_id: u64,
     timestamp: i64,
 ) -> Result<(u64, u16)> {
-    // Check if we should re-enter after full exit
-    if vault.current_position.state == PositionState::Closed {
-        if !vault.allow_reentry_after_full_exit {
-            return Err(VaultError::CopierVaultPaused.into()); // Reuse existing error
+    // Case 1: active slot for this asset exists — add to it.
+    if let Some(idx) = find_position_slot(&vault.active_positions, &asset_mint) {
+        vault.active_positions[idx].update_weighted_entry_price(amount, price);
+        vault.active_positions[idx].state = PositionState::Open;
+        vault.active_positions[idx].last_updated = timestamp;
+    } else {
+        // Re-entry guard: if the copier is currently flat for this asset,
+        // only proceed if re-entry is allowed.
+        let has_any_slot_for_mint = vault
+            .active_positions
+            .iter()
+            .any(|p| p.asset_mint == asset_mint);
+        if !has_any_slot_for_mint && !vault.allow_reentry_after_full_exit {
+            return Err(VaultError::CopierVaultPaused.into());
         }
 
-        // start a new position matching master's position ID
-        vault.current_position = PositionData::new(master_position_id, price, amount, timestamp);
-    } else {
-        // Add to existing position with weighted average entry price
-        vault
-            .current_position
-            .update_weighted_entry_price(amount, price);
-        vault.current_position.state = PositionState::Open;
+        if has_any_slot_for_mint {
+            // Re-open the closed slot for this mint with the master's
+            // position_id (copiers mirror the master's position_id).
+            let idx = vault
+                .active_positions
+                .iter()
+                .position(|p| p.asset_mint == asset_mint)
+                .ok_or(VaultError::PositionNotOpen)?;
+            vault.active_positions[idx] =
+                PositionData::new(master_position_id, asset_mint, price, amount, timestamp);
+        } else {
+            // Allocate the first empty slot.
+            let empty_idx = crate::state::position_types::find_empty_slot(&vault.active_positions)
+                .ok_or(VaultError::TooManyActivePositions)?;
+            vault.active_positions[empty_idx] =
+                PositionData::new(master_position_id, asset_mint, price, amount, timestamp);
+        }
     }
 
     let filled_amount = amount;
@@ -292,23 +347,24 @@ pub fn handle_mirror_buy(
 }
 
 /// Handle mirroring a full sell trade
-pub fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> Result<(u64, u16)> {
-    require!(
-        vault.current_position.state != PositionState::Closed,
-        VaultError::TradeFromWalletNotAllowed
-    );
+pub fn handle_mirror_sell(
+    vault: &mut CopierVault,
+    asset_mint: Pubkey,
+    amount: u64,
+    price: u64,
+) -> Result<(u64, u16)> {
+    let idx = find_position_slot(&vault.active_positions, &asset_mint)
+        .ok_or(VaultError::PositionNotOpen)?;
 
     // Calculated realized P&L
     let pnl = calculate_realized_pnl(
-        vault.current_position.entry_price,
+        vault.active_positions[idx].entry_price,
         price,
-        vault.current_position.size,
+        vault.active_positions[idx].size,
     );
 
     // Close the position
-    vault
-        .current_position
-        .reduce_size(vault.current_position.size, pnl);
+    vault.active_positions[idx].reduce_size(vault.active_positions[idx].size, pnl);
     vault.total_realized_profit = vault
         .total_realized_profit
         .checked_add(pnl)
@@ -337,23 +393,23 @@ pub fn handle_mirror_sell(vault: &mut CopierVault, amount: u64, price: u64) -> R
 // Handle mirroring a partial sell trade
 pub fn handle_mirror_partial_sell(
     vault: &mut CopierVault,
+    asset_mint: Pubkey,
     amount: u64,
     price: u64,
 ) -> Result<(u64, u16)> {
+    let idx = find_position_slot(&vault.active_positions, &asset_mint)
+        .ok_or(VaultError::PositionNotOpen)?;
+
     require!(
-        vault.current_position.state != PositionState::Closed,
-        VaultError::InvalidTradeAmount
-    );
-    require!(
-        amount < vault.current_position.size,
+        amount < vault.active_positions[idx].size,
         VaultError::InvalidTradeAmount
     );
 
     // Calculate realized p7l for the sold portion
-    let pnl: i64 = calculate_realized_pnl(vault.current_position.entry_price, price, amount);
+    let pnl: i64 = calculate_realized_pnl(vault.active_positions[idx].entry_price, price, amount);
 
     // Reduce position
-    vault.current_position.reduce_size(amount, pnl);
+    vault.active_positions[idx].reduce_size(amount, pnl);
     vault.total_realized_profit = vault
         .total_realized_profit
         .checked_add(pnl)

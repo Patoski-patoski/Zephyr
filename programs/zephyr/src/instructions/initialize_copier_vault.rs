@@ -9,7 +9,6 @@ use crate::state::{
     copier_vault::{CopierVault, RiskParams, VaultStats},
     master_vault::{MasterExecutionVault, VaultCreatedEvent},
 };
-use crate::state::{PositionData, PositionState};
 use anchor_lang::prelude::*;
 
 /// Initialize a new copier vault linked to a Master Execution Vault
@@ -159,16 +158,7 @@ pub fn handler(
 
     // Position tracking
     vault.last_synced_position_id = 0;
-    vault.current_position = PositionData {
-        position_id: 0,
-        entry_price: 0,
-        size: 0,
-        state: PositionState::Closed,
-        realized_profit: 0,
-        profit_taken: false,
-        opened_at: clock.unix_timestamp,
-        last_updated: clock.unix_timestamp,
-    };
+    // active_positions is zero-initialized via Default — all slots inactive.
 
     // Profit-taking (disabled by default)
     vault.take_profit_trigger_bps = 0;
