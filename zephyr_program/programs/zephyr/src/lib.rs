@@ -212,8 +212,8 @@ pub mod zephyr {
     /// `mints` is the list of token mints to recover. For each mint, two
     /// remaining accounts must be supplied in order: the vault's ATA
     /// (derived) and the master's ATA (must be pre-created).
-    pub fn recover_vault_tokens(
-        ctx: Context<RecoverVaultTokens>,
+    pub fn recover_vault_tokens<'info>(
+        ctx: Context<'_, '_, '_, 'info, RecoverVaultTokens<'info>>,
         mints: Vec<Pubkey>,
     ) -> Result<()> {
         instructions::recover_vault_tokens::handler(ctx, mints)
