@@ -63,7 +63,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
-  const { prefilledTokenAddress, setPrefilledTokenAddress, prefilledTradeType, setPrefilledTradeType, selectedVaultPda, setSelectedVaultPda } =
+  const { prefilledTokenAddress, setPrefilledTokenAddress, prefilledTradeType, setPrefilledTradeType } =
     useGeneralContext()
 
   // Track both total and spendable balances
@@ -100,17 +100,20 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     return () => { cancelled = true }
   }, [open, getMasterVaultBalances])
 
-  const [prevTokenAddress, setPrevTokenAddress] = useState(tokenAddress)
-  if (tokenAddress !== prevTokenAddress) {
-    setPrevTokenAddress(tokenAddress)
+  // Reset token-specific fetched data when the token address changes.
+  useEffect(() => {
     setTokenPrice(null)
     setTokenError(null)
     setTokenSymbol(null)
-  }
+  }, [tokenAddress])
 
-  const [prevOpen, setPrevOpen] = useState(open)
-  if (open && !prevOpen) {
-    setPrevOpen(true)
+  // Reset all modal state whenever the modal opens. Done in an effect
+  // (not in the render body) to avoid the
+  // "Cannot update a component while rendering a different component" warning
+  // that occurs when setSelectedVaultPda on the GeneralProvider is called
+  // from inside CallTradeModal's render phase.
+  useEffect(() => {
+    if (!open) return
     setStatus('idle')
     setLocalError(null)
     clearError()
@@ -125,7 +128,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     if (prefilledTokenAddress) {
       setTokenAddress(prefilledTokenAddress)
       setPrefilledTokenAddress(null)
-      // If this modal was opened to SELL, prefer showing price vs SOL
       if (prefilledTradeType === 'Sell') {
         setTokenQuote('SOL')
       }
@@ -133,24 +135,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setTokenAddress('')
     }
 
-    // If a prefilled trade type exists (from ExitPositionModal), set it and clear
     if (prefilledTradeType) {
       setTradeType(prefilledTradeType)
       setPrefilledTradeType(null)
     }
-
-    // If a selectedVaultPda is set in context, ensure that masterVault selection
-    // inside the CallTrade modal will use it. The modal's vault hooks will read
-    // selectedVaultPda from context elsewhere; ensure its value stays set.
-    // (No-op here aside from ensuring the context value exists.)
-    // NOTE: setSelectedVaultPda is a no-op if the same value is already set.
-    if (selectedVaultPda) {
-      setSelectedVaultPda(selectedVaultPda)
-    }
-
-  } else if (!open && prevOpen) {
-    setPrevOpen(false)
-  }
+  }, [open, prefilledTokenAddress, prefilledTradeType, clearError])
 
 
   const handleMax = () => {
