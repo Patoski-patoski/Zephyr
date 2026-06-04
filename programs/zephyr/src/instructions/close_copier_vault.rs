@@ -6,7 +6,7 @@
 use crate::errors::VaultError;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_vault::MasterExecutionVault;
-use crate::state::position_types::PositionState;
+use crate::state::position_types::is_all_positions_closed;
 use anchor_lang::prelude::*;
 
 #[derive(Accounts)]
@@ -14,7 +14,8 @@ pub struct CloseCopierVault<'info> {
     #[account(mut)]
     pub copier: Signer<'info>,
 
-    /// Copier vault to close. Rent is sent to copier. Must have balance 0 and position closed.
+    /// Copier vault to close. Rent is sent to copier. Must have balance 0
+    /// and no active positions.
     #[account(
         mut,
         close = copier,
@@ -26,7 +27,7 @@ pub struct CloseCopierVault<'info> {
         bump = copier_vault.bump,
         constraint = copier_vault.copier == copier.key() @ VaultError::UnauthorizedAccess,
         constraint = copier_vault.balance == 0 @ VaultError::VaultMustBeEmptyToClose,
-        constraint = copier_vault.current_position.state == PositionState::Closed @ VaultError::VaultMustBeEmptyToClose
+        constraint = is_all_positions_closed(&copier_vault.active_positions) @ VaultError::VaultMustBeEmptyToClose
     )]
     pub copier_vault: Account<'info, CopierVault>,
 

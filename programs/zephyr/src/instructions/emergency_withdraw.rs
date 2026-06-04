@@ -124,15 +124,20 @@ pub fn handler(ctx: Context<EmergencyWithdraw>) -> Result<()> {
     // ─────────────────────────────────────────────────────────────────────
     // 3. Update vault state
     // ─────────────────────────────────────────────────────────────────────
-    let had_open_position = vault.current_position.state != PositionState::Closed;
+    let mut had_open_position = false;
+    for slot in vault.active_positions.iter_mut() {
+        if slot.state != PositionState::Closed {
+            had_open_position = true;
+            // Force-close the position with zero realized profit (we can't
+            // actually execute the Jupiter swap here — backend handles cleanup).
+            slot.state = PositionState::Closed;
+            slot.size = 0;
+            slot.last_updated = clock.unix_timestamp;
+        }
+    }
 
     if had_open_position {
-        // Force-close the position with zero realized profit (we can't
-        // actually execute the Jupiter swap here — backend handles cleanup).
-        vault.current_position.state = PositionState::Closed;
-        vault.current_position.size = 0;
-        vault.current_position.last_updated = clock.unix_timestamp;
-        msg!("⚠️  Open position force-closed by emergency withdrawal.");
+        msg!("⚠️  Open position(s) force-closed by emergency withdrawal.");
     }
 
     vault.balance = 0;

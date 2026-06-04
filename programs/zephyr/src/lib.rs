@@ -196,6 +196,29 @@ pub mod zephyr {
         instructions::close_master_vault::handler(ctx)
     }
 
+    /// One-time migration: grow an existing master vault's `active_positions`
+    /// ledger from 1 slot to 4 slots in place. Preserves the vault's state
+    /// (master_wallet, position_counter, active_copier_count, all ATAs and
+    /// token balances). Idempotent — emits a migration event either way.
+    pub fn migrate_master_vault(ctx: Context<MigrateMasterVault>) -> Result<()> {
+        instructions::migrate_master_vault::handler(ctx)
+    }
+
+    /// Sweep SPL tokens from a master vault's ATAs back to the master's
+    /// personal wallet. Master-only. Use to recover stranded tokens that
+    /// the protocol's normal SELL flow can't reach (e.g. tokens in a
+    /// position that was manually closed off-protocol).
+    ///
+    /// `mints` is the list of token mints to recover. For each mint, two
+    /// remaining accounts must be supplied in order: the vault's ATA
+    /// (derived) and the master's ATA (must be pre-created).
+    pub fn recover_vault_tokens(
+        ctx: Context<RecoverVaultTokens>,
+        mints: Vec<Pubkey>,
+    ) -> Result<()> {
+        instructions::recover_vault_tokens::handler(ctx, mints)
+    }
+
     /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps).
     pub fn initialize_risk_config(
         ctx: Context<InitializeRiskConfig>,
@@ -276,8 +299,12 @@ pub mod zephyr {
     }
 
     /// Week 6: Trigger automated profit-taking for a master vault position.
-    pub fn trigger_profit_take(ctx: Context<TriggerProfitTake>, oracle_price: u64) -> Result<()> {
-        instructions::trigger_profit_take::handler(ctx, oracle_price)
+    pub fn trigger_profit_take(
+        ctx: Context<TriggerProfitTake>,
+        target_mint: Pubkey,
+        oracle_price: u64,
+    ) -> Result<()> {
+        instructions::trigger_profit_take::handler(ctx, target_mint, oracle_price)
     }
 
     // ── Emergency Stop System ─────────────────────────────────────────────────
@@ -315,8 +342,12 @@ pub mod zephyr {
     }
 
     /// Permissionless stop-loss trigger.
-    pub fn trigger_stop_loss(ctx: Context<TriggerStopLoss>, oracle_price: u64) -> Result<()> {
-        instructions::trigger_stop_loss::handler(ctx, oracle_price)
+    pub fn trigger_stop_loss(
+        ctx: Context<TriggerStopLoss>,
+        target_mint: Pubkey,
+        oracle_price: u64,
+    ) -> Result<()> {
+        instructions::trigger_stop_loss::handler(ctx, target_mint, oracle_price)
     }
 
     // ── Week 9: Tier System (M3) ──────────────────────────────────────────────
