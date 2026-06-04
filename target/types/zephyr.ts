@@ -2188,6 +2188,86 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "recoverVaultTokens",
+      "docs": [
+        "Sweep SPL tokens from a master vault's ATAs back to the master's",
+        "personal wallet. Master-only. Use to recover stranded tokens that",
+        "the protocol's normal SELL flow can't reach (e.g. tokens in a",
+        "position that was manually closed off-protocol).",
+        "",
+        "`mints` is the list of token mints to recover. For each mint, two",
+        "remaining accounts must be supplied in order: the vault's ATA",
+        "(derived) and the master's ATA (must be pre-created)."
+      ],
+      "discriminator": [
+        201,
+        31,
+        242,
+        167,
+        238,
+        25,
+        144,
+        109
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader who owns the vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "The Master Execution Vault PDA - authority for the token accounts",
+            "handler. We can't use `AccountLoader` here because the on-chain",
+            "layout may be the pre-migration (1-slot) size, which would fail",
+            "the deserialization check."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "mints",
+          "type": {
+            "vec": "pubkey"
+          }
+        }
+      ]
+    },
+    {
       "name": "resumeCopierVault",
       "discriminator": [
         2,
@@ -4150,6 +4230,19 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "vaultTokensRecoveredEvent",
+      "discriminator": [
+        54,
+        213,
+        131,
+        170,
+        249,
+        35,
+        160,
+        193
+      ]
+    },
+    {
       "name": "verifiedFlagsChangedEvent",
       "discriminator": [
         146,
@@ -4179,13 +4272,23 @@ export type Zephyr = {
   "errors": [
     {
       "code": 6000,
-      "name": "shrinkNotSupported",
-      "msg": "Cannot shrink an existing vault account"
+      "name": "invalidVaultPda",
+      "msg": "Vault PDA does not match expected derivation for this master"
     },
     {
       "code": 6001,
-      "name": "invalidVaultPda",
-      "msg": "Vault PDA does not match expected derivation for this master"
+      "name": "invalidRemainingAccounts",
+      "msg": "Invalid remaining accounts: each mint requires 2 accounts (vault ATA + master ATA)"
+    },
+    {
+      "code": 6002,
+      "name": "invalidVaultAta",
+      "msg": "Vault ATA in remaining_accounts is not the correct associated token address"
+    },
+    {
+      "code": 6003,
+      "name": "invalidMasterAta",
+      "msg": "Master ATA in remaining_accounts is not the correct associated token address"
     }
   ],
   "types": [
@@ -6521,6 +6624,34 @@ export type Zephyr = {
               "Allocation percentage"
             ],
             "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "vaultTokensRecoveredEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }

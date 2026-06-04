@@ -68,3 +68,62 @@ master vault).
 Re-running the script on an already-migrated vault is safe — it
 detects the current size matches the target and emits a no-op event
 without reallocating.
+
+---
+
+## Token Recovery (stranded SPL tokens)
+
+If a master has tokens stranded in their vault's token accounts (e.g.
+from before the multi-position migration, or from positions that were
+manually closed off-protocol), the protocol's normal SELL instruction
+cannot help — it requires an open on-chain position. The new
+`recover_vault_tokens` instruction sweeps whatever SPL balance is
+sitting in each vault ATA back to the master's personal ATA, then
+closes the (now-empty) vault ATA to recover rent.
+
+### What it does
+
+For each mint in the provided list:
+1. Verifies the vault ATA + master ATA are the correct PDAs
+2. Reads the vault ATA balance
+3. If balance > 0, transfers the full balance to the master's ATA
+4. Closes the vault ATA (recovering rent to the master)
+5. Emits a `VaultTokensRecoveredEvent`
+
+### Usage
+
+```bash
+# Dry-run first (preflight only, no transaction):
+npx tsx scripts/recover-vault-tokens.ts --dry-run
+
+# Live run with the default mint set
+# (wSOL, USDC, USDT, BONK, WIF, mSOL, ORCA):
+npx tsx scripts/recover-vault-tokens.ts
+
+# Live run for specific mints (e.g. JUP):
+npx tsx scripts/recover-vault-tokens.ts --mints <JUP_MINT>
+```
+
+The script is idempotent: re-running with the same mint list is safe
+(zero-balance ATAs are skipped, recovered ATAs are closed and re-skip
+on the next run).
+
+### When to use it
+
+- Pre-migration vaults that already had non-position token balances
+  (e.g. dust JUP, manual buys).
+- Vaults whose master manually closed positions off-protocol (sent
+  tokens to the vault ATA themselves, or used a different DEX) and
+  the protocol doesn't know about the position.
+- After recovering, you can close the vault cleanly and start a fresh
+  one on the new program (the old vault's positions will all be empty
+  by then).
+
+### Pre-flight
+
+- Master must own the vault (signer check on-chain).
+- Master must have ≥ 0.01 SOL for ATA rent (only the missing
+  master ATAs are created; the script detects them and adds the
+  create instructions automatically).
+- Vault must already exist (run `migrate-master-vault.ts` first if
+  the vault is on the pre-multi-position layout).
