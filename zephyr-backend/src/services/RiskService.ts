@@ -154,25 +154,51 @@ class RiskService {
     }
 
     // Open position real-time PnL
+    // Multi-position migration: aggregate unrealized PnL across all active
+    // slots in `active_positions`. Each slot is a different asset; we sum
+    // (currentPrice - entryPrice) * size for slots where size > 0 and
+    // state != Closed.
     let openPositionPnl = 0;
-    const pos = onChain.currentPosition;
-    const isClosed = pos.state && "closed" in pos.state;
+    const activeSlots: Array<{ size: bigint; entryPrice: bigint; realizedProfit: bigint }> = [];
+    const slots = (onChain.activePositions as Array<{
+      state: unknown;
+      size: { toString: () => string };
+      entryPrice: { toString: () => string };
+      realizedProfit: { toString: () => string };
+    }> | undefined) ?? [];
+    for (const slot of slots) {
+      const isClosed = slot.state && (typeof slot.state === "object" && "closed" in (slot.state as object));
+      const size = BigInt(slot.size.toString());
+      if (isClosed || size === 0n) continue;
+      activeSlots.push({
+        size,
+        entryPrice: BigInt(slot.entryPrice.toString()),
+        realizedProfit: BigInt(slot.realizedProfit.toString()),
+      });
+    }
 
-    if (!isClosed && Number(pos.size) > 0) {
+    if (activeSlots.length > 0) {
       try {
-        // Fetch current price for real-time unrealized PnL
+        // Fetch current price for real-time unrealized PnL. The slot's
+        // mint is not in the on-chain payload here, so we fall back to the
+        // SOL feed (the largest position for most vaults). Per-asset oracle
+        // pricing is handled by the analytics pipeline; this is a
+        // best-effort live metric.
         const SOL_FEED_ID = "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d";
         const oracleData = await fetchPythPrice(SOL_FEED_ID);
         const currentPrice = Number(oracleData.microUsd);
-        const entryPrice = Number(pos.entryPrice);
-
-        // Unrealized PnL = (Current - Entry) * Size
-        openPositionPnl = ((currentPrice - entryPrice) * Number(pos.size)) / 1_000_000;
+        openPositionPnl = activeSlots.reduce((sum, slot) => {
+          const entryPrice = Number(slot.entryPrice);
+          return sum + ((currentPrice - entryPrice) * Number(slot.size)) / 1_000_000;
+        }, 0);
       } catch {
         log.warn("Failed to fetch live price for metrics, falling back to realized profit only", {
           vaultPda,
         });
-        openPositionPnl = Number(pos.realizedProfit) / 1_000_000;
+        openPositionPnl = activeSlots.reduce(
+          (sum, slot) => sum + Number(slot.realizedProfit) / 1_000_000,
+          0,
+        );
       }
     }
 

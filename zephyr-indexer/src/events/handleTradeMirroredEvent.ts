@@ -2,7 +2,7 @@ import { ParsedTransactionWithMeta } from "@solana/web3.js";
 import { VaultEvent, VaultEventType } from "@zephyr/db";
 import EventListenerService from "../services/EventListenerService";
 import { Logger } from "winston";
-import { prisma, VaultType, TradeStatus } from "@zephyr/db";
+import { prisma, VaultType, TradeStatus, TradeType } from "@zephyr/db";
 import { Decimal } from "@prisma/client/runtime/client";
 import { parseEventTimestamp, parseEventBigInt } from "./eventHelpers";
 
@@ -11,7 +11,7 @@ interface TradeMirroredEventData {
   masterVault: { toBase58: () => string };
   masterPositionId: { toString: () => string };
   assetMint: { toBase58: () => string };
-  tradeType: { buy?: {} | null; sell?: {} | null; partialSell?: {} | null };
+  tradeType: { buy?: {} | null; sell?: {} | null; partialSell?: {} | null } | string;
   masterAmount: { toString: () => string };
   copierAmount: { toString: () => string };
   price: { toString: () => string };
@@ -21,6 +21,26 @@ interface TradeMirroredEventData {
   filledAmount: { toString: () => string };
 }
 
+/**
+ * Coerce an Anchor-decoded enum variant into our Prisma `TradeType` enum.
+ */
+function coerceTradeType(raw: unknown): TradeType {
+  if (raw == null) return TradeType.BUY;
+  if (typeof raw === "string") {
+    const upper = raw.toUpperCase();
+    if (upper === "BUY") return TradeType.BUY;
+    if (upper === "SELL") return TradeType.SELL;
+    if (upper === "PARTIAL_SELL" || upper === "PARTIALSELL") return TradeType.PARTIAL_SELL;
+  }
+  if (typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    if ("buy" in obj) return TradeType.BUY;
+    if ("sell" in obj) return TradeType.SELL;
+    if ("partialSell" in obj || "partial_sell" in obj) return TradeType.PARTIAL_SELL;
+  }
+  return TradeType.BUY;
+}
+
 export async function handleTradeMirroredEvent(
   event: { name: string; data: any },
   tx: ParsedTransactionWithMeta,
@@ -28,17 +48,23 @@ export async function handleTradeMirroredEvent(
   log: Logger,
 ): Promise<void> {
   const eventData = event.data as TradeMirroredEventData;
+  const signature = tx.transaction.signatures[0];
+  const copierVaultPda = eventData.copierVault.toBase58();
+  const masterVaultPda = eventData.masterVault.toBase58();
+  const assetMint = eventData.assetMint.toBase58();
+
+  const tradeType = coerceTradeType(eventData.tradeType);
 
   const vaultEvent: VaultEvent = {
     type: VaultEventType.TRADE_MIRRORED,
-    vaultAddress: eventData.copierVault.toBase58(),
+    vaultAddress: copierVaultPda,
     timestamp: new Date(parseEventTimestamp(eventData.timestamp)),
-    signature: tx.transaction.signatures[0],
+    signature,
     data: {
-      copierVault: eventData.copierVault.toBase58(),
-      masterVault: eventData.masterVault.toBase58(),
+      copierVault: copierVaultPda,
+      masterVault: masterVaultPda,
       masterPositionId: eventData.masterPositionId.toString(),
-      assetMint: eventData.assetMint.toBase58(),
+      assetMint,
       tradeType: eventData.tradeType,
       masterAmount: eventData.masterAmount.toString(),
       copierAmount: eventData.copierAmount.toString(),
@@ -50,48 +76,59 @@ export async function handleTradeMirroredEvent(
   };
 
   log.info("📝 Trade Mirrored Event Detected", {
-    copierVault: eventData.copierVault.toBase58(),
-    masterVault: eventData.masterVault.toBase58(),
+    copierVault: copierVaultPda,
+    masterVault: masterVaultPda,
     copierAmount: eventData.copierAmount.toString(),
-    signature: tx.transaction.signatures[0],
+    signature,
   });
 
   await eventListener.storeEvent(vaultEvent);
 
-  // Find the master trade signature
+  // Find the master trade record that this mirrors. We need to find the
+  // trade on the master vault that matches (assetMint, positionId) so we
+  // can correlate the copier trade to the right master row.
   const masterTrade = await prisma.trade.findFirst({
     where: {
-      vaultPda: eventData.masterVault.toBase58(),
+      vaultPda: masterVaultPda,
       vaultType: VaultType.MASTER,
+      assetMint,
+      positionId: BigInt(eventData.masterPositionId.toString()),
     },
     orderBy: { executedAt: "desc" },
   });
 
   // Get the copier vault to find masterExecutionVaultId
   const copierVault = await prisma.copierVault.findUnique({
-    where: { vaultPda: eventData.copierVault.toBase58() },
+    where: { vaultPda: copierVaultPda },
     select: { id: true, masterExecutionVaultId: true },
   });
 
   // Parse amounts
   const amountInRaw = parseEventBigInt(eventData.copierAmount.toString());
   const amountOutRaw = parseEventBigInt(eventData.filledAmount.toString());
-  const amountInDecimal = new Decimal(parseEventBigInt(eventData.copierAmount.toString()).toString()).div(1_000_000_000);
-  const amountOutDecimal = new Decimal(parseEventBigInt(eventData.filledAmount.toString()).toString()).div(1_000_000_000);
+  const amountInDecimal = new Decimal(amountInRaw.toString()).div(1_000_000_000);
+  const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(1_000_000_000);
   const slippage = new Decimal(eventData.slippageBps).div(10000);
 
+  // For mirrored trades, we don't know the quote mint from the event, so
+  // we set tokenIn/tokenOut based on direction: BUY → SOL is in, asset is
+  // out. SELL/PARTIAL_SELL → asset is in, SOL is out.
+  const SOL_MINT = "So11111111111111111111111111111111111111112";
+  const isBuy = tradeType === TradeType.BUY;
+  const tokenIn = isBuy ? SOL_MINT : assetMint;
+  const tokenOut = isBuy ? assetMint : SOL_MINT;
+
   // Create the mirrored trade record (idempotent)
-  const signature = tx.transaction.signatures[0];
   await prisma.trade.upsert({
     where: { signature },
     create: {
       signature,
-      vaultPda: eventData.copierVault.toBase58(),
+      vaultPda: copierVaultPda,
       vaultType: VaultType.COPIER,
-      // Determine tokenIn/tokenOut from event direction. Event provides assetMint (the traded asset) and tradeType.
-      // For buy: tokenIn is quote (likely SOL/USDC), tokenOut is assetMint. For sell: tokenIn is assetMint, tokenOut is quote.
-      tokenIn: eventData.tradeType.buy ? (eventData.quoteMint?.toBase58 ? eventData.quoteMint.toBase58() : eventData.quoteMint) : eventData.assetMint.toBase58(),
-      tokenOut: eventData.tradeType.buy ? eventData.assetMint.toBase58() : (eventData.quoteMint?.toBase58 ? eventData.quoteMint.toBase58() : eventData.quoteMint),
+      tokenIn,
+      tokenOut,
+      tradeType,
+      assetMint,
       amountInRaw,
       amountOutRaw,
       amountInDecimal,
@@ -115,8 +152,37 @@ export async function handleTradeMirroredEvent(
     },
   });
 
+  // Multi-position migration: upsert the copier's Position row for the
+  // affected asset. We compute the new state from the on-chain slot
+  // indirectly: the event's `fullyExecuted`/`filledAmount` aren't enough
+  // to compute size/state, so we trust the next on-chain sync to
+  // reconcile. We still record the position_id here so the
+  // (vaultPda, assetMint) row is keyed correctly.
+  if (copierVault?.id) {
+    await prisma.position.upsert({
+      where: {
+        vaultPda_vaultType_assetMint: {
+          vaultPda: copierVaultPda,
+          vaultType: VaultType.COPIER,
+          assetMint,
+        },
+      },
+      create: {
+        vaultPda: copierVaultPda,
+        vaultType: VaultType.COPIER,
+        assetMint,
+        positionId: BigInt(eventData.masterPositionId.toString()),
+        state: tradeType === TradeType.SELL ? "CLOSED" : "OPEN",
+        copierVaultId: copierVault.id,
+      },
+      update: {
+        positionId: BigInt(eventData.masterPositionId.toString()),
+      },
+    });
+  }
+
   log.info("✅ Mirrored trade recorded in database", {
-    copierVault: eventData.copierVault.toBase58(),
-    signature: tx.transaction.signatures[0],
+    copierVault: copierVaultPda,
+    signature,
   });
 }

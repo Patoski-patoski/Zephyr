@@ -1,6 +1,6 @@
 // backend/tests/services/RiskService.test.ts
 
-import { Transaction } from "@solana/web3.js";
+import { Transaction, PublicKey } from "@solana/web3.js";
 import { riskService } from "../../services/RiskService";
 import { solanaService } from "@zephyr/core";
 import { copierVaultService } from "../../services/CopierVaultService";
@@ -97,6 +97,12 @@ describe("RiskService", () => {
         dailyLossLimitBps: 1000,
         isPaused: false,
         currentPosition: { state: { closed: {} }, size: new BN(0) },
+        activePositions: [
+          { positionId: new BN(0), assetMint: PublicKey.default, state: { closed: {} }, entryPrice: new BN(0), size: new BN(0), realizedProfit: new BN(0), profitTaken: false, openedAt: new BN(0), lastUpdated: new BN(0) },
+          { positionId: new BN(0), assetMint: PublicKey.default, state: { closed: {} }, entryPrice: new BN(0), size: new BN(0), realizedProfit: new BN(0), profitTaken: false, openedAt: new BN(0), lastUpdated: new BN(0) },
+          { positionId: new BN(0), assetMint: PublicKey.default, state: { closed: {} }, entryPrice: new BN(0), size: new BN(0), realizedProfit: new BN(0), profitTaken: false, openedAt: new BN(0), lastUpdated: new BN(0) },
+          { positionId: new BN(0), assetMint: PublicKey.default, state: { closed: {} }, entryPrice: new BN(0), size: new BN(0), realizedProfit: new BN(0), profitTaken: false, openedAt: new BN(0), lastUpdated: new BN(0) },
+        ],
         riskParams: { maxLossPct: 10, maxTradeSizePct: 20, maxDrawdownPct: 30 },
         stopLossTriggerBps: 500,
         stopLossSellBps: 100,

@@ -9,7 +9,9 @@ use crate::state::config::Config;
 use crate::state::copier_vault::CopierVault;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
-use crate::state::position_types::{PositionData, PositionState, TradeType};
+use crate::state::position_types::{
+    find_empty_slot, find_position_slot, PositionData, PositionState, TradeType,
+};
 use crate::state::tier_config::TierConfig;
 use crate::utils::risk_checks::RiskChecker;
 use crate::utils::tier_calc::{calculate_trader_tier, resolve_tier_transition, TierTransition};
@@ -256,15 +258,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 VaultError::InsufficientBalance
             );
         } else {
+            // Non-SOL input: the vault is spending the input token, not SOL.
+            // The Jupiter CPI below will fail if the input token ATA balance
+            // is insufficient — so we do not (and must not) compare native
+            // SOL lamports against trade_params.amount_in here, since
+            // amount_in is denominated in the input token's smallest unit.
+            //
+            // We still sync the virtual ledger with the physical SOL balance
+            // so nav_lamports never exceeds the on-chain rent-adjusted
+            // spendable lamports.
             let vault_info = ctx.accounts.master_vault.to_account_info();
             let vault_lamports = vault_info.lamports();
             let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
             let spendable = vault_lamports.saturating_sub(rent_exempt);
-
-            require!(
-                spendable >= trade_params.amount_in,
-                VaultError::InsufficientBalance
-            );
 
             if ctx.accounts.master_vault.nav_lamports > spendable {
                 ctx.accounts.master_vault.nav_lamports = spendable;
@@ -399,71 +405,95 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         }
         .max(1);
 
-        let master_vault = &mut ctx.accounts.master_vault;
-        let old_state: PositionState = master_vault.current_position.state;
+        // Snapshot keys from the Account wrapper (Key trait) before taking
+        // a `&mut` borrow of the inner MasterExecutionVault.
+        let master_vault_key: Pubkey = ctx.accounts.master_vault.key();
+        let master_wallet_key: Pubkey = ctx.accounts.master_vault.master_wallet;
 
-        match trade_params.trade_type {
+        let master_vault: &mut MasterExecutionVault = &mut ctx.accounts.master_vault;
+
+        // Execute the trade on the slot for the relevant asset. Returns the
+        // slot index and the OLD state of that slot (so we can decide whether
+        // to emit PositionStateChangedEvent).
+        let (affected_idx, old_state): (usize, PositionState) = match trade_params.trade_type {
             TradeType::Buy => execute_buy(
                 master_vault,
+                trade_params.token_out,
                 trade_params.amount_in,
                 trade_params.oracle_price,
                 clock.unix_timestamp,
             )?,
             TradeType::Sell => execute_sell(
                 master_vault,
+                trade_params.token_in,
                 trade_params.amount_in,
                 trade_params.oracle_price,
             )?,
             TradeType::PartialSell => execute_partial_sell(
                 master_vault,
+                trade_params.token_in,
                 trade_params.amount_in,
                 trade_params.oracle_price,
             )?,
-        }
-        master_vault.current_position.last_updated = clock.unix_timestamp;
-        let new_state: PositionState = master_vault.current_position.state;
+        };
+
+        master_vault.active_positions[affected_idx].last_updated = clock.unix_timestamp;
+        let new_state: PositionState = master_vault.active_positions[affected_idx].state;
+        let affected_position_id: u64 = master_vault.active_positions[affected_idx].position_id;
+        let affected_asset_mint: Pubkey = master_vault.active_positions[affected_idx].asset_mint;
+        let affected_entry_price: u64 = master_vault.active_positions[affected_idx].entry_price;
+        let affected_position_size: u64 = master_vault.active_positions[affected_idx].size;
+        let affected_realized_profit: i64 =
+            master_vault.active_positions[affected_idx].realized_profit;
 
         if old_state != new_state {
             emit!(PositionStateChangedEvent {
-                vault: master_vault.key(),
-                position_id: master_vault.current_position.position_id,
-                asset_mint: trade_params.token_in,
+                vault: master_vault_key,
+                position_id: affected_position_id,
+                asset_mint: affected_asset_mint,
                 old_state,
                 new_state,
                 timestamp: clock.unix_timestamp,
             });
         }
 
+        // Snapshot the values we need from `master_vault` for downstream
+        // calculations, then drop the borrow so subsequent field accesses
+        // through `ctx.accounts.master_vault` don't fight the &mut borrow.
+        let total_trades: u32 = master_vault.total_trades;
+        let total_volume: u64 = master_vault.total_volume;
+        let active_copier_count: u32 = master_vault.active_copier_count;
+        let verified_flags: u8 = master_vault.verified_flags;
+        let current_tier: u8 = master_vault.current_tier;
+        let pending_downgrade_tier: u8 = master_vault.pending_downgrade_tier;
+        let volume_fee_percent: u16 = master_vault.volume_fee_percent;
+
         let tier_result = calculate_trader_tier(
             tier_config,
-            master_vault.total_trades,
-            master_vault.total_volume,
+            total_trades,
+            total_volume,
             trade_params.rolling_aum_usd,
             trade_params.days_active,
             trade_params.win_rate_bps,
             trade_params.max_drawdown_bps,
-            master_vault.active_copier_count,
+            active_copier_count,
             trade_params.copier_retention_bps,
-            master_vault.verified_flags,
+            verified_flags,
         );
 
-        let transition = resolve_tier_transition(
-            ctx.accounts.master_vault.current_tier,
-            ctx.accounts.master_vault.pending_downgrade_tier,
-            tier_result.tier,
-        );
+        let transition =
+            resolve_tier_transition(current_tier, pending_downgrade_tier, tier_result.tier);
 
         let active_trader_fee_bps: u16 = match transition {
             TierTransition::Upgrade { new_tier } => {
-                let old_tier = ctx.accounts.master_vault.current_tier;
                 ctx.accounts.master_vault.current_tier = new_tier;
                 ctx.accounts.master_vault.pending_downgrade_tier = 0;
                 ctx.accounts.master_vault.tier_confirmed_slot = clock.slot;
 
                 emit!(TierUpgradedEvent {
-                    master_vault: ctx.accounts.master_vault.key(),
-                    master_wallet: ctx.accounts.master_vault.master_wallet,
-                    from_tier: old_tier,
+                    master_vault: master_vault_key,
+                    master_wallet: master_wallet_key,
+                    from_tier: current_tier,
                     to_tier: new_tier,
                     new_trader_fee_bps: tier_result.trader_fee_bps,
                     timestamp: clock.unix_timestamp,
@@ -473,22 +503,19 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             TierTransition::DowngradeStaged { pending_tier } => {
                 ctx.accounts.master_vault.pending_downgrade_tier = pending_tier;
                 emit!(TierDowngradeStagedEvent {
-                    master_vault: ctx.accounts.master_vault.key(),
-                    master_wallet: ctx.accounts.master_vault.master_wallet,
-                    current_tier: ctx.accounts.master_vault.current_tier,
+                    master_vault: master_vault_key,
+                    master_wallet: master_wallet_key,
+                    current_tier,
                     pending_tier,
                     timestamp: clock.unix_timestamp,
                 });
-                tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
+                tier_config.trader_fee_bps_for_tier(current_tier)
             }
-            TierTransition::NoChange => {
-                tier_config.trader_fee_bps_for_tier(ctx.accounts.master_vault.current_tier)
-            }
+            TierTransition::NoChange => tier_config.trader_fee_bps_for_tier(current_tier),
         };
 
         let trade_volume = trade_params.amount_in;
-        let volume_fee =
-            calculate_volume_fee(trade_volume, ctx.accounts.master_vault.volume_fee_percent)?;
+        let volume_fee = calculate_volume_fee(trade_volume, volume_fee_percent)?;
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let trader_fee = config.calculate_trader_fee(volume_fee)?;
 
@@ -535,35 +562,32 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             .ok_or(VaultError::MathOverflow)?;
 
         emit!(TradeExecutedEvent {
-            master_vault: ctx.accounts.master_vault.key(),
-            master_wallet: ctx.accounts.master_vault.master_wallet,
+            master_vault: master_vault_key,
+            master_wallet: master_wallet_key,
             token_in: trade_params.token_in,
             token_out: trade_params.token_out,
             amount_in: trade_params.amount_in,
             min_amount_out: trade_params.min_amount_out,
             timestamp: clock.unix_timestamp,
-            position_id: ctx.accounts.master_vault.current_position.position_id,
+            position_id: affected_position_id,
             trade_type: trade_params.trade_type,
             price: trade_params.oracle_price,
-            position_state: ctx.accounts.master_vault.current_position.state,
-            entry_price: ctx.accounts.master_vault.current_position.entry_price,
-            position_size: ctx.accounts.master_vault.current_position.size,
-            realized_profit: ctx.accounts.master_vault.current_position.realized_profit,
+            position_state: new_state,
+            entry_price: affected_entry_price,
+            position_size: affected_position_size,
+            realized_profit: affected_realized_profit,
         });
 
         let mirror_params = MirrorTradeParams {
-            master_position_id: ctx.accounts.master_vault.current_position.position_id,
-            asset_mint: match trade_params.trade_type {
-                TradeType::Buy => trade_params.token_out,
-                TradeType::Sell | TradeType::PartialSell => trade_params.token_in,
-            },
+            master_position_id: affected_position_id,
+            asset_mint: affected_asset_mint,
             trade_type: trade_params.trade_type,
             master_amount: trade_params.amount_in,
             master_price: trade_params.oracle_price,
         };
 
         (
-            ctx.accounts.master_vault.key(),
+            master_vault_key,
             master_capital,
             mirror_params,
             clock.unix_timestamp,
@@ -648,9 +672,14 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             copier_vault.try_serialize(&mut out)?;
 
             if old_state != new_state {
+                // Look up the affected slot's position_id for the event
+                let position_id =
+                    find_position_slot(&copier_vault.active_positions, &mirror_params.asset_mint)
+                        .map(|idx| copier_vault.active_positions[idx].position_id)
+                        .unwrap_or(0);
                 emit!(PositionStateChangedEvent {
                     vault: copier_vault_pubkey,
-                    position_id: copier_vault.current_position.position_id,
+                    position_id,
                     asset_mint: mirror_params.asset_mint,
                     old_state,
                     new_state,
@@ -724,7 +753,18 @@ pub fn apply_mirror_to_copier_atomic(
     params: &MirrorTradeParams,
     timestamp: i64,
 ) -> Result<(u64, u64, u16, PositionState, PositionState)> {
-    let old_state = copier_vault.current_position.state;
+    // Snapshot the old state of the slot we'll be operating on (Buy: target
+    // mint's slot; Sell/PartialSell: must already exist).
+    let old_state: PositionState =
+        match find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+            Some(idx) => copier_vault.active_positions[idx].state,
+            None => match params.trade_type {
+                TradeType::Buy => PositionState::Closed,
+                TradeType::Sell | TradeType::PartialSell => {
+                    return Err(VaultError::PositionNotOpen.into());
+                }
+            },
+        };
 
     // Reset daily window if needed
     RiskChecker::sync_daily_loss(copier_vault, timestamp);
@@ -761,20 +801,30 @@ pub fn apply_mirror_to_copier_atomic(
     let (filled_amount, slippage_bps) = match params.trade_type {
         TradeType::Buy => handle_mirror_buy(
             copier_vault,
+            params.asset_mint,
             proportional_amount,
             params.master_price,
             params.master_position_id,
             timestamp,
         )?,
-        TradeType::Sell => {
-            handle_mirror_sell(copier_vault, proportional_amount, params.master_price)?
-        }
-        TradeType::PartialSell => {
-            handle_mirror_partial_sell(copier_vault, proportional_amount, params.master_price)?
-        }
+        TradeType::Sell => handle_mirror_sell(
+            copier_vault,
+            params.asset_mint,
+            proportional_amount,
+            params.master_price,
+        )?,
+        TradeType::PartialSell => handle_mirror_partial_sell(
+            copier_vault,
+            params.asset_mint,
+            proportional_amount,
+            params.master_price,
+        )?,
     };
     copier_vault.last_synced_position_id = params.master_position_id;
-    copier_vault.current_position.last_updated = timestamp;
+    // Update last_updated on the affected slot
+    if let Some(idx) = find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+        copier_vault.active_positions[idx].last_updated = timestamp;
+    }
     copier_vault.stats.total_trades = copier_vault
         .stats
         .total_trades
@@ -786,7 +836,11 @@ pub fn apply_mirror_to_copier_atomic(
         .checked_add(1)
         .ok_or(VaultError::MathOverflow)?;
     RiskChecker::update_peak_balance(copier_vault);
-    let new_state = copier_vault.current_position.state;
+    let new_state: PositionState =
+        match find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
+            Some(idx) => copier_vault.active_positions[idx].state,
+            None => PositionState::Closed,
+        };
     Ok((
         filled_amount,
         proportional_amount,
@@ -797,46 +851,74 @@ pub fn apply_mirror_to_copier_atomic(
 }
 
 // Position management functions
+//
+// Each execute_* operates on the slot in `active_positions` that holds the
+// relevant `asset_mint`. For Buys, the asset is `token_out`; for Sells, it
+// is `token_in`. If no slot for that mint exists, Buys allocate a new slot
+// (re-using a closed slot for the same mint if present, otherwise taking an
+// empty slot) while Sells return `PositionNotOpen`.
 
 fn execute_buy(
     vault: &mut MasterExecutionVault,
+    token_out: Pubkey,
     amount: u64,
     price: u64,
     timestamp: i64,
-) -> Result<()> {
-    match vault.current_position.state {
-        PositionState::Closed => {
-            // Opening a new position
-            vault.position_counter += 1;
-            vault.current_position =
-                PositionData::new(vault.position_counter, price, amount, timestamp);
-        }
-        PositionState::Open | PositionState::PartialClosed => {
-            // Adding to existing position
-            vault
-                .current_position
-                .update_weighted_entry_price(amount, price);
-            vault.current_position.state = PositionState::Open;
-        }
+) -> Result<(usize, PositionState)> {
+    // Case 1: active slot for this asset exists — add to it (weighted avg).
+    if let Some(idx) = find_position_slot(&vault.active_positions, &token_out) {
+        let old_state = vault.active_positions[idx].state;
+        vault.active_positions[idx].update_weighted_entry_price(amount, price);
+        vault.active_positions[idx].state = PositionState::Open;
+        vault.active_positions[idx].last_updated = timestamp;
+        return Ok((idx, old_state));
     }
-    Ok(())
+
+    // Case 2: a closed slot for this mint exists — re-open with a fresh
+    // position_id (since the prior "round" is fully settled).
+    if let Some(idx) = vault
+        .active_positions
+        .iter()
+        .position(|p| p.asset_mint == token_out)
+    {
+        vault.position_counter = vault
+            .position_counter
+            .checked_add(1)
+            .ok_or(VaultError::MathOverflow)?;
+        vault.active_positions[idx] =
+            PositionData::new(vault.position_counter, token_out, price, amount, timestamp);
+        return Ok((idx, PositionState::Closed));
+    }
+
+    // Case 3: no slot for this mint — allocate the first empty slot.
+    let empty_idx =
+        find_empty_slot(&vault.active_positions).ok_or(VaultError::TooManyActivePositions)?;
+    vault.position_counter = vault
+        .position_counter
+        .checked_add(1)
+        .ok_or(VaultError::MathOverflow)?;
+    vault.active_positions[empty_idx] =
+        PositionData::new(vault.position_counter, token_out, price, amount, timestamp);
+    Ok((empty_idx, PositionState::Closed))
 }
 
-fn execute_sell(vault: &mut MasterExecutionVault, _amount: u64, price: u64) -> Result<()> {
-    require!(
-        vault.current_position.state != PositionState::Closed,
-        VaultError::TradeFromWalletNotAllowed // Using existing error
-    );
+fn execute_sell(
+    vault: &mut MasterExecutionVault,
+    token_in: Pubkey,
+    _amount: u64,
+    price: u64,
+) -> Result<(usize, PositionState)> {
+    let idx = find_position_slot(&vault.active_positions, &token_in)
+        .ok_or(VaultError::PositionNotOpen)?;
+    let old_state = vault.active_positions[idx].state;
 
     let pnl: i64 = calculate_pnl(
-        vault.current_position.entry_price,
+        vault.active_positions[idx].entry_price,
         price,
-        vault.current_position.size,
+        vault.active_positions[idx].size,
     );
 
-    vault
-        .current_position
-        .reduce_size(vault.current_position.size, pnl);
+    vault.active_positions[idx].reduce_size(vault.active_positions[idx].size, pnl);
     vault.total_realized_profit = vault
         .total_realized_profit
         .checked_add(pnl)
@@ -846,23 +928,28 @@ fn execute_sell(vault: &mut MasterExecutionVault, _amount: u64, price: u64) -> R
         vault.high_water_mark = vault.total_realized_profit as u64;
     }
 
-    Ok(())
+    Ok((idx, old_state))
 }
 
-fn execute_partial_sell(vault: &mut MasterExecutionVault, amount: u64, price: u64) -> Result<()> {
-    require!(
-        vault.current_position.state != PositionState::Closed,
-        VaultError::TradeFromWalletNotAllowed
-    );
+fn execute_partial_sell(
+    vault: &mut MasterExecutionVault,
+    token_in: Pubkey,
+    amount: u64,
+    price: u64,
+) -> Result<(usize, PositionState)> {
+    let idx = find_position_slot(&vault.active_positions, &token_in)
+        .ok_or(VaultError::PositionNotOpen)?;
+    let old_state = vault.active_positions[idx].state;
+
     require_gt!(
-        vault.current_position.size,
+        vault.active_positions[idx].size,
         amount,
         VaultError::InvalidTradeAmount
     );
 
-    let pnl: i64 = calculate_pnl(vault.current_position.entry_price, price, amount);
+    let pnl: i64 = calculate_pnl(vault.active_positions[idx].entry_price, price, amount);
 
-    vault.current_position.reduce_size(amount, pnl);
+    vault.active_positions[idx].reduce_size(amount, pnl);
     vault.total_realized_profit = vault
         .total_realized_profit
         .checked_add(pnl)
@@ -873,11 +960,12 @@ fn execute_partial_sell(vault: &mut MasterExecutionVault, amount: u64, price: u6
     }
 
     msg!(
-        "📉 Position partially closed. Remaining: {}. P&L: {}",
-        vault.current_position.size,
+        "📉 Position partially closed (slot {}). Remaining: {}. P&L: {}",
+        idx,
+        vault.active_positions[idx].size,
         pnl
     );
-    Ok(())
+    Ok((idx, old_state))
 }
 
 /// Calculate volume fee from trade amount

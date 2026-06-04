@@ -1,7 +1,7 @@
 use crate::errors::VaultError;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
-use crate::state::position_types::PositionState;
+use crate::state::position_types::{find_position_slot, PositionState};
 use crate::state::Config;
 use anchor_lang::prelude::*;
 
@@ -88,17 +88,23 @@ pub struct ProfitTakeSettledEvent {
 /// 11. Emit ProfitTakeTriggeredEvent for backend
 pub fn handler(
     ctx: Context<TriggerProfitTake>,
-    oracle_price: u64, // micro-USD price from backend
+    target_mint: Pubkey, // asset mint of the slot to take profit on
+    oracle_price: u64,   // micro-USD price from backend
 ) -> Result<()> {
     let vault_key = ctx.accounts.master_vault.key();
     let vault = &mut ctx.accounts.master_vault;
     let _config = &ctx.accounts.config;
     let clock = Clock::get()?;
 
-    let pos = &vault.current_position;
+    // ─────────────────────────────────────────────────────────────
+    // 1. LOCATE: Find the slot for target_mint
+    // ─────────────────────────────────────────────────────────────
+    let slot_idx = find_position_slot(&vault.active_positions, &target_mint)
+        .ok_or(VaultError::PositionNotOpen)?;
+    let pos = &vault.active_positions[slot_idx];
 
     // ─────────────────────────────────────────────────────────────
-    // 1. VALIDATE: Position must be open
+    // 2. VALIDATE: Position must be open
     // ─────────────────────────────────────────────────────────────
     require!(
         pos.state == PositionState::Open || pos.state == PositionState::PartialClosed,
@@ -106,21 +112,22 @@ pub fn handler(
     );
 
     // ─────────────────────────────────────────────────────────────
-    // 2. VALIDATE: profit_taken must be false (prevent re-trigger)
+    // 3. VALIDATE: profit_taken must be false (prevent re-trigger)
     // ─────────────────────────────────────────────────────────────
     require!(!pos.profit_taken, VaultError::PositionNotOpen);
 
     let entry_price = pos.entry_price;
     let position_size = pos.size;
     let position_id = pos.position_id;
+    let asset_mint = pos.asset_mint;
 
     // ─────────────────────────────────────────────────────────────
-    // 3. VALIDATE: Oracle price must be above entry price
+    // 4. VALIDATE: Oracle price must be above entry price
     // ─────────────────────────────────────────────────────────────
     require_gt!(oracle_price, entry_price, VaultError::ProfitThresholdNotMet);
 
     // ─────────────────────────────────────────────────────────────
-    // 4. CALCULATE: Profit in basis points
+    // 5. CALCULATE: Profit in basis points
     // ─────────────────────────────────────────────────────────────
     // profit_bps = (oracle_price - entry_price) * 10_000 / entry_price
     // Example: entry=$10 (10_000_000 µUSD), oracle=$11 (11_000_000 µUSD)
@@ -131,7 +138,7 @@ pub fn handler(
         .ok_or(VaultError::MathOverflow)?;
 
     // ─────────────────────────────────────────────────────────────
-    // 5. VALIDATE: Profit threshold must be met
+    // 6. VALIDATE: Profit threshold must be met
     // ─────────────────────────────────────────────────────────────
     require_gte!(
         profit_bps,
@@ -140,7 +147,7 @@ pub fn handler(
     );
 
     // ─────────────────────────────────────────────────────────────
-    // 6. CALCULATE: Sell quantity (what to sell on Jupiter)
+    // 7. CALCULATE: Sell quantity (what to sell on Jupiter)
     // ─────────────────────────────────────────────────────────────
     // sell_quantity = position_size * take_profit_sell_bps / 10_000
     // Example: size=1000 units, sell_bps=5000 (50%) → sell 500 units
@@ -153,7 +160,7 @@ pub fn handler(
     require_gt!(sell_quantity, 0u64, VaultError::SellQuantityZero);
 
     // ─────────────────────────────────────────────────────────────
-    // 7. CALCULATE: Realized PnL for the sold portion
+    // 8. CALCULATE: Realized PnL for the sold portion
     // ─────────────────────────────────────────────────────────────
     let entry_value = (entry_price as i128)
         .checked_mul(sell_quantity as i128)
@@ -166,10 +173,9 @@ pub fn handler(
     let realized_pnl_micro_usd: i64 = (exit_value - entry_value) as i64;
 
     // ─────────────────────────────────────────────────────────────
-    // 8. UPDATE: Vault realized profit and HWM (moved up for fee calculation)
+    // 9. UPDATE: Vault realized profit and HWM (moved up for fee calculation)
     // ─────────────────────────────────────────────────────────────
-    vault.current_position.realized_profit = vault
-        .current_position
+    vault.active_positions[slot_idx].realized_profit = vault.active_positions[slot_idx]
         .realized_profit
         .checked_add(realized_pnl_micro_usd)
         .ok_or(VaultError::MathOverflow)?;
@@ -181,7 +187,7 @@ pub fn handler(
         .ok_or(VaultError::MathOverflow)?;
 
     // ─────────────────────────────────────────────────────────────
-    // 9. CALCULATE & COLLECT: Fees on NEW profit above High-Water Mark
+    // 10. CALCULATE & COLLECT: Fees on NEW profit above High-Water Mark
     // ─────────────────────────────────────────────────────────────
     let mut fee_amount: u64 = 0;
     if vault.total_realized_profit > (vault.high_water_mark as i64) {
@@ -205,25 +211,25 @@ pub fn handler(
         .ok_or(VaultError::MathOverflow)?;
 
     // ─────────────────────────────────────────────────────────────
-    // 10. SET: profit_taken = true (re-entry guard)
+    // 11. SET: profit_taken = true (re-entry guard)
     // ─────────────────────────────────────────────────────────────
     // This prevents double-triggering while the Jupiter swap settles.
     // Will be reset after record_profit_take is called (Week 6 Part 2).
-    vault.current_position.profit_taken = true;
+    vault.active_positions[slot_idx].profit_taken = true;
 
     // ─────────────────────────────────────────────────────────────
-    // 11. UPDATE: Position size and state after partial sell
+    // 12. UPDATE: Position size and state after partial sell
     // ─────────────────────────────────────────────────────────────
     let remaining_size = position_size.saturating_sub(sell_quantity);
-    vault.current_position.size = remaining_size;
+    vault.active_positions[slot_idx].size = remaining_size;
 
     if remaining_size == 0 {
-        vault.current_position.state = PositionState::Closed;
+        vault.active_positions[slot_idx].state = PositionState::Closed;
     } else {
-        vault.current_position.state = PositionState::PartialClosed;
+        vault.active_positions[slot_idx].state = PositionState::PartialClosed;
     }
 
-    vault.current_position.last_updated = clock.unix_timestamp;
+    vault.active_positions[slot_idx].last_updated = clock.unix_timestamp;
 
     // 12.5. Week 7: Initialize MasterTrade for Slot-based execution
     {
@@ -231,7 +237,7 @@ pub fn handler(
         master_trade.master_vault = vault_key;
         master_trade.position_id = position_id;
         // In profit-taking, the asset being "mirrored" is the one being sold
-        master_trade.asset_mint = Pubkey::default(); // TODO: get real mint from position
+        master_trade.asset_mint = asset_mint;
         master_trade.trade_type = 2; // PartialSell
         master_trade.master_amount = sell_quantity;
         master_trade.execution_slot = clock.slot;
@@ -260,6 +266,7 @@ pub fn handler(
     // 14. LOG: Debug info
     // ─────────────────────────────────────────────────────────────
     msg!("✅ Profit-take triggered!");
+    msg!("  Asset Mint       : {}", asset_mint);
     msg!("  Position ID      : {}", position_id);
     msg!("  Entry Price      : {} µUSD", entry_price);
     msg!("  Oracle Price     : {} µUSD", oracle_price);

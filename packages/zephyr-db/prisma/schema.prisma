@@ -42,6 +42,18 @@ enum TradeStatus {
   FAILED
 }
 
+enum TradeType {
+  BUY
+  SELL
+  PARTIAL_SELL
+}
+
+enum PositionStateDb {
+  CLOSED
+  OPEN
+  PARTIAL_CLOSED
+}
+
 // M3: Tier system — records why a tier changed
 enum TierChangeType {
   UPGRADE // Criteria crossed upward; applied immediately
@@ -211,6 +223,7 @@ model MasterExecutionVault {
   user                 User                  @relation(fields: [masterWallet], references: [walletAddress], onDelete: Cascade)
   copierVaults         CopierVault[]
   trades               Trade[]
+  positions            Position[] // Multi-position ledger (slot per asset)
   performanceSnapshots PerformanceSnapshot[] // M3
   tierHistory          TierHistoryEntry[] // M3
 
@@ -279,6 +292,7 @@ model CopierVault {
   copier               User                 @relation(fields: [copierWallet], references: [walletAddress], onDelete: Cascade)
   masterExecutionVault MasterExecutionVault @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
   trades               Trade[]
+  positions            Position[]
 
   @@unique([createdAt, id], name: "createdAt_id")
   @@index([vaultPda])
@@ -309,6 +323,12 @@ model Trade {
   tokenOut  String @map("token_out")
   tokenInSymbol  String? @map("token_in_symbol")
   tokenOutSymbol String? @map("token_out_symbol")
+
+  // Multi-position migration: the slot this trade affects.
+  // For BUY trades, assetMint == tokenOut.
+  // For SELL/PARTIAL_SELL trades, assetMint == tokenIn.
+  tradeType  TradeType @map("trade_type")
+  assetMint  String    @map("asset_mint")
 
   amountInRaw      BigInt  @map("amount_in_raw")
   amountOutRaw     BigInt? @map("amount_out_raw")
@@ -341,7 +361,54 @@ model Trade {
   @@index([copierVaultId])
   @@index([signature])
   @@index([executedAt])
+  @@index([assetMint]) // M-multi-position: filter by asset
+  @@index([vaultPda, assetMint]) // M-multi-position: per-slot history
   @@map("trades")
+}
+
+// ============================================
+// POSITION (per-slot state from on-chain activePositions[])
+// ============================================
+//
+// One row per (vaultPda, assetMint) per vault type. Updated by the indexer
+// from TradeExecutedEvent (master) and TradeMirroredEvent (copier) plus
+// PositionStateChangedEvent. Mirrors the on-chain `activePositions[4]`
+// ledger so backend services can query without round-tripping to Solana.
+
+model Position {
+  id String @id @default(cuid())
+
+  vaultPda  String    @map("vault_pda")
+  vaultType VaultType @map("vault_type")
+  assetMint String    @map("asset_mint")
+
+  // On-chain position_id (0 if slot is closed/never used).
+  // Unique per (vaultPda, vaultType, assetMint) so re-entries bump
+  // the position_id but the row stays the same.
+  positionId BigInt @default(0) @map("position_id")
+
+  state          PositionStateDb @default(CLOSED) @map("state")
+  entryPrice     BigInt          @default(0) @map("entry_price")
+  size           BigInt          @default(0) @map("size")
+  realizedProfit BigInt          @default(0) @map("realized_profit")
+  profitTaken    Boolean         @default(false) @map("profit_taken")
+  openedAt       DateTime?       @map("opened_at")
+  lastUpdated    DateTime        @updatedAt @map("last_updated")
+
+  // Relations
+  masterExecutionVaultId String?              @map("master_execution_vault_id")
+  masterExecutionVault   MasterExecutionVault? @relation(fields: [masterExecutionVaultId], references: [id], onDelete: Cascade)
+  copierVaultId          String?              @map("copier_vault_id")
+  copierVault            CopierVault?         @relation(fields: [copierVaultId], references: [id], onDelete: Cascade)
+
+  @@unique([vaultPda, vaultType, assetMint], name: "vault_pda_vault_type_asset_mint")
+  @@index([vaultPda])
+  @@index([assetMint])
+  @@index([state])
+  @@index([masterExecutionVaultId])
+  @@index([copierVaultId])
+  @@index([vaultPda, state]) // hot path: count active slots per vault
+  @@map("positions")
 }
 
 // ============================================

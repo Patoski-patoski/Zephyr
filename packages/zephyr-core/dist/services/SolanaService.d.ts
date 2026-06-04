@@ -75,6 +75,9 @@ export declare class SolanaService {
         takeProfitTriggerBps: number;
         takeProfitSellBps: number;
         highWaterMark: BN;
+        stopLossTriggerBps: number;
+        stopLossSellBps: number;
+        stopLossTriggered: boolean;
         activeCopierCount: number;
         verifiedFlags: number;
         currentTier: number;

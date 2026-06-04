@@ -148,11 +148,19 @@ describe("ProfitTakeMonitorService", () => {
 
       // 2. Mock On-chain data
       const mockOnChain = {
-        currentPosition: {
-          entryPrice: new BN(100000000), // $100
-          size: new BN(1000000000),
-          profitTaken: false,
-        },
+        activePositions: [
+          {
+            positionId: new BN(1),
+            assetMint: new PublicKey("So11111111111111111111111111111111111111112"),
+            state: { open: {} },
+            entryPrice: new BN(100000000), // $100
+            size: new BN(1000000000),
+            realizedProfit: new BN(0),
+            profitTaken: false,
+            openedAt: new BN(0),
+            lastUpdated: new BN(0),
+          },
+        ],
         tokenMint: new PublicKey("So11111111111111111111111111111111111111112"),
       };
 

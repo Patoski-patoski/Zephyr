@@ -8,7 +8,8 @@
       "build": "tsc",
       "generate": "prisma generate",
       "migrate:deploy": "prisma migrate deploy",
-      "migrate:dev": "prisma migrate dev"
+      "migrate:dev": "prisma migrate dev",
+      "backfill": "tsx scripts/backfill-trade-position-fields.ts"
     },
     "dependencies": {
       "@prisma/adapter-pg": "^7.4.2",

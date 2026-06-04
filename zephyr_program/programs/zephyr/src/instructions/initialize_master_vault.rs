@@ -3,7 +3,6 @@
 use crate::errors::VaultError; // Import VaultError
 use crate::state::config::Config;
 use crate::state::master_vault::{MasterExecutionVault, VaultCreatedEvent};
-use crate::state::position_types::PositionData;
 use anchor_lang::prelude::*;
 
 /// Initialize a Master Execution Vault for a master trader
@@ -83,7 +82,7 @@ pub fn handler(
     master_vault.success_fee_percent = success_fee_percent;
     master_vault.volume_fee_percent = volume_fee_percent;
     master_vault.position_counter = 0;
-    master_vault.current_position = PositionData::default();
+    // active_positions is zero-initialized via Default — all slots inactive.
     master_vault.take_profit_trigger_bps = take_profit_trigger_bps;
     master_vault.take_profit_sell_bps = take_profit_sell_bps;
     master_vault.high_water_mark = 0;
