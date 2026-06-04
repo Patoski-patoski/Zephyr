@@ -6,8 +6,8 @@ import { Connection, PublicKey } from "@solana/web3.js";
 import { endpoint } from "../../core/config/solanaWallet";
 import { useGeneralContext } from "../../Context/GeneralContext";
 import { useSolPrice } from "../../core/hooks/usePrice";
+import { getVaultTotalSolBalance } from "./vaultBalance";
 
-// Anchor deserializes fieldless enums as lowercase variant names
 export type PositionStateType = "open" | "closed" | "partialClosed";
 
 export const PositionState: Record<string, PositionStateType> = {
@@ -17,12 +17,14 @@ export const PositionState: Record<string, PositionStateType> = {
 };
 
 export interface PositionData {
-  id: number;
+  positionId: number;
   assetMint: string;
   state: PositionStateType;
   entryPrice: number;
   size: number;
   realizedProfit: number;
+  profitTaken: boolean;
+  openedAt: number;
   lastUpdated: number;
 }
 
@@ -41,8 +43,8 @@ export interface MasterVault {
   stopLossTriggerBps?: number;
   balance?: number; // In SOL
   positionCounter?: number;
-  currentPosition?: PositionData;
-  totalRealizedProfit?: string; // <-- Added missing property
+  activePositions: PositionData[];
+  totalRealizedProfit?: string;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -80,13 +82,11 @@ export function useUserVaults() {
           `/api/vaults/master/${publicKey.toBase58()}`,
         );
         if (res.success && res.data) {
-          // Fetch on-chain balance
-          const balance = await connection.getBalance(
+          const balance = await getVaultTotalSolBalance(
+            connection,
             new PublicKey(res.data.vaultPda),
           );
-          // const result = { ...res.data, balance: balance / 1e9 };
-          // console.log("vaults:", result);
-          return { ...res.data, balance: balance / 1e9 };
+          return { ...res.data, balance };
         }
         return null;
       } catch {
@@ -118,17 +118,18 @@ export function useUserVaults() {
           // Fetch balances for all copier vaults
           const enrichedVaults = await Promise.all(
             res.data.map(async (v) => {
-              const balance = await connection.getBalance(
+              const balance = await getVaultTotalSolBalance(
+                connection,
                 new PublicKey(v.vaultPda),
               );
-              return { ...v, actualBalance: balance / 1e9 };
+              return { ...v, actualBalance: balance };
             }),
           );
           return enrichedVaults;
         }
         return [];
       } catch {
-        return [];
+        return null;
       }
     },
     enabled: !!publicKey,
@@ -146,17 +147,18 @@ export function useUserVaults() {
         if (res.success && res.data) {
           const enrichedVaults = await Promise.all(
             res.data.map(async (v) => {
-              const balance = await connection.getBalance(
+              const balance = await getVaultTotalSolBalance(
+                connection,
                 new PublicKey(v.vaultPda),
               );
-              return { ...v, actualBalance: balance / 1e9 };
+              return { ...v, actualBalance: balance };
             }),
           );
           return enrichedVaults;
         }
         return [];
       } catch {
-        return [];
+        return null;
       }
     },
     enabled: !!publicKey,

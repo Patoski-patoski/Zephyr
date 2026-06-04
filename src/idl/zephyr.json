@@ -475,7 +475,8 @@
         {
           "name": "copier_vault",
           "docs": [
-            "Copier vault to close. Rent is sent to copier. Must have balance 0 and position closed."
+            "Copier vault to close. Rent is sent to copier. Must have balance 0",
+            "and no active positions."
           ],
           "writable": true,
           "pda": {
@@ -1802,6 +1803,77 @@
       ]
     },
     {
+      "name": "migrate_master_vault",
+      "docs": [
+        "One-time migration: grow an existing master vault's `active_positions`",
+        "ledger from 1 slot to 4 slots in place. Preserves the vault's state",
+        "(master_wallet, position_counter, active_copier_count, all ATAs and",
+        "token balances). Idempotent — emits a migration event either way."
+      ],
+      "discriminator": [
+        249,
+        81,
+        176,
+        252,
+        11,
+        143,
+        81,
+        176
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader who owns the vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "master_vault",
+          "docs": [
+            "The Master Execution Vault PDA to migrate.",
+            "We don't use `Account<'info, MasterExecutionVault>` because the",
+            "on-chain size is the OLD (1-slot) size — Anchor would try to",
+            "deserialize it as the new size and fail. We do raw byte-level",
+            "realloc + zero-init + re-deserialize here in the handler.",
+            "at the end of the handler."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "mirror_trade",
       "docs": [
         "Mirror a master vault trade — called by the indexer service."
@@ -2506,6 +2578,10 @@
       ],
       "args": [
         {
+          "name": "target_mint",
+          "type": "pubkey"
+        },
+        {
           "name": "oracle_price",
           "type": "u64"
         }
@@ -2636,6 +2712,10 @@
         }
       ],
       "args": [
+        {
+          "name": "target_mint",
+          "type": "pubkey"
+        },
         {
           "name": "oracle_price",
           "type": "u64"
@@ -3830,6 +3910,19 @@
       ]
     },
     {
+      "name": "MasterVaultMigratedEvent",
+      "discriminator": [
+        197,
+        41,
+        121,
+        1,
+        169,
+        169,
+        159,
+        23
+      ]
+    },
+    {
       "name": "MasterVaultStatusEvent",
       "discriminator": [
         248,
@@ -4080,248 +4173,13 @@
   "errors": [
     {
       "code": 6000,
-      "name": "MasterVaultPaused",
-      "msg": "Master vault is currently paused"
+      "name": "ShrinkNotSupported",
+      "msg": "Cannot shrink an existing vault account"
     },
     {
       "code": 6001,
-      "name": "MasterVaultNotPaused",
-      "msg": "Master Vault is not paused"
-    },
-    {
-      "code": 6002,
-      "name": "MasterVaultNotFound",
-      "msg": "Master Execution Vault not found"
-    },
-    {
-      "code": 6003,
-      "name": "UnauthorizedMaster",
-      "msg": "Unauthorized - you are not the master of this vault"
-    },
-    {
-      "code": 6004,
-      "name": "InvalidFeeConfig",
-      "msg": "Invalid fee configuration - exceeds maximum allowed"
-    },
-    {
-      "code": 6005,
-      "name": "MasterFeeExceedsConfig",
-      "msg": "Master vault fees exceed maximum allowed in global config"
-    },
-    {
-      "code": 6006,
-      "name": "CannotCopySelf",
-      "msg": "You cannot copy your own vault"
-    },
-    {
-      "code": 6007,
-      "name": "CopierVaultPaused",
-      "msg": "Copier Vault is currently paused"
-    },
-    {
-      "code": 6008,
-      "name": "CopierVaultNotPaused",
-      "msg": "Copier Vault is not paused"
-    },
-    {
-      "code": 6009,
-      "name": "UnauthorizedAccess",
-      "msg": "Unauthorized access - you do not own this vault"
-    },
-    {
-      "code": 6010,
-      "name": "VaultAlreadyPaused",
-      "msg": "Vault is already in the requested state (Paused)"
-    },
-    {
-      "code": 6011,
-      "name": "VaultNotPaused",
-      "msg": "Vault is already in the requested state (Active)"
-    },
-    {
-      "code": 6012,
-      "name": "TradeSizeExceeded",
-      "msg": "Trade size exceeds maximum allowed percentage"
-    },
-    {
-      "code": 6013,
-      "name": "InvalidRiskParams",
-      "msg": "Invalid risk parameters provided"
-    },
-    {
-      "code": 6014,
-      "name": "InvalidTakeProfitParameters",
-      "msg": "Invalid take profit parameters"
-    },
-    {
-      "code": 6015,
-      "name": "MaxLossExceeded",
-      "msg": "Maximum loss limit exceeded relative to total deposits"
-    },
-    {
-      "code": 6016,
-      "name": "MaxDrawdownExceeded",
-      "msg": "Maximum drawdown exceeded relative to peak balance"
-    },
-    {
-      "code": 6017,
-      "name": "InvalidAllocationPercentage",
-      "msg": "Invalid allocation percentage. Must be between 1 and 100"
-    },
-    {
-      "code": 6018,
-      "name": "InsufficientBalance",
-      "msg": "Insufficient balance for this operation"
-    },
-    {
-      "code": 6019,
-      "name": "InsufficientFeeBalance",
-      "msg": "Insufficient balance to pay platform fee"
-    },
-    {
-      "code": 6020,
-      "name": "MathOverflow",
-      "msg": "Arithmetic overflow or underflow occurred"
-    },
-    {
-      "code": 6021,
-      "name": "InvalidAmount",
-      "msg": "Invalid amount - must be greater than 0"
-    },
-    {
-      "code": 6022,
-      "name": "InvalidTradeAmount",
-      "msg": "Invalid trade amount"
-    },
-    {
-      "code": 6023,
-      "name": "InvalidTokenPair",
-      "msg": "Invalid token pair - source and destination tokens cannot be the same"
-    },
-    {
-      "code": 6024,
-      "name": "TradeFromWalletNotAllowed",
-      "msg": "Direct wallet trades not allowed - must use Master Execution Vault"
-    },
-    {
-      "code": 6025,
-      "name": "ProfitThresholdNotMet",
-      "msg": "Profit threshold not yet met - current price is below take-profit trigger"
-    },
-    {
-      "code": 6026,
-      "name": "PositionNotOpen",
-      "msg": "No open position to take profit on"
-    },
-    {
-      "code": 6027,
-      "name": "SellQuantityZero",
-      "msg": "Sell quantity is zero - position size too small for partial sell"
-    },
-    {
-      "code": 6028,
-      "name": "InvalidOraclePrice",
-      "msg": "Invalid oracle price provided"
-    },
-    {
-      "code": 6029,
-      "name": "OracleDisagreement",
-      "msg": "Oracle prices diverge beyond maximum allowed threshold"
-    },
-    {
-      "code": 6030,
-      "name": "AtomicCopierCountMismatch",
-      "msg": "Atomic path requires exactly active_copier_count copier vault accounts"
-    },
-    {
-      "code": 6031,
-      "name": "CopierVaultMasterMismatch",
-      "msg": "Copier vault does not belong to this master vault"
-    },
-    {
-      "code": 6032,
-      "name": "SlotGraceWindowExceeded",
-      "msg": "Slot grace window exceeded - copier execution too late"
-    },
-    {
-      "code": 6033,
-      "name": "VaultMustBeEmptyToClose",
-      "msg": "Vault must have zero balance and closed position before close"
-    },
-    {
-      "code": 6034,
-      "name": "RiskParamExceedsCap",
-      "msg": "Requested risk parameter exceeds the protocol-level cap."
-    },
-    {
-      "code": 6035,
-      "name": "DepositBelowMinimum",
-      "msg": "Deposit below minimum required by RiskConfig"
-    },
-    {
-      "code": 6036,
-      "name": "StopLossConditionNotMet",
-      "msg": "Stop-loss conditions are not yet met - no risk limit has been breached"
-    },
-    {
-      "code": 6037,
-      "name": "DailyLossLimitExceeded",
-      "msg": "Daily loss limit exceeded - vault has lost more than the configured daily maximum"
-    },
-    {
-      "code": 6038,
-      "name": "EmergencyWithdrawZeroBalance",
-      "msg": "No balance available for emergency withdrawal"
-    },
-    {
-      "code": 6039,
-      "name": "InvalidDailyLossBps",
-      "msg": "Invalid daily loss limit basis points - must be between 1 and 10000"
-    },
-    {
-      "code": 6040,
-      "name": "GlobalPause",
-      "msg": "Protocol is globally paused — no new operations allowed."
-    },
-    {
-      "code": 6041,
-      "name": "NoPendingDowngrade",
-      "msg": "No pending tier downgrade to approve or reject"
-    },
-    {
-      "code": 6042,
-      "name": "UnauthorizedEmergencyAdmin",
-      "msg": "Only the emergency admin can toggle the protocol emergency pause"
-    },
-    {
-      "code": 6043,
-      "name": "TimelockNotExpired",
-      "msg": "Authority transfer timelock has not yet expired — wait before accepting"
-    },
-    {
-      "code": 6044,
-      "name": "NoPendingAuthorityTransfer",
-      "msg": "No pending authority transfer exists to accept or cancel"
-    },
-    {
-      "code": 6045,
-      "name": "ProtocolEmergencyPaused",
-      "msg": "Protocol is under emergency pause — new operations are blocked"
-    },
-    {
-      "code": 6046,
-      "name": "InvalidGovernanceParams",
-      "msg": "Invalid governance parameter provided"
-    },
-    {
-      "code": 6047,
-      "name": "InvalidVaultState",
-      "msg": "Invalid vault state for this operation"
-    },
-    {
-      "code": 6048,
-      "name": "UnauthorizedExecutor",
-      "msg": "Caller is not the trusted executor for oracle-gated instructions"
+      "name": "InvalidVaultPda",
+      "msg": "Vault PDA does not match expected derivation for this master"
     }
   ],
   "types": [
@@ -4579,14 +4437,21 @@
             "type": "u64"
           },
           {
-            "name": "current_position",
+            "name": "active_positions",
             "docs": [
-              "Current active position"
+              "Multi-position ledger. Each slot independently mirrors a master",
+              "position by `asset_mint`. A slot is `is_active()` when its state",
+              "is `Open` or `PartialClosed` and its `asset_mint` is non-zero."
             ],
             "type": {
-              "defined": {
-                "name": "PositionData"
-              }
+              "array": [
+                {
+                  "defined": {
+                    "name": "PositionData"
+                  }
+                },
+                4
+              ]
             }
           },
           {
@@ -5191,15 +5056,21 @@
             "type": "u64"
           },
           {
-            "name": "current_position",
+            "name": "active_positions",
             "docs": [
-              "Current active position (simplied for MVP - single asset)",
-              "for multi-asset in the future, this becomes seperate PositionAccount PDAs"
+              "Multi-position ledger. Each slot can independently hold an asset",
+              "(USDC, JUP, TRUMP, etc.). A slot is `is_active()` when its state is",
+              "`Open` or `PartialClosed` and its `asset_mint` is non-zero."
             ],
             "type": {
-              "defined": {
-                "name": "PositionData"
-              }
+              "array": [
+                {
+                  "defined": {
+                    "name": "PositionData"
+                  }
+                },
+                4
+              ]
             }
           },
           {
@@ -5336,6 +5207,34 @@
       }
     },
     {
+      "name": "MasterVaultMigratedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_size",
+            "type": "u32"
+          },
+          {
+            "name": "new_size",
+            "type": "u32"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "MasterVaultStatusEvent",
       "type": {
         "kind": "struct",
@@ -5409,6 +5308,14 @@
               "Unique position ID (increments on full exit -> re-entry)"
             ],
             "type": "u64"
+          },
+          {
+            "name": "asset_mint",
+            "docs": [
+              "The asset mint this position holds.",
+              "`Pubkey::default()` (all zeros) when the slot is inactive."
+            ],
+            "type": "pubkey"
           },
           {
             "name": "state",

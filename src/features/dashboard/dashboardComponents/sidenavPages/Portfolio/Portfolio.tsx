@@ -249,13 +249,15 @@ export default function Portfolio () {
         totalBalanceUsd: masterBalanceUsd,
         totalAumUsd: totalAumUsd,
         totalVolumeUsd: totalVolumeUsd,
-        activePositions: 0,
+        activePositions: masterVault.activePositions?.filter(
+          p => p.state !== 'closed' && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+        ).length || 0,
         stopLoss: null,
         takeProfit: null,
         availableFeesSol: parseFloat(masterVault.totalFeesEarned || '0') / 1e9,
         historicalClaimedSol:
           parseFloat(masterVault.totalRealizedProfit || '0') / 1e9,
-        currentPosition: masterVault.currentPosition,
+        activePositionsList: masterVault.activePositions || [],
         tier: `TIER ${masterVault.currentTier}`
       }
     ]
