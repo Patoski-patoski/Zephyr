@@ -1,6 +1,6 @@
 // smart_contract/programs/zephyr/src/state/master_vault.rs
 
-use super::position_types::PositionData;
+use super::position_types::{PositionData, MAX_ACTIVE_POSITIONS};
 use anchor_lang::prelude::*;
 
 // Master Exexution Vault - The Only way masters can execute copy-triggering trades
@@ -36,9 +36,10 @@ pub struct MasterExecutionVault {
     /// position counter. (increments on each. new postion)
     pub position_counter: u64,
 
-    /// Current active position (simplied for MVP - single asset)
-    /// for multi-asset in the future, this becomes seperate PositionAccount PDAs
-    pub current_position: PositionData,
+    /// Multi-position ledger. Each slot can independently hold an asset
+    /// (USDC, JUP, TRUMP, etc.). A slot is `is_active()` when its state is
+    /// `Open` or `PartialClosed` and its `asset_mint` is non-zero.
+    pub active_positions: [PositionData; MAX_ACTIVE_POSITIONS],
 
     pub total_realized_profit: i64,
 

@@ -9,6 +9,18 @@ import { getDefaultAvatar } from "../utils/user";
 import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
 
 // Define expected structure from on-chain data (after IDL regeneration)
+interface PositionDataOnChain {
+  positionId: BN;
+  assetMint: PublicKey;
+  state: unknown;
+  entryPrice: BN;
+  size: BN;
+  realizedProfit: BN;
+  profitTaken: boolean;
+  openedAt: BN;
+  lastUpdated: BN;
+}
+
 interface MasterExecutionVaultAccount {
   masterWallet: PublicKey;
   totalDeposits: BN;
@@ -21,19 +33,12 @@ interface MasterExecutionVaultAccount {
   createdAt: BN;
   bump: number;
   positionCounter: BN;
+  // Multi-position migration: array of 4 slots (default-init zeroed).
+  activePositions: PositionDataOnChain[];
   totalRealizedProfit: BN;
   takeProfitTriggerBps: number;
   takeProfitSellBps: number;
   highWaterMark: BN;
-  currentPosition?: {
-    id: BN;
-    assetMint: PublicKey;
-    state: string;
-    entryPrice: BN;
-    size: BN;
-    realizedProfit: BN;
-    lastUpdated: BN;
-  };
 }
 
 const log = logger.child({ module: "MasterVaultService" });
@@ -193,20 +198,29 @@ class MasterVaultService {
         const { type: _, ...masterAccountData } = onChainVaultResponse;
         const onChainData = masterAccountData as MasterExecutionVaultAccount;
 
-        // Merge on-chain position data with DB data
+        // Multi-position migration: serialize the active_positions[4] array.
+        // Callers (frontend, monitoring services) receive all slots — empty
+        // ones (assetMint == default, state == closed) are filtered out so
+        // the API surface stays clean.
+        const activePositions = (onChainData.activePositions ?? [])
+          .map((slot, idx) => ({
+            id: Number(slot.positionId),
+            slotIndex: idx,
+            assetMint: slot.assetMint.toString(),
+            state: slot.state,
+            entryPrice: Number(slot.entryPrice),
+            size: Number(slot.size),
+            realizedProfit: Number(slot.realizedProfit),
+            profitTaken: !!slot.profitTaken,
+            openedAt: Number(slot.openedAt),
+            lastUpdated: Number(slot.lastUpdated),
+          }))
+          .filter((slot) => slot.assetMint !== PublicKey.default.toString());
+
         return {
           ...dbVault,
           positionCounter: Number(onChainData.positionCounter),
-          currentPosition: {
-            id: Number(onChainData.currentPosition.id),
-            assetMint: onChainData.currentPosition.assetMint.toString(),
-            state: onChainData.currentPosition.state,
-            entryPrice: Number(onChainData.currentPosition.entryPrice),
-            size: Number(onChainData.currentPosition.size),
-            realizedProfit: Number(onChainData.currentPosition.realizedProfit),
-            lastUpdated: Number(onChainData.currentPosition.lastUpdated),
-          },
-          // Add other on-chain fields if needed
+          activePositions,
         };
       }
     } catch (e) {

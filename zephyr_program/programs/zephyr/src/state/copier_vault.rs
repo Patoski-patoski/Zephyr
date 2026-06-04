@@ -1,7 +1,7 @@
 // smart_contract programs/zephyr/src/state/copier_vault.rs
 
 // Copier vault now link to Master execution vault, not master wallet
-use super::position_types::PositionData;
+use super::position_types::{PositionData, MAX_ACTIVE_POSITIONS};
 use anchor_lang::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -42,8 +42,10 @@ pub struct CopierVault {
     /// Last synced master position ID
     pub last_synced_position_id: u64,
 
-    /// Current active position
-    pub current_position: PositionData,
+    /// Multi-position ledger. Each slot independently mirrors a master
+    /// position by `asset_mint`. A slot is `is_active()` when its state
+    /// is `Open` or `PartialClosed` and its `asset_mint` is non-zero.
+    pub active_positions: [PositionData; MAX_ACTIVE_POSITIONS],
 
     /// Profit-taking parameters (can override master's to be stricter)
     pub take_profit_trigger_bps: u16,

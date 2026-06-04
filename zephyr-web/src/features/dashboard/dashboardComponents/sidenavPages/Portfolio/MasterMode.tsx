@@ -188,16 +188,25 @@ const MasterMode = ({
                             <span className='text-[9px] text-[#546462] font-[900] uppercase tracking-[0.15em]'>
                                 Active Positions
                             </span>
-                            {vault.currentPosition &&
-                            typeof vault.currentPosition.state === 'string' &&
-                            vault.currentPosition.state !== PositionState.Closed ? (
-                                <div className='flex flex-col'>
-                                    <span className='text-[14px] text-white font-[900] tracking-tight'>
-                                        {(vault.currentPosition.size / LAMPORTS_PER_SOL).toFixed(2)} SOL
-                                    </span>
-                                    <span className='text-[9px] text-[#00ffa3] font-bold uppercase'>
-                                        Entry: ${(vault.currentPosition.entryPrice / 1e6).toFixed(2)}
-                                    </span>
+                            {vault.activePositionsList &&
+                            vault.activePositionsList.filter(
+                                p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+                            ).length > 0 ? (
+                                <div className='flex flex-col gap-1.5'>
+                                    {vault.activePositionsList
+                                        .filter(
+                                            p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+                                        )
+                                        .map((pos, idx) => (
+                                            <div key={idx} className='flex flex-col'>
+                                                <span className='text-[13px] text-white font-[900] tracking-tight'>
+                                                    {(pos.size / LAMPORTS_PER_SOL).toFixed(2)} SOL
+                                                </span>
+                                                <span className='text-[9px] text-[#00ffa3] font-bold uppercase'>
+                                                    Entry: ${(pos.entryPrice / 1e6).toFixed(2)}
+                                                </span>
+                                            </div>
+                                        ))}
                                 </div>
                             ) : (
                                 <span className='text-[14px] text-[#3c5250] font-[900] tracking-tight'>

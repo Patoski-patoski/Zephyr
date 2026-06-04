@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveTradeStore } from './useLiveTradeStore'
 import { ExitPositionModal } from './ExitPositionModal'
+import { computeOpenPositions, computeTotalPnl, type OpenTrade } from './positions'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
@@ -159,10 +160,13 @@ const LiveTrade = () => {
    
   }), [recentTrades, getTokenSymbol, formatAmount])
 
-  const vaultPosition = masterVault?.currentPosition
-  const assetMint = vaultPosition?.assetMint
-  const entryPriceUsd = vaultPosition && assetMint ? vaultPosition.entryPrice / 1_000_000 : 0
-  const positionSize = vaultPosition?.size || 0
+  const activeVaultPositions = (masterVault?.activePositions || []).filter(
+    p => p.state !== 'closed' && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+  )
+  const primaryPosition = activeVaultPositions[0]
+  const assetMint = primaryPosition?.assetMint
+  const entryPriceUsd = primaryPosition && assetMint ? primaryPosition.entryPrice / 1_000_000 : 0
+  const positionSize = primaryPosition?.size || 0
   const currentPrice = assetMint ? (metadata[assetMint]?.usdPrice || 0) : 0
   const unrealizedPnl = entryPriceUsd > 0 && currentPrice > 0
     ? (currentPrice - entryPriceUsd) * positionSize
@@ -173,23 +177,21 @@ const LiveTrade = () => {
   const SOL_MINT = 'So11111111111111111111111111111111111111112'
   const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
-  const positions: Position[] = useMemo(() => {
-    const allUserTrades = [
-      ...copierTrades.map(t => ({ ...t, role: 'copier' as const })),
-      ...masterTrades.map(t => ({ ...t, role: 'master' as const }))
-    ];
+  const openTrades: OpenTrade[] = useMemo(
+    () => computeOpenPositions(copierTrades, masterTrades),
+    [copierTrades, masterTrades]
+  )
 
-    return allUserTrades
-      .filter(trade => trade.tokenOut !== SOL_MINT)
-      .map((trade) => {
+  const positions: Position[] = useMemo(() => {
+    return openTrades.map((trade) => {
       const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
       const tokenOutSymbol = getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)
-      
+
       const amountIn = toNumber(trade.amountInDecimal)
       const amountOut = toNumber(trade.amountOutDecimal)
-      
+
       const isMaster = trade.role === 'master'
-      const hasActivePosition = isMaster && assetMint && entryPriceUsd > 0
+      const hasActivePosition = isMaster && assetMint && trade.tokenOut === assetMint && entryPriceUsd > 0
 
       const isBuy = trade.tokenIn === SOL_MINT || trade.tokenIn === USDC_MINT
 
@@ -248,9 +250,9 @@ const LiveTrade = () => {
       return {
         pair: `${tokenInSymbol}/${tokenOutSymbol}`,
         type: tokenOutSymbol === 'SOL' ? 'BUY' as const : 'SELL' as const,
-        mirror: isMaster 
-          ? 'Self (Master)' 
-          : (trade.masterExecutionVault?.user?.displayName || 
+        mirror: isMaster
+          ? 'Self (Master)'
+          : (trade.masterExecutionVault?.user?.displayName ||
              formatWallet(trade.masterExecutionVault?.masterWallet || '')),
         entry,
         current,
@@ -274,57 +276,24 @@ const LiveTrade = () => {
         vaultPda: trade.vaultPda
       }
     });
-  }, [copierTrades, masterTrades, getTokenSymbol, formatAmount,
+  }, [openTrades, getTokenSymbol, formatAmount,
       assetMint, entryPriceUsd, currentPrice, metadata, solPrice, unrealizedPnl, pnlPercent])
 
   const activeAllocation = useMemo(() => {
     return masterVault?.balance || 0
   }, [masterVault?.balance])
 
-  const totalPnlAgg = useMemo(() => {
-    let pnl = 0
-    let entryValue = 0
-    const SOL = 'So11111111111111111111111111111111111111112'
-    const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
-
-    for (const trade of [...copierTrades, ...masterTrades]) {
-      const amtIn = toNumber(trade.amountInDecimal)
-      const amtOut = toNumber(trade.amountOutDecimal)
-      const pOut = metadata[trade.tokenOut]?.usdPrice || 0
-      const oracle = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
-      const isBuy = trade.tokenIn === SOL || trade.tokenIn === USDC
-
-      if (isBuy && pOut > 0 && oracle > 0) {
-        const pnl_ = amtOut * (pOut - oracle)
-        pnl += pnl_
-        entryValue += amtOut * oracle
-      } else if (isBuy && pOut > 0 && amtIn > 0 && amtOut > 0) {
-        const ePrice = (amtIn * solPrice) / amtOut
-        const pnl_ = amtOut * (pOut - ePrice)
-        pnl += pnl_
-        entryValue += amtOut * ePrice
-      } else if (!isBuy && pOut > 0 && oracle > 0) {
-        const eVal = amtIn * oracle
-        const cVal = amtOut * pOut
-        pnl += cVal - eVal
-        entryValue += eVal
-      }
-    }
-
-    // Include active on-chain position PnL if it exists
-    if (unrealizedPnl !== 0) {
-      pnl += unrealizedPnl
-      if (entryPriceUsd > 0 && positionSize > 0) {
-        entryValue += entryPriceUsd * positionSize
-      }
-    }
-
-    return {
-      totalPnl: pnl,
-      totalPnlPercent: entryValue > 0 ? (pnl / entryValue) * 100 : 0,
-      totalDrawdown: pnl < 0 && entryValue > 0 ? Math.abs((pnl / entryValue) * 100) : 0,
-    }
-  }, [copierTrades, masterTrades, metadata, solPrice, unrealizedPnl, entryPriceUsd, positionSize])
+  const totalPnlAgg = useMemo(
+    () =>
+      computeTotalPnl(
+        copierTrades,
+        masterTrades,
+        activeVaultPositions,
+        metadata,
+        solPrice,
+      ),
+    [copierTrades, masterTrades, metadata, solPrice, activeVaultPositions],
+  )
 
   const stats: Stat[] = useMemo(() => [
     {
@@ -345,10 +314,10 @@ const LiveTrade = () => {
     },
     {
       label: 'ACTIVE POSITIONS',
-      value: String(vaultPosition?.state ? 1 : 0),
+      value: String(activeVaultPositions.length),
       sub: '0 Pending Exits'
     }
-  ], [activeAllocation, solPrice, totalPnlAgg, vaultPosition?.state])
+  ], [activeAllocation, solPrice, totalPnlAgg, activeVaultPositions.length])
 
   // 🔥 Filter based on active tab
   // const filteredTrades =
