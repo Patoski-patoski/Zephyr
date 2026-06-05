@@ -1159,6 +1159,80 @@
       "args": []
     },
     {
+      "name": "force_close_master_vault",
+      "docs": [
+        "Last-resort recovery: force-close a master vault whose on-chain",
+        "data is unreadable (e.g. the OLD/NEW struct mismatch from a",
+        "`migrate_master_vault` that left the account at the new size but",
+        "with byte layouts that Anchor can't deserialize). Bypasses the",
+        "normal deserialization check by reading the `master_wallet` field",
+        "at a known offset, then realloc-to-0 + drain-lamports + assign",
+        "back to the System Program. After this, the master can call",
+        "`initialize_master_vault` again at the same PDA and get a clean",
+        "vault at the same address."
+      ],
+      "discriminator": [
+        192,
+        0,
+        207,
+        95,
+        31,
+        219,
+        250,
+        58
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader who owns the vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "master_vault",
+          "docs": [
+            "The Master Execution Vault PDA to force-close.",
+            "in the handler. We intentionally do NOT use",
+            "`Account<'info, MasterExecutionVault>` because the on-chain data",
+            "is exactly what the auto-deserializer rejects."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "initialize_config",
       "docs": [
         "Initialize program config."
@@ -3996,6 +4070,19 @@
       ]
     },
     {
+      "name": "MasterVaultForceClosedEvent",
+      "discriminator": [
+        170,
+        151,
+        174,
+        198,
+        102,
+        214,
+        140,
+        25
+      ]
+    },
+    {
       "name": "MasterVaultMigratedEvent",
       "discriminator": [
         197,
@@ -5311,6 +5398,30 @@
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "MasterVaultForceClosedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "lamports_reclaimed",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
