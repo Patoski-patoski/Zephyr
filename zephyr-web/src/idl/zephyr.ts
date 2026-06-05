@@ -1165,6 +1165,80 @@ export type Zephyr = {
       "args": []
     },
     {
+      "name": "forceCloseMasterVault",
+      "docs": [
+        "Last-resort recovery: force-close a master vault whose on-chain",
+        "data is unreadable (e.g. the OLD/NEW struct mismatch from a",
+        "`migrate_master_vault` that left the account at the new size but",
+        "with byte layouts that Anchor can't deserialize). Bypasses the",
+        "normal deserialization check by reading the `master_wallet` field",
+        "at a known offset, then realloc-to-0 + drain-lamports + assign",
+        "back to the System Program. After this, the master can call",
+        "`initialize_master_vault` again at the same PDA and get a clean",
+        "vault at the same address."
+      ],
+      "discriminator": [
+        192,
+        0,
+        207,
+        95,
+        31,
+        219,
+        250,
+        58
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "docs": [
+            "The master trader who owns the vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "docs": [
+            "The Master Execution Vault PDA to force-close.",
+            "in the handler. We intentionally do NOT use",
+            "`Account<'info, MasterExecutionVault>` because the on-chain data",
+            "is exactly what the auto-deserializer rejects."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "initializeConfig",
       "docs": [
         "Initialize program config."
@@ -1283,7 +1357,9 @@ export type Zephyr = {
           "name": "vault",
           "docs": [
             "The copier vault PDA being initialized",
-            "Derived from: [\"vault\", master_vault]"
+            "Derived from: [\"vault\", master_vault]",
+            "Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit",
+            "(CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes)."
           ],
           "writable": true,
           "pda": {
@@ -1330,7 +1406,8 @@ export type Zephyr = {
         {
           "name": "masterVault",
           "docs": [
-            "The master execution vault this copier is following."
+            "The master execution vault this copier is following.",
+            "Box-wrapped for the same SBF 4KB stack reason as `vault` above."
           ],
           "writable": true,
           "pda": {
@@ -1898,7 +1975,9 @@ export type Zephyr = {
         {
           "name": "copierVault",
           "docs": [
-            "The copier vault that will mirror the trade"
+            "The copier vault that will mirror the trade",
+            "Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit",
+            "(CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes)."
           ],
           "writable": true,
           "pda": {
@@ -1929,7 +2008,8 @@ export type Zephyr = {
         {
           "name": "masterVault",
           "docs": [
-            "The master vault being copied (read-only for validation)"
+            "The master vault being copied (read-only for validation)",
+            "Box-wrapped for the same SBF 4KB stack reason as `copier_vault` above."
           ],
           "pda": {
             "seeds": [
@@ -3996,6 +4076,19 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "masterVaultForceClosedEvent",
+      "discriminator": [
+        170,
+        151,
+        174,
+        198,
+        102,
+        214,
+        140,
+        25
+      ]
+    },
+    {
       "name": "masterVaultMigratedEvent",
       "discriminator": [
         197,
@@ -5311,6 +5404,30 @@ export type Zephyr = {
           {
             "name": "bump",
             "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "masterVaultForceClosedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "lamportsReclaimed",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
