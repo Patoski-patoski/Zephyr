@@ -1283,7 +1283,9 @@ export type Zephyr = {
           "name": "vault",
           "docs": [
             "The copier vault PDA being initialized",
-            "Derived from: [\"vault\", master_vault]"
+            "Derived from: [\"vault\", master_vault]",
+            "Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit",
+            "(CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes)."
           ],
           "writable": true,
           "pda": {
@@ -1330,7 +1332,8 @@ export type Zephyr = {
         {
           "name": "masterVault",
           "docs": [
-            "The master execution vault this copier is following."
+            "The master execution vault this copier is following.",
+            "Box-wrapped for the same SBF 4KB stack reason as `vault` above."
           ],
           "writable": true,
           "pda": {
@@ -1898,7 +1901,9 @@ export type Zephyr = {
         {
           "name": "copierVault",
           "docs": [
-            "The copier vault that will mirror the trade"
+            "The copier vault that will mirror the trade",
+            "Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit",
+            "(CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes)."
           ],
           "writable": true,
           "pda": {
@@ -1929,7 +1934,8 @@ export type Zephyr = {
         {
           "name": "masterVault",
           "docs": [
-            "The master vault being copied (read-only for validation)"
+            "The master vault being copied (read-only for validation)",
+            "Box-wrapped for the same SBF 4KB stack reason as `copier_vault` above."
           ],
           "pda": {
             "seeds": [
