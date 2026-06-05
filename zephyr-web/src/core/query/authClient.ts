@@ -1,5 +1,6 @@
 import { useAuthStore } from "../../features/auth/auth.store";
 
+<<<<<<< Updated upstream
 export const API_BASE =
   import.meta.env.VITE_API_BASE_URL || "https://zephyr-np09.onrender.com";
 
@@ -45,6 +46,10 @@ async function refreshAccessToken(): Promise<string | null> {
     return null;
   }
 }
+=======
+// ✅ Reverting for debugging
+export const API_BASE = "https://d4df-102-91-102-38.ngrok-free.app";
+>>>>>>> Stashed changes
 
 export async function authFetch<T>(
   path: string,
