@@ -15,6 +15,8 @@ use anchor_lang::prelude::*;
 #[derive(Accounts)]
 pub struct MirrorTrade<'info> {
     /// The copier vault that will mirror the trade
+    /// Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit
+    /// (CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes).
     #[account(
         mut,
         seeds = [
@@ -26,9 +28,10 @@ pub struct MirrorTrade<'info> {
         constraint = copier_vault.master_vault == master_vault.key() @ VaultError::MasterVaultNotFound,
         constraint = !copier_vault.is_paused @ VaultError::CopierVaultPaused
     )]
-    pub copier_vault: Account<'info, CopierVault>,
+    pub copier_vault: Box<Account<'info, CopierVault>>,
 
     /// The master vault being copied (read-only for validation)
+    /// Box-wrapped for the same SBF 4KB stack reason as `copier_vault` above.
     #[account(
         seeds = [
             b"master_vault",
@@ -36,7 +39,7 @@ pub struct MirrorTrade<'info> {
         ],
         bump = master_vault.bump,
     )]
-    pub master_vault: Account<'info, MasterExecutionVault>,
+    pub master_vault: Box<Account<'info, MasterExecutionVault>>,
 
     /// Slot-Level Deterministic Execution: The recorded master trade execution.
     #[account(
@@ -199,8 +202,8 @@ pub fn apply_mirror_to_copier(
 
 /// Handler for mirror_trade instruction
 pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<()> {
-    let copier_vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
-    let master_vault: &Account<'_, MasterExecutionVault> = &ctx.accounts.master_vault;
+    let copier_vault: &mut Account<'_, CopierVault> = &mut *ctx.accounts.copier_vault;
+    let master_vault: &Account<'_, MasterExecutionVault> = &*ctx.accounts.master_vault;
     let master_trade: &Account<'_, MasterTrade> = &ctx.accounts.master_trade;
     let config: &Account<'_, Config> = &ctx.accounts.config;
     let clock: Clock = Clock::get()?;
