@@ -58,11 +58,12 @@ const DEFAULT_MINTS: Record<string, string> = {
   ORCA: "orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE",
 };
 
-function parseArgs(): { mints: PublicKey[]; dryRun: boolean; help: boolean } {
+function parseArgs(): { mints: PublicKey[]; dryRun: boolean; help: boolean; keypair: string | null } {
   const args = process.argv.slice(2);
   let mints: string[] | null = null;
   let dryRun = false;
   let help = false;
+  let keypair: string | null = null;
 
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -72,6 +73,8 @@ function parseArgs(): { mints: PublicKey[]; dryRun: boolean; help: boolean } {
       dryRun = true;
     } else if (a === "--help" || a === "-h") {
       help = true;
+    } else if (a === "--keypair" || a === "-k") {
+      keypair = args[++i];
     }
   }
 
@@ -89,6 +92,7 @@ function parseArgs(): { mints: PublicKey[]; dryRun: boolean; help: boolean } {
     }),
     dryRun,
     help,
+    keypair,
   };
 }
 
@@ -166,7 +170,9 @@ function decimalsFor(mint: PublicKey): number {
 async function main() {
   const opts = parseArgs();
   if (opts.help) {
-    console.log("Usage: npx tsx scripts/recover-vault-tokens.ts [--mints MINT1,MINT2,...] [--dry-run]");
+    console.log("Usage: npx tsx scripts/recover-vault-tokens.ts [--mints MINT1,MINT2,...] [--dry-run] [--keypair <PATH>]");
+    console.log("\nBy default, uses the `wallet` setting in Anchor.toml.");
+    console.log("Override with --keypair to point at a different keypair file (e.g. the master wallet).");
     console.log("\nDefault mints: " + Object.entries(DEFAULT_MINTS).map(([k, v]) => `${k}(${v})`).join(", "));
     process.exit(0);
   }
@@ -176,7 +182,8 @@ async function main() {
 
   const anchorConfig = parseAnchorToml(ANCHOR_TOML);
   const rpcUrl = getClusterRpc(anchorConfig.cluster);
-  const deployerKeypair = loadKeypair(anchorConfig.wallet);
+  const keypairPath = opts.keypair || anchorConfig.wallet;
+  const deployerKeypair = loadKeypair(keypairPath);
 
   const IDL = JSON.parse(fs.readFileSync(IDL_PATH, "utf8"));
   const programId = new PublicKey(IDL.address);
@@ -194,6 +201,7 @@ async function main() {
   console.log(`  Program ID: ${programId.toBase58()}`);
   console.log(`  Master:     ${deployerKeypair.publicKey.toBase58()}`);
   console.log(`  Vault PDA:  ${vaultPda.toBase58()}`);
+  console.log(`  Keypair:    ${keypairPath}`);
   console.log(`  Mints:      ${opts.mints.length} provided`);
   console.log(`  Mode:       ${opts.dryRun ? "DRY-RUN (no tx sent)" : "LIVE"}`);
   console.log("═".repeat(60));
