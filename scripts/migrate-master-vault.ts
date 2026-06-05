@@ -20,7 +20,7 @@
 // The script is idempotent: re-running on an already-migrated vault
 // simply emits another audit event without re-allocating.
 
-import { Connection, PublicKey } from "@solana/web3.js";
+import { Connection, PublicKey, SystemProgram } from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet } from "@coral-xyz/anchor";
 import * as fs from "fs";
 import * as path from "path";
@@ -140,7 +140,7 @@ async function main() {
     .accounts({
       master: deployerKeypair.publicKey,
       masterVault: vaultPda,
-      systemProgram: "11111111111111111111111111111111111111111",
+      systemProgram: SystemProgram.programId,
     })
     .rpc();
 
