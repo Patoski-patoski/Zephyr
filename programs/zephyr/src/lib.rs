@@ -219,6 +219,19 @@ pub mod zephyr {
         instructions::recover_vault_tokens::handler(ctx, mints)
     }
 
+    /// Last-resort recovery: force-close a master vault whose on-chain
+    /// data is unreadable (e.g. the OLD/NEW struct mismatch from a
+    /// `migrate_master_vault` that left the account at the new size but
+    /// with byte layouts that Anchor can't deserialize). Bypasses the
+    /// normal deserialization check by reading the `master_wallet` field
+    /// at a known offset, then realloc-to-0 + drain-lamports + assign
+    /// back to the System Program. After this, the master can call
+    /// `initialize_master_vault` again at the same PDA and get a clean
+    /// vault at the same address.
+    pub fn force_close_master_vault(ctx: Context<ForceCloseMasterVault>) -> Result<()> {
+        instructions::force_close_master_vault::handler(ctx)
+    }
+
     /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps).
     pub fn initialize_risk_config(
         ctx: Context<InitializeRiskConfig>,
