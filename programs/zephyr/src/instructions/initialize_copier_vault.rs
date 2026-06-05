@@ -24,6 +24,8 @@ pub struct InitializeCopierVault<'info> {
 
     /// The copier vault PDA being initialized
     /// Derived from: ["vault", master_vault]
+    /// Box-wrapped to keep `try_accounts` under the SBF 4KB stack limit
+    /// (CopierVault holds `active_positions: [PositionData; 4]` = 328 bytes).
     #[account(
         init,
         payer = copier,
@@ -35,7 +37,7 @@ pub struct InitializeCopierVault<'info> {
         ],
         bump
     )]
-    pub vault: Account<'info, CopierVault>,
+    pub vault: Box<Account<'info, CopierVault>>,
 
     #[account(
         seeds = [Config::SEED],
@@ -44,6 +46,7 @@ pub struct InitializeCopierVault<'info> {
     pub config: Account<'info, Config>,
 
     /// The master execution vault this copier is following.
+    /// Box-wrapped for the same SBF 4KB stack reason as `vault` above.
     #[account(
         mut,
         seeds = [
@@ -53,7 +56,7 @@ pub struct InitializeCopierVault<'info> {
         bump = master_vault.bump,
         constraint = !master_vault.is_paused @ VaultError::MasterVaultPaused
     )]
-    pub master_vault: Account<'info, MasterExecutionVault>,
+    pub master_vault: Box<Account<'info, MasterExecutionVault>>,
 
     /// Week 7: Protocol-level risk caps (must be initialized before copier vaults)
     #[account(
@@ -138,7 +141,7 @@ pub fn handler(
     }
 
     // Initialize copier vault state
-    let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.vault;
+    let vault: &mut Account<'_, CopierVault> = &mut *ctx.accounts.vault;
     let clock: Clock = Clock::get()?;
 
     vault.copier = ctx.accounts.copier.key();
@@ -184,7 +187,7 @@ pub fn handler(
     vault.last_day_reset = clock.unix_timestamp;
 
     // Execution Architecture: increment active copier count for atomic vs slot path decision
-    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut ctx.accounts.master_vault;
+    let master_vault: &mut Account<'_, MasterExecutionVault> = &mut *ctx.accounts.master_vault;
     master_vault.active_copier_count = master_vault
         .active_copier_count
         .checked_add(1)
