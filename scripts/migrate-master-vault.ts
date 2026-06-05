@@ -43,6 +43,21 @@ function parseAnchorToml(filePath: string): { cluster: string; wallet: string } 
   return config;
 }
 
+function parseArgs(): { keypair: string | null; help: boolean } {
+  const args = process.argv.slice(2);
+  let keypair: string | null = null;
+  let help = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--keypair" || a === "-k") {
+      keypair = args[++i];
+    } else if (a === "--help" || a === "-h") {
+      help = true;
+    }
+  }
+  return { keypair, help };
+}
+
 function getClusterRpc(cluster: string): string {
   const clusters: Record<string, string> = {
     devnet: "https://api.devnet.solana.com",
@@ -61,12 +76,21 @@ function loadKeypair(input: string) {
 }
 
 async function main() {
+  const opts = parseArgs();
+  if (opts.help) {
+    console.log("Usage: npx tsx scripts/migrate-master-vault.ts [--keypair <PATH>]");
+    console.log("\nBy default, uses the `wallet` setting in Anchor.toml.");
+    console.log("Override with --keypair to point at a different keypair file (e.g. the master wallet).");
+    process.exit(0);
+  }
+
   console.log("\n🔄 Master Vault Multi-Position Migration");
   console.log("═".repeat(60));
 
   const anchorConfig = parseAnchorToml(ANCHOR_TOML);
   const rpcUrl = getClusterRpc(anchorConfig.cluster);
-  const deployerKeypair = loadKeypair(anchorConfig.wallet);
+  const keypairPath = opts.keypair || anchorConfig.wallet;
+  const deployerKeypair = loadKeypair(keypairPath);
 
   const IDL = JSON.parse(fs.readFileSync(IDL_PATH, "utf8"));
   const programId = new PublicKey(IDL.address);
@@ -84,13 +108,17 @@ async function main() {
   console.log(`  Program ID:   ${programId.toBase58()}`);
   console.log(`  Master:       ${deployerKeypair.publicKey.toBase58()}`);
   console.log(`  Vault PDA:    ${vaultPda.toBase58()}`);
+  console.log(`  Keypair:      ${keypairPath}`);
   console.log("═".repeat(60));
 
   // Check vault exists
   const vaultInfo = await connection.getAccountInfo(vaultPda);
   if (!vaultInfo) {
     console.error(`\n❌ No master vault found at ${vaultPda.toBase58()}.`);
-    console.error("   Create one first with init-program.ts / setup-protocol.ts + the frontend.");
+    console.error("   Either:");
+    console.error("   - This wallet (above) hasn't created a master vault yet");
+    console.error("   - You pointed --keypair at the wrong file");
+    console.error("   Verify the Master pubkey matches the wallet that created the vault.");
     process.exit(1);
   }
 
@@ -112,7 +140,7 @@ async function main() {
     .accounts({
       master: deployerKeypair.publicKey,
       masterVault: vaultPda,
-      systemProgram: "11111111111111111111111111111111",
+      systemProgram: "11111111111111111111111111111111111111111",
     })
     .rpc();
 
