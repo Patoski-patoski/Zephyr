@@ -8,6 +8,9 @@ import { useGeneralContext } from "../../Context/GeneralContext";
 import { useSolPrice } from "../../core/hooks/usePrice";
 import { getVaultTotalSolBalance } from "./vaultBalance";
 
+const SOL_MINT = 'So11111111111111111111111111111111111111112';
+const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+
 export type PositionStateType = "open" | "closed" | "partialClosed";
 
 export const PositionState: Record<string, PositionStateType> = {
@@ -44,6 +47,7 @@ export interface MasterVault {
   balance?: number; // In SOL
   positionCounter?: number;
   activePositions: PositionData[];
+  physicalPositions?: { mint: string; amount: number; decimals: number }[];
   totalRealizedProfit?: string;
   createdAt: string;
   updatedAt: string;
@@ -82,11 +86,30 @@ export function useUserVaults() {
           `/api/vaults/master/${publicKey.toBase58()}`,
         );
         if (res.success && res.data) {
+          const vaultPubkey = new PublicKey(res.data.vaultPda);
           const balance = await getVaultTotalSolBalance(
             connection,
-            new PublicKey(res.data.vaultPda),
+            vaultPubkey,
           );
-          return { ...res.data, balance };
+
+          // Fetch all physical token balances (The Solscan Source of Truth)
+          const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
+            vaultPubkey,
+            { programId: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") }
+          );
+
+          const physicalPositions = tokenAccounts.value
+            .map(ta => {
+              const info = ta.account.data.parsed.info;
+              return {
+                mint: info.mint,
+                amount: info.tokenAmount.uiAmount,
+                decimals: info.tokenAmount.decimals
+              };
+            })
+            .filter(pos => pos.amount > 0 && pos.mint !== SOL_MINT && pos.mint !== USDC_MINT);
+
+          return { ...res.data, balance, physicalPositions };
         }
         return null;
       } catch {
