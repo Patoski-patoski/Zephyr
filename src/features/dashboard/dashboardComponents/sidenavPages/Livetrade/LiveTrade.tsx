@@ -76,11 +76,11 @@ const LiveTrade = () => {
   const { trades: recentTrades, refetch: refetchRecent } = useRecentTrades(20)
   const { trades: copierTrades, refetch: refetchCopier } = useCopierTrades(
     publicKey?.toBase58() || '',
-    50
+    100
   )
   const { trades: masterTrades, refetch: refetchMaster } = useMasterTrades(
     publicKey?.toBase58() || '',
-    50
+    100
   )
 
   const allTradeMints = useMemo(() => {
@@ -227,23 +227,61 @@ const LiveTrade = () => {
         const assetSymbol = getTokenSymbol(phys.mint);
         const currentPriceVal = metadata[phys.mint]?.usdPrice || 0;
 
+        // Try to find the most recent entry price from ALL user trade history
+        const allUserTrades = [...masterTrades, ...copierTrades];
+        const relevantTrade = allUserTrades
+          .filter(t => t.tokenOut.toLowerCase() === phys.mint.toLowerCase())
+          .sort((a, b) => {
+            const timeA = new Date(a.executedAt).getTime();
+            const timeB = new Date(b.executedAt).getTime();
+            return timeB - timeA; // Newest first
+          })[0];
+
+        let entryPrice = 0;
+        let entryPriceStr = '--';
+        let pnlStr = '--';
+        let pnlPctStr = '--';
+        let drawdown = '0.0%';
+
+        if (relevantTrade) {
+          const amtIn = toNumber(relevantTrade.amountInDecimal);
+          const amtOut = toNumber(relevantTrade.amountOutDecimal);
+          const rawOracle = relevantTrade.oraclePrice && relevantTrade.oraclePrice > 0 ? relevantTrade.oraclePrice : 0;
+          const computedEntry = amtIn > 0 && amtOut > 0 ? (amtIn * solPrice) / amtOut : 0;
+          entryPrice = rawOracle || computedEntry;
+          
+          if (entryPrice > 0) {
+            entryPriceStr = `$${entryPrice.toFixed(2)}`;
+            if (currentPriceVal > 0) {
+              const pnl = (currentPriceVal - entryPrice) * phys.amount;
+              const pnlPct = ((currentPriceVal - entryPrice) / entryPrice) * 100;
+              pnlStr = `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`;
+              pnlPctStr = `${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%`;
+              if (pnlPct < 0) drawdown = `${Math.abs(pnlPct).toFixed(1)}%`;
+            }
+          }
+        }
+
+        const tpBps = masterVault?.takeProfitTriggerBps || 0;
+        const slBps = masterVault?.stopLossTriggerBps || 0;
+
         result.push({
           pair: `${assetSymbol}/SOL`,
           type: 'BUY',
           mirror: 'Self (Master)',
-          entry: '--',
+          entry: entryPriceStr,
           current: currentPriceVal > 0 ? `$${currentPriceVal.toFixed(2)}` : '--',
           allocation: `${phys.amount.toFixed(4)} ${assetSymbol}`,
-          pnl: '--',
-          pnlPercent: '--',
-          drawdown: '0.0%',
-          tp: 'N/A',
-          sl: 'N/A',
-          opened: 'Detected On-Chain',
+          pnl: pnlStr,
+          pnlPercent: pnlPctStr,
+          drawdown: drawdown,
+          tp: !tpBps || tpBps <= 0 ? 'N/A' : `${(tpBps / 100).toFixed(1)}%`,
+          sl: !slBps || slBps <= 0 ? 'N/A' : `${(slBps / 100).toFixed(1)}%`,
+          opened: relevantTrade ? formatTimeAgo(relevantTrade.executedAt) : 'Detected On-Chain',
           mode: 'master',
           callTrade: {
             active: true,
-            openedAt: 'N/A',
+            openedAt: relevantTrade ? formatTimeAgo(relevantTrade.executedAt) : 'N/A',
             masterTrader: 'Self',
             protectionActive: false,
           },
