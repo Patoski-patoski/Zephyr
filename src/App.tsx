@@ -269,7 +269,9 @@ export function AppContent () {
             {/* Social icons */};
             <div className='flex items-start gap-2 self-center sm:self-start absolute bottom-[1rem]   left-4'>
               {[
-                { Icon: FaInstagram, label: 'Instagram', path: '' },
+                { Icon: FaInstagram, 
+                  label: 'Instagram', 
+                  path: 'https://www.instagram.com/' },
                 {
                   Icon: FaXTwitter,
                   label: 'X / Twitter',
