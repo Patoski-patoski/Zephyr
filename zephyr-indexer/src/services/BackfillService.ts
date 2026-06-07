@@ -1,13 +1,22 @@
 import { Connection, PublicKey, ConfirmedSignatureInfo } from "@solana/web3.js";
 import { prisma } from "@zephyr/db";
-import { logger, solanaService } from "@zephyr/core";
-import { transactionIngestionQueue } from "./TransactionIngestionQueue";
+import {
+  logger,
+  solanaService,
+  fetchBatchParsedTransactions,
+  fetchParsedTransaction,
+  BatchNotSupportedError,
+} from "@zephyr/core";
+import { indexer } from "./IndexerService";
 
 const log = logger.child({ module: "BackfillService" });
 
+const BATCH_SIZE = 20;
+
 /**
- * BackfillService ensures no blockchain events are missed by scanning 
+ * BackfillService ensures no blockchain events are missed by scanning
  * historical transaction signatures on startup and filling any gaps in the DB.
+ * Uses batched RPC calls with individual fallback for RPCs that don't support batches.
  */
 class BackfillService {
   private connection: Connection;
@@ -20,20 +29,19 @@ class BackfillService {
   }
 
   /**
-   * Run a synchronization pass to find and queue missed transactions.
+   * Run a synchronization pass to find and process missed transactions.
    * @param limit Maximum number of recent signatures to scan (default 1000)
    */
   public async syncMissingHistory(limit: number = 1000) {
     if (this.isRunning) return;
     this.isRunning = true;
 
-    log.info("📡 Starting historical backfill scan...", { 
+    log.info("📡 Starting historical backfill scan...", {
       programId: this.programId.toString(),
-      limit 
+      limit
     });
 
     try {
-      // 1. Fetch recent signatures for the program from the blockchain
       const signatures = await this.connection.getSignaturesForAddress(
         this.programId,
         { limit },
@@ -47,7 +55,6 @@ class BackfillService {
 
       log.info(`🔍 Scanning ${signatures.length} historical transactions for gaps...`);
 
-      // 2. Identify which signatures are missing from our VaultEvent table
       const missedSignatures = await this.filterMissingSignatures(signatures);
 
       if (missedSignatures.length === 0) {
@@ -55,20 +62,55 @@ class BackfillService {
         return;
       }
 
-      log.info(`🚀 Found ${missedSignatures.length} missed transactions. Queueing for ingestion...`);
+      log.info(`🚀 Found ${missedSignatures.length} missed transactions. Processing...`);
 
-      // 3. Queue missed signatures for ingestion
-      // We process them in reverse (oldest first) to maintain approximate chronological order
-      for (const sigInfo of missedSignatures.reverse()) {
-        await transactionIngestionQueue.addJob({
-          signature: sigInfo.signature,
-          slot: sigInfo.slot
-        });
-        // Small delay to prevent sudden burst
-        await new Promise(resolve => setTimeout(resolve, 10));
+      const sigs = missedSignatures.reverse().map((s) => s.signature);
+      let processed = 0;
+
+      try {
+        for (let i = 0; i < sigs.length; i += BATCH_SIZE) {
+          const batch = sigs.slice(i, i + BATCH_SIZE);
+          log.info(`Fetching batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(sigs.length / BATCH_SIZE)} (${batch.length} txs)...`);
+
+          const txs = await fetchBatchParsedTransactions(this.connection, batch);
+          for (const tx of txs) {
+            if (tx) {
+              await indexer.processTransaction(tx);
+              processed++;
+            }
+          }
+        }
+      } catch (err: any) {
+        if (err instanceof BatchNotSupportedError) {
+          log.warn("RPC does not support batch requests. Falling back to individual fetches.", {
+            total: sigs.length,
+          });
+          for (let i = 0; i < sigs.length; i++) {
+            try {
+              const tx = await fetchParsedTransaction(this.connection, sigs[i]);
+              if (tx) {
+                await indexer.processTransaction(tx);
+                processed++;
+              }
+            } catch (singleErr: any) {
+              log.error(`Failed to fetch individual transaction ${sigs[i]}`, {
+                error: singleErr.message,
+              });
+            }
+            if ((i + 1) % 10 === 0) {
+              log.info(`Backfill progress: ${i + 1}/${sigs.length} (${processed} processed)`);
+            }
+          }
+        } else {
+          log.error("Batch fetch failed", { error: err.message });
+        }
       }
 
-      log.info(`✅ Successfully queued ${missedSignatures.length} missed transactions for recovery.`);
+      if (processed > 0) {
+        log.info(`✅ Successfully processed ${processed}/${missedSignatures.length} missed transactions.`);
+      } else {
+        log.warn(`⚠️  Processed 0 of ${missedSignatures.length} missed transactions.`);
+      }
     } catch (error: any) {
       log.error("❌ Backfill scan failed", { error: error.message });
     } finally {

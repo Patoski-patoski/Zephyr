@@ -5,3 +5,4 @@ export { QueueService } from "./services/QueueService";
 export { fetchPythPrice, fetchPythPriceBatch, hermesToMicroUsd, microUsdToDisplay, } from "./utils/oracle";
 export { getTokenMetadata, type TokenMetadata } from "./utils/token";
 export { serializeBigInt } from "./utils/serialization";
+export { fetchParsedTransaction, fetchBatchParsedTransactions, BatchNotSupportedError, } from "./utils/rpc";
