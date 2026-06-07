@@ -271,7 +271,8 @@ export function AppContent () {
               {[
                 { Icon: FaInstagram, 
                   label: 'Instagram', 
-                  path: 'https://www.instagram.com/' },
+                  path: 'https://www.instagram.com/' 
+                },
                 {
                   Icon: FaXTwitter,
                   label: 'X / Twitter',
