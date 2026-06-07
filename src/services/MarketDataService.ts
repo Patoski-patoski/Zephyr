@@ -145,7 +145,7 @@ class MarketDataService {
     const fresh = await this.refreshSolPrice();
     return (
       fresh || {
-        price: 145, // Updated fallback price to be more realistic
+        price: 65, // Updated fallback price to be more realistic
         change24h: 0,
         volume24h: 0,
       }
