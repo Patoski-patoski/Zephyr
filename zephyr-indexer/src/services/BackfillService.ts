@@ -11,7 +11,9 @@ import { indexer } from "./IndexerService";
 
 const log = logger.child({ module: "BackfillService" });
 
-const BATCH_SIZE = 20;
+const BATCH_SIZE = 5;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * BackfillService ensures no blockchain events are missed by scanning
@@ -78,6 +80,11 @@ class BackfillService {
               await indexer.processTransaction(tx);
               processed++;
             }
+          }
+
+          // Small delay between batches to respect rate limits
+          if (i + BATCH_SIZE < sigs.length) {
+            await sleep(500);
           }
         }
       } catch (err: any) {
