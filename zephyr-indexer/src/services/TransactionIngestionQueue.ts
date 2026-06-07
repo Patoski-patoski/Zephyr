@@ -1,5 +1,5 @@
 import { Job } from "bullmq";
-import { QueueService, logger, solanaService } from "@zephyr/core";
+import { QueueService, logger, solanaService, fetchParsedTransaction } from "@zephyr/core";
 import { indexer } from "./IndexerService";
 
 const log = logger.child({ module: "TransactionIngestionQueue" });
@@ -11,7 +11,7 @@ export interface TransactionIngestionJobData {
 
 /**
  * TransactionIngestionQueue handles the fetching of parsed transactions from RPC.
- * This is the primary bottleneck and is now decoupled from the WebSocket listener.
+ * Uses rate-limited RPC calls with automatic 429 retry and exponential backoff.
  */
 class TransactionIngestionQueue {
   private queue = QueueService.createQueue<TransactionIngestionJobData>("transaction-ingestion");
@@ -20,12 +20,12 @@ class TransactionIngestionQueue {
     async (job: Job<TransactionIngestionJobData>) => {
       await this.processTransaction(job);
     },
-    { 
-      concurrency: 10,
+    {
+      concurrency: 3,
       limiter: {
-        max: 50, // Limit RPC calls per second if needed
-        duration: 1000
-      }
+        max: 8,
+        duration: 1000,
+      },
     }
   );
 
@@ -33,6 +33,7 @@ class TransactionIngestionQueue {
     this.worker.on("failed", (job, err) => {
       log.error(`❌ Transaction ingestion failed for ${job?.data.signature}`, {
         error: err.message,
+        attempts: job?.attemptsMade,
       });
     });
   }
@@ -45,17 +46,13 @@ class TransactionIngestionQueue {
     const { signature } = job.data;
     const connection = solanaService.getConnection();
 
-    const tx = await connection.getParsedTransaction(signature, {
-      commitment: "confirmed",
-      maxSupportedTransactionVersion: 0,
-    });
+    const tx = await fetchParsedTransaction(connection, signature);
 
     if (!tx) {
       log.debug("Transaction not found - it might be too fresh for the RPC", { signature });
       throw new Error(`Transaction ${signature} not found`);
     }
 
-    // Pass the parsed transaction to the indexer for decoding
     await indexer.processTransaction(tx);
   }
 

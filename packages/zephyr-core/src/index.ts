@@ -27,3 +27,8 @@ export {
 } from "./utils/oracle";
 export { getTokenMetadata, type TokenMetadata } from "./utils/token";
 export { serializeBigInt } from "./utils/serialization";
+export {
+  fetchParsedTransaction,
+  fetchBatchParsedTransactions,
+  BatchNotSupportedError,
+} from "./utils/rpc";
