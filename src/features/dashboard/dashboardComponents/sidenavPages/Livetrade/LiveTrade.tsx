@@ -2,14 +2,13 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveTradeStore } from './useLiveTradeStore'
 import { ExitPositionModal } from './ExitPositionModal'
-import { computeOpenPositions, computeTotalPnl, type OpenTrade } from './positions'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, useMasterTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 import { profileUrl } from '../../../../../utils/formatters'
-import { useUserVaults } from '../../../../master/useUserVaults'
+import { useUserVaults, PositionState } from '../../../../master/useUserVaults'
 import { useTokenMetadata } from '../../../../../core/hooks/useTokenMetadata'
 import { TokenLogo } from '../../../../../shared/TokenLogo'
 
@@ -90,8 +89,17 @@ const LiveTrade = () => {
       mints.add(t.tokenIn)
       mints.add(t.tokenOut)
     }
+    // Include all active multi-position mints
+    masterVault?.activePositions?.forEach(pos => {
+      if (pos.assetMint) mints.add(pos.assetMint)
+    })
+    // Include all physically held mints
+    masterVault?.physicalPositions?.forEach(pos => {
+      if (pos.mint) mints.add(pos.mint)
+    })
     return [...mints]
-  }, [copierTrades, recentTrades, masterTrades])
+  }, [copierTrades, recentTrades, masterTrades, masterVault?.activePositions, masterVault?.physicalPositions])
+
   const { metadata } = useTokenMetadata(allTradeMints)
 
   const refreshTrades = useCallback(() => {
@@ -160,140 +168,206 @@ const LiveTrade = () => {
    
   }), [recentTrades, getTokenSymbol, formatAmount])
 
-  const activeVaultPositions = (masterVault?.activePositions || []).filter(
-    p => p.state !== 'closed' && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
-  )
-  const primaryPosition = activeVaultPositions[0]
-  const assetMint = primaryPosition?.assetMint
-  const entryPriceUsd = primaryPosition && assetMint ? primaryPosition.entryPrice / 1_000_000 : 0
-  const positionSize = primaryPosition?.size || 0
-  const currentPrice = assetMint ? (metadata[assetMint]?.usdPrice || 0) : 0
-  const unrealizedPnl = entryPriceUsd > 0 && currentPrice > 0
-    ? (currentPrice - entryPriceUsd) * positionSize
-    : 0
-  const pnlPercent = entryPriceUsd > 0 && currentPrice > 0
-    ? ((currentPrice - entryPriceUsd) / entryPriceUsd) * 100
-    : 0
   const SOL_MINT = 'So11111111111111111111111111111111111111112'
   const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
-  const openTrades: OpenTrade[] = useMemo(
-    () => computeOpenPositions(copierTrades, masterTrades),
-    [copierTrades, masterTrades]
-  )
+  const activeVaultPositions = masterVault?.activePositions || []
 
   const positions: Position[] = useMemo(() => {
-    return openTrades.map((trade) => {
-      const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
-      const tokenOutSymbol = getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)
+    const result: Position[] = []
 
-      const amountIn = toNumber(trade.amountInDecimal)
-      const amountOut = toNumber(trade.amountOutDecimal)
+    // 1. Master vault positions from on-chain state (multi-position support)
+    activeVaultPositions.forEach((pos) => {
+      const state = String(pos.state || '').toLowerCase()
+      const isOpen = state === 'open' || state === 'partialclosed'
 
-      const isMaster = trade.role === 'master'
-      const hasActivePosition = isMaster && assetMint && trade.tokenOut === assetMint && entryPriceUsd > 0
+      if (isOpen && pos.assetMint && pos.assetMint !== SOL_MINT) {
+        const assetSymbol = getTokenSymbol(pos.assetMint)
+        const entryPrice = pos.entryPrice / 1_000_000
+        const size = pos.size
+        const currentPriceVal = metadata[pos.assetMint]?.usdPrice || 0
+        const pnl = (currentPriceVal - entryPrice) * size
+        const pnlPct = entryPrice > 0 ? ((currentPriceVal - entryPrice) / entryPrice) * 100 : 0
 
-      const isBuy = trade.tokenIn === SOL_MINT || trade.tokenIn === USDC_MINT
+        const tpBps = masterVault?.takeProfitTriggerBps || 0
+        const slBps = masterVault?.stopLossTriggerBps || 0
 
-      const priceOut = metadata[trade.tokenOut]?.usdPrice || 0
-      const rawOraclePrice = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
-      const computedEntry = amountIn > 0 && amountOut > 0 ? (amountIn * solPrice) / amountOut : 0
-
-      const positionEntryPrice = isBuy
-        ? (rawOraclePrice || computedEntry)
-        : (rawOraclePrice ? (amountIn * rawOraclePrice) / amountOut : computedEntry)
-      const positionCurrentPrice = hasActivePosition ? currentPrice : priceOut
-
-      const entry = positionEntryPrice > 0
-        ? `$${positionEntryPrice.toFixed(2)}`
-        : '--'
-      const current = positionCurrentPrice > 0
-        ? `$${positionCurrentPrice.toFixed(2)}`
-        : '--'
-
-      let tradePnl = 0
-      let tradePnlPercent = 0
-      if (isBuy && positionCurrentPrice > 0 && positionEntryPrice > 0) {
-        tradePnl = amountOut * (positionCurrentPrice - positionEntryPrice)
-        tradePnlPercent = ((positionCurrentPrice - positionEntryPrice) / positionEntryPrice) * 100
-      } else if (!isBuy && rawOraclePrice > 0 && positionCurrentPrice > 0) {
-        const entryValue = amountIn * rawOraclePrice
-        const currentValue = amountOut * positionCurrentPrice
-        tradePnl = currentValue - entryValue
-        tradePnlPercent = entryValue > 0 ? (tradePnl / entryValue) * 100 : 0
+        result.push({
+          pair: `${assetSymbol}/SOL`,
+          type: 'BUY',
+          mirror: 'Self (Master)',
+          entry: entryPrice > 0 ? `$${entryPrice.toFixed(2)}` : '--',
+          current: currentPriceVal > 0 ? `$${currentPriceVal.toFixed(2)}` : '--',
+          allocation: `${size.toFixed(4)} ${assetSymbol}`,
+          pnl: `${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`,
+          pnlPercent: `${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%`,
+          drawdown: pnl < 0 ? `${Math.abs(pnlPct).toFixed(1)}%` : '0.0%',
+          tp: !tpBps || tpBps <= 0 ? 'N/A' : `${(tpBps / 100).toFixed(1)}%`,
+          sl: !slBps || slBps <= 0 ? 'N/A' : `${(slBps / 100).toFixed(1)}%`,
+          opened: formatTimeAgo(new Date(pos.lastUpdated * 1000).toISOString()),
+          mode: 'master',
+          callTrade: {
+            active: true,
+            openedAt: formatTimeAgo(new Date(pos.lastUpdated * 1000).toISOString()),
+            masterTrader: 'Self',
+            protectionActive: false,
+          },
+          tokenInAddress: SOL_MINT,
+          tokenOutAddress: pos.assetMint,
+          masterVaultPda: masterVault?.vaultPda,
+          vaultPda: masterVault?.vaultPda || '',
+        })
       }
+    })
 
-      const pnlStr = hasActivePosition
-        ? `${unrealizedPnl >= 0 ? '+' : ''}$${unrealizedPnl.toFixed(2)}`
-        : `${tradePnl >= 0 ? '+' : ''}$${tradePnl.toFixed(2)}`
+    // 1b. Fail-safe: Check physical on-chain balances (The Solscan Source of Truth)
+    masterVault?.physicalPositions?.forEach(phys => {
+      const alreadyListed = result.find(p => p.tokenOutAddress === phys.mint);
+      if (!alreadyListed) {
+        const assetSymbol = getTokenSymbol(phys.mint);
+        const currentPriceVal = metadata[phys.mint]?.usdPrice || 0;
 
-      const pnlPercentStr = hasActivePosition
-        ? `${pnlPercent >= 0 ? '+' : ''}${pnlPercent.toFixed(1)}%`
-        : `${tradePnlPercent >= 0 ? '+' : ''}${tradePnlPercent.toFixed(1)}%`
-
-      const drawdownStr = hasActivePosition && unrealizedPnl < 0
-        ? `${Math.abs(pnlPercent).toFixed(1)}%`
-        : tradePnl < 0
-          ? `${Math.abs(tradePnlPercent).toFixed(1)}%`
-          : '0.0%'
-
-      const tpBps = isMaster
-        ? (trade.masterExecutionVault?.takeProfitTriggerBps || 0)
-        : (trade.copierVault?.takeProfitTriggerBps || 0)
-      const slBps = isMaster
-        ? (trade.masterExecutionVault?.stopLossTriggerBps || 0)
-        : (trade.copierVault?.stopLossTriggerBps || 0)
-
-      const tpStr = !tpBps || tpBps <= 0 ? 'N/A' : `${(tpBps / 100).toFixed(1)}%`
-      const slStr = !slBps || slBps <= 0 ? 'N/A' : `${(slBps / 100).toFixed(1)}%`
-
-      return {
-        pair: `${tokenInSymbol}/${tokenOutSymbol}`,
-        type: tokenOutSymbol === 'SOL' ? 'BUY' as const : 'SELL' as const,
-        mirror: isMaster
-          ? 'Self (Master)'
-          : (trade.masterExecutionVault?.user?.displayName ||
-             formatWallet(trade.masterExecutionVault?.masterWallet || '')),
-        entry,
-        current,
-        allocation: `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`,
-        pnl: pnlStr,
-        pnlPercent: pnlPercentStr,
-        drawdown: drawdownStr,
-        tp: tpStr,
-        sl: slStr,
-        opened: formatTimeAgo(trade.executedAt),
-        mode: trade.role,
-        callTrade: {
-          active: isMaster,
-          openedAt: formatTimeAgo(trade.executedAt),
-          masterTrader: isMaster ? 'Self' : (trade.masterTradeId || ''),
-          protectionActive: false
-        },
-        tokenInAddress: trade.tokenIn,
-        tokenOutAddress: trade.tokenOut,
-        masterVaultPda: trade.masterExecutionVault?.vaultPda,
-        vaultPda: trade.vaultPda
+        result.push({
+          pair: `${assetSymbol}/SOL`,
+          type: 'BUY',
+          mirror: 'Self (Master)',
+          entry: '--',
+          current: currentPriceVal > 0 ? `$${currentPriceVal.toFixed(2)}` : '--',
+          allocation: `${phys.amount.toFixed(4)} ${assetSymbol}`,
+          pnl: '--',
+          pnlPercent: '--',
+          drawdown: '0.0%',
+          tp: 'N/A',
+          sl: 'N/A',
+          opened: 'Detected On-Chain',
+          mode: 'master',
+          callTrade: {
+            active: true,
+            openedAt: 'N/A',
+            masterTrader: 'Self',
+            protectionActive: false,
+          },
+          tokenInAddress: SOL_MINT,
+          tokenOutAddress: phys.mint,
+          masterVaultPda: masterVault?.vaultPda,
+          vaultPda: masterVault?.vaultPda || '',
+        });
       }
     });
-  }, [openTrades, getTokenSymbol, formatAmount,
-      assetMint, entryPriceUsd, currentPrice, metadata, solPrice, unrealizedPnl, pnlPercent])
+
+    // 2. Copier vault positions derived from trade history
+    const vaultGroups = new Map<string, typeof copierTrades>()
+    for (const trade of copierTrades) {
+      const existing = vaultGroups.get(trade.vaultPda) || []
+      existing.push(trade)
+      vaultGroups.set(trade.vaultPda, existing)
+    }
+
+    for (const [, trades] of vaultGroups) {
+      const sorted = [...trades].sort(
+        (a, b) => new Date(a.executedAt).getTime() - new Date(b.executedAt).getTime()
+      )
+
+      let currentHolding: string | null = null
+      let lastOpenTrade: (typeof copierTrades)[0] | null = null
+
+      for (const trade of sorted) {
+        const isBuyTrade = trade.tokenIn === SOL_MINT || trade.tokenIn === USDC_MINT
+        const isSellTrade = trade.tokenOut === SOL_MINT
+
+        if (isSellTrade) {
+          currentHolding = SOL_MINT
+          lastOpenTrade = null
+        } else if (isBuyTrade) {
+          currentHolding = trade.tokenOut
+          lastOpenTrade = trade
+        } else {
+          currentHolding = trade.tokenOut
+          lastOpenTrade = trade
+        }
+      }
+
+      if (currentHolding && currentHolding !== SOL_MINT && lastOpenTrade) {
+        const trade = lastOpenTrade
+        const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
+        const tokenOutSymbol = getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)
+        const amountIn = toNumber(trade.amountInDecimal)
+        const amountOut = toNumber(trade.amountOutDecimal)
+
+        const rawOraclePrice = trade.oraclePrice && trade.oraclePrice > 0 ? trade.oraclePrice : 0
+        const computedEntry = amountIn > 0 && amountOut > 0 ? (amountIn * solPrice) / amountOut : 0
+        const positionEntryPrice = rawOraclePrice || computedEntry
+        const priceOut = metadata[trade.tokenOut]?.usdPrice || 0
+
+        let tradePnl = 0
+        let tradePnlPercent = 0
+        if (positionEntryPrice > 0 && priceOut > 0) {
+          tradePnl = amountOut * (priceOut - positionEntryPrice)
+          tradePnlPercent = ((priceOut - positionEntryPrice) / positionEntryPrice) * 100
+        }
+
+        const tpBps = trade.copierVault?.takeProfitTriggerBps || 0
+        const slBps = trade.copierVault?.stopLossTriggerBps || 0
+
+        result.push({
+          pair: `${tokenInSymbol}/${tokenOutSymbol}`,
+          type: 'BUY',
+          mirror: trade.masterExecutionVault?.user?.displayName ||
+            formatWallet(trade.masterExecutionVault?.masterWallet || ''),
+          entry: positionEntryPrice > 0 ? `$${positionEntryPrice.toFixed(2)}` : '--',
+          current: priceOut > 0 ? `$${priceOut.toFixed(2)}` : '--',
+          allocation: `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`,
+          pnl: `${tradePnl >= 0 ? '+' : ''}$${tradePnl.toFixed(2)}`,
+          pnlPercent: `${tradePnlPercent >= 0 ? '+' : ''}${tradePnlPercent.toFixed(1)}%`,
+          drawdown: tradePnl < 0 ? `${Math.abs(tradePnlPercent).toFixed(1)}%` : '0.0%',
+          tp: !tpBps || tpBps <= 0 ? 'N/A' : `${(tpBps / 100).toFixed(1)}%`,
+          sl: !slBps || slBps <= 0 ? 'N/A' : `${(slBps / 100).toFixed(1)}%`,
+          opened: formatTimeAgo(trade.executedAt),
+          mode: 'copier',
+          callTrade: {
+            active: false,
+            openedAt: formatTimeAgo(trade.executedAt),
+            masterTrader: trade.masterTradeId || '',
+            protectionActive: false,
+          },
+          tokenInAddress: trade.tokenIn,
+          tokenOutAddress: trade.tokenOut,
+          vaultPda: trade.vaultPda,
+        })
+      }
+    }
+
+    return result
+  }, [copierTrades, masterVault, activeVaultPositions, getTokenSymbol, formatAmount,
+      metadata, solPrice])
 
   const activeAllocation = useMemo(() => {
     return masterVault?.balance || 0
   }, [masterVault?.balance])
 
-  const totalPnlAgg = useMemo(
-    () =>
-      computeTotalPnl(
-        copierTrades,
-        masterTrades,
-        activeVaultPositions,
-        metadata,
-        solPrice,
-      ),
-    [copierTrades, masterTrades, metadata, solPrice, activeVaultPositions],
-  )
+  const totalPnlAgg = useMemo(() => {
+    let pnl = 0
+    let entryValue = 0
+
+    // Standard DeFi Metric: Aggregating Unrealized PNL for open positions only
+    positions.forEach(pos => {
+      const pnlVal = parseFloat(pos.pnl.replace('$', '').replace('+', ''))
+      const entryPriceVal = parseFloat(pos.entry.replace('$', ''))
+      const sizeStr = pos.allocation.split(' ')[0]
+      const sizeVal = parseFloat(sizeStr)
+      
+      if (!isNaN(pnlVal)) pnl += pnlVal
+      if (!isNaN(entryPriceVal) && !isNaN(sizeVal)) {
+        entryValue += entryPriceVal * sizeVal
+      }
+    })
+
+    return {
+      totalPnl: pnl,
+      totalPnlPercent: entryValue > 0 ? (pnl / entryValue) * 100 : 0,
+      totalDrawdown: pnl < 0 && entryValue > 0 ? Math.abs((pnl / entryValue) * 100) : 0,
+    }
+  }, [positions])
 
   const stats: Stat[] = useMemo(() => [
     {
@@ -314,10 +388,10 @@ const LiveTrade = () => {
     },
     {
       label: 'ACTIVE POSITIONS',
-      value: String(activeVaultPositions.length),
+      value: String(positions.length),
       sub: '0 Pending Exits'
     }
-  ], [activeAllocation, solPrice, totalPnlAgg, activeVaultPositions.length])
+  ], [activeAllocation, solPrice, totalPnlAgg, positions.length])
 
   // 🔥 Filter based on active tab
   // const filteredTrades =
