@@ -52,7 +52,10 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         {/* Social icons */}
         <div className='flex items-start gap-2 self-center sm:self-start absolute bottom-[5rem]   left-4'>
           {[
-            { Icon: FaInstagram, label: 'Instagram', path: '' },
+            { Icon: FaInstagram, 
+              label: 'Instagram', 
+              path: 'https://www.instagram.com/eleojo__paul' 
+            },
             {
               Icon: FaXTwitter,
               label: 'X / Twitter',
