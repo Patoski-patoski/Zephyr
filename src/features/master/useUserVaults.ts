@@ -8,8 +8,8 @@ import { useGeneralContext } from "../../Context/GeneralContext";
 import { useSolPrice } from "../../core/hooks/usePrice";
 import { getVaultTotalSolBalance } from "./vaultBalance";
 
-const SOL_MINT = 'So11111111111111111111111111111111111111112';
-const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 
 export type PositionStateType = "open" | "closed" | "partialClosed";
 
@@ -95,19 +95,28 @@ export function useUserVaults() {
           // Fetch all physical token balances (The Solscan Source of Truth)
           const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
             vaultPubkey,
-            { programId: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA") }
+            {
+              programId: new PublicKey(
+                "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+              ),
+            },
           );
 
           const physicalPositions = tokenAccounts.value
-            .map(ta => {
+            .map((ta) => {
               const info = ta.account.data.parsed.info;
               return {
                 mint: info.mint,
                 amount: info.tokenAmount.uiAmount,
-                decimals: info.tokenAmount.decimals
+                decimals: info.tokenAmount.decimals,
               };
             })
-            .filter(pos => pos.amount > 0 && pos.mint !== SOL_MINT && pos.mint !== USDC_MINT);
+            .filter(
+              (pos) =>
+                pos.amount > 0 &&
+                pos.mint !== SOL_MINT &&
+                pos.mint !== USDC_MINT,
+            );
 
           return { ...res.data, balance, physicalPositions };
         }
