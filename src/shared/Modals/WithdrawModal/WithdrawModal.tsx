@@ -62,6 +62,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   const [localError, setLocalError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [onChainBalance, setOnChainBalance] = useState<number | null>(null)
+  const [wsolSpendable, setWsolSpendable] = useState<number>(0)
   const [balanceMismatch, setBalanceMismatch] = useState(false)
 
   const [prevOpen, setPrevOpen] = useState(open)
@@ -100,21 +101,52 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   }, [open])
 
   const checkOnChainBalance = useCallback(async () => {
-    if (!selectedVaultPda) return 0
+    if (!selectedVaultPda) return { aggregated: 0, nativeSol: 0, wsolSpendable: 0 }
     try {
       const pubkey = new PublicKey(selectedVaultPda)
+
+      // Native lamports on the PDA
       const lamports = await connection.getBalance(pubkey)
-      return lamports / LAMPORTS_PER_SOL
+      const nativeSol = lamports / LAMPORTS_PER_SOL
+
+      // Sum any wrapped SOL token accounts owned by the PDA (exclude rent reserve)
+      let wsolLocal = 0
+      try {
+        const accounts = await connection.getParsedTokenAccountsByOwner(pubkey, {
+          programId: new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA'),
+        })
+
+        for (const acc of accounts.value) {
+          try {
+            const info = acc.account.data.parsed.info as { isNative: boolean; tokenAmount?: { uiAmount?: number }; rentExemptReserve?: { uiAmount?: number } }
+            if (info?.isNative) {
+              const tokenUi = Number(info.tokenAmount?.uiAmount || 0)
+              const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0)
+              const spendable = Math.max(0, tokenUi - rentReserve)
+              wsolLocal += spendable
+            }
+          } catch {
+            // ignore malformed token account entries
+          }
+        }
+      } catch {
+        // ignore token lookup errors; fallback to native balance only
+      }
+
+      return { aggregated: nativeSol + wsolLocal, nativeSol, wsolSpendable: wsolLocal }
     } catch {
-      return 0
+      return { aggregated: 0, nativeSol: 0, wsolSpendable: 0 }
     }
   }, [selectedVaultPda, connection])
 
   useEffect(() => {
     if (open && selectedVaultPda) {
-      checkOnChainBalance().then(balance => {
-        setOnChainBalance(balance)
-        setBalanceMismatch(Math.abs(balance - vaultBalance) > 0.001)
+      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal }) => {
+        setOnChainBalance(aggregated)
+        setWsolSpendable(wsolLocal)
+        // Compare aggregated on-chain (native + wSOL) against dashboard's observable value
+        const dashboardAggregated = vaultBalance + wsolLocal
+        setBalanceMismatch(Math.abs(aggregated - dashboardAggregated) > 0.001)
       })
     }
   }, [open, selectedVaultPda, vaultBalance, checkOnChainBalance])
@@ -391,8 +423,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                       Balance Mismatch Detected
                     </p>
                     <p className='text-[10px] text-red-300 mt-0.5'>
-                      On-chain: {onChainBalance.toFixed(4)} SOL | Dashboard:{' '}
-                      {vaultBalance.toFixed(4)} SOL
+                      On-chain: {onChainBalance.toFixed(4)} SOL | Dashboard: {(vaultBalance + wsolSpendable).toFixed(4)} SOL
                     </p>
                     <button
                       onClick={handleSyncVault}
