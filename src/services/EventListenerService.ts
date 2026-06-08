@@ -12,6 +12,9 @@ const log = logger.child({ module: "EventListener" });
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+// Internal backend for cache invalidation
+const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
+const BACKEND_INTERNAL_URL = (process.env.BACKEND_INTERNAL_URL || "http://localhost:3002").replace("localhost", "127.0.0.1");
 
 /**
  * Coerce an Anchor-decoded enum variant into the Prisma `TradeType`.
@@ -562,6 +565,7 @@ class EventListenerService {
           executedAt: event.timestamp || new Date(),
         },
         update: {
+          masterExecutionVaultId: masterVaultRecord.id,
           amountInRaw: amountInRaw,
           amountOutRaw: amountOutRaw,
           amountInDecimal: amountInDecimal,
@@ -578,6 +582,22 @@ class EventListenerService {
         },
       });
       log.info("✅ Trade record upserted successfully", { signature });
+
+      // Notify backend to invalidate trade caches so frontend 'recent trades' refreshes immediately
+      try {
+        const invalidateUrl = `${BACKEND_INTERNAL_URL}/internal/cache/invalidate/trades`;
+        const resp = await fetch(invalidateUrl, {
+          method: 'POST',
+          headers: { 'x-internal-key': INTERNAL_KEY },
+        });
+        if (!resp.ok) {
+          log.warn('Backend invalidate trades request failed', { status: resp.status, statusText: resp.statusText });
+        } else {
+          log.info('Backend trade cache invalidation requested successfully');
+        }
+      } catch (e: any) {
+        log.warn('Failed to call backend invalidate endpoint', { error: e?.message });
+      }
     } catch (err: any) {
       log.error("❌ Failed to upsert trade record", { signature, error: err.message });
       throw err;
