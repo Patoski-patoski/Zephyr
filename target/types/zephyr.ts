@@ -326,6 +326,12 @@ export type Zephyr = {
             "The vault's wSOL account (only used for SOL trades)"
           ],
           "writable": true
+        },
+        {
+          "name": "jitoTipWallet",
+          "docs": [
+            "a portion of the platform fee is sent here."
+          ]
         }
       ],
       "args": [
@@ -2088,6 +2094,13 @@ export type Zephyr = {
           }
         },
         {
+          "name": "platformFeeWallet",
+          "docs": [
+            "Platform fee wallet (where platform fees go)"
+          ],
+          "writable": true
+        },
+        {
           "name": "authority",
           "docs": [
             "The indexer backend executor — must match config.trusted_executor.",
@@ -2101,6 +2114,14 @@ export type Zephyr = {
             "todo: In production, we'll use a PDA or multisig for better security"
           ],
           "signer": true
+        },
+        {
+          "name": "jitoTipWallet",
+          "writable": true
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [

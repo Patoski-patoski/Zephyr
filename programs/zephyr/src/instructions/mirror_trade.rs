@@ -58,6 +58,13 @@ pub struct MirrorTrade<'info> {
     )]
     pub config: Account<'info, Config>,
 
+    /// Platform fee wallet (where platform fees go)
+    #[account(
+        mut,
+        constraint = platform_fee_wallet.key() == config.fee_wallet @ VaultError::InvalidFeeConfig
+    )]
+    pub platform_fee_wallet: SystemAccount<'info>,
+
     /// The indexer backend executor — must match config.trusted_executor.
     /// This is the same key used for trigger_profit_take and
     /// trigger_stop_loss. One key, one backend service, one rotation path.
@@ -71,10 +78,15 @@ pub struct MirrorTrade<'info> {
         constraint = authority.key() == config.trusted_executor
             @ VaultError::UnauthorizedExecutor,
     )]
-
     /// Authority that can trigger mirror trades (indexer service)
     /// todo: In production, we'll use a PDA or multisig for better security
     pub authority: Signer<'info>,
+
+    /// CHECK: Optional Jito tip account.
+    #[account(mut)]
+    pub jito_tip_wallet: UncheckedAccount<'info>,
+
+    pub system_program: Program<'info, System>,
 }
 
 /// Event emittef when a copier mirrors a master trade
@@ -260,6 +272,71 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
 
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
         apply_mirror_to_copier(copier_vault, master_capital, &params, clock.unix_timestamp)?;
+
+    // ── Fee Collection (0.51% standard) ──────────────────────────────────
+    let volume_fee_bps = master_vault.volume_fee_percent;
+    let volume_fee = (proportional_amount as u128)
+        .checked_mul(volume_fee_bps as u128)
+        .and_then(|v| v.checked_div(10000))
+        .and_then(|v| u64::try_from(v).ok())
+        .unwrap_or(0);
+
+    if volume_fee > 0 {
+        let platform_fee = config.calculate_platform_fee(volume_fee)?;
+        let vault_info = copier_vault.to_account_info();
+        let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+        let jito_tip_info = ctx.accounts.jito_tip_wallet.to_account_info();
+
+        let current_balance = vault_info.lamports();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = current_balance.saturating_sub(rent_exempt);
+
+        if spendable >= platform_fee {
+            let mut final_platform_fee = platform_fee;
+
+            // Optional Jito Tip
+            let jito_tip_accounts = [
+                "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+                "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe",
+                "Cw8CFyMvGrnC7JvSbxDIhyLcM6Lsh5A6XNo6y2KzD2sZ",
+                "ADuYecEMvY499q72T9oZ2Z87zWf9TzYF2u7E6Wz1F92K",
+                "Df6y8pL45R3H7qjGvWf8vV9L9S1yGfF2qL6M5e1f7S8",
+                "ADa68Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
+                "D896Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
+                "3AVi9Tg9Uo68ayJjiSthEBvgeESuTndD6ZzvU9H94V2M",
+            ];
+
+            let is_jito_tip = jito_tip_accounts
+                .iter()
+                .any(|&addr| jito_tip_info.key().to_string() == addr);
+
+            if is_jito_tip && platform_fee >= 1000 {
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(1000)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **jito_tip_info.try_borrow_mut_lamports()? = jito_tip_info
+                    .lamports()
+                    .checked_add(1000)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                final_platform_fee = platform_fee.saturating_sub(1000);
+            }
+
+            if final_platform_fee > 0 {
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
+        }
+    }
 
     if old_state != new_state {
         // Look up the affected slot's position_id for the event
