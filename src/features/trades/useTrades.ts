@@ -29,6 +29,11 @@ export interface Trade {
     masterWallet: string;
     vaultPda: string;
     currentTier?: number;
+    takeProfitTriggerBps?: number;
+    takeProfitSellBps?: number;
+    stopLossTriggerBps?: number;
+    stopLossSellBps?: number;
+    stopLossTriggered?: boolean;
     user?: {
       displayName?: string;
       avatar?: string;
@@ -37,6 +42,11 @@ export interface Trade {
   copierVault?: {
     id: string;
     vaultPda: string;
+    takeProfitTriggerBps?: number;
+    takeProfitSellBps?: number;
+    stopLossTriggerBps?: number;
+    stopLossSellBps?: number;
+    stopLossTriggered?: boolean;
     copier?: {
       displayName?: string;
       avatar?: string;

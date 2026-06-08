@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react'
+import { useState, useEffect, useMemo, type FC } from 'react'
 import { BsChevronDown } from 'react-icons/bs'
 import { HiLightningBolt, HiOutlineLightningBolt } from 'react-icons/hi'
 import { HiOutlineUsers } from 'react-icons/hi2'
@@ -58,7 +58,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   } = useVaultOperations()
   const { masterVault, metrics, refetchAll } = useUserVaults()
   const { data: solPrice } = useSolPrice()
-  const { prefilledTokenAddress, setPrefilledTokenAddress } =
+  const { prefilledTokenAddress, setPrefilledTokenAddress, prefilledTradeType, setPrefilledTradeType, selectedVaultPda, setSelectedVaultPda } =
     useGeneralContext()
 
   // Track both total and spendable balances
@@ -112,9 +112,33 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     } else {
       setTokenAddress('')
     }
+
+    // If a prefilled trade type exists (from ExitPositionModal), set it and clear
+    if (prefilledTradeType) {
+      setTradeType(prefilledTradeType)
+      setPrefilledTradeType(null)
+    }
+
+    // If a selectedVaultPda is set in context, ensure that masterVault selection
+    // inside the CallTrade modal will use it. The modal's vault hooks will read
+    // selectedVaultPda from context elsewhere; ensure its value stays set.
+    // (No-op here aside from ensuring the context value exists.)
+    // NOTE: setSelectedVaultPda is a no-op if the same value is already set.
+    if (selectedVaultPda) {
+      setSelectedVaultPda(selectedVaultPda)
+    }
+
   } else if (!open && prevOpen) {
     setPrevOpen(false)
   }
+
+  const currentAssetBalance = useMemo(() => {
+    if (!resolvedMint || !masterVault?.physicalPositions) return 0
+    const phys = masterVault.physicalPositions.find(
+      p => p.mint.toLowerCase() === resolvedMint.toLowerCase()
+    )
+    return phys?.amount || 0
+  }, [resolvedMint, masterVault])
 
   const handleMax = () => {
     const platformFeeRate = (volumeFeeBps * 0.2) / 10000
@@ -128,9 +152,8 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       setAmount(Math.max(0, maxAmount - 0.000001).toFixed(6))
     } else {
       // When selling a token for SOL, the token_in is the asset.
-      // We don't have the token balance here, so we'll just set a placeholder or let user decide.
-      // But we still need to pay the platform fee in SOL from the vault.
-      setAmount('0') 
+      // Use the actual physical balance detected on-chain.
+      setAmount(currentAssetBalance.toFixed(6))
     }
   }
 
@@ -477,6 +500,11 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                         : 'border-red-500/60 shadow-[0_0_3px_theme(colors.red.500/0.5)]'
                   }`}
                 />
+                {resolvedMint && isTokenValid && (
+                  <p className='text-[10px] text-[#607572] font-bold mt-[-8px] ml-1 mb-2 uppercase tracking-tight'>
+                    {tokenSymbol || 'Token'} Balance: <span className='text-[#00C896]'>{currentAssetBalance.toFixed(6)}</span>
+                  </p>
+                )}
               </div>
               {/* DIRECTION */}
               <button
