@@ -490,17 +490,54 @@ export const useVaultOperations = () => {
         )
       : 0;
 
-    const spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
+    let spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
+
+    // Aggregate any wrapped SOL token accounts owned by the master vault PDA
+    // and add their spendable (uiAmount - rentExemptReserve) * LAMPORTS_PER_SOL
+    let wsolSpendableLamports = 0;
+    try {
+      const TOKEN_PROGRAM_ID = new PublicKey(
+        'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+      );
+      const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
+        masterVaultPda,
+        { programId: TOKEN_PROGRAM_ID },
+      );
+
+      for (const acc of tokenAccounts.value) {
+        try {
+          const info = (acc.account.data as any).parsed.info;
+          if (info?.isNative) {
+            const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
+            const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
+            const spendableUi = Math.max(0, tokenUi - rentReserve);
+            wsolSpendableLamports += Math.floor(spendableUi * LAMPORTS_PER_SOL);
+          }
+        } catch (e) {
+          // ignore malformed token accounts
+        }
+      }
+    } catch (e) {
+      // ignore token lookup errors — we'll fall back to native lamports only
+      console.debug('Failed to fetch token accounts for wSOL aggregation', e);
+    }
+
+    // Add wSOL spendable to spendableLamports so UI checks are accurate
+    const aggregatedSpendableLamports = spendableLamports + wsolSpendableLamports;
 
     console.log(`[BalanceCheck] PDA: ${masterVaultPda.toBase58()}`);
     console.log(
-      `[BalanceCheck] Total: ${vaultLamports / LAMPORTS_PER_SOL} SOL, Rent: ${rentExemptMin / LAMPORTS_PER_SOL} SOL, Spendable: ${spendableLamports / LAMPORTS_PER_SOL} SOL`,
+      `[BalanceCheck] Total(native): ${vaultLamports / LAMPORTS_PER_SOL} SOL, wSOL(spendable): ${(
+        wsolSpendableLamports / LAMPORTS_PER_SOL
+      ).toFixed(6)} SOL, Spendable(aggregated): ${(aggregatedSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
     );
 
     return {
       totalLamports: vaultLamports,
       rentExemptMin,
-      spendableLamports,
+      // keep key name but return aggregated spendable so callers get correct value
+      spendableLamports: aggregatedSpendableLamports,
+      wsolSpendableLamports,
     };
   }, [program, publicKey]);
   const initMasterTradeIfNeeded = useCallback(
@@ -580,6 +617,9 @@ export const useVaultOperations = () => {
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
         const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        const JITO_TIP_WALLET = new PublicKey(
+          "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+        );
         const TOKEN_PROGRAM_ID = new PublicKey(
           "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
         );
@@ -1043,6 +1083,7 @@ export const useVaultOperations = () => {
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
             vaultWsolAta: vaultWsolAta,
+            jitoTipWallet: JITO_TIP_WALLET,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
