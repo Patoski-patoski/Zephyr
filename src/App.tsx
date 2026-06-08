@@ -40,7 +40,7 @@ import { ClaimFeesModal } from './shared/Modals/ClaimFeesModal/ClaimFeesModal'
 import { useUserVaults } from './features/master/useUserVaults'
 import Onboarding from './shared/Modals/OnboardingModal/Onboarding'
 import { FaInstagram, FaTelegram } from 'react-icons/fa'
-import { FaXTwitter } from 'react-icons/fa6'
+import { FaXTwitter, FaTiktok } from 'react-icons/fa6'
 import { Toastify } from './shared/Toast/Toastify'
 import { useDesktopReconnect } from './features/wallet/useDesktopReconnect'
 export function AppContent () {
@@ -269,21 +269,27 @@ export function AppContent () {
             {/* Social icons */};
             <div className='flex items-start gap-2 self-center sm:self-start absolute bottom-[1rem]   left-4'>
               {[
-                { Icon: FaInstagram, 
-                  label: 'Instagram', 
-                  path: 'https://www.instagram.com/tryzephyr/' 
-                },
-                {
-                  Icon: FaXTwitter,
-                  label: 'X / Twitter',
-                  path: 'https://x.com/TryZephyr'
-                },
-                {
-                  Icon: FaTelegram,
-                  label: 'Telegram',
-                  path: 'https://t.me/zephyrlabscommunity'
-                }
-              ].map(({ Icon, label, path }) => (
+            { 
+              Icon: FaInstagram, 
+              label: 'Instagram', 
+              path: 'https://www.instagram.com/eleojo___paul' 
+            },
+            {
+              Icon: FaXTwitter,
+              label: 'X / Twitter',
+              path: 'https://x.com/TryZephyr'
+            },
+            {
+              Icon: FaTelegram,
+              label: 'Telegram',
+              path: 'https://t.me/zephyrlabscommunity'
+            },
+            {
+              Icon: FaTiktok,
+              label: 'TikTok',
+              path: 'https://www.tiktok.com/@tryzephyrlabs'
+            }
+          ].map(({ Icon, label, path }) => (
                 <Link
                   key={label}
                   target='_blank'
