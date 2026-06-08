@@ -1,7 +1,7 @@
 import type { PositionData } from "../../../../master/useUserVaults";
 
 export interface PinnedVault {
-  currentPosition: PositionData | undefined;
+  activePositionsList: PositionData[];
   id: string;
   name: string;
   walletSnippet: string;

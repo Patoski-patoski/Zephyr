@@ -177,6 +177,10 @@ type GeneralContextType = {
   prefilledTokenAddress: string | null
   setPrefilledTokenAddress: (address: string | null) => void
 
+  // Prefilled Trade Type (Buy | Sell) for Call Trade Modal
+  prefilledTradeType: 'Buy' | 'Sell' | null
+  setPrefilledTradeType: (type: 'Buy' | 'Sell' | null) => void
+
   // Edit Risk
   editRiskvisible: boolean
   setEditRiskvisible: (val: boolean) => void
@@ -271,6 +275,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [prefilledTokenAddress, setPrefilledTokenAddress] = useState<
     string | null
   >(null)
+  const [prefilledTradeType, setPrefilledTradeType] = useState<'Buy' | 'Sell' | null>(null)
   const [editRiskvisible, setEditRiskvisible] = useState(false)
   const [showRiskModal, setShowRiskModal] = useState(false)
   const [stopCopyConfirm, setStopCopyConfirm] = useState(false)
@@ -514,6 +519,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setClaimFeesOpen,
         prefilledTokenAddress,
         setPrefilledTokenAddress,
+        prefilledTradeType,
+        setPrefilledTradeType,
         editRiskvisible,
         setEditRiskvisible,
         markedAsRead,
