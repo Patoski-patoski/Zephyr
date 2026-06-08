@@ -239,7 +239,50 @@ class MasterVaultService {
    * with PDAs.
    */
   async getMasterVaultByPDA(vaultPda: string) {
-    return masterVaultRepository.findMasterVaultByPda(vaultPda);
+    const dbVault = await masterVaultRepository.findMasterVaultByPda(vaultPda);
+    if (!dbVault) return null;
+
+    try {
+      const connection = solanaService.getConnection();
+      const pubkey = new PublicKey(vaultPda);
+
+      // Native lamports on the PDA
+      const lamports = await connection.getBalance(pubkey, "confirmed");
+      const nativeSol = Number(lamports) / 1e9;
+
+      // Find token accounts owned by the PDA and sum wrapped SOL (native token accounts)
+      const tokenAccounts = await connection.getParsedTokenAccountsByOwner(pubkey, {
+        programId: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+      });
+
+      let wsolSpendable = 0;
+      for (const acc of tokenAccounts.value) {
+        try {
+          const info = acc.account.data.parsed.info as any;
+          // isNative true indicates a wrapped SOL token account
+          if (info && info.isNative) {
+            const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
+            const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
+            // Spendable amount in that token account (exclude rent reserve)
+            const spendable = Math.max(0, tokenUi - rentReserve);
+            wsolSpendable += spendable;
+          }
+        } catch (e) {
+          // ignore malformed accounts
+        }
+      }
+
+      const aggregated = nativeSol + wsolSpendable;
+
+      return {
+        ...dbVault,
+        // Mirror existing API which often expects string numeric fields
+        balance: aggregated.toString(),
+      };
+    } catch (e) {
+      log.warn("Failed to compute aggregated on-chain balance. Returning DB value.", { vaultPda, err: e });
+      return dbVault;
+    }
   }
 
   /**
