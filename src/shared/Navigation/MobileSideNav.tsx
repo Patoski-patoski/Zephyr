@@ -5,7 +5,7 @@ import { Link, NavLink } from 'react-router-dom'
 import { useTradingModeStore } from '../../features/dashboard/useTradingModeStore'
 import { useGeneralContext } from '../../Context/GeneralContext'
 import { FaInstagram, FaTelegram } from 'react-icons/fa'
-import { FaXTwitter } from 'react-icons/fa6'
+import { FaXTwitter, FaTiktok } from 'react-icons/fa6'
 
 interface Props {
   isOpen: boolean
@@ -52,21 +52,27 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         {/* Social icons */}
         <div className='flex items-start gap-2 self-center sm:self-start absolute bottom-[5rem]   left-4'>
           {[
-            { Icon: FaInstagram, 
-              label: 'Instagram', 
-              path: 'https://www.instagram.com/tryzephyr/' 
-            },
-            {
-              Icon: FaXTwitter,
-              label: 'X / Twitter',
-              path: 'https://x.com/TryZephyr'
-            },
-            {
-              Icon: FaTelegram,
-              label: 'Telegram',
-              path: 'https://t.me/zephyrlabscommunity'
-            }
-          ].map(({ Icon, label, path }) => (
+          { 
+            Icon: FaInstagram, 
+            label: 'Instagram', 
+            path: 'https://www.instagram.com/tryzephyr/' 
+          },
+          {
+            Icon: FaXTwitter,
+            label: 'X / Twitter',
+            path: 'https://x.com/TryZephyr'
+          },
+          {
+            Icon: FaTelegram,
+            label: 'Telegram',
+            path: 'https://t.me/zephyrlabscommunity'
+          },
+          {
+            Icon: FaTiktok,
+            label: 'TikTok',
+            path: 'https://www.tiktok.com/@tryzephyrlabs'
+          }
+        ].map(({ Icon, label, path }) => (
             <Link
               target='_blank'
               key={label}
