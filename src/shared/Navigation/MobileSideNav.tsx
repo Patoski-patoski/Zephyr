@@ -54,7 +54,7 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
           {[
             { Icon: FaInstagram, 
               label: 'Instagram', 
-              path: 'https://www.instagram.com/' 
+              path: 'https://www.instagram.com/tryzephyr/' 
             },
             {
               Icon: FaXTwitter,
