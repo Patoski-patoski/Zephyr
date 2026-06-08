@@ -580,6 +580,9 @@ export const useVaultOperations = () => {
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
         const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        const JITO_TIP_WALLET = new PublicKey(
+          "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+        );
         const TOKEN_PROGRAM_ID = new PublicKey(
           "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
         );
@@ -1043,6 +1046,7 @@ export const useVaultOperations = () => {
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
             vaultWsolAta: vaultWsolAta,
+            jitoTipWallet: JITO_TIP_WALLET,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();

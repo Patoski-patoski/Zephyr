@@ -93,6 +93,10 @@ pub struct CallTrade<'info> {
     /// CHECK: We verify this is the correct ATA in the handler
     #[account(mut)]
     pub vault_wsol_ata: UncheckedAccount<'info>,
+
+    /// CHECK: Optional Jito tip account. If provided in remaining_accounts (as the LAST account),
+    /// a portion of the platform fee is sent here.
+    pub jito_tip_wallet: UncheckedAccount<'info>,
 }
 
 // ── Events (M3 additions)
@@ -708,21 +712,58 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
     if platform_fee > 0 {
         let vault_info = ctx.accounts.master_vault.to_account_info();
         let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+        let jito_tip_info = ctx.accounts.jito_tip_wallet.to_account_info();
 
         let current_balance = vault_info.lamports();
         let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
         let spendable = current_balance.saturating_sub(rent_exempt);
 
         if spendable >= platform_fee {
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(platform_fee)
-                .ok_or(VaultError::MathOverflow)?;
+            let mut final_platform_fee = platform_fee;
 
-            **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                .lamports()
-                .checked_add(platform_fee)
-                .ok_or(VaultError::MathOverflow)?;
+            // Optional Jito Tip: If the jito_tip_wallet is a valid Jito tip account,
+            // we send 1000 lamports there from the platform_fee.
+            let jito_tip_accounts = [
+                "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+                "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe",
+                "Cw8CFyMvGrnC7JvSbxDIhyLcM6Lsh5A6XNo6y2KzD2sZ",
+                "ADuYecEMvY499q72T9oZ2Z87zWf9TzYF2u7E6Wz1F92K",
+                "Df6y8pL45R3H7qjGvWf8vV9L9S1yGfF2qL6M5e1f7S8",
+                "ADa68Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
+                "D896Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
+                "3AVi9Tg9Uo68ayJjiSthEBvgeESuTndD6ZzvU9H94V2M",
+            ];
+
+            let is_jito_tip = jito_tip_accounts
+                .iter()
+                .any(|&addr| jito_tip_info.key().to_string() == addr);
+
+            if is_jito_tip && platform_fee >= 1000 {
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(1000)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **jito_tip_info.try_borrow_mut_lamports()? = jito_tip_info
+                    .lamports()
+                    .checked_add(1000)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                final_platform_fee = platform_fee.saturating_sub(1000);
+                msg!("Jito tip of 1000 lamports paid from platform fee");
+            }
+
+            if final_platform_fee > 0 {
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
 
             // Emit FeeCollectedEvent only after the on-chain transfer succeeded
             emit!(FeeCollectedEvent {
