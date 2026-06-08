@@ -7,6 +7,7 @@ import { endpoint, isMockNetwork } from "../../core/config/solanaWallet";
 import {
   PublicKey,
   SystemProgram,
+  ComputeBudgetProgram,
   LAMPORTS_PER_SOL,
   SendTransactionError,
 } from "@solana/web3.js";
@@ -489,17 +490,54 @@ export const useVaultOperations = () => {
         )
       : 0;
 
-    const spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
+    let spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
+
+    // Aggregate any wrapped SOL token accounts owned by the master vault PDA
+    // and add their spendable (uiAmount - rentExemptReserve) * LAMPORTS_PER_SOL
+    let wsolSpendableLamports = 0;
+    try {
+      const TOKEN_PROGRAM_ID = new PublicKey(
+        'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+      );
+      const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
+        masterVaultPda,
+        { programId: TOKEN_PROGRAM_ID },
+      );
+
+      for (const acc of tokenAccounts.value) {
+        try {
+          const info = (acc.account.data as any).parsed.info;
+          if (info?.isNative) {
+            const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
+            const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
+            const spendableUi = Math.max(0, tokenUi - rentReserve);
+            wsolSpendableLamports += Math.floor(spendableUi * LAMPORTS_PER_SOL);
+          }
+        } catch (e) {
+          // ignore malformed token accounts
+        }
+      }
+    } catch (e) {
+      // ignore token lookup errors — we'll fall back to native lamports only
+      console.debug('Failed to fetch token accounts for wSOL aggregation', e);
+    }
+
+    // Add wSOL spendable to spendableLamports so UI checks are accurate
+    const aggregatedSpendableLamports = spendableLamports + wsolSpendableLamports;
 
     console.log(`[BalanceCheck] PDA: ${masterVaultPda.toBase58()}`);
     console.log(
-      `[BalanceCheck] Total: ${vaultLamports / LAMPORTS_PER_SOL} SOL, Rent: ${rentExemptMin / LAMPORTS_PER_SOL} SOL, Spendable: ${spendableLamports / LAMPORTS_PER_SOL} SOL`,
+      `[BalanceCheck] Total(native): ${vaultLamports / LAMPORTS_PER_SOL} SOL, wSOL(spendable): ${(
+        wsolSpendableLamports / LAMPORTS_PER_SOL
+      ).toFixed(6)} SOL, Spendable(aggregated): ${(aggregatedSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
     );
 
     return {
       totalLamports: vaultLamports,
       rentExemptMin,
-      spendableLamports,
+      // keep key name but return aggregated spendable so callers get correct value
+      spendableLamports: aggregatedSpendableLamports,
+      wsolSpendableLamports,
     };
   }, [program, publicKey]);
   const initMasterTradeIfNeeded = useCallback(
@@ -578,6 +616,10 @@ export const useVaultOperations = () => {
         );
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
+        const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+        const JITO_TIP_WALLET = new PublicKey(
+          "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+        );
         const TOKEN_PROGRAM_ID = new PublicKey(
           "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
         );
@@ -675,18 +717,40 @@ export const useVaultOperations = () => {
             )
           : 0;
         const spendableLamports = vaultLamports - rentExemptMin;
-        const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
-        const estimatedPlatformFee = Math.floor(
-          (params.amountIn * volumeFeeBps * 0.2) / 10000,
-        );
-        const totalRequired = params.amountIn + estimatedPlatformFee;
 
-        if (spendableLamports < totalRequired) {
-          throw new Error(
-            `Vault has insufficient funds. Need ${(totalRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL, available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
+        const isSpendingSol =
+          params.tokenIn === "11111111111111111111111111111111" ||
+          params.tokenIn === WSOL_MINT;
+
+        const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
+
+        // ── Platform Fee Calculation ──────────────────────────────────
+        // If spending SOL, fee is calculated directly from lamports.
+        // If spending a token, we use the oraclePrice (price of token in SOL/microUSD)
+        // to estimate the lamport fee, since the contract deducts fees in lamports.
+        let estimatedFeeInLamports = 0;
+        if (isSpendingSol) {
+          estimatedFeeInLamports = Math.floor(
+            (params.amountIn * volumeFeeBps * 0.2) / 10000,
           );
+        } else {
+          // params.oraclePrice is in microUSD (1e6). SOL is also ~microUSD scale.
+          // For now, we'll use a conservative fallback or the provided price.
+          // We need volume in lamports to calculate SOL fee
+          // If we have an oracle price (price of token in USD) and SOL price
+          // we could convert, but for simplicity and safety, we'll use a fixed
+          // small amount for non-SOL trades until the protocol handles multi-token fees.
+          estimatedFeeInLamports = 1000000; // 0.001 SOL base fee for non-SOL trades
         }
 
+        const totalSolRequired =
+          (isSpendingSol ? params.amountIn : 0) + estimatedFeeInLamports;
+
+        if (spendableLamports < totalSolRequired) {
+          throw new Error(
+            `Vault has insufficient SOL for this trade. Need ${(totalSolRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL (including protocol fee), available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
+          );
+        }
         console.log(
           `🌐 Network Check: RPC=${endpoint}, MockMode=${isMockNetwork}`,
         );
@@ -734,14 +798,25 @@ export const useVaultOperations = () => {
               resolvedTokenIn ===
                 "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
+          const slippageBps = Math.floor(
+            parseFloat(params.slippage || "0.5%") * 100,
+          );
+
+          // TRADEOFF: Always use direct routes for non-major tokens to keep tx size small
+          const isMajorToken =
+            resolvedTokenIn === USDC_MINT ||
+            resolvedTokenOut === USDC_MINT ||
+            resolvedTokenIn ===
+              "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" || // USDT
+            resolvedTokenOut === "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+
           const quoteUrl =
             `/api/market/jupiter/quote` +
             `?inputMint=${resolvedTokenIn}` +
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
-            `&autoSlippage=true` +
-            `&maxAutoSlippageBps=500` +
-            `&onlyDirectRoutes=${isDirectPair}`;
+            `&slippageBps=${slippageBps}` +
+            `&onlyDirectRoutes=${!isMajorToken || isDirectPair}`;
 
           console.log(`Jupiter quote URL: ${quoteUrl}`);
 
@@ -906,6 +981,13 @@ export const useVaultOperations = () => {
 
         // ── Build instructions
 
+        const cuLimitIx = ComputeBudgetProgram.setComputeUnitLimit({
+          units: 1_400_000,
+        });
+        const cuPriceIx = ComputeBudgetProgram.setComputeUnitPrice({
+          microLamports: 1,
+        });
+
         let wrapIx: import("@solana/web3.js").TransactionInstruction | null =
           null;
 
@@ -1001,6 +1083,7 @@ export const useVaultOperations = () => {
               "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4",
             ),
             vaultWsolAta: vaultWsolAta,
+            jitoTipWallet: JITO_TIP_WALLET,
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
@@ -1040,8 +1123,10 @@ export const useVaultOperations = () => {
         const { TransactionMessage, VersionedTransaction } =
           await import("@solana/web3.js");
 
-        // CHAIN INSTRUCTIONS: Setup -> Wrap -> Trade -> (Close wSOL ATA if requested)
+        // CHAIN INSTRUCTIONS: CU Budget -> Setup -> Wrap -> Trade -> (Close wSOL ATA)
         const allInstructions = [
+          cuLimitIx,
+          cuPriceIx,
           ...setupInstructions,
           ...(wrapIx ? [wrapIx] : []),
           ...(callTradeIx ? [callTradeIx] : []),
