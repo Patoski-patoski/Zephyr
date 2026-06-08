@@ -145,7 +145,7 @@ export const useMasterVault = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey]);
+  }, [program, publicKey, sendTransaction]);
 
   const initializeProgramConfig = useCallback(async () => {
     if (!program || !publicKey) {
