@@ -199,23 +199,31 @@ class MasterVaultService {
         const onChainData = masterAccountData as MasterExecutionVaultAccount;
 
         // Multi-position migration: serialize the active_positions[4] array.
-        // Callers (frontend, monitoring services) receive all slots — empty
-        // ones (assetMint == default, state == closed) are filtered out so
-        // the API surface stays clean.
+        // Anchor decodes PositionState as an enum object ({ closed: {}, open: {}, partialClosed: {} }).
+        // Normalize to a string so the frontend can compare with "closed" / "open" / "partialClosed".
+        // Filter out both never-used slots (assetMint == default) and closed positions.
         const activePositions = (onChainData.activePositions ?? [])
-          .map((slot, idx) => ({
-            id: Number(slot.positionId),
-            slotIndex: idx,
-            assetMint: slot.assetMint.toString(),
-            state: slot.state,
-            entryPrice: Number(slot.entryPrice),
-            size: Number(slot.size),
-            realizedProfit: Number(slot.realizedProfit),
-            profitTaken: !!slot.profitTaken,
-            openedAt: Number(slot.openedAt),
-            lastUpdated: Number(slot.lastUpdated),
-          }))
-          .filter((slot) => slot.assetMint !== PublicKey.default.toString());
+          .map((slot, idx) => {
+            const state =
+              typeof slot.state === "object" && slot.state !== null
+                ? (Object.keys(slot.state as Record<string, unknown>)[0] ?? "closed")
+                : String(slot.state ?? "closed");
+            return {
+              id: Number(slot.positionId),
+              slotIndex: idx,
+              assetMint: slot.assetMint.toString(),
+              state,
+              entryPrice: Number(slot.entryPrice),
+              size: Number(slot.size),
+              realizedProfit: Number(slot.realizedProfit),
+              profitTaken: !!slot.profitTaken,
+              openedAt: Number(slot.openedAt),
+              lastUpdated: Number(slot.lastUpdated),
+            };
+          })
+          .filter(
+            (slot) => slot.assetMint !== PublicKey.default.toString() && slot.state !== "closed",
+          );
 
         return {
           ...dbVault,
@@ -267,7 +275,7 @@ class MasterVaultService {
             const spendable = Math.max(0, tokenUi - rentReserve);
             wsolSpendable += spendable;
           }
-        } catch (e) {
+        } catch {
           // ignore malformed accounts
         }
       }
@@ -280,7 +288,10 @@ class MasterVaultService {
         balance: aggregated.toString(),
       };
     } catch (e) {
-      log.warn("Failed to compute aggregated on-chain balance. Returning DB value.", { vaultPda, err: e });
+      log.warn("Failed to compute aggregated on-chain balance. Returning DB value.", {
+        vaultPda,
+        err: e,
+      });
       return dbVault;
     }
   }
