@@ -3,6 +3,7 @@ import { Router } from "express";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
 import { webSocketService } from "../services/WebSocketService";
+import { cachingService } from "../services/RedisCachingService";
 
 const router = Router();
 
@@ -49,6 +50,22 @@ router.post("/chart/candle", async (req, res) => {
   }
 
   res.json({ success: true });
+});
+
+/**
+ * POST /internal/cache/invalidate/trades
+ * Triggered by the indexer (or other internal services) to invalidate
+ * all trade-related caches so the public API returns fresh trade data.
+ */
+router.post("/cache/invalidate/trades", async (req, res) => {
+  try {
+    await cachingService.invalidateTrades();
+    // Broadcast to connected clients so UI can refresh immediately
+    webSocketService.broadcast("TRADES_UPDATED", { timestamp: Date.now() });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
 });
 
 export default router;
