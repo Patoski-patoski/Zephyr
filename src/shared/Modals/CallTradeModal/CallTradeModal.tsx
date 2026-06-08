@@ -270,7 +270,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       cancelled = true
       if (timeoutId) clearTimeout(timeoutId)
     }
-  }, [tokenAddress])
+  }, [tokenAddress, open]) // Added 'open' to dependencies to force re-resolution on reopen
 
   useEffect(() => {
     // Intentionally omitting prefilledTokenAddress to prevent clearing the input
