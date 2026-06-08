@@ -7,6 +7,7 @@ import { endpoint, isMockNetwork } from "../../core/config/solanaWallet";
 import {
   PublicKey,
   SystemProgram,
+  ComputeBudgetProgram,
   LAMPORTS_PER_SOL,
   SendTransactionError,
 } from "@solana/web3.js";
@@ -578,6 +579,7 @@ export const useVaultOperations = () => {
         );
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
+        const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
         const TOKEN_PROGRAM_ID = new PublicKey(
           "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
         );
@@ -756,14 +758,25 @@ export const useVaultOperations = () => {
               resolvedTokenIn ===
                 "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 
+          const slippageBps = Math.floor(
+            parseFloat(params.slippage || "0.5%") * 100,
+          );
+
+          // TRADEOFF: Always use direct routes for non-major tokens to keep tx size small
+          const isMajorToken =
+            resolvedTokenIn === USDC_MINT ||
+            resolvedTokenOut === USDC_MINT ||
+            resolvedTokenIn ===
+              "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" || // USDT
+            resolvedTokenOut === "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
+
           const quoteUrl =
             `/api/market/jupiter/quote` +
             `?inputMint=${resolvedTokenIn}` +
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
-            `&autoSlippage=true` +
-            `&maxAutoSlippageBps=500` +
-            `&onlyDirectRoutes=${isDirectPair}`;
+            `&slippageBps=${slippageBps}` +
+            `&onlyDirectRoutes=${!isMajorToken || isDirectPair}`;
 
           console.log(`Jupiter quote URL: ${quoteUrl}`);
 
@@ -928,6 +941,13 @@ export const useVaultOperations = () => {
 
         // ── Build instructions
 
+        const cuLimitIx = ComputeBudgetProgram.setComputeUnitLimit({
+          units: 1_400_000,
+        });
+        const cuPriceIx = ComputeBudgetProgram.setComputeUnitPrice({
+          microLamports: 1,
+        });
+
         let wrapIx: import("@solana/web3.js").TransactionInstruction | null =
           null;
 
@@ -1062,8 +1082,10 @@ export const useVaultOperations = () => {
         const { TransactionMessage, VersionedTransaction } =
           await import("@solana/web3.js");
 
-        // CHAIN INSTRUCTIONS: Setup -> Wrap -> Trade -> (Close wSOL ATA if requested)
+        // CHAIN INSTRUCTIONS: CU Budget -> Setup -> Wrap -> Trade -> (Close wSOL ATA)
         const allInstructions = [
+          cuLimitIx,
+          cuPriceIx,
           ...setupInstructions,
           ...(wrapIx ? [wrapIx] : []),
           ...(callTradeIx ? [callTradeIx] : []),
