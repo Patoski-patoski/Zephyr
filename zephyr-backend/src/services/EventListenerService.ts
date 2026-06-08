@@ -297,12 +297,18 @@ class EventListenerService {
     const amountInDecimal = new Decimal(amountIn).div(1_000_000_000);
     const amountOutDecimal = new Decimal(minAmountOut).div(1_000_000_000); // Calculate amountOutDecimal
 
+    const masterVaultRecord = await prisma.masterExecutionVault.findUnique({
+      where: { vaultPda: masterVault },
+      select: { id: true },
+    });
+
     // Create the Trade Record with dynamic slippage
     await prisma.trade.create({
       data: {
         signature: signature,
         vaultPda: masterVault, // The master vault that executed it
         vaultType: VaultType.MASTER,
+        masterExecutionVaultId: masterVaultRecord?.id,
         tokenIn: tokenIn,
         tokenOut: tokenOut,
 
