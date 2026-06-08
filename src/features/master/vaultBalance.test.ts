@@ -42,9 +42,7 @@ describe("sumSolBalance", () => {
 
   it("handles zero balances on either side", () => {
     expect(sumSolBalance(0, null)).toBe(0);
-    expect(
-      sumSolBalance(1_000_000_000, { amount: "0", decimals: 9 }),
-    ).toBe(1);
+    expect(sumSolBalance(1_000_000_000, { amount: "0", decimals: 9 })).toBe(1);
   });
 });
 
@@ -55,4 +53,3 @@ describe("WSOL_MINT constant", () => {
     );
   });
 });
-

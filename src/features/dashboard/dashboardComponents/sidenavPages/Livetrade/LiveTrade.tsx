@@ -8,7 +8,7 @@ import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, useMasterTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 import { profileUrl } from '../../../../../utils/formatters'
-import { useUserVaults, PositionState } from '../../../../master/useUserVaults'
+import { useUserVaults } from '../../../../master/useUserVaults'
 import { useTokenMetadata } from '../../../../../core/hooks/useTokenMetadata'
 import { TokenLogo } from '../../../../../shared/TokenLogo'
 
@@ -171,10 +171,9 @@ const LiveTrade = () => {
   const SOL_MINT = 'So11111111111111111111111111111111111111112'
   const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
 
-  const activeVaultPositions = masterVault?.activePositions || []
-
   const positions: Position[] = useMemo(() => {
     const result: Position[] = []
+    const activeVaultPositions = masterVault?.activePositions || []
 
     // 1. Master vault positions from on-chain state (multi-position support)
     activeVaultPositions.forEach((pos) => {
@@ -376,8 +375,8 @@ const LiveTrade = () => {
     }
 
     return result
-  }, [copierTrades, masterVault, activeVaultPositions, getTokenSymbol, formatAmount,
-      metadata, solPrice])
+  }, [copierTrades, masterVault?.activePositions, masterVault?.physicalPositions, getTokenSymbol, formatAmount,
+      metadata, solPrice, masterTrades, masterVault?.vaultPda, masterVault?.takeProfitTriggerBps, masterVault?.stopLossTriggerBps])
 
   const activeAllocation = useMemo(() => {
     return masterVault?.balance || 0
