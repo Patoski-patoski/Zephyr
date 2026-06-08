@@ -1,7 +1,7 @@
 // zephyr-indexer/src/services/ObserverPatternIndexer.ts
 // Observer Pattern Indexer - Handles copy trading logic
 
-import { Connection, Keypair, PublicKey } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
 import { Zephyr, IDL } from "@zephyr/program";
 import { prisma, VaultType, TradeStatus } from "@zephyr/db";
@@ -10,6 +10,8 @@ import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import bs58 from "bs58";
 import { mirrorTradeQueue, MirrorTradeJobData } from "./MirrorTradeQueue";
+import { jitoService } from "./JitoService";
+import { TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 
 const IDL_JSON = IDL;
 
@@ -233,8 +235,7 @@ class ObserverPatternIndexer {
   }
 
   /**
-   * Fan out mirror trades to all copiers using BullMQ for parallelized execution.
-   * Replaces the previous serial batched loop to minimize latency for large copier sets.
+   * Fan out mirror trades to all copiers using Jito bundles for atomic execution.
    */
   private async triggerMirrorTrades(
     event: any,
@@ -244,141 +245,144 @@ class ObserverPatternIndexer {
     eventReceivedAt: number,
   ) {
     const msElapsed = Date.now() - eventReceivedAt;
+    const copierChunks = this.chunk(copiers, 5);
 
-    log.info("⏱️ Dispatching mirror trades to queue", {
+    log.info("⏱️ Dispatching mirror trades via Jito bundles", {
       count: copiers.length,
+      bundles: copierChunks.length,
       msElapsedSinceEvent: msElapsed,
       slotsRemaining: this.getSlotsRemainingInGraceWindow(eventReceivedAt),
     });
 
-    const jobPromises = copiers.map((copier) => {
-      const jobData: MirrorTradeJobData = {
-        event: {
-          positionId: event.positionId?.toString(),
-          tokenIn: event.tokenIn.toString(),
-          tokenOut: event.tokenOut.toString(),
-          amountIn: event.amountIn.toString(),
-          price: event.price?.toString(),
-          tradeType: event.tradeType,
-          minAmountOut: event.minAmountOut?.toString(),
-        },
-        copier: {
-          vaultPda: copier.vaultPda,
-          masterExecutionVaultPda: copier.masterExecutionVaultPda,
-          balance: copier.balance?.toString() ?? "0",
-          maxTradeSizePct: copier.maxTradeSizePct ?? 100,
-          id: copier.id,
-          masterExecutionVaultId: copier.masterExecutionVault?.id,
-        },
+    const bundlePromises = copierChunks.map((chunk, index) =>
+      this.executeMirrorTradeBundle(
+        event,
+        chunk,
+        index,
         originalSignature,
-        executionSlot,
-        eventReceivedAt,
-      };
+        eventReceivedAt
+      )
+    );
 
-      return mirrorTradeQueue.addJob(jobData);
-    });
-
-    await Promise.all(jobPromises);
+    await Promise.all(bundlePromises);
 
     const totalMsElapsed = Date.now() - eventReceivedAt;
-    log.info("✅ All mirror trades dispatched to queue", {
+    log.info("✅ All mirror trade bundles dispatched", {
       total: copiers.length,
-      dispatchTimeMs: totalMsElapsed - msElapsed,
+      bundles: copierChunks.length,
       totalMsElapsed,
     });
   }
 
+  private chunk<T>(array: T[], size: number): T[][] {
+    const chunks = [];
+    for (let i = 0; i < array.length; i += size) {
+      chunks.push(array.slice(i, i + size));
+    }
+    return chunks;
+  }
+
   /**
-   * Execute a single mirror trade on-chain and record it in the database.
-   *
-   * Derives the asset mint from tradeType:
-   *  - buy / partialBuy  → tokenOut is the asset being acquired
-   *  - sell / partialSell → tokenIn is the asset being sold
-   *
-   * Copier amount is scaled proportionally: (copierBalance * maxTradeSizePct / 100)
-   * capped at the copier's full balance.
-   *
-   * Uses randomized jitter (10-50ms) instead of linear delay to spread RPC load
-   * while minimizing total execution time.
+   * Execute a bundle of mirror trades via Jito.
    */
-  public async executeMirrorTrade(
+  private async executeMirrorTradeBundle(
     event: any,
-    copier: any,
-    index: number,
+    copiers: any[],
+    bundleIndex: number,
     originalSignature: string,
+    eventReceivedAt: number,
   ) {
-    const jitterMs = MIN_JITTER_MS + Math.random() * (MAX_JITTER_MS - MIN_JITTER_MS);
-    await this.sleep(jitterMs);
-
-    const guardResult = this.shouldMirrorTrade(copier, event);
-    if (!guardResult.allowed) {
-      log.debug("Skipping copier vault — guard rejected", {
-        copier: copier.vaultPda,
-        reason: guardResult.reason,
-      });
-      return;
-    }
-
-    const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
-    const assetMint = new PublicKey(
-      isBuy ? event.tokenOut.toString() : event.tokenIn.toString(),
-    );
-
-    const copierBalance = BigInt(copier.balance ?? 0);
-    const maxTradeSizePct = copier.maxTradeSizePct ?? 100;
-    const copierAmount = (copierBalance * BigInt(maxTradeSizePct)) / 100n;
-
-    if (copierAmount === 0n) {
-      log.warn("Copier proportional amount is zero — skipping", {
-        copier: copier.vaultPda,
-        balance: copierBalance.toString(),
-        maxTradeSizePct,
-      });
-      return;
-    }
+    if (this.disabled) return;
 
     try {
-      const masterVaultPubkey = new PublicKey(copier.masterExecutionVaultPda);
-      const copierVaultPubkey = new PublicKey(copier.vaultPda);
+      const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
+      const transactions: VersionedTransaction[] = [];
+      const recordPromises: Promise<any>[] = [];
 
-      const [masterTradePda] = PublicKey.findProgramAddressSync(
-        [Buffer.from("master_trade"), masterVaultPubkey.toBuffer()],
-        this.program.programId,
-      );
       const [configPda] = PublicKey.findProgramAddressSync(
         [Buffer.from("config")],
         this.program.programId,
       );
+      const config = await this.program.account.config.fetch(configPda);
+      const feeWallet = config.feeWallet;
+      const jitoTipAccount = jitoService.getRandomTipAccount();
 
-      const txSignature = await this.program.methods
-        .mirrorTrade({
-          masterPositionId: event.positionId ?? new BN(0),
-          assetMint,
-          tradeType: event.tradeType ?? { buy: {} },
-          masterAmount: event.amountIn,
-          masterPrice: event.price ?? new BN(0),
-        })
-        .accountsPartial({
-          copierVault: copierVaultPubkey,
-          masterVault: masterVaultPubkey,
-          masterTrade: masterTradePda,
-          config: configPda,
-          authority: this.executorKeypair!.publicKey,
-        })
-        .signers([this.executorKeypair!])
-        .rpc();
+      for (const copier of copiers) {
+        const guardResult = this.shouldMirrorTrade(copier, event);
+        if (!guardResult.allowed) continue;
 
-      log.info("✅ mirror_trade submitted on-chain", {
-        copier: copier.vaultPda,
-        txSignature,
-        amountIn: copierAmount.toString(),
-      });
+        const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+        const assetMint = new PublicKey(
+          isBuy ? event.tokenOut.toString() : event.tokenIn.toString(),
+        );
 
-      await this.recordMirrorTrade(copier, event, originalSignature, txSignature, copierAmount);
+        const copierBalance = BigInt(copier.balance ?? 0);
+        const maxTradeSizePct = copier.maxTradeSizePct ?? 100;
+        const copierAmount = (copierBalance * BigInt(maxTradeSizePct)) / 100n;
+
+        if (copierAmount === 0n) continue;
+
+        const masterVaultPubkey = new PublicKey(copier.masterExecutionVaultPda);
+        const copierVaultPubkey = new PublicKey(copier.vaultPda);
+        const [masterTradePda] = PublicKey.findProgramAddressSync(
+          [Buffer.from("master_trade"), masterVaultPubkey.toBuffer()],
+          this.program.programId,
+        );
+
+        // Build the instruction
+        const ix = await this.program.methods
+          .mirrorTrade({
+            masterPositionId: event.positionId ?? new BN(0),
+            assetMint,
+            tradeType: event.tradeType ?? { buy: {} },
+            masterAmount: event.amountIn,
+            masterPrice: event.price ?? new BN(0),
+          })
+          .accountsPartial({
+            copierVault: copierVaultPubkey,
+            masterVault: masterVaultPubkey,
+            masterTrade: masterTradePda,
+            config: configPda,
+            platformFeeWallet: feeWallet,
+            authority: this.executorKeypair!.publicKey,
+            jitoTipWallet: jitoTipAccount,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction();
+
+        const messageV0 = new TransactionMessage({
+          payerKey: this.executorKeypair!.publicKey,
+          recentBlockhash: blockhash,
+          instructions: [ix],
+        }).compileToV0Message();
+
+        const tx = new VersionedTransaction(messageV0);
+        tx.sign([this.executorKeypair!]);
+        
+        const signature = bs58.encode(tx.signatures[0]);
+        transactions.push(tx);
+
+        // Prepare DB record
+        recordPromises.push(
+          this.recordMirrorTrade(copier, event, originalSignature, signature, copierAmount)
+        );
+      }
+
+      if (transactions.length > 0) {
+        const bundleId = await jitoService.sendBundle(transactions);
+        log.info(`📦 Jito bundle ${bundleIndex} sent`, {
+          bundleId,
+          txCount: transactions.length,
+          firstTx: bs58.encode(transactions[0].signatures[0]),
+        });
+        
+        // Wait for all DB records to be created
+        await Promise.all(recordPromises);
+      }
     } catch (error: any) {
-      log.error("❌ Failed to execute on-chain mirror_trade", {
-        copier: copier.vaultPda,
+      log.error(`❌ Failed to execute Jito bundle ${bundleIndex}`, {
         error: error.message,
+        masterSignature: originalSignature,
       });
       throw error;
     }
