@@ -146,7 +146,7 @@ const TradeHistory = ({
   const { trades: masterTrades, loading: masterLoading } = useMasterTrades(masterWallet || '', limit);
   const { trades: copierTrades, loading: copierLoading } = useCopierTrades(copierWallet || '', limit);
 
-  const trades = vaultTrades || masterTrades || copierTrades || [];
+  const trades = useMemo(() => vaultTrades || masterTrades || copierTrades || [], [vaultTrades, masterTrades, copierTrades]);
   const loading = vaultLoading || masterLoading || copierLoading;
 
   const tradeMints = useMemo(() => {
