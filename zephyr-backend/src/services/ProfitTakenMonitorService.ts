@@ -432,11 +432,30 @@ class ProfitTakeMonitorService {
       const primarySig = signatures[0] ?? triggerSignature;
       const extraSigs = signatures.slice(1);
 
+      let masterExecutionVaultId: string | undefined;
+      let copierVaultId: string | undefined;
+
+      if (vaultType === "MASTER") {
+        const masterVaultRecord = await prisma.masterExecutionVault.findUnique({
+          where: { vaultPda },
+          select: { id: true },
+        });
+        if (masterVaultRecord) masterExecutionVaultId = masterVaultRecord.id;
+      } else {
+        const copierVaultRecord = await prisma.copierVault.findUnique({
+          where: { vaultPda },
+          select: { id: true },
+        });
+        if (copierVaultRecord) copierVaultId = copierVaultRecord.id;
+      }
+
       await prisma.trade.create({
         data: {
           signature: primarySig,
           vaultPda,
           vaultType,
+          masterExecutionVaultId,
+          copierVaultId,
           tokenIn,
           tokenOut,
           amountInRaw,
