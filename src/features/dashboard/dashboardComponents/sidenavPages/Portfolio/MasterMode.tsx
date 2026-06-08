@@ -190,12 +190,12 @@ const MasterMode = ({
                             </span>
                             {vault.activePositionsList &&
                             vault.activePositionsList.filter(
-                                p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+                                p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111' && Number(p.size) > 0
                             ).length > 0 ? (
                                 <div className='flex flex-col gap-1.5'>
                                     {vault.activePositionsList
                                         .filter(
-                                            p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111'
+                                            p => p.state !== PositionState.Closed && p.assetMint && p.assetMint !== '11111111111111111111111111111111' && Number(p.size) > 0
                                         )
                                         .map((pos, idx) => (
                                             <div key={idx} className='flex flex-col'>
