@@ -72,7 +72,12 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       try {
         const res = await getMasterVaultBalances()
         if (!cancelled) {
-          setVaultTotal(res.totalLamports / LAMPORTS_PER_SOL)
+          const nativeTotal = res.totalLamports / LAMPORTS_PER_SOL
+          const wsolUi = (res.wsolSpendableLamports || 0) / LAMPORTS_PER_SOL
+          const aggregatedTotal = nativeTotal + wsolUi
+
+          // Show aggregated total (native + spendable wSOL), spendable is already aggregated
+          setVaultTotal(aggregatedTotal)
           setVaultSpendable(res.spendableLamports / LAMPORTS_PER_SOL)
           setVaultRentExempt(res.rentExemptMin / LAMPORTS_PER_SOL)
         }
@@ -500,7 +505,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                         : 'border-red-500/60 shadow-[0_0_3px_theme(colors.red.500/0.5)]'
                   }`}
                 />
-                {resolvedMint && isTokenValid && (
+                {resolvedMint && isTokenValid && tradeType === 'Sell' && (
                   <p className='text-[10px] text-[#607572] font-bold mt-[-8px] ml-1 mb-2 uppercase tracking-tight'>
                     {tokenSymbol || 'Token'} Balance: <span className='text-[#00C896]'>{currentAssetBalance.toFixed(6)}</span>
                   </p>
