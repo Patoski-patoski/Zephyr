@@ -183,7 +183,15 @@ const LiveTrade = () => {
       if (isOpen && pos.assetMint && pos.assetMint !== SOL_MINT) {
         const assetSymbol = getTokenSymbol(pos.assetMint)
         const entryPrice = pos.entryPrice / 1_000_000
-        const size = pos.size
+        // Use physical token balance as the true size (decimal-adjusted).
+        // On-chain pos.size stores the raw input amount (e.g. SOL lamports for a BUY),
+        // not the output token amount — dividing by token decimals is a fallback.
+        const physToken = masterVault?.physicalPositions?.find(
+          (p) => p.mint === pos.assetMint,
+        );
+        const decimals = metadata[pos.assetMint]?.decimals ?? 6;
+        const size =
+          physToken?.amount ?? pos.size / Math.pow(10, decimals);
         const currentPriceVal = metadata[pos.assetMint]?.usdPrice || 0
         const pnl = (currentPriceVal - entryPrice) * size
         const pnlPct = entryPrice > 0 ? ((currentPriceVal - entryPrice) / entryPrice) * 100 : 0

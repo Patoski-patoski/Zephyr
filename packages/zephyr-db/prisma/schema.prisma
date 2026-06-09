@@ -338,6 +338,7 @@ model Trade {
   slippage    Decimal  @db.Decimal(5, 2)
   priceImpact Decimal? @map("price_impact") @db.Decimal(5, 2)
   oraclePrice Decimal? @map("oracle_price") @db.Decimal(20, 8)
+  volumeUsd   Decimal? @map("volume_usd") @db.Decimal(20, 8)
   route       Json?
 
   status       TradeStatus @default(PENDING)

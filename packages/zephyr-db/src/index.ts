@@ -15,6 +15,8 @@ export {
   TierChangeType,
   NotificationType,
   CandleInterval,
+  TradeType,
+  PositionStateDb,
 } from "./generated/prisma/enums";
 
 // ── Model types and input types
@@ -40,4 +42,5 @@ export type {
   CandleModel as Candle,
   CandleModel,
   SocialPostModel,
+  PositionModel,
   } from "./generated/prisma/models";

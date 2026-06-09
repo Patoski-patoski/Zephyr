@@ -1,4 +1,4 @@
 src/generated/
 dist/
-.env
+# .env
 prisma/migration/
