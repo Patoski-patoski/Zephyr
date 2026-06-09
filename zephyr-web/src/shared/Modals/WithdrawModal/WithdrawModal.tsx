@@ -10,7 +10,8 @@ import {
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
-import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
+import { useVaultBalance } from '../../../features/vault/useVaultBalance'
+import { useMaxWithdrawable } from '../../../features/vault/useMaxWithdrawable'
 import { useSolPrice } from '../../../core/hooks/usePrice'
 import { useAuthStore } from '../../../features/auth/auth.store'
 import { useAuthLogin } from '../../../features/auth/useAuthLogin'
@@ -50,10 +51,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
 
   const inputRef = useRef<HTMLInputElement>(null)
   const [amount, setAmount] = useState('')
-  const { data: balanceData, refetch: refetchBalance } = useWalletBalance(
+  const { data: fetchedVaultBalance, refetch: refetchBalance } = useVaultBalance(
     selectedVaultPda ?? undefined
   )
-  const vaultBalance = balanceData?.balance ?? 0
+  const { data: maxWithdrawable } = useMaxWithdrawable(selectedVaultPda ?? undefined)
+  const vaultBalance = fetchedVaultBalance ?? 0
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
@@ -392,12 +394,20 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   WITHDRAW FUNDS {isCopier ? '(COPIER)' : '(MASTER)'}
                 </p>
 
-                <button
-                  onClick={onClose}
-                  className='bg-transparent border-none cursor-pointer'
-                >
-                  <FiX className='text-[#6b8c8a]' size={16} />
-                </button>
+                <div className='flex items-center gap-2'>
+                  <button
+                    onClick={() => setAmount(maxWithdrawable?.toFixed(4) || '0')}
+                    className='text-[10px] bg-green-500/10 hover:bg-green-500/20 text-green-400 px-2 py-0.5 rounded border border-green-500/20'
+                  >
+                    MAX
+                  </button>
+                  <button
+                    onClick={onClose}
+                    className='bg-transparent border-none cursor-pointer'
+                  >
+                    <FiX className='text-[#6b8c8a]' size={16} />
+                  </button>
+                </div>
               </div>
 
               {isNotAuthenticated && (

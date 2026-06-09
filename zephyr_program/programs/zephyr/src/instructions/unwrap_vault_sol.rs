@@ -21,19 +21,13 @@ pub struct UnwrapVaultSol<'info> {
     #[account(mut)]
     pub vault_wsol_ata: Account<'info, TokenAccount>,
 
-    #[account(mut)]
+    #[account(address = WSOL_MINT)]
     pub wsol_mint: Account<'info, Mint>,
 
     pub token_program: Program<'info, Token>,
 }
 
 pub fn handler(ctx: Context<UnwrapVaultSol>) -> Result<()> {
-    require_eq!(
-        ctx.accounts.wsol_mint.key(),
-        WSOL_MINT,
-        VaultError::InvalidTradeAmount
-    );
-
     let master_key = ctx.accounts.master.key();
     let bump_arr = [ctx.accounts.master_vault.bump];
     let seeds: &[&[u8]] = &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
