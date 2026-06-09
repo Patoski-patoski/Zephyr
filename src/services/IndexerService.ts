@@ -99,87 +99,107 @@ class SolanaIndexer {
    */
   public async processTransaction(tx: ParsedTransactionWithMeta) {
     try {
-      if (tx.meta && tx.meta.logMessages) {
-        for (const logMessage of tx.meta.logMessages) {
-          if (logMessage.startsWith("Program data: ")) {
-            const eventDataB64 = logMessage.substring("Program data: ".length);
-            try {
-              const eventDataBuffer = Buffer.from(eventDataB64, "base64");
-              const event = this.anchorProgram.coder.events.decode(eventDataBuffer as any);
+      if (!tx.meta || !tx.meta.logMessages) return;
 
-              if (!event) continue;
-
-              const eventName = event.name.toLowerCase();
-              let type: VaultEventType | null = null;
-
-              switch (eventName) {
-                case "tradeexecutedevent":
-                case "jupiterswapevent":
-                  type = VaultEventType.TRADE_EXECUTED;
-                  break;
-                case "trademirroredevent":
-                  type = VaultEventType.TRADE_MIRRORED;
-                  break;
-                case "feecollectedevent":
-                  type = VaultEventType.FEE_COLLECTED;
-                  break;
-                case "feeclaimedevent":
-                  type = VaultEventType.FEE_CLAIMED;
-                  break;
-                case "vaultcreatedevent":
-                  type = VaultEventType.VAULT_CREATED;
-                  break;
-                case "depositevent":
-                  type = VaultEventType.DEPOSIT;
-                  break;
-                case "depositmasterevent":
-                  type = VaultEventType.DEPOSIT_MASTER;
-                  break;
-                case "withdrawalevent":
-                case "with drawevent":
-                  type = VaultEventType.WITHDRAWAL;
-                  break;
-                case "statuschanged":
-                case "vaultresumedevent":
-                case "vaultpausedevent":
-                  type = VaultEventType.STATUS_CHANGED;
-                  break;
-              }
-
-              if (type) {
-                // Broaden field detection to support different IDL versions (vault, masterVault, vaultAddress)
-                const vaultAddress = 
-                  event.data.masterVault ?? 
-                  event.data.vault ?? 
-                  event.data.vaultAddress ?? 
-                  event.data.master_vault ?? 
-                  event.data.vault_address;
-
-                const addrStr = typeof vaultAddress === "string" ? vaultAddress : vaultAddress?.toBase58?.() || "";
-
-                if (!addrStr) {
-                  log.error("❌ Failed to extract vaultAddress from event data", { 
-                    eventName: event.name, 
-                    data: event.data 
-                  });
-                  continue;
-                }
-
-                await eventProcessingQueue.addJob({
-                  type,
-                  vaultAddress: addrStr,
-                  timestamp: new Date(parseEventTimestamp(event.data.timestamp)),
-                  signature: tx.transaction.signatures[0],
-                  data: JSON.parse(JSON.stringify(event.data, (k, v) => typeof v === "bigint" ? v.toString() : v)),
-                });
-
-                log.info("📥 Event queued for processing", { eventName: event.name, type });
-              }
-            } catch (e) {
-              log.debug("Log parsing skipped", { msg: e.message });
-            }
-          }
+      // ── 1. Decode all events in the tx ────────────────────────────────────
+      const decoded: Array<{ name: string; data: any }> = [];
+      for (const logMessage of tx.meta.logMessages) {
+        if (!logMessage.startsWith("Program data: ")) continue;
+        try {
+          const buf = Buffer.from(logMessage.substring("Program data: ".length), "base64");
+          const event = this.anchorProgram.coder.events.decode(buf as any);
+          if (event) decoded.push(event);
+        } catch (e) {
+          log.debug("Log parsing skipped", { msg: (e as Error).message });
         }
+      }
+
+      // ── 2. Deduplicate trade events ──────────────────────────────────────
+      // TradeExecutedEvent carries multi-position fields (positionId, state, size);
+      // JupiterSwapEvent is a subset. When both fire in the same tx, keep only
+      // the richer TradeExecutedEvent to avoid position data corruption.
+      const hasTradeExecuted = decoded.some(
+        (e) => e.name.toLowerCase() === "tradeexecutedevent",
+      );
+      const filtered = hasTradeExecuted
+        ? decoded.filter((e) => e.name.toLowerCase() !== "jupiterswapevent")
+        : decoded;
+
+      // ── 3. Queue each event for processing ───────────────────────────────
+      for (const event of filtered) {
+        const eventName = event.name.toLowerCase();
+        let type: VaultEventType | null = null;
+
+        switch (eventName) {
+          case "tradeexecutedevent":
+          case "jupiterswapevent":
+            type = VaultEventType.TRADE_EXECUTED;
+            break;
+          case "trademirroredevent":
+            type = VaultEventType.TRADE_MIRRORED;
+            break;
+          case "feecollectedevent":
+            type = VaultEventType.FEE_COLLECTED;
+            break;
+          case "feeclaimedevent":
+            type = VaultEventType.FEE_CLAIMED;
+            break;
+          case "vaultcreatedevent":
+            type = VaultEventType.VAULT_CREATED;
+            break;
+          case "depositevent":
+            type = VaultEventType.DEPOSIT;
+            break;
+          case "depositmasterevent":
+            type = VaultEventType.DEPOSIT_MASTER;
+            break;
+          case "withdrawalevent":
+          case "with drawevent":
+            type = VaultEventType.WITHDRAWAL;
+            break;
+          case "statuschanged":
+          case "vaultresumedevent":
+          case "vaultpausedevent":
+            type = VaultEventType.STATUS_CHANGED;
+            break;
+        }
+
+        if (!type) continue;
+
+        // Broaden field detection to support different IDL versions
+        const vaultAddress =
+          event.data.masterVault ??
+          event.data.vault ??
+          event.data.vaultAddress ??
+          event.data.master_vault ??
+          event.data.vault_address;
+
+        const addrStr =
+          typeof vaultAddress === "string"
+            ? vaultAddress
+            : vaultAddress?.toBase58?.() || "";
+
+        if (!addrStr) {
+          log.error("❌ Failed to extract vaultAddress from event data", {
+            eventName: event.name,
+            data: event.data,
+          });
+          continue;
+        }
+
+        await eventProcessingQueue.addJob({
+          type,
+          vaultAddress: addrStr,
+          timestamp: new Date(parseEventTimestamp(event.data.timestamp)),
+          signature: tx.transaction.signatures[0],
+          data: JSON.parse(
+            JSON.stringify(event.data, (k, v) =>
+              typeof v === "bigint" ? v.toString() : v,
+            ),
+          ),
+        });
+
+        log.info("📥 Event queued for processing", { eventName: event.name, type });
       }
     } catch (error) {
       log.error("Error processing transaction", { err: error });

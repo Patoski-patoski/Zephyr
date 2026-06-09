@@ -137,6 +137,117 @@ class ObserverPatternIndexer {
   }
 
   /**
+   * Execute a single mirror trade for a copier (called from MirrorTradeQueue).
+   * Uses Jito for fast confirmation.
+   */
+  public async executeMirrorTrade(
+    event: {
+      positionId?: BN;
+      tokenIn: PublicKey;
+      tokenOut: PublicKey;
+      amountIn: BN;
+      price?: BN;
+      tradeType: any;
+      minAmountOut?: BN;
+    },
+    copier: {
+      vaultPda: string;
+      masterExecutionVaultPda: string;
+      balance: string;
+      maxTradeSizePct: number;
+      id: string;
+      masterExecutionVaultId: string;
+    },
+    _retryCount: number,
+    originalSignature: string,
+  ) {
+    if (this.disabled) return;
+
+    try {
+      const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
+
+      const [configPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("config")],
+        this.program.programId,
+      );
+      const config = await this.program.account.config.fetch(configPda);
+      const feeWallet = config.feeWallet;
+      const jitoTipAccount = jitoService.getRandomTipAccount();
+
+      const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+      const assetMint = new PublicKey(
+        isBuy ? event.tokenOut.toString() : event.tokenIn.toString(),
+      );
+
+      const copierBalance = BigInt(copier.balance ?? 0);
+      const maxTradeSizePct = copier.maxTradeSizePct ?? 100;
+      const copierAmount = (copierBalance * BigInt(maxTradeSizePct)) / 100n;
+
+      if (copierAmount === 0n) {
+        log.warn("Skipping mirror trade — copier balance is zero", {
+          copier: copier.vaultPda,
+        });
+        return;
+      }
+
+      const masterVaultPubkey = new PublicKey(copier.masterExecutionVaultPda);
+      const copierVaultPubkey = new PublicKey(copier.vaultPda);
+      const [masterTradePda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("master_trade"), masterVaultPubkey.toBuffer()],
+        this.program.programId,
+      );
+
+      const ix = await this.program.methods
+        .mirrorTrade({
+          masterPositionId: event.positionId ?? new BN(0),
+          assetMint,
+          tradeType: event.tradeType ?? { buy: {} },
+          masterAmount: event.amountIn,
+          masterPrice: event.price ?? new BN(0),
+        })
+        .accountsPartial({
+          copierVault: copierVaultPubkey,
+          masterVault: masterVaultPubkey,
+          masterTrade: masterTradePda,
+          config: configPda,
+          platformFeeWallet: feeWallet,
+          authority: this.executorKeypair!.publicKey,
+          jitoTipWallet: jitoTipAccount,
+          systemProgram: SystemProgram.programId,
+        })
+        .instruction();
+
+      const messageV0 = new TransactionMessage({
+        payerKey: this.executorKeypair!.publicKey,
+        recentBlockhash: blockhash,
+        instructions: [ix],
+      }).compileToV0Message();
+
+      const tx = new VersionedTransaction(messageV0);
+      tx.sign([this.executorKeypair!]);
+
+      const signature = bs58.encode(tx.signatures[0]);
+
+      await jitoService.sendBundle([tx]);
+
+      log.info("✅ Mirror trade executed via queue", {
+        copier: copier.vaultPda,
+        signature,
+        masterSignature: originalSignature,
+      });
+
+      await this.recordMirrorTrade(copier, event, originalSignature, signature, copierAmount);
+    } catch (error: any) {
+      log.error("❌ Failed to execute mirror trade from queue", {
+        error: error.message,
+        copier: copier.vaultPda,
+        masterSignature: originalSignature,
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Check if we should proceed with execution based on remaining grace window.
    */
   private shouldProceedWithExecution(eventReceivedAt: number, copiersRemaining: number): boolean {
