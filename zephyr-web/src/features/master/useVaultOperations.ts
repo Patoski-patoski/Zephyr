@@ -138,6 +138,16 @@ function parseSolanaError(err: unknown): string {
 
   const message = error?.message || String(err);
 
+  // Wallet has never received SOL — tx simulation can't debit a zero-balance account
+  if (
+    message.includes("no record of a prior credit") ||
+    message.includes(
+      "Attempt to debit an account but found no record of a prior credit",
+    )
+  ) {
+    return "Your wallet has no SOL. Please fund your wallet with SOL before creating a vault or executing transactions.";
+  }
+
   // Check message for rent issues
   if (message.includes("insufficient funds for rent")) {
     return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
@@ -163,6 +173,13 @@ function parseSolanaError(err: unknown): string {
     message.includes("not connected")
   ) {
     return "Wallet not connected. Please connect your wallet and try again.";
+  }
+
+  if (
+    message.includes("Blockhash not found") ||
+    message.includes("blockhash not found")
+  ) {
+    return "Transaction expired because you took too long to approve it in your wallet. Please try again and approve promptly.";
   }
 
   if (message.includes("timeout") || message.includes("timed out")) {
@@ -490,14 +507,14 @@ export const useVaultOperations = () => {
         )
       : 0;
 
-    let spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
+    const spendableLamports = Math.max(0, vaultLamports - rentExemptMin);
 
     // Aggregate any wrapped SOL token accounts owned by the master vault PDA
     // and add their spendable (uiAmount - rentExemptReserve) * LAMPORTS_PER_SOL
     let wsolSpendableLamports = 0;
     try {
       const TOKEN_PROGRAM_ID = new PublicKey(
-        'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA',
+        "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
       );
       const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
         masterVaultPda,
@@ -506,30 +523,43 @@ export const useVaultOperations = () => {
 
       for (const acc of tokenAccounts.value) {
         try {
-          const info = (acc.account.data as any).parsed.info;
+          const info = (
+            acc.account.data as {
+              parsed: {
+                info: {
+                  isNative: boolean;
+                  tokenAmount?: { uiAmount?: number };
+                  rentExemptReserve?: { uiAmount?: number };
+                };
+              };
+            }
+          ).parsed.info;
           if (info?.isNative) {
             const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
             const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
             const spendableUi = Math.max(0, tokenUi - rentReserve);
             wsolSpendableLamports += Math.floor(spendableUi * LAMPORTS_PER_SOL);
           }
-        } catch (e) {
+        } catch {
           // ignore malformed token accounts
         }
       }
     } catch (e) {
       // ignore token lookup errors — we'll fall back to native lamports only
-      console.debug('Failed to fetch token accounts for wSOL aggregation', e);
+      console.debug("Failed to fetch token accounts for wSOL aggregation", e);
     }
 
     // Add wSOL spendable to spendableLamports so UI checks are accurate
-    const aggregatedSpendableLamports = spendableLamports + wsolSpendableLamports;
+    const aggregatedSpendableLamports =
+      spendableLamports + wsolSpendableLamports;
 
     console.log(`[BalanceCheck] PDA: ${masterVaultPda.toBase58()}`);
     console.log(
       `[BalanceCheck] Total(native): ${vaultLamports / LAMPORTS_PER_SOL} SOL, wSOL(spendable): ${(
         wsolSpendableLamports / LAMPORTS_PER_SOL
-      ).toFixed(6)} SOL, Spendable(aggregated): ${(aggregatedSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
+      ).toFixed(
+        6,
+      )} SOL, Total(aggregated): ${((vaultLamports + wsolSpendableLamports) / LAMPORTS_PER_SOL).toFixed(6)} SOL, Spendable(aggregated): ${(aggregatedSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
     );
 
     return {
@@ -716,7 +746,66 @@ export const useVaultOperations = () => {
               vaultAccountInfo.data.length,
             )
           : 0;
-        const spendableLamports = vaultLamports - rentExemptMin;
+        // Native spendable (lamports - rent)
+        const nativeSpendableLamports = Math.max(
+          0,
+          vaultLamports - rentExemptMin,
+        );
+
+        // Aggregate any wrapped SOL token accounts owned by the master vault PDA
+        let wsolSpendableLamports = 0;
+        try {
+          const TOKEN_PROGRAM_ID = new PublicKey(
+            "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+          );
+          const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
+            masterVaultPda,
+            { programId: TOKEN_PROGRAM_ID },
+          );
+
+          for (const acc of tokenAccounts.value) {
+            try {
+              const info = (
+                acc.account.data as {
+                  parsed: {
+                    info: {
+                      isNative: boolean;
+                      tokenAmount?: { uiAmount?: number };
+                      rentExemptReserve?: { uiAmount?: number };
+                    };
+                  };
+                }
+              ).parsed.info;
+              if (info?.isNative) {
+                const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
+                const rentReserve = Number(
+                  info.rentExemptReserve?.uiAmount || 0,
+                );
+                const spendableUi = Math.max(0, tokenUi - rentReserve);
+                wsolSpendableLamports += Math.floor(
+                  spendableUi * LAMPORTS_PER_SOL,
+                );
+              }
+            } catch {
+              // ignore malformed token accounts
+            }
+          }
+        } catch (e) {
+          console.debug(
+            "Failed to fetch token accounts for wSOL aggregation",
+            e,
+          );
+        }
+
+        // Combined spendable includes native lamports plus spendable wSOL
+        const spendableLamports =
+          nativeSpendableLamports + wsolSpendableLamports;
+
+        console.log(
+          `[BalanceCheck/Exec] native: ${(nativeSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL, ` +
+            `wSOL(spendable): ${(wsolSpendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL, ` +
+            `total: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL`,
+        );
 
         const isSpendingSol =
           params.tokenIn === "11111111111111111111111111111111" ||
@@ -991,21 +1080,39 @@ export const useVaultOperations = () => {
         let wrapIx: import("@solana/web3.js").TransactionInstruction | null =
           null;
 
-        // If we are spending SOL, run the new wrap_vault_sol instruction FIRST
+        // If we are spending SOL, run wrap_vault_sol instruction FIRST.
+        // Only wrap the shortfall — existing wSOL in the vault ATA covers the rest.
         if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
-          console.log("Building wrap_vault_sol instruction...");
-          wrapIx = await (
-            program.methods
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .wrapVaultSol(new BN(quoteInAmount)) as any
-          )
-            .accounts({
-              master: publicKey,
-              masterVault: masterVaultPda,
-              vaultWsolAta: vaultWsolAta,
-              tokenProgram: TOKEN_PROGRAM_ID,
-            })
-            .instruction();
+          const tradeAmountLamports = Number(quoteInAmount);
+          const existingWsolSpendable = wsolSpendableLamports;
+          const wrapAmount = Math.max(
+            0,
+            tradeAmountLamports - existingWsolSpendable,
+          );
+
+          if (wrapAmount > 0) {
+            console.log(
+              `Building wrap_vault_sol: wrapping ${(wrapAmount / LAMPORTS_PER_SOL).toFixed(6)} SOL ` +
+                `(existing wSOL: ${(existingWsolSpendable / LAMPORTS_PER_SOL).toFixed(6)} SOL, need: ${(tradeAmountLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL)`,
+            );
+            wrapIx = await (
+              program.methods
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                .wrapVaultSol(new BN(wrapAmount)) as any
+            )
+              .accounts({
+                master: publicKey,
+                masterVault: masterVaultPda,
+                vaultWsolAta: vaultWsolAta,
+                tokenProgram: TOKEN_PROGRAM_ID,
+              })
+              .instruction();
+          } else {
+            console.log(
+              `Skipping wrap_vault_sol: existing wSOL (${(existingWsolSpendable / LAMPORTS_PER_SOL).toFixed(6)} SOL) ` +
+                `sufficient for trade amount (${(tradeAmountLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL)`,
+            );
+          }
         }
 
         console.log("Building call_trade instruction...");

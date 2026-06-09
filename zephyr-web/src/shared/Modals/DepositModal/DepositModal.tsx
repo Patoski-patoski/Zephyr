@@ -68,8 +68,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
   const handleMaxAmount = () => {
     // Subtract buffer to leave enough SOL for transaction fees
+    // Floor to 4 decimals to avoid floating-point edge cases
     const maxSafe = Math.max(0, userBalance - FEE_BUFFER)
-    setAmount(maxSafe.toFixed(4))
+    const floored = Math.floor(maxSafe * 10000) / 10000
+    setAmount(floored.toFixed(4))
   }
 
   // Find the selected vault's balance to calculate impact
@@ -115,7 +117,8 @@ export const DepositModal = ({ open, onClose }: Props) => {
     
     // Check if user has sufficient balance
     const depositValue = parseFloat(amount)
-    if (depositValue > userBalance - FEE_BUFFER) {
+    const available = Math.max(0, Math.floor((userBalance - FEE_BUFFER) * 10000) / 10000)
+    if (depositValue > available) {
       setLocalError(`Insufficient SOL balance. You have ${userBalance.toFixed(4)} SOL but need ${(depositValue + FEE_BUFFER).toFixed(4)} SOL (includes ${FEE_BUFFER} SOL fee buffer).`)
       setStatus('error')
       return

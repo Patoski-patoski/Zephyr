@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState } from 'react'
 import { motion } from 'framer-motion'
 import { FiArrowRight } from 'react-icons/fi'
 import { MdOutlineAccountBalanceWallet } from 'react-icons/md'
@@ -7,6 +7,8 @@ import { useUserVaults } from '../../../../features/master/useUserVaults'
 import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 import { useWalletBalance } from '../../../../features/wallet/useWalletQuery'
 import { useSolPrice } from '../../../../core/hooks/usePrice'
+import { useGeneralContext } from '../../../../Context/GeneralContext'
+import { DepositModal } from '../../DepositModal/DepositModal'
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 
@@ -67,12 +69,6 @@ const PrimaryButton = ({
   </motion.button>
 )
 
-const SolIcon = () => (
-  <div className='w-9 h-9 rounded-full bg-[#0d3028] border-[1.5px] border-[#1a4a3a] flex items-center justify-center shrink-0'>
-    <span className='text-[15px] text-[#00d4a8] font-[900]'>◎</span>
-  </div>
-)
-
 const TransferDiagram = () => (
   <div className='flex items-center justify-center gap-3 py-4'>
     {/* Wallet node */}
@@ -112,88 +108,33 @@ const TransferDiagram = () => (
 const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
 
   const { publicKey, connected } = useWallet()
+  const { setSelectedVaultPda } = useGeneralContext()
 
-  const { refetchAll, copierVaults } = useUserVaults()
+  const { refetchAll } = useUserVaults()
 
   const {
-    depositToCopierVault,
-    depositToMasterVault,
     error: opError
   } = useVaultOperations()
 
   const walletAddress = publicKey?.toBase58()
-  const { data: walletBalanceData } = useWalletBalance(walletAddress)
+  const { data: balanceData } = useWalletBalance(walletAddress)
   const { data: solPriceData } = useSolPrice()
 
-  const walletBalance = walletBalanceData?.balance ?? 0
-  const solUsdRate = solPriceData?.price ?? 150
-
-  const [amount, setAmount] = useState('')
-  const [success, setSuccess] = useState(false)
-  const [loading, setLoading] = useState(false)
-  const [showUsdc, setShowUsdc] = useState(false)
-  const isProcessing = useRef(false)
-
-  const { data: balanceData } = useWalletBalance(publicKey?.toBase58())
   const balance = balanceData?.balance ?? null
-  // const { data: solPriceData } = useSolPrice()
-  const solPrice = solPriceData?.price ?? 0
+  const solPrice = solPriceData?.price ?? 150
 
-  const numericAmount = parseFloat(amount) || 0
-  const usdValue = (numericAmount * solUsdRate).toFixed(2)
+  const [showUsdc, setShowUsdc] = useState(false)
+  const [depositModalOpen, setDepositModalOpen] = useState(false)
 
-  const handleMax = () => setAmount(walletBalance.toString())
-
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value
-    if (val === '' || /^\d*\.?\d*$/.test(val)) setAmount(val)
+  const handleOpenDepositModal = () => {
+    setSelectedVaultPda(vaultAddress)
+    setDepositModalOpen(true)
   }
 
-  const handleDeposit = async () => {
-    if (!vaultAddress || !amount || parseFloat(amount) <= 0) return
-    if (isProcessing.current) return;
-    isProcessing.current = true;
-
-    setLoading(true) // ✅ START loading
-
-    try {
-      const parsedAmount = parseFloat(amount)
-
-      const isCopier = copierVaults?.some(v => v.vaultPda === vaultAddress)
-
-      if (isCopier) {
-        await depositToCopierVault(vaultAddress, parsedAmount)
-      } else {
-        await depositToMasterVault(parsedAmount)
-      }
-
-      setSuccess(true)
-
-      refetchAll()
-
-      setTimeout(() => {
-        refetchAll()
-      }, 3000)
-
-      setTimeout(() => {
-        setAmount('')
-        setSuccess(false)
-        setLoading(false) // ✅ STOP loading here
-        isProcessing.current = false;
-        onNext()
-      }, 2000)
-    } catch (err: unknown) {
-      setLoading(false) // ✅ STOP loading on error
-      isProcessing.current = false;
-
-      console.error('Deposit flow failed:', err)
-
-      if (err instanceof Error) {
-        console.error(err.message)
-      } else {
-        console.error('Unknown error occurred')
-      }
-    }
+  const handleDepositModalClose = () => {
+    setDepositModalOpen(false)
+    refetchAll()
+    onNext()
   }
 
   return (
@@ -267,74 +208,28 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
         </div>
       </div>
 
-      {/* Deposit Amount */}
-      <div className='mb-1.5'>
-        <p className='font-bold text-[14px] text-[700] text-white mb-2.5 leading-[21px]'>
-          Deposit Amount
-        </p>
-
-        {/* Token selector row */}
-        <div className='bg-[#0c1f1c] border border-[#1e3530] border-b-0 rounded-t-xl px-3.5 py-3 flex items-center gap-2.5'>
-          <SolIcon />
-          <div>
-            <p className=' text-[15px] text-white m-0 font-[700]'>SOL</p>
-            <p className='text-[12px] text-[#6e8885] m-0 font-[500] '>Solana</p>
-          </div>
-        </div>
-
-        {/* Amount input row */}
-        <div className='bg-[#0c1f1c] border border-[#1e3530] border-t  rounded-b-xl px-3.5 py-3'>
-          <div className='flex items-center justify-between mb-1'>
-            <input
-              type='text'
-              inputMode='decimal'
-              placeholder='0.0'
-              value={amount}
-              onChange={handleAmountChange}
-              className={`bg-transparent border-none outline-none text-[28px] font-bold w-full p-0 ${
-                amount ? 'text-white' : 'text-[#8ba8a2]'
-              } placeholder:text-[#46514f] placeholder:font-[900]`}
-            />
-            <motion.button
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={handleMax}
-              className='bg-[#00d4a8]/10 border border-[#00d4a8]/25 rounded-md px-2.5 py-1 text-[11px] font-[900] text-[#00d4a8] cursor-pointer shrink-0 tracking-[0.06em]'
-            >
-              MAX
-            </motion.button>
-          </div>
-          <p className='text-[13px] text-[#6e8885] m-0 font-[500]'>
-            ≈ ${usdValue} USD
-          </p>
-        </div>
-      </div>
-
       {/* Transfer diagram */}
       <TransferDiagram />
 
       {/* Actions */}
       <div className='flex flex-col gap-3 mt-2'>
-        {/* Used this back button as a skip for next flow. so clicking this take user to nex flow, not back! */}
-        {success && (
-          <p className='text-[#00d4a8] text-[13px] font-[700] mb-2'>
-            Deposit successful!
-          </p>
-        )}
         {opError && (
           <p className='text-red-400 text-[13px] font-[700] mb-2'>{opError}</p>
         )}
 
         <div className='flex items-center gap-3'>
           <PrimaryButton
-            onClick={() => {
-              if (!loading) handleDeposit()
-            }}
-            label={loading ? 'PROCESSING...' : 'DEPOSIT FUNDS'}
+            onClick={handleOpenDepositModal}
+            label='DEPOSIT FUNDS'
           />
           <BackButton onClick={onNext} />
         </div>
       </div>
+
+      <DepositModal
+        open={depositModalOpen}
+        onClose={handleDepositModalClose}
+      />
     </motion.div>
   )
 }
