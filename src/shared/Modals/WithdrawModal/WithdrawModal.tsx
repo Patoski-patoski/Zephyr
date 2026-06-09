@@ -106,13 +106,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     try {
       const pubkey = new PublicKey(selectedVaultPda)
 
-      // Get vault account info to compute rent-exempt minimum
       const accountInfo = await connection.getAccountInfo(pubkey)
       const rentExemptMin = accountInfo
         ? await connection.getMinimumBalanceForRentExemption(accountInfo.data.length)
         : 0
 
-      // Native lamports on the PDA
       const lamports = await connection.getBalance(pubkey)
       const nativeSpendable = Math.max(0, lamports - rentExemptMin)
       const nativeSol = lamports / LAMPORTS_PER_SOL

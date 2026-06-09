@@ -4,15 +4,10 @@ import { useGeneralContext } from '../../../../../../Context/GeneralContext'
 const categories = [
   'All',
   'Getting Started',
-  'Copy Trading',
   'Vault Security',
   'Transfers',
-  'On-Chain',
   'Fees & Payments',
-  'Master Trading',
   'Risk Management',
-  'Developers',
-  'Compliance'
 ] as const
 
 export default function DocsCategories () {
