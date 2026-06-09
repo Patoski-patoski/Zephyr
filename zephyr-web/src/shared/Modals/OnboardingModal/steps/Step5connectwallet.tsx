@@ -26,7 +26,7 @@ export default function Step5ConnectWallet ({ onNext, onBack }: StepProps) {
       {/* Wallet cards */}
       <div className='flex  w-full lg:w-[60%] flex-col gap-4 justify-center items-center pt-8 lg:pt-0'>
         <span className='text-[9px] font-bold tracking-[0.14em] uppercase text-[#2de8c8] bg-[rgba(45,232,200,0.08)] border border-[rgba(45,232,200,0.2)] rounded-full px-3 py-1 w-40'>
-          ● Step 5: Security
+          ● Step 5: Connect to Launch Zephyr
         </span>
 
         <h1 className='font-display text-[] font-extrabold text-[#e8edf2] tracking-tight'>
@@ -71,7 +71,7 @@ export default function Step5ConnectWallet ({ onNext, onBack }: StepProps) {
             onClick={onNext}
             className='flex-[2] bg-[#66DAC2] text-[#041a15] font-bold text-sm px-10 py-3 rounded-lg hover:opacity-85 active:scale-95 transition-all duration-150 cursor-pointer'
           >
-            Connect Wallet
+            Launch App →
           </button>
         </div>
       </div>

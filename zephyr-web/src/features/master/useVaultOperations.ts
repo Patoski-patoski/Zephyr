@@ -523,17 +523,7 @@ export const useVaultOperations = () => {
 
       for (const acc of tokenAccounts.value) {
         try {
-          const info = (
-            acc.account.data as {
-              parsed: {
-                info: {
-                  isNative: boolean;
-                  tokenAmount?: { uiAmount?: number };
-                  rentExemptReserve?: { uiAmount?: number };
-                };
-              };
-            }
-          ).parsed.info;
+          const info = (acc.account.data as { parsed: { info: { isNative?: boolean; tokenAmount?: { uiAmount?: number }; rentExemptReserve?: { uiAmount?: number } } } }).parsed.info;
           if (info?.isNative) {
             const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
             const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
@@ -797,7 +787,6 @@ export const useVaultOperations = () => {
           );
         }
 
-        // Combined spendable includes native lamports plus spendable wSOL
         const spendableLamports =
           nativeSpendableLamports + wsolSpendableLamports;
 
@@ -813,28 +802,17 @@ export const useVaultOperations = () => {
 
         const volumeFeeBps = Number(masterVaultAccount.volumeFeePercent);
 
-        // ── Platform Fee Calculation ──────────────────────────────────
-        // If spending SOL, fee is calculated directly from lamports.
-        // If spending a token, we use the oraclePrice (price of token in SOL/microUSD)
-        // to estimate the lamport fee, since the contract deducts fees in lamports.
         let estimatedFeeInLamports = 0;
         if (isSpendingSol) {
           estimatedFeeInLamports = Math.floor(
             (params.amountIn * volumeFeeBps * 0.2) / 10000,
           );
         } else {
-          // params.oraclePrice is in microUSD (1e6). SOL is also ~microUSD scale.
-          // For now, we'll use a conservative fallback or the provided price.
-          // We need volume in lamports to calculate SOL fee
-          // If we have an oracle price (price of token in USD) and SOL price
-          // we could convert, but for simplicity and safety, we'll use a fixed
-          // small amount for non-SOL trades until the protocol handles multi-token fees.
-          estimatedFeeInLamports = 1000000; // 0.001 SOL base fee for non-SOL trades
+          estimatedFeeInLamports = 1000000;
         }
 
         const totalSolRequired =
           (isSpendingSol ? params.amountIn : 0) + estimatedFeeInLamports;
-
         if (spendableLamports < totalSolRequired) {
           throw new Error(
             `Vault has insufficient SOL for this trade. Need ${(totalSolRequired / LAMPORTS_PER_SOL).toFixed(6)} SOL (including protocol fee), available: ${(spendableLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL.`,
@@ -1662,21 +1640,33 @@ export const useVaultOperations = () => {
       program.programId,
     );
 
-    const WSOL_MINT = new PublicKey("So11111111111111111111111111111111111111112");
-    const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-    const ATA_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M");
+    const WSOL_MINT = new PublicKey(
+      "So11111111111111111111111111111111111111112",
+    );
+    const TOKEN_PROGRAM_ID = new PublicKey(
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    );
+    const ATA_PROGRAM_ID = new PublicKey(
+      "ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M",
+    );
 
     const [vaultWsolAta] = PublicKey.findProgramAddressSync(
-      [masterVaultPda.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), WSOL_MINT.toBuffer()],
+      [
+        masterVaultPda.toBuffer(),
+        TOKEN_PROGRAM_ID.toBuffer(),
+        WSOL_MINT.toBuffer(),
+      ],
       ATA_PROGRAM_ID,
     );
 
     setLoading(true);
     setError(null);
     try {
-      const tx = await (program.methods
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .closeVaultWsolAta() as any)
+      const tx = await (
+        program.methods
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .closeVaultWsolAta() as any
+      )
         .accounts({
           master: publicKey,
           masterVault: masterVaultPda,
@@ -1706,21 +1696,33 @@ export const useVaultOperations = () => {
       program.programId,
     );
 
-    const WSOL_MINT = new PublicKey("So11111111111111111111111111111111111111112");
-    const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
-    const ATA_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M");
+    const WSOL_MINT = new PublicKey(
+      "So11111111111111111111111111111111111111112",
+    );
+    const TOKEN_PROGRAM_ID = new PublicKey(
+      "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    );
+    const ATA_PROGRAM_ID = new PublicKey(
+      "ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M",
+    );
 
     const [vaultWsolAta] = PublicKey.findProgramAddressSync(
-      [masterVaultPda.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), WSOL_MINT.toBuffer()],
+      [
+        masterVaultPda.toBuffer(),
+        TOKEN_PROGRAM_ID.toBuffer(),
+        WSOL_MINT.toBuffer(),
+      ],
       ATA_PROGRAM_ID,
     );
 
     setLoading(true);
     setError(null);
     try {
-      const tx = await (program.methods
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        .unwrapVaultSol() as any)
+      const tx = await (
+        program.methods
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          .unwrapVaultSol() as any
+      )
         .accounts({
           master: publicKey,
           masterVault: masterVaultPda,
