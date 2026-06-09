@@ -21,6 +21,7 @@ pub struct UnwrapVaultSol<'info> {
     #[account(mut)]
     pub vault_wsol_ata: Account<'info, TokenAccount>,
 
+    #[account(mut)]
     pub wsol_mint: Account<'info, Mint>,
 
     pub token_program: Program<'info, Token>,

@@ -2965,7 +2965,8 @@ export type Zephyr = {
           "writable": true
         },
         {
-          "name": "wsolMint"
+          "name": "wsolMint",
+          "writable": true
         },
         {
           "name": "tokenProgram",
