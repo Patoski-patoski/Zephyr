@@ -479,12 +479,19 @@ class EventListenerService {
       eventType: event.type,
     });
 
-    await this.storeEvent(event);
+    const isNewEvent = await this.storeEvent(event);
+    if (!isNewEvent) {
+      log.debug("Duplicate event — skipping trade/position processing", {
+        vaultAddress: event.vaultAddress,
+        signature,
+      });
+      return;
+    }
 
     // Look up the master execution vault to get its ID (for relation)
     const masterVaultRecord = await prisma.masterExecutionVault.findUnique({
       where: { vaultPda: masterVault },
-      select: { id: true, masterWallet: true },
+      select: { id: true, masterWallet: true, user: { select: { id: true } } },
     });
 
     if (!masterVaultRecord) {
@@ -541,6 +548,14 @@ class EventListenerService {
 
     // Create the Trade Record (idempotent - use upsert to handle duplicates)
     try {
+      log.debug("Attempting Trade upsert", { 
+        signature, 
+        assetMint, 
+        amountInDecimal: amountInDecimal.toString(), 
+        amountOutDecimal: amountOutDecimal.toString(),
+        tradeType 
+      });
+
       await prisma.trade.upsert({
         where: { signature },
         create: {
@@ -615,7 +630,7 @@ class EventListenerService {
         const state = coercePositionStateDb(positionStateRaw, tradeType);
         await prisma.position.upsert({
           where: {
-            vaultPda_vaultType_assetMint: {
+            vault_pda_vault_type_asset_mint: {
               vaultPda: masterVault,
               vaultType: VaultType.MASTER,
               assetMint,
@@ -801,11 +816,11 @@ class EventListenerService {
    * This ensures events are recorded once, serializing payloads
    * safely for database storage.
    */
-  public async storeEvent(event: VaultEvent) {
+  public async storeEvent(event: VaultEvent): Promise<boolean> {
     try {
       if (!event.vaultAddress) {
         log.error("❌ Cannot store event: missing vaultAddress", { event });
-        return;
+        return false;
       }
 
       // Deduplicate on (signature + vaultAddress + type) so that two different
@@ -827,7 +842,7 @@ class EventListenerService {
             vaultAddress: event.vaultAddress,
             type: event.type,
           });
-          return;
+          return false;
         }
       }
 
@@ -874,6 +889,7 @@ class EventListenerService {
         timestamp: event.timestamp,
         signature: event.signature,
       });
+      return true;
     } catch (error) {
       log.error("❌ Failed to store event in database", {
         error: error instanceof Error ? error.message : String(error),
@@ -885,6 +901,7 @@ class EventListenerService {
           timestamp: event.timestamp,
         },
       });
+      return false;
     }
   }
 
@@ -988,8 +1005,11 @@ class EventListenerService {
         default:
           log.warn("Unknown event type", event);
       }
-    } catch (error) {
-      log.error("Error handling event", { error, event });
+    } catch (error: any) {
+      log.error(`[Indexer] Failed to process event: ${JSON.stringify(event)}`, { 
+        errorMsg: error instanceof Error ? error.message : String(error),
+        errorStack: error instanceof Error ? error.stack : undefined
+      });
     }
   }
 
