@@ -11,6 +11,7 @@ import {
   LAMPORTS_PER_SOL,
   SendTransactionError,
 } from "@solana/web3.js";
+import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { BN } from "@coral-xyz/anchor";
 import { authFetch } from "../../core/query/authClient";
@@ -1702,9 +1703,6 @@ export const useVaultOperations = () => {
     const TOKEN_PROGRAM_ID = new PublicKey(
       "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
     );
-    const ATA_PROGRAM_ID = new PublicKey(
-      "ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M",
-    );
 
     const [vaultWsolAta] = PublicKey.findProgramAddressSync(
       [
@@ -1712,7 +1710,7 @@ export const useVaultOperations = () => {
         TOKEN_PROGRAM_ID.toBuffer(),
         WSOL_MINT.toBuffer(),
       ],
-      ATA_PROGRAM_ID,
+      ASSOCIATED_TOKEN_PROGRAM_ID,
     );
 
     setLoading(true);
