@@ -49,6 +49,7 @@ const DashboardView = () => {
     networkVolumeAllTime,
     trendingToken,
     trendingChange,
+    volumeChange,
     isLoading: marketLoading
   } = useMarketStats()
 
@@ -154,7 +155,7 @@ const DashboardView = () => {
     {
       title: 'Protocol Volume' as const,
       value: networkVolumeAllTime,
-      change: 0
+      change: volumeChange
     },
     {
       title: 'Network Volume' as const,
