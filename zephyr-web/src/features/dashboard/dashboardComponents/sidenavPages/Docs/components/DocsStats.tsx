@@ -1,7 +1,7 @@
 const stats = [
-  { label: 'Articles Found', value: '18', img: '/images/file.svg' },
-  { label: 'Categories', value: '10', img: '/images/layers.svg' },
-  { label: 'Avg Read Time', value: '~15 min', img: '/images/clock.svg' },
+  { label: 'Articles Found', value: '7', img: '/images/file.svg' },
+  { label: 'Categories', value: '7', img: '/images/layers.svg' },
+  { label: 'Avg Read Time', value: '~3 min', img: '/images/clock.svg' },
   { label: 'Updates', value: 'Weekly', img: '/images/clock.svg' }
 ]
 
