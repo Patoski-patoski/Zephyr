@@ -524,7 +524,17 @@ export const useVaultOperations = () => {
 
       for (const acc of tokenAccounts.value) {
         try {
-          const info = (acc.account.data as { parsed: { info: { isNative?: boolean; tokenAmount?: { uiAmount?: number }; rentExemptReserve?: { uiAmount?: number } } } }).parsed.info;
+          const info = (
+            acc.account.data as {
+              parsed: {
+                info: {
+                  isNative?: boolean;
+                  tokenAmount?: { uiAmount?: number };
+                  rentExemptReserve?: { uiAmount?: number };
+                };
+              };
+            }
+          ).parsed.info;
           if (info?.isNative) {
             const tokenUi = Number(info.tokenAmount?.uiAmount || 0);
             const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0);
