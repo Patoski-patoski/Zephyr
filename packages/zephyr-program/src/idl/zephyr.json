@@ -320,6 +320,12 @@
             "The vault's wSOL account (only used for SOL trades)"
           ],
           "writable": true
+        },
+        {
+          "name": "jito_tip_wallet",
+          "docs": [
+            "a portion of the platform fee is sent here."
+          ]
         }
       ],
       "args": [
@@ -2082,6 +2088,13 @@
           }
         },
         {
+          "name": "platform_fee_wallet",
+          "docs": [
+            "Platform fee wallet (where platform fees go)"
+          ],
+          "writable": true
+        },
+        {
           "name": "authority",
           "docs": [
             "The indexer backend executor — must match config.trusted_executor.",
@@ -2095,6 +2108,14 @@
             "todo: In production, we'll use a PDA or multisig for better security"
           ],
           "signer": true
+        },
+        {
+          "name": "jito_tip_wallet",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
         }
       ],
       "args": [
@@ -2881,6 +2902,71 @@
           "type": "u64"
         }
       ]
+    },
+    {
+      "name": "unwrap_vault_sol",
+      "docs": [
+        "Burn all wSOL tokens in the vault's wSOL ATA and close it,",
+        "releasing native SOL back to the vault PDA for withdrawal."
+      ],
+      "discriminator": [
+        96,
+        193,
+        166,
+        141,
+        3,
+        185,
+        171,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "master_vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault_wsol_ata",
+          "writable": true
+        },
+        {
+          "name": "wsol_mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
     },
     {
       "name": "update_config",
@@ -4353,6 +4439,19 @@
         254,
         54,
         165
+      ]
+    },
+    {
+      "name": "WsolUnwrappedEvent",
+      "discriminator": [
+        177,
+        64,
+        13,
+        151,
+        24,
+        42,
+        229,
+        110
       ]
     }
   ],
@@ -6818,6 +6917,30 @@
           },
           {
             "name": "new_balance",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "WsolUnwrappedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "master_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
             "type": "u64"
           },
           {

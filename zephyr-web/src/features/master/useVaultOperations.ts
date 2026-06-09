@@ -1653,6 +1653,95 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
+  const closeVaultWsolAta = useCallback(async () => {
+    if (!program || !publicKey)
+      throw new Error("Program or wallet not initialized");
+
+    const [masterVaultPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("master_vault"), publicKey.toBuffer()],
+      program.programId,
+    );
+
+    const WSOL_MINT = new PublicKey("So11111111111111111111111111111111111111112");
+    const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+    const ATA_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M");
+
+    const [vaultWsolAta] = PublicKey.findProgramAddressSync(
+      [masterVaultPda.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), WSOL_MINT.toBuffer()],
+      ATA_PROGRAM_ID,
+    );
+
+    setLoading(true);
+    setError(null);
+    try {
+      const tx = await (program.methods
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .closeVaultWsolAta() as any)
+        .accounts({
+          master: publicKey,
+          masterVault: masterVaultPda,
+          vaultWsolAta,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .rpc();
+
+      console.log("wSOL ATA closed, native SOL returned to vault:", tx);
+      return tx;
+    } catch (err: unknown) {
+      console.error("Close wSOL ATA failed:", err);
+      const friendlyError = parseSolanaError(err);
+      setError(friendlyError);
+      throw new Error(friendlyError);
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  const unwrapVaultSol = useCallback(async () => {
+    if (!program || !publicKey)
+      throw new Error("Program or wallet not initialized");
+
+    const [masterVaultPda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("master_vault"), publicKey.toBuffer()],
+      program.programId,
+    );
+
+    const WSOL_MINT = new PublicKey("So11111111111111111111111111111111111111112");
+    const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+    const ATA_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M");
+
+    const [vaultWsolAta] = PublicKey.findProgramAddressSync(
+      [masterVaultPda.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), WSOL_MINT.toBuffer()],
+      ATA_PROGRAM_ID,
+    );
+
+    setLoading(true);
+    setError(null);
+    try {
+      const tx = await (program.methods
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        .unwrapVaultSol() as any)
+        .accounts({
+          master: publicKey,
+          masterVault: masterVaultPda,
+          vaultWsolAta,
+          wsolMint: WSOL_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .rpc();
+
+      console.log("wSOL unwrapped, native SOL returned to vault:", tx);
+      return tx;
+    } catch (err: unknown) {
+      console.error("Unwrap vault wSOL failed:", err);
+      const friendlyError = parseSolanaError(err);
+      setError(friendlyError);
+      throw new Error(friendlyError);
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
   const clearError = useCallback(() => setError(null), []);
 
   return {
@@ -1668,6 +1757,8 @@ export const useVaultOperations = () => {
     updateRiskConfig,
     updateCopierRiskParams,
     closeMasterVault,
+    closeVaultWsolAta,
+    unwrapVaultSol,
     getMasterVaultBalances,
     loading,
     error,
