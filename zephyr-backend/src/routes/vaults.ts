@@ -2,7 +2,9 @@ import express from "express";
 import { authenticate } from "../middleware/auth";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
-import { ForbiddenError, NotFoundError } from "@zephyr/core";
+import { getVaultTotalSolBalance } from "../services/VaultBalanceHelper";
+import { PublicKey } from "@solana/web3.js";
+import { ForbiddenError, NotFoundError, solanaService } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import {
   masterVaultCreateSchema,
@@ -299,6 +301,42 @@ router.get("/:vaultAddress", async (req, res, next) => {
 // ============================================
 // VAULT ACTIVITY ROUTES
 // ============================================
+
+/**
+ * GET /api/vaults/:vaultAddress/max-withdrawable
+ * Calculate the max SOL withdrawable from a vault (Total - Rent - Fee).
+ */
+router.get("/:vaultAddress/max-withdrawable", async (req, res, next) => {
+  try {
+    const { vaultAddress } = vaultAddressSchema.parse(req.params);
+    const vaultPubkey = new PublicKey(vaultAddress);
+    const connection = solanaService.getConnection();
+
+    // 1. Get raw account info to calculate rent exemption
+    const accountInfo = await connection.getAccountInfo(vaultPubkey);
+    const rentExempt = accountInfo
+      ? await connection.getMinimumBalanceForRentExemption(accountInfo.data.length)
+      : 0;
+
+    // 2. Get total balance (native + wSOL)
+    const totalBalance = await getVaultTotalSolBalance(connection, vaultPubkey);
+    // 3. Define a buffer for transaction fees (e.g., 0.005 SOL)
+    const FEE_BUFFER = 0.005 * 1e9;
+
+    const maxWithdrawable = Math.max(
+      0,
+      totalBalance * 1e9 - rentExempt - FEE_BUFFER
+    );
+
+    res.json({
+      success: true,
+      maxWithdrawable: maxWithdrawable / 1e9,
+    });
+  } catch (error) {
+    if (handleZodError(error, next)) return;
+    next(error);
+  }
+});
 
 /**
  * GET /api/vaults/:vaultAddress/activities
