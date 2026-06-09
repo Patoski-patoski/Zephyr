@@ -2910,6 +2910,71 @@ export type Zephyr = {
       ]
     },
     {
+      "name": "unwrapVaultSol",
+      "docs": [
+        "Burn all wSOL tokens in the vault's wSOL ATA and close it,",
+        "releasing native SOL back to the vault PDA for withdrawal."
+      ],
+      "discriminator": [
+        96,
+        193,
+        166,
+        141,
+        3,
+        185,
+        171,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "master",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "masterVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "master"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vaultWsolAta",
+          "writable": true
+        },
+        {
+          "name": "wsolMint"
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "updateConfig",
       "discriminator": [
         29,
@@ -4380,6 +4445,19 @@ export type Zephyr = {
         254,
         54,
         165
+      ]
+    },
+    {
+      "name": "wsolUnwrappedEvent",
+      "discriminator": [
+        177,
+        64,
+        13,
+        151,
+        24,
+        42,
+        229,
+        110
       ]
     }
   ],
@@ -6845,6 +6923,30 @@ export type Zephyr = {
           },
           {
             "name": "newBalance",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "wsolUnwrappedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "masterVault",
+            "type": "pubkey"
+          },
+          {
+            "name": "master",
+            "type": "pubkey"
+          },
+          {
+            "name": "amount",
             "type": "u64"
           },
           {

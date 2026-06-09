@@ -54,6 +54,12 @@ pub mod zephyr {
         instructions::close_vault_wsol_ata::handler(ctx)
     }
 
+    /// Burn all wSOL tokens in the vault's wSOL ATA and close it,
+    /// releasing native SOL back to the vault PDA for withdrawal.
+    pub fn unwrap_vault_sol(ctx: Context<UnwrapVaultSol>) -> Result<()> {
+        instructions::unwrap_vault_sol::handler(ctx)
+    }
+
     /// Initialize program config.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,

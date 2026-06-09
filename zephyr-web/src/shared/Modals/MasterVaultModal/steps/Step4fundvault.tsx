@@ -118,6 +118,7 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
 
   const walletAddress = publicKey?.toBase58()
   const { data: balanceData } = useWalletBalance(walletAddress)
+  const { data: vaultBalanceData } = useWalletBalance(vaultAddress)
   const { data: solPriceData } = useSolPrice()
 
   const balance = balanceData?.balance ?? null
@@ -197,7 +198,9 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
           </div>
           <p className='text-[20px] font-extrabold text-white m-0 leading-none'>
             <span className='text-[20px] font-[900] leading-[30px] text-white'>
-              0 SOL
+              {vaultBalanceData?.balance !== undefined
+                ? `${vaultBalanceData.balance.toFixed(2)} SOL`
+                : '0.00 SOL'}
             </span>
           </p>
           {vaultAddress && (

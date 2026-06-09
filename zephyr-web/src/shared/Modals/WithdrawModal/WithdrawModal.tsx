@@ -39,7 +39,7 @@ const NETWORK_FEE_SOL = 0.000005
 
 export const WithdrawModal = ({ open, onClose }: Props) => {
   const { selectedVaultPda } = useGeneralContext()
-  const { withdrawFromCopierVault, withdrawFromMasterVault } =
+  const { withdrawFromCopierVault, withdrawFromMasterVault, unwrapVaultSol } =
     useVaultOperations()
   const { refetchAll, copierVaults, masterVault } = useUserVaults()
   const { data: solPrice } = useSolPrice()
@@ -63,6 +63,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [onChainBalance, setOnChainBalance] = useState<number | null>(null)
   const [wsolSpendable, setWsolSpendable] = useState<number>(0)
+  const [rentExempt, setRentExempt] = useState<number>(0)
   const [balanceMismatch, setBalanceMismatch] = useState(false)
 
   const [prevOpen, setPrevOpen] = useState(open)
@@ -101,12 +102,19 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   }, [open])
 
   const checkOnChainBalance = useCallback(async () => {
-    if (!selectedVaultPda) return { aggregated: 0, nativeSol: 0, wsolSpendable: 0 }
+    if (!selectedVaultPda) return { aggregated: 0, nativeSol: 0, wsolSpendable: 0, rentExempt: 0 }
     try {
       const pubkey = new PublicKey(selectedVaultPda)
 
+      // Get vault account info to compute rent-exempt minimum
+      const accountInfo = await connection.getAccountInfo(pubkey)
+      const rentExemptMin = accountInfo
+        ? await connection.getMinimumBalanceForRentExemption(accountInfo.data.length)
+        : 0
+
       // Native lamports on the PDA
       const lamports = await connection.getBalance(pubkey)
+      const nativeSpendable = Math.max(0, lamports - rentExemptMin)
       const nativeSol = lamports / LAMPORTS_PER_SOL
 
       // Sum any wrapped SOL token accounts owned by the PDA (exclude rent reserve)
@@ -133,20 +141,21 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
         // ignore token lookup errors; fallback to native balance only
       }
 
-      return { aggregated: nativeSol + wsolLocal, nativeSol, wsolSpendable: wsolLocal }
+      const aggregated = nativeSpendable / LAMPORTS_PER_SOL + wsolLocal
+      return { aggregated, nativeSol, wsolSpendable: wsolLocal, rentExempt: rentExemptMin / LAMPORTS_PER_SOL }
     } catch {
-      return { aggregated: 0, nativeSol: 0, wsolSpendable: 0 }
+      return { aggregated: 0, nativeSol: 0, wsolSpendable: 0, rentExempt: 0 }
     }
   }, [selectedVaultPda, connection])
 
   useEffect(() => {
     if (open && selectedVaultPda) {
-      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal }) => {
+      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal, rentExempt: rentLocal }) => {
         setOnChainBalance(aggregated)
         setWsolSpendable(wsolLocal)
-        // Compare aggregated on-chain (native + wSOL) against dashboard's observable value
-        const dashboardAggregated = vaultBalance + wsolLocal
-        setBalanceMismatch(Math.abs(aggregated - dashboardAggregated) > 0.001)
+        setRentExempt(rentLocal)
+        const freshNativeOnly = aggregated - wsolLocal + rentLocal
+        setBalanceMismatch(Math.abs(freshNativeOnly - vaultBalance) > 0.001)
       })
     }
   }, [open, selectedVaultPda, vaultBalance, checkOnChainBalance])
@@ -157,8 +166,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     try {
       await refetchBalance()
       const freshBalance = await checkOnChainBalance()
-      setOnChainBalance(freshBalance)
-      setBalanceMismatch(Math.abs(freshBalance - vaultBalance) > 0.001)
+      setOnChainBalance(freshBalance.aggregated)
+      setWsolSpendable(freshBalance.wsolSpendable)
+      setRentExempt(freshBalance.rentExempt)
+      const freshNativeOnly = freshBalance.aggregated - freshBalance.wsolSpendable + freshBalance.rentExempt
+      setBalanceMismatch(Math.abs(freshNativeOnly - vaultBalance) > 0.001)
     } catch {
       setLocalError('Failed to sync vault. Please try again.')
     } finally {
@@ -201,14 +213,15 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     setLocalError(null)
     setSuccessMessage(null)
     const freshOnChain = await checkOnChainBalance()
+    const aggregatedBalance = freshOnChain.aggregated
 
     try {
-      setOnChainBalance(freshOnChain)
+      setOnChainBalance(aggregatedBalance)
 
-      if (withdrawAmount > freshOnChain) {
+      if (withdrawAmount > aggregatedBalance) {
         setBalanceMismatch(true)
         setLocalError(
-          `Insufficient on-chain balance. On-chain: ${freshOnChain.toFixed(
+          `Insufficient on-chain balance. On-chain: ${aggregatedBalance.toFixed(
             4
           )} SOL, Requested: ${withdrawAmount.toFixed(4)} SOL. ` +
             `This may happen if the vault was manually funded or if there's a sync issue. ` +
@@ -229,6 +242,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
       if (isCopier) {
         await withdrawFromCopierVault(selectedVaultPda, withdrawAmount)
       } else {
+        if (freshOnChain.wsolSpendable > 0) {
+          setLocalError('Step 1/2: Unwrapping wSOL...')
+          await unwrapVaultSol()
+          setLocalError('Step 2/2: Withdrawing SOL...')
+        }
         await withdrawFromMasterVault(withdrawAmount)
       }
       setStatus('success')
@@ -304,7 +322,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
             setLocalError(
               'Insufficient balance for this withdrawal.\n\n' +
                 'Your actual on-chain balance: ' +
-                freshOnChain.toFixed(4) +
+                aggregatedBalance.toFixed(4) +
                 ' SOL\n' +
                 'Requested amount: ' +
                 withdrawAmount.toFixed(4) +
@@ -423,8 +441,13 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                       Balance Mismatch Detected
                     </p>
                     <p className='text-[10px] text-red-300 mt-0.5'>
-                      On-chain: {onChainBalance.toFixed(4)} SOL | Dashboard: {(vaultBalance + wsolSpendable).toFixed(4)} SOL
+                      On-chain: {(onChainBalance + rentExempt).toFixed(4)} SOL | Dashboard: {vaultBalance.toFixed(4)} SOL
                     </p>
+                    {wsolSpendable > 0 && (
+                      <p className='text-[10px] text-amber-300 mt-1'>
+                        wSOL: {wsolSpendable.toFixed(4)} SOL (auto-unwrapped on withdrawal)
+                      </p>
+                    )}
                     <button
                       onClick={handleSyncVault}
                       disabled={syncing}
@@ -443,11 +466,26 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
               {!isNotAuthenticated &&
                 !balanceMismatch &&
                 onChainBalance !== null && (
-                  <div className='bg-green-900/20 border border-green-500/30 p-2 rounded-lg flex items-center gap-2'>
-                    <FiInfo className='text-green-400 shrink-0' size={14} />
-                    <p className='text-[10px] text-green-300'>
-                      On-chain balance verified: {onChainBalance.toFixed(4)} SOL
-                    </p>
+                  <div className='bg-green-900/20 border border-green-500/30 p-2 rounded-lg flex items-start gap-2'>
+                    <FiInfo className='text-green-400 shrink-0 mt-0.5' size={14} />
+                    <div>
+                      <p className='text-[11px] text-green-200 font-semibold mb-1'>
+                        Vault Balance: {(onChainBalance + rentExempt + wsolSpendable).toFixed(4)} SOL
+                      </p>
+                      <p className='text-[10px] text-green-300/90'>
+                        • Spendable: {onChainBalance.toFixed(4)} SOL
+                        {rentExempt > 0 && (
+                          <span className='text-green-400/50 ml-1'>
+                            ({rentExempt.toFixed(4)} SOL rent reserve)
+                          </span>
+                        )}
+                      </p>
+                      {wsolSpendable > 0 && (
+                        <p className='text-[10px] text-amber-300 mt-1'>
+                          wSOL: {wsolSpendable.toFixed(4)} SOL (auto-unwrapped on withdrawal)
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -481,7 +519,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   </p>
                   <div className='flex items-center gap-2'>
                     <p className='text-[10px] text-[#B0E4DD4D] tracking-[1px] leading-[15px] uppercase font-[700]'>
-                      On-chain: {onChainBalance?.toFixed(4) ?? '...'} SOL
+                      Withdrawable: {onChainBalance?.toFixed(4) ?? '...'} SOL
                     </p>
                     <button
                       onClick={handleSyncVault}
@@ -509,8 +547,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   <button
                     onClick={() => {
                       if (onChainBalance !== null) {
-                        const avail = onChainBalance - 0.003
-                        setAmount((avail > 0 ? avail : 0).toFixed(4))
+                        // Vault withdrawals don't need a buffer as signer (user wallet) pays fees
+                        setAmount(onChainBalance.toFixed(4))
                       }
                     }}
                     disabled={onChainBalance === null}
