@@ -71,6 +71,7 @@ export interface AlphaSignals {
   totalActiveCopiers: number;
   protocolVolumeUsd30d: number;
   protocolVolumeUsdAllTime: number;
+  protocolVolume24hChange: number;
 }
 
 // ── Constants
@@ -440,17 +441,50 @@ class LeaderboardService {
       0,
     );
 
-    // All-time protocol volume (direct DB query — immediate, no analytics dependency)
+    // All-time protocol volume
     const allTimeVolumeRow = await prisma.$queryRaw<{ vol: string | null }[]>`
-      SELECT SUM(amount_in_decimal)::text AS vol
+      SELECT SUM(volume_usd)::text AS vol
       FROM trades
       WHERE status IN ('CONFIRMED', 'PENDING')
       AND vault_type = 'MASTER'
     `;
-    const allTimeVolSol = parseFloat(allTimeVolumeRow[0]?.vol ?? "0") || 0;
+    const protocolVolumeUsdAllTime = parseFloat(allTimeVolumeRow[0]?.vol ?? "0") || 0;
+
+    // 24h Change Protocol Volume
+    const now = new Date();
+    const ago24h = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const ago48h = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+
+    const [vol24hRow, vol48hRow] = await Promise.all([
+      prisma.$queryRaw<{ vol: string | null }[]>`
+        SELECT SUM(volume_usd)::text AS vol
+        FROM trades
+        WHERE status IN ('CONFIRMED', 'PENDING')
+        AND vault_type = 'MASTER'
+        AND executed_at >= ${ago24h}
+      `,
+      prisma.$queryRaw<{ vol: string | null }[]>`
+        SELECT SUM(volume_usd)::text AS vol
+        FROM trades
+        WHERE status IN ('CONFIRMED', 'PENDING')
+        AND vault_type = 'MASTER'
+        AND executed_at >= ${ago48h}
+        AND executed_at < ${ago24h}
+      `
+    ]);
+
+    const vol24h = parseFloat(vol24hRow[0]?.vol ?? "0") || 0;
+    const volPrev24h = parseFloat(vol48hRow[0]?.vol ?? "0") || 0;
+
+    let protocolVolume24hChange = 0;
+    if (volPrev24h > 0) {
+      protocolVolume24hChange = ((vol24h - volPrev24h) / volPrev24h) * 100;
+    } else if (vol24h > 0) {
+      protocolVolume24hChange = 100;
+    }
+
     const solPriceMicroUsd = await this.getCachedSolPrice();
     const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
-    const protocolVolumeUsdAllTime = parseFloat((allTimeVolSol * solPriceUsd).toFixed(2));
 
     // Fetch protocol-wide Sharpe Ratio for signal
     const protocolSharpe = await this.computeProtocolSharpe();
@@ -501,6 +535,7 @@ class LeaderboardService {
       totalActiveCopiers: activeCopiersCount,
       protocolVolumeUsd30d,
       protocolVolumeUsdAllTime,
+      protocolVolume24hChange: Number(protocolVolume24hChange.toFixed(2)),
     };
   }
 
