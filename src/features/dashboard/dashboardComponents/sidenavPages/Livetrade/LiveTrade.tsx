@@ -149,7 +149,7 @@ const LiveTrade = () => {
     const pair = `${getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)}/${getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)}`
     
     const action = trade.status === 'CONFIRMED' 
-      ? (getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol) === 'SOL' ? 'BUY' : 'SELL')
+      ? (getTokenSymbol(trade.tokenIn, trade.tokenInSymbol) === 'SOL' ? 'BUY' : 'SELL')
       : 'PENDING'
     
     const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
