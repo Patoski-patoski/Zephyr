@@ -2959,7 +2959,8 @@
           "writable": true
         },
         {
-          "name": "wsol_mint"
+          "name": "wsol_mint",
+          "writable": true
         },
         {
           "name": "token_program",
