@@ -11,6 +11,71 @@ export const useMasterVault = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const initializeProgramConfig = useCallback(async () => {
+    if (!program || !publicKey) {
+      throw new Error("Program or wallet not initialized");
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [configPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("config")],
+        program.programId,
+      );
+
+      // Check if config already exists
+      const configAccountInfo =
+        await program.provider.connection.getAccountInfo(configPda);
+      if (configAccountInfo) {
+        console.log(
+          "Program config already exists on-chain:",
+          configPda.toString(),
+        );
+        return null;
+      }
+
+      console.log(
+        "Initializing program config on-chain...",
+        configPda.toString(),
+      );
+
+      const tx = await (
+        program.methods.initializeConfig(
+          500, // platform_fee_bps (5%)
+          9500, // trader_fee_bps (95%) - Sum must be 10000
+          2000, // max_success_fee_bps (20%)
+          100, // max_volume_fee_bps (1%)
+          publicKey, // fee_wallet (set to self for now)
+          publicKey, // admin (set to self for now)
+          1000, // atomic_threshold
+          50, // slot_grace_window (20 seconds)
+          1, // protocol_version
+          publicKey, // trusted_executor (set to self for now)
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ) as any
+      )
+        .accounts({
+          authority: publicKey,
+          config: configPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log("Program configuration successful:", tx);
+      return tx;
+    } catch (err: unknown) {
+      console.error("Error initializing config:", err);
+      setError(
+        err instanceof Error ? err.message : "An unknown error occurred",
+      );
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
   const createMasterVault = useCallback(async () => {
     if (!program || !publicKey) {
       throw new Error("Program or wallet not initialized");
@@ -31,6 +96,21 @@ export const useMasterVault = () => {
         program.programId,
       );
 
+      // Ensure program config exists before creating vault
+      const configAccountInfo =
+        await program.provider.connection.getAccountInfo(configPda);
+
+      if (!configAccountInfo) {
+        console.log("Program config not found, initializing first...");
+        const configTx = await initializeProgramConfig();
+        if (!configTx) {
+          throw new Error(
+            "Failed to initialize program config. Please try again.",
+          );
+        }
+        console.log("Program config initialized:", configTx);
+      }
+
       let tx: string | null = null;
 
       // Check if vault already exists on-chain
@@ -43,6 +123,25 @@ export const useMasterVault = () => {
           masterVaultPda.toString(),
         );
       } else {
+        // Pre-flight: ensure wallet has enough SOL to pay rent + tx fees
+        const connection = program.provider.connection;
+        const walletBalance = await connection.getBalance(publicKey);
+        // MasterExecutionVault is roughly 300 bytes; add a 10k lamport fee buffer
+        const VAULT_SIZE_ESTIMATE = 300;
+        const rentNeeded =
+          await connection.getMinimumBalanceForRentExemption(
+            VAULT_SIZE_ESTIMATE,
+          );
+        const TX_FEE_BUFFER = 10_000;
+        const minRequired = rentNeeded + TX_FEE_BUFFER;
+        if (walletBalance < minRequired) {
+          throw new Error(
+            `Your wallet needs at least ${(minRequired / 1e9).toFixed(4)} SOL to create a vault ` +
+              `(rent + fees), but it only has ${(walletBalance / 1e9).toFixed(4)} SOL. ` +
+              `Please fund your wallet and try again.`,
+          );
+        }
+
         // 2. Call Solana Program
         // Success fee: 2000 (20%), Volume fee: 50 (0.5%)
         // TP Trigger: 1000 (10%), TP Sell: 1000 (10%) - Minimum values required by program validation
@@ -145,83 +244,7 @@ export const useMasterVault = () => {
     } finally {
       setLoading(false);
     }
-  }, [program, publicKey, sendTransaction]);
-
-  const initializeProgramConfig = useCallback(async () => {
-    if (!program || !publicKey) {
-      throw new Error("Program or wallet not initialized");
-    }
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const [configPda] = PublicKey.findProgramAddressSync(
-        [Buffer.from("config")],
-        program.programId,
-      );
-
-      // Check if config already exists
-      const configAccountInfo =
-        await program.provider.connection.getAccountInfo(configPda);
-      if (configAccountInfo) {
-        console.log(
-          "Program config already exists on-chain:",
-          configPda.toString(),
-        );
-        return null;
-      }
-
-      console.log(
-        "Initializing program config on-chain...",
-        configPda.toString(),
-      );
-
-      const tx = await (
-        program.methods.initializeConfig(
-          // 500, // platform_fee_bps (5%)
-          // 9500, // trader_fee_bps (95%) - Sum must be 10000
-          // 2000, // max_success_fee_bps (20%)
-          // 100, // max_volume_fee_bps (1%)
-          // publicKey, // fee_wallet (set to self for now)
-          // publicKey, // admin (set to self for now)
-          // 1000, // atomic_threshold
-          // 50, // slot_grace_window (20 seconds)
-          // 1, // protocol_version
-          // // eslint-disable-next-line @typescript-eslint/no-explicit-any
-
-          500, // platform_fee_bps (5%)
-          9500, // trader_fee_bps (95%) - Sum must be 10000
-          2000, // max_success_fee_bps (20%)
-          100, // max_volume_fee_bps (1%)
-          publicKey, // fee_wallet (set to self for now)
-          publicKey, // admin (set to self for now)
-          1000, // atomic_threshold
-          50, // slot_grace_window (20 seconds)
-          1, // protocol_version
-          publicKey, // trusted_executor (set to self for now)
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ) as any
-      )
-        .accounts({
-          authority: publicKey,
-          config: configPda,
-          systemProgram: SystemProgram.programId,
-        })
-        .rpc();
-
-      console.log("Program configuration successful:", tx);
-      return tx;
-    } catch (err: unknown) {
-      console.error("Error initializing config:", err);
-      setError(
-        err instanceof Error ? err.message : "An unknown error occurred",
-      );
-      throw err;
-    } finally {
-      setLoading(false);
-    }
-  }, [program, publicKey]);
+  }, [program, publicKey, sendTransaction, initializeProgramConfig]);
 
   return { createMasterVault, initializeProgramConfig, loading, error };
 };

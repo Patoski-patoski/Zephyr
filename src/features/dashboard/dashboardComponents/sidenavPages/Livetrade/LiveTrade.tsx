@@ -149,7 +149,7 @@ const LiveTrade = () => {
     const pair = `${getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)}/${getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)}`
     
     const action = trade.status === 'CONFIRMED' 
-      ? (getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol) === 'SOL' ? 'BUY' : 'SELL')
+      ? (getTokenSymbol(trade.tokenIn, trade.tokenInSymbol) === 'SOL' ? 'BUY' : 'SELL')
       : 'PENDING'
     
     const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
@@ -183,7 +183,12 @@ const LiveTrade = () => {
       if (isOpen && pos.assetMint && pos.assetMint !== SOL_MINT) {
         const assetSymbol = getTokenSymbol(pos.assetMint)
         const entryPrice = pos.entryPrice / 1_000_000
-        const size = pos.size
+        const physToken = masterVault?.physicalPositions?.find(
+          (p) => p.mint === pos.assetMint,
+        );
+        const decimals = metadata[pos.assetMint]?.decimals ?? 6;
+        const size =
+          physToken?.amount ?? pos.size / Math.pow(10, decimals);
         const currentPriceVal = metadata[pos.assetMint]?.usdPrice || 0
         const pnl = (currentPriceVal - entryPrice) * size
         const pnlPct = entryPrice > 0 ? ((currentPriceVal - entryPrice) / entryPrice) * 100 : 0
