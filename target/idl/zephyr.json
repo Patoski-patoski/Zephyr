@@ -2960,7 +2960,8 @@
         },
         {
           "name": "wsol_mint",
-          "writable": true
+          "writable": true,
+          "address": "So11111111111111111111111111111111111111112"
         },
         {
           "name": "token_program",
