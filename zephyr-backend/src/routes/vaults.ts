@@ -323,10 +323,7 @@ router.get("/:vaultAddress/max-withdrawable", async (req, res, next) => {
     // 3. Define a buffer for transaction fees (e.g., 0.005 SOL)
     const FEE_BUFFER = 0.005 * 1e9;
 
-    const maxWithdrawable = Math.max(
-      0,
-      totalBalance * 1e9 - rentExempt - FEE_BUFFER
-    );
+    const maxWithdrawable = Math.max(0, totalBalance * 1e9 - rentExempt - FEE_BUFFER);
 
     res.json({
       success: true,

@@ -5,6 +5,7 @@ import { MdOutlineAccountBalanceWallet } from 'react-icons/md'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { useUserVaults } from '../../../../features/master/useUserVaults'
 import { useVaultOperations } from '../../../../features/master/useVaultOperations'
+import { useVaultBalance } from '../../../../features/vault/useVaultBalance'
 import { useWalletBalance } from '../../../../features/wallet/useWalletQuery'
 import { useSolPrice } from '../../../../core/hooks/usePrice'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
@@ -118,7 +119,7 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
 
   const walletAddress = publicKey?.toBase58()
   const { data: balanceData } = useWalletBalance(walletAddress)
-  const { data: vaultBalanceData } = useWalletBalance(vaultAddress)
+  const vaultBalance = useVaultBalance(vaultAddress)
   const { data: solPriceData } = useSolPrice()
 
   const balance = balanceData?.balance ?? null
@@ -198,9 +199,9 @@ const Step4FundVault: React.FC<Props> = ({ onNext, vaultAddress }) => {
           </div>
           <p className='text-[20px] font-extrabold text-white m-0 leading-none'>
             <span className='text-[20px] font-[900] leading-[30px] text-white'>
-              {vaultBalanceData?.balance !== undefined
-                ? `${vaultBalanceData.balance.toFixed(2)} SOL`
-                : '0.00 SOL'}
+              {vaultBalance.data !== undefined
+                ? `${vaultBalance.data.toFixed(4)} SOL`
+                : '0.0000 SOL'}
             </span>
           </p>
           {vaultAddress && (
