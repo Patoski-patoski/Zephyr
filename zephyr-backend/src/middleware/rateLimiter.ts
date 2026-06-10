@@ -1,13 +1,15 @@
 import { rateLimiterService, RATE_LIMITER_CONFIGS } from "../services/RedisRateLimiterService";
-import { RateLimiterRedis } from "rate-limiter-flexible";
+import { RateLimiterRedis, RateLimiterMemory } from "rate-limiter-flexible";
 import { Request } from "express";
 
-let globalLimiterInstance: RateLimiterRedis | undefined;
-let authLimiterInstance: RateLimiterRedis | undefined;
-let syncLimiterInstance: RateLimiterRedis | undefined;
-let profileUpdateLimiterInstance: RateLimiterRedis | undefined;
-let walletAddressLimiterInstance: RateLimiterRedis | undefined;
-let searchLimiterInstance: RateLimiterRedis | undefined;
+type RateLimiterInstance = RateLimiterRedis | RateLimiterMemory;
+
+let globalLimiterInstance: RateLimiterInstance | undefined;
+let authLimiterInstance: RateLimiterInstance | undefined;
+let syncLimiterInstance: RateLimiterInstance | undefined;
+let profileUpdateLimiterInstance: RateLimiterInstance | undefined;
+let walletAddressLimiterInstance: RateLimiterInstance | undefined;
+let searchLimiterInstance: RateLimiterInstance | undefined;
 
 export const initializeRateLimiters = async () => {
   globalLimiterInstance = rateLimiterService.createLimiter("global", RATE_LIMITER_CONFIGS.GLOBAL);
