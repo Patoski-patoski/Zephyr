@@ -9,6 +9,7 @@ import {
   SystemProgram,
   ComputeBudgetProgram,
   LAMPORTS_PER_SOL,
+  TransactionInstruction,
   SendTransactionError,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
@@ -662,7 +663,7 @@ export const useVaultOperations = () => {
             TOKEN_PROGRAM_ID.toBuffer(),
             new PublicKey(WSOL_MINT).toBuffer(),
           ],
-          new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"),
+          ASSOCIATED_TOKEN_PROGRAM_ID,
         );
 
         const [configPda] = PublicKey.findProgramAddressSync(
@@ -1187,30 +1188,48 @@ export const useVaultOperations = () => {
         console.log("callTradeIx built:", !!callTradeIx);
 
         // ── Close empty wSOL ATA to reclaim rent ──────────────────────────
-        let closeWsolAtaIx:
-          | import("@solana/web3.js").TransactionInstruction
-          | null = null;
+        // let closeWsolAtaIx:
+        //   | import("@solana/web3.js").TransactionInstruction
+        //   | null = null;
         // Default: do NOT close the vault's wSOL ATA after each trade. Close only when
         // the vault is being destroyed to reclaim rent. This avoids repeated ATA re-creation.
-        const shouldCloseWsolAta = false;
-        if (
-          resolvedTokenIn === WSOL_MINT &&
-          !isMockNetwork &&
-          shouldCloseWsolAta
-        ) {
-          console.log("Building close_vault_wsol_ata instruction...");
-          closeWsolAtaIx = await (
-            program.methods
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              .closeVaultWsolAta() as any
-          )
-            .accounts({
-              master: publicKey,
-              masterVault: masterVaultPda,
-              vaultWsolAta: vaultWsolAta,
-              tokenProgram: TOKEN_PROGRAM_ID,
-            })
-            .instruction();
+        // const shouldCloseWsolAta = false;
+        // if (
+        //   resolvedTokenIn === WSOL_MINT &&
+        //   !isMockNetwork &&
+        //   shouldCloseWsolAta
+        // ) {
+        //   console.log("Building close_vault_wsol_ata instruction...");
+        //   closeWsolAtaIx = await (
+        //     program.methods
+        //       // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        //       .closeVaultWsolAta() as any
+        //   )
+        //     .accounts({
+        //       master: publicKey,
+        //       masterVault: masterVaultPda,
+        //       vaultWsolAta: vaultWsolAta,
+        //       tokenProgram: TOKEN_PROGRAM_ID,
+        //     })
+        //     .instruction();
+        //   }
+        const isSellTrade =
+          params.tradeType === "Sell" || params.tradeType === "PartialSell";
+        const shouldUnwrapAfterSell =
+          isSellTrade && resolvedTokenOut === WSOL_MINT && !isMockNetwork;
+
+        let closeWsolAtaIx: TransactionInstruction | null = null;
+        if (shouldUnwrapAfterSell) {
+          closeWsolAtaIx =
+            await // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (program.methods.closeVaultWsolAta() as any)
+              .accounts({
+                master: publicKey,
+                masterVault: masterVaultPda,
+                vaultWsolAta: vaultWsolAta,
+                tokenProgram: TOKEN_PROGRAM_ID,
+              })
+              .instruction();
         }
 
         const { blockhash, lastValidBlockHeight } =
@@ -1657,9 +1676,6 @@ export const useVaultOperations = () => {
     const TOKEN_PROGRAM_ID = new PublicKey(
       "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
     );
-    const ATA_PROGRAM_ID = new PublicKey(
-      "ATokenGPvbdGVxr1b2hvZbsiqW5xr25e9q4S8f7K6M",
-    );
 
     const [vaultWsolAta] = PublicKey.findProgramAddressSync(
       [
@@ -1667,7 +1683,7 @@ export const useVaultOperations = () => {
         TOKEN_PROGRAM_ID.toBuffer(),
         WSOL_MINT.toBuffer(),
       ],
-      ATA_PROGRAM_ID,
+      ASSOCIATED_TOKEN_PROGRAM_ID,
     );
 
     setLoading(true);
