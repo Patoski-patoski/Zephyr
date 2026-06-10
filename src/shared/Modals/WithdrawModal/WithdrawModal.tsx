@@ -6,17 +6,19 @@ import {
   FiInfo,
   FiRefreshCw,
   FiUser
-} from 'react-icons/fi'
-import { useGeneralContext } from '../../../Context/GeneralContext'
-import { useVaultOperations } from '../../../features/master/useVaultOperations'
-import { useUserVaults } from '../../../features/master/useUserVaults'
-import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
-import { useSolPrice } from '../../../core/hooks/usePrice'
-import { useAuthStore } from '../../../features/auth/auth.store'
-import { useAuthLogin } from '../../../features/auth/useAuthLogin'
-import { useWallet } from '@solana/wallet-adapter-react'
-import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+} from 'react-icons/fi';
+import { useWallet } from '@solana/wallet-adapter-react';
+import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { useGeneralContext } from '@/Context/GeneralContext'
+import { useVaultOperations } from '@/features/master/useVaultOperations'
+import { useUserVaults } from '@/features/master/useUserVaults'
+import { useVaultBalance } from '@/features/vault/useVaultBalance'
+import { useMaxWithdrawable } from '@/features/vault/useMaxWithdrawable'
+import { useSolPrice } from '@/core/hooks/usePrice'
+import { useAuthStore } from '@/features/auth/auth.store'
+import { useAuthLogin } from '@/features/auth/useAuthLogin'
+
+import { endpoint } from '@/core/config/solanaWallet'
 import { useNotificationStore } from '../Notification/useNotificationStore'
 
 type Props = {
@@ -39,8 +41,11 @@ const NETWORK_FEE_SOL = 0.000005
 
 export const WithdrawModal = ({ open, onClose }: Props) => {
   const { selectedVaultPda } = useGeneralContext()
-  const { withdrawFromCopierVault, withdrawFromMasterVault, unwrapVaultSol } =
-    useVaultOperations()
+  const {
+    withdrawFromCopierVault,
+    withdrawFromMasterVault,
+    closeVaultWsolAta,
+     } = useVaultOperations()
   const { refetchAll, copierVaults, masterVault } = useUserVaults()
   const { data: solPrice } = useSolPrice()
   const { accessToken, hydrated } = useAuthStore()
@@ -50,10 +55,11 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
 
   const inputRef = useRef<HTMLInputElement>(null)
   const [amount, setAmount] = useState('')
-  const { data: balanceData, refetch: refetchBalance } = useWalletBalance(
+  const { data: fetchedVaultBalance, refetch: refetchBalance } = useVaultBalance(
     selectedVaultPda ?? undefined
   )
-  const vaultBalance = balanceData?.balance ?? 0
+  const { data: maxWithdrawable } = useMaxWithdrawable(selectedVaultPda ?? undefined)
+  const vaultBalance = fetchedVaultBalance ?? 0
   const [status, setStatus] = useState<
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
@@ -124,12 +130,10 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
 
         for (const acc of accounts.value) {
           try {
-            const info = acc.account.data.parsed.info as { isNative: boolean; tokenAmount?: { uiAmount?: number }; rentExemptReserve?: { uiAmount?: number } }
+            const info = acc.account.data.parsed.info as { isNative: boolean; tokenAmount?: { uiAmount?: number } }
             if (info?.isNative) {
               const tokenUi = Number(info.tokenAmount?.uiAmount || 0)
-              const rentReserve = Number(info.rentExemptReserve?.uiAmount || 0)
-              const spendable = Math.max(0, tokenUi - rentReserve)
-              wsolLocal += spendable
+              wsolLocal += tokenUi
             }
           } catch {
             // ignore malformed token account entries
@@ -148,12 +152,14 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
 
   useEffect(() => {
     if (open && selectedVaultPda) {
-      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal, rentExempt: rentLocal }) => {
+      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal, rentExempt: rentLocal, nativeSol }) => {
         setOnChainBalance(aggregated)
         setWsolSpendable(wsolLocal)
         setRentExempt(rentLocal)
-        const freshNativeOnly = aggregated - wsolLocal + rentLocal
-        setBalanceMismatch(Math.abs(freshNativeOnly - vaultBalance) > 0.001)
+        // Dashboard balance (vaultBalance) includes native SOL + wSOL.
+        // We compare it against total on-chain SOL (nativeSol + wsolLocal).
+        const totalOnChain = nativeSol + wsolLocal
+        setBalanceMismatch(Math.abs(totalOnChain - vaultBalance) > 0.001)
       })
     }
   }, [open, selectedVaultPda, vaultBalance, checkOnChainBalance])
@@ -167,8 +173,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
       setOnChainBalance(freshBalance.aggregated)
       setWsolSpendable(freshBalance.wsolSpendable)
       setRentExempt(freshBalance.rentExempt)
-      const freshNativeOnly = freshBalance.aggregated - freshBalance.wsolSpendable + freshBalance.rentExempt
-      setBalanceMismatch(Math.abs(freshNativeOnly - vaultBalance) > 0.001)
+      const totalOnChain = freshBalance.nativeSol + freshBalance.wsolSpendable
+      setBalanceMismatch(Math.abs(totalOnChain - vaultBalance) > 0.001)
     } catch {
       setLocalError('Failed to sync vault. Please try again.')
     } finally {
@@ -216,7 +222,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     try {
       setOnChainBalance(aggregatedBalance)
 
-      if (withdrawAmount > aggregatedBalance) {
+      // Use a small epsilon (1e-9) to avoid floating point precision issues
+      if (withdrawAmount > aggregatedBalance + 1e-9) {
         setBalanceMismatch(true)
         setLocalError(
           `Insufficient on-chain balance. On-chain: ${aggregatedBalance.toFixed(
@@ -241,9 +248,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
         await withdrawFromCopierVault(selectedVaultPda, withdrawAmount)
       } else {
         if (freshOnChain.wsolSpendable > 0) {
-          setLocalError('Step 1/2: Unwrapping wSOL...')
-          await unwrapVaultSol()
-          setLocalError('Step 2/2: Withdrawing SOL...')
+          await closeVaultWsolAta()
         }
         await withdrawFromMasterVault(withdrawAmount)
       }
@@ -392,12 +397,20 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                   WITHDRAW FUNDS {isCopier ? '(COPIER)' : '(MASTER)'}
                 </p>
 
-                <button
-                  onClick={onClose}
-                  className='bg-transparent border-none cursor-pointer'
-                >
-                  <FiX className='text-[#6b8c8a]' size={16} />
-                </button>
+                <div className='flex items-center gap-2'>
+                  <button
+                    onClick={() => setAmount(maxWithdrawable?.toFixed(4) || '0')}
+                    className='text-[10px] bg-green-500/10 hover:bg-green-500/20 text-green-400 px-2 py-0.5 rounded border border-green-500/20'
+                  >
+                    MAX
+                  </button>
+                  <button
+                    onClick={onClose}
+                    className='bg-transparent border-none cursor-pointer'
+                  >
+                    <FiX className='text-[#6b8c8a]' size={16} />
+                  </button>
+                </div>
               </div>
 
               {isNotAuthenticated && (
@@ -439,7 +452,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                       Balance Mismatch Detected
                     </p>
                     <p className='text-[10px] text-red-300 mt-0.5'>
-                      On-chain: {(onChainBalance + rentExempt).toFixed(4)} SOL | Dashboard: {vaultBalance.toFixed(4)} SOL
+                      Total On-chain: {(onChainBalance! + rentExempt).toFixed(4)} SOL | Dashboard: {vaultBalance.toFixed(4)} SOL
                     </p>
                     {wsolSpendable > 0 && (
                       <p className='text-[10px] text-amber-300 mt-1'>
@@ -468,7 +481,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
                     <FiInfo className='text-green-400 shrink-0 mt-0.5' size={14} />
                     <div>
                       <p className='text-[11px] text-green-200 font-semibold mb-1'>
-                        Vault Balance: {(onChainBalance + rentExempt + wsolSpendable).toFixed(4)} SOL
+                        Vault Balance: {(onChainBalance + rentExempt).toFixed(4)} SOL
                       </p>
                       <p className='text-[10px] text-green-300/90'>
                         • Spendable: {onChainBalance.toFixed(4)} SOL
