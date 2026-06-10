@@ -2286,6 +2286,8 @@ export type Zephyr = {
         },
         {
           name: "wsolMint";
+          writable: true;
+          address: "So11111111111111111111111111111111111111112";
         },
         {
           name: "tokenProgram";

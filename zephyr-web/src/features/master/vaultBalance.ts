@@ -1,4 +1,5 @@
 import { Connection, PublicKey } from "@solana/web3.js";
+import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 
 export const WSOL_MINT = new PublicKey(
   "So11111111111111111111111111111111111111112",
@@ -6,9 +7,7 @@ export const WSOL_MINT = new PublicKey(
 export const TOKEN_PROGRAM_ID = new PublicKey(
   "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
 );
-export const ATA_PROGRAM_ID = new PublicKey(
-  "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
-);
+export const ATA_PROGRAM_ID = ASSOCIATED_TOKEN_PROGRAM_ID;
 
 export function deriveWsolAta(vaultPda: PublicKey): PublicKey {
   const [ata] = PublicKey.findProgramAddressSync(
