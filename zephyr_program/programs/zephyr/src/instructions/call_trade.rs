@@ -390,11 +390,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     if use_atomic {
         require!(
-<<<<<<< HEAD
             copier_remaining_len >= active_copier_count as usize,
-=======
-            copier_remaining_len == active_copier_count as usize,
->>>>>>> 11e459c57d79212977010e5352bcc9608072d467
             VaultError::AtomicCopierCountMismatch
         );
     } else if active_copier_count > atomic_threshold {
