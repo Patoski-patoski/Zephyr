@@ -19,9 +19,11 @@ class RedisRateLimiterService {
   private limiters: Map<string, RateLimiterRedis | RateLimiterMemory> = new Map();
   private insuranceLimiters: Map<string, RateLimiterMemory> = new Map();
   private isConnected: boolean = false;
-  private useMemoryOnly = 
-    (process.env.NODE_ENV === "development" || !process.env.REDIS_URL) && 
-    (process.env.REDIS_USE_MEMORY_ONLY === "true" || redisUrl.includes("upstash.io") || !process.env.REDIS_URL);
+  private useMemoryOnly =
+    (process.env.NODE_ENV === "development" || !process.env.REDIS_URL) &&
+    (process.env.REDIS_USE_MEMORY_ONLY === "true" ||
+      redisUrl.includes("upstash.io") ||
+      !process.env.REDIS_URL);
 
   // Circuit Breaker for Redis
   private isRedisDown = false;
@@ -101,7 +103,10 @@ class RedisRateLimiterService {
     }
   }
 
-  public createLimiter(name: string, config: RateLimiterConfig): RateLimiterRedis | RateLimiterMemory {
+  public createLimiter(
+    name: string,
+    config: RateLimiterConfig,
+  ): RateLimiterRedis | RateLimiterMemory {
     const insuranceLimiter = new RateLimiterMemory({
       points: config.points,
       duration: config.duration,
@@ -146,7 +151,7 @@ class RedisRateLimiterService {
       if (this.useMemoryOnly || !this.checkHealth() || !this.isConnected) {
         // If we are in memory mode, 'limiter' is already a RateLimiterMemory
         // If we are falling back, we use the insurance limiter
-        const insurance = this.useMemoryOnly 
+        const insurance = this.useMemoryOnly
           ? (limiter as RateLimiterMemory)
           : this.insuranceLimiters.get(
               Array.from(this.limiters.entries()).find(([, v]) => v === limiter)?.[0] || "",

@@ -170,13 +170,18 @@ class RedisCachingService {
     }
 
     try {
-<<<<<<< HEAD
       // Use SCAN (cursor-based) instead of KEYS (O(N) full keyspace scan)
       const matchedKeys: string[] = [];
       let cursor = "0";
       const prefix = `${this.cachePrefix}${pattern}`;
       do {
-        const [nextCursor, keys] = await redisClient.scan(cursor, "MATCH", `${prefix}*`, "COUNT", 100);
+        const [nextCursor, keys] = await redisClient.scan(
+          cursor,
+          "MATCH",
+          `${prefix}*`,
+          "COUNT",
+          100,
+        );
         cursor = nextCursor;
         matchedKeys.push(...keys.map((k) => String(k)));
       } while (cursor !== "0");
@@ -188,18 +193,6 @@ class RedisCachingService {
         );
       }
       return matchedKeys.length;
-=======
-      // Use KEYS only for specific patterns
-      const keys = await redisClient.keys(`${this.cachePrefix}${pattern}*`);
-      if (keys.length > 0) {
-        const stringKeys = keys.map((k) => String(k));
-        await redisClient.del(stringKeys);
-        logger.debug(
-          `Cache DELETE pattern: ${pattern}* (${stringKeys.length} keys, ${l1Count} L1)`,
-        );
-      }
-      return keys.length;
->>>>>>> a8d76fb77d9cbbcd0171a1154f871f8b98260ce0
     } catch (error) {
       this.handleRedisError(error);
       return 0;
@@ -209,19 +202,8 @@ class RedisCachingService {
   public async exists(key: string): Promise<boolean> {
     if (this.l1Cache.has(key)) return true;
 
-<<<<<<< HEAD
     const result = await this.get(key);
     return result.data !== null;
-=======
-    if (!this.checkRedisHealth()) return false;
-
-    try {
-      return (await redisClient.exists(key)) === 1;
-    } catch (error) {
-      this.handleRedisError(error);
-      return false;
-    }
->>>>>>> a8d76fb77d9cbbcd0171a1154f871f8b98260ce0
   }
 
   public async invalidateModel(modelName: string): Promise<number> {
@@ -344,10 +326,6 @@ class RedisCachingService {
     await Promise.all([
       this.deletePattern(`user:${userId}`),
       this.deletePattern(`vaults:${userId}`),
-<<<<<<< HEAD
-=======
-      this.deletePattern(`leaderboard:*`),
->>>>>>> a8d76fb77d9cbbcd0171a1154f871f8b98260ce0
     ]);
   }
 
@@ -361,14 +339,7 @@ class RedisCachingService {
   }
 
   public async invalidateVault(vaultPda: string): Promise<void> {
-<<<<<<< HEAD
     await this.deletePattern(`vault:${vaultPda}`);
-=======
-    await Promise.all([
-      this.deletePattern(`vault:${vaultPda}`),
-      this.deletePattern(`leaderboard:*`),
-    ]);
->>>>>>> a8d76fb77d9cbbcd0171a1154f871f8b98260ce0
   }
 
   public async invalidateAll(): Promise<number> {

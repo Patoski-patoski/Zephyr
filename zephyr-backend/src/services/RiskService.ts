@@ -160,14 +160,18 @@ class RiskService {
     // state != Closed.
     let openPositionPnl = 0;
     const activeSlots: Array<{ size: bigint; entryPrice: bigint; realizedProfit: bigint }> = [];
-    const slots = (onChain.activePositions as Array<{
-      state: unknown;
-      size: { toString: () => string };
-      entryPrice: { toString: () => string };
-      realizedProfit: { toString: () => string };
-    }> | undefined) ?? [];
+    const slots =
+      (onChain.activePositions as
+        | Array<{
+            state: unknown;
+            size: { toString: () => string };
+            entryPrice: { toString: () => string };
+            realizedProfit: { toString: () => string };
+          }>
+        | undefined) ?? [];
     for (const slot of slots) {
-      const isClosed = slot.state && (typeof slot.state === "object" && "closed" in (slot.state as object));
+      const isClosed =
+        slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
       const size = BigInt(slot.size.toString());
       if (isClosed || size === 0n) continue;
       activeSlots.push({
