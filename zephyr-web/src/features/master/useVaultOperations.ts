@@ -136,6 +136,14 @@ function parseSolanaError(err: unknown): string {
           return "Transaction is too old or already processed. Please try again.";
         }
 
+        if (logsStr?.includes("changed the balance of a read-only account")) {
+          return (
+            "Transaction failed: a fee destination account (platform fee or Jito tip wallet) " +
+            "was marked read-only by the Jupiter route. This is a transaction assembly issue — " +
+            "please try again. If it persists, contact support."
+          );
+        }
+
         if (logsStr.includes("would exceed max compute budget")) {
           return "Transaction requires too much compute. Please try again later.";
         }
@@ -160,6 +168,14 @@ function parseSolanaError(err: unknown): string {
   // Check message for rent issues
   if (message.includes("insufficient funds for rent")) {
     return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
+  }
+
+  if (message.includes("changed the balance of a read-only account")) {
+    return (
+      "Transaction failed: a fee destination account (platform fee or Jito tip wallet) " +
+      "was marked read-only by the Jupiter route. This is a transaction assembly issue — " +
+      "please try again. If it persists, contact support."
+    );
   }
 
   if (
@@ -1084,6 +1100,17 @@ export const useVaultOperations = () => {
             isWritable: accountFlags.get(a.pubkey)?.isWritable ?? a.isWritable,
             isSigner: accountFlags.get(a.pubkey)?.isSigner ?? a.isSigner,
           }));
+
+          // Force all accounts that receive lamports from the program to be writable,
+          // regardless of how Jupiter classified them in the swap route.
+          const mustBeWritable = new Set([
+            platformFeeWallet.toBase58(),
+            JITO_TIP_WALLET.toBase58(),
+          ]);
+          jupiterSwapAccounts = jupiterSwapAccounts.map((a) => ({
+            ...a,
+            isWritable: a.isWritable || mustBeWritable.has(a.pubkey.toBase58()),
+          }));
           jupiterInstructionData = Buffer.from(swapIx.data, "base64");
 
           if (resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT) {
@@ -1097,6 +1124,15 @@ export const useVaultOperations = () => {
                 isSigner: false,
               });
             }
+          }
+
+          for (const addr of mustBeWritable) {
+            const existing = accountFlags.get(addr);
+            if (existing) {
+              accountFlags.set(addr, { ...existing, isWritable: true });
+            }
+            // If not already in the map, add it so it gets the right flag
+            // when it appears in remainingAccounts
           }
 
           if (swapIxResponse.addressLookupTableAddresses?.length) {
@@ -1195,7 +1231,19 @@ export const useVaultOperations = () => {
           }
         }
 
-        const allRemainingAccounts = [...remainingAccounts, ...jupiterSlice];
+        // Accounts that MUST be writable — our program transfers lamports to them.
+        // Jupiter may mark them read-only in its route, so we force writable here.
+        const feeAccountKeys = new Set([
+          platformFeeWallet.toBase58(),
+          JITO_TIP_WALLET.toBase58(),
+        ]);
+
+        const allRemainingAccounts = [...remainingAccounts, ...jupiterSlice].map((a) => {
+          if (feeAccountKeys.has(a.pubkey.toBase58())) {
+            return { ...a, isWritable: true };
+          }
+          return a;
+        });
 
         if (allRemainingAccounts.length > 60) {
           console.log(

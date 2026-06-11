@@ -96,6 +96,7 @@ pub struct CallTrade<'info> {
 
     /// CHECK: Optional Jito tip account. If provided in remaining_accounts (as the LAST account),
     /// a portion of the platform fee is sent here.
+    #[account(mut)]
     pub jito_tip_wallet: UncheckedAccount<'info>,
 }
 

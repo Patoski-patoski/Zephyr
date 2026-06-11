@@ -325,7 +325,8 @@
           "name": "jito_tip_wallet",
           "docs": [
             "a portion of the platform fee is sent here."
-          ]
+          ],
+          "writable": true
         }
       ],
       "args": [

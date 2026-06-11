@@ -331,7 +331,8 @@ export type Zephyr = {
           "name": "jitoTipWallet",
           "docs": [
             "a portion of the platform fee is sent here."
-          ]
+          ],
+          "writable": true
         }
       ],
       "args": [
