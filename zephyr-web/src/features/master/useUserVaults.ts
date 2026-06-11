@@ -126,7 +126,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   // Sync hasMaterVault state with context
@@ -165,7 +165,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   const { data: managedCopierVaults, isLoading: loadingManaged } = useQuery({
@@ -194,7 +194,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 
   const refetchAll = useCallback(async () => {
