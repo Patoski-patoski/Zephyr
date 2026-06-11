@@ -44,7 +44,7 @@ const RISK_PARAMS = {
   maxDailyLossBpsCap: 1000,
   maxStopLossBpsCap: 2000,
   minStopLossPct: 1,
-  minVaultDepositLamports: new BN(100_000_000), // 0.1 SOL
+  minVaultDepositLamports: new BN(10_000_000), // 0.01 SOL
 };
 
 function parseAnchorToml(filePath: string): { cluster: string; wallet: string } {

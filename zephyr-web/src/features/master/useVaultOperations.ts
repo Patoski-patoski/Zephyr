@@ -71,9 +71,12 @@ function parseSolanaError(err: unknown): string {
       if (logs) {
         const logsStr = logs.join(" ");
 
-        // Check for rent-related failures (usually a copier account issue)
+        // Check for rent-related failures
         if (logsStr.includes("insufficient funds for rent")) {
-          return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
+          if (logsStr.includes("account (5)")) {
+            return "Trade failed: Jito tip wallet or copier account lacks sufficient SOL for rent. Try a larger trade amount or ensure your wallet has enough SOL.";
+          }
+          return "One or more accounts lack sufficient SOL for rent. This usually happens with very small trades or empty fee wallets.";
         }
 
         if (logsStr.includes("AtomicCopierCountMismatch")) {
@@ -752,6 +755,13 @@ export const useVaultOperations = () => {
             },
           );
 
+          // Pre-flight: filter out copiers with insufficient lamports for rent.
+          // After a trade, the copier vault must still have >= rent-exempt minimum.
+          const copierDataLen = rawAccounts[0]?.account.data.length ?? 0;
+          const copierRentMin = copierDataLen
+            ? await connection.getMinimumBalanceForRentExemption(copierDataLen)
+            : 0;
+
           const activeCopiers = rawAccounts
             .map(({ pubkey, account }) => {
               try {
@@ -759,7 +769,7 @@ export const useVaultOperations = () => {
                   "copierVault",
                   account.data,
                 );
-                return { publicKey: pubkey, account: decoded };
+                return { publicKey: pubkey, account: decoded, lamports: account.lamports };
               } catch {
                 // Account is undersized (old layout) — skip silently.
                 // These copiers will be caught by the slot-based executor instead.
@@ -772,28 +782,34 @@ export const useVaultOperations = () => {
             .filter(
               (c): c is NonNullable<typeof c> =>
                 c !== null && !c.account.isPaused,
-            );
+            )
+            .filter((c) => {
+              // Skip copiers whose vault would drop below rent-exempt minimum
+              // after spending SOL on a trade. Minimum = rent + buffer for tx fees.
+              const minRequired = copierRentMin + 10_000; // rent + ~0.00001 SOL buffer
+              if (c.lamports < minRequired) {
+                console.warn(
+                  `Skipping copier ${c.publicKey.toBase58().slice(0, 8)}... ` +
+                    `insufficient lamports: ${c.lamports} < ${minRequired} (rent+buffer)`,
+                );
+                return false;
+              }
+              return true;
+            });
 
-          // After the rawAccounts.map() + filter step:
+          // After the rawAccounts.map() + filter steps:
           const skippedCount = rawAccounts.length - activeCopiers.length;
 
           if (
             skippedCount > 0 &&
             activeCopiers.length < onChainActiveCopierCount
           ) {
-            // The program will reject this transaction because active_copier_count
-            // on-chain doesn't match what we can safely pass. Surface this clearly.
-            throw new Error(
-              `Trade blocked: ${skippedCount} copier vault(s) linked to your master vault ` +
-                `were created with an older program version and cannot be included in this transaction. ` +
-                `Affected vault(s): ${rawAccounts
-                  .filter(
-                    ({ pubkey }) =>
-                      !activeCopiers.some((c) => c.publicKey.equals(pubkey)),
-                  )
-                  .map(({ pubkey }) => pubkey.toBase58().slice(0, 8) + "...")
-                  .join(", ")}. ` +
-                `The copier(s) must close and re-create their vault to resume copy trading.`,
+            // Not all copiers could be included — proceed without throwing.
+            // Some copiers will be caught by the slot-based executor instead.
+            console.warn(
+              `Warning: ${skippedCount} of ${onChainActiveCopierCount} copier vault(s) ` +
+                `skipped (stale layout or insufficient rent balance). ` +
+                `Proceeding with ${activeCopiers.length} copier(s) in atomic fan-out.`,
             );
           }
 

@@ -3,6 +3,7 @@
 import {
   Connection,
   VersionedTransaction,
+  Transaction,
   PublicKey,
 } from "@solana/web3.js";
 import { logger } from "@zephyr/core";
@@ -26,7 +27,7 @@ class JitoService {
    * Send a bundle of transactions to Jito.
    * @param transactions Array of signed VersionedTransactions
    */
-  public async sendBundle(transactions: VersionedTransaction[]): Promise<string> {
+  public async sendBundle(transactions: (VersionedTransaction | Transaction)[]): Promise<string> {
     if (transactions.length === 0) {
       throw new Error("Cannot send an empty bundle");
     }
