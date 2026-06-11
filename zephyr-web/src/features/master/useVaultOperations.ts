@@ -76,10 +76,10 @@ function parseSolanaError(err: unknown): string {
           return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
         }
 
-        if (logsStr.includes('AtomicCopierCountMismatch')) {
+        if (logsStr.includes("AtomicCopierCountMismatch")) {
           return (
-            'Trade failed: a linked copier vault has an outdated account layout. ' +
-            'The copier must re-create their vault. Your funds are safe.'
+            "Trade failed: a linked copier vault has an outdated account layout. " +
+            "The copier must re-create their vault. Your funds are safe."
           );
         }
 
@@ -758,32 +758,34 @@ export const useVaultOperations = () => {
                 c !== null && !c.account.isPaused,
             );
 
-            // After the rawAccounts.map() + filter step:
-const skippedCount = rawAccounts.length - activeCopiers.length;
+          // After the rawAccounts.map() + filter step:
+          const skippedCount = rawAccounts.length - activeCopiers.length;
 
-if (skippedCount > 0 && activeCopiers.length < onChainActiveCopierCount) {
-  // The program will reject this transaction because active_copier_count
-  // on-chain doesn't match what we can safely pass. Surface this clearly.
-  throw new Error(
-    `Trade blocked: ${skippedCount} copier vault(s) linked to your master vault ` +
-    `were created with an older program version and cannot be included in this transaction. ` +
-    `Affected vault(s): ${rawAccounts
-      .filter(({ pubkey }) =>
-        !activeCopiers.some(c => c.publicKey.equals(pubkey))
-      )
-      .map(({ pubkey }) => pubkey.toBase58().slice(0, 8) + '...')
-      .join(', ')}. ` +
-    `The copier(s) must close and re-create their vault to resume copy trading.`
-  );
-}
+          if (
+            skippedCount > 0 &&
+            activeCopiers.length < onChainActiveCopierCount
+          ) {
+            // The program will reject this transaction because active_copier_count
+            // on-chain doesn't match what we can safely pass. Surface this clearly.
+            throw new Error(
+              `Trade blocked: ${skippedCount} copier vault(s) linked to your master vault ` +
+                `were created with an older program version and cannot be included in this transaction. ` +
+                `Affected vault(s): ${rawAccounts
+                  .filter(
+                    ({ pubkey }) =>
+                      !activeCopiers.some((c) => c.publicKey.equals(pubkey)),
+                  )
+                  .map(({ pubkey }) => pubkey.toBase58().slice(0, 8) + "...")
+                  .join(", ")}. ` +
+                `The copier(s) must close and re-create their vault to resume copy trading.`,
+            );
+          }
 
           remainingAccounts = activeCopiers.map((c) => ({
             pubkey: c.publicKey,
             isWritable: true,
             isSigner: false,
           }));
-
-          
 
           console.log(
             `Prepared ${remainingAccounts.length} copier accounts for atomic fan-out ` +
