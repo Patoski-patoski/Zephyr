@@ -2959,7 +2959,9 @@
           "writable": true
         },
         {
-          "name": "wsol_mint"
+          "name": "wsol_mint",
+          "writable": true,
+          "address": "So11111111111111111111111111111111111111112"
         },
         {
           "name": "token_program",

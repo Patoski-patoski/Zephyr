@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FiShield, FiAlertTriangle } from 'react-icons/fi'
-import { useMasterVault } from '../../../../features/master/useMasterVault'
-import { useGeneralContext } from '../../../../Context/GeneralContext'
-import { network } from '../../../../core/config/solanaWallet'
+import { useMasterVault } from '@/features/master/useMasterVault'
+import { useGeneralContext } from '@/Context/GeneralContext'
+import { network } from '@/core/config/solanaWallet'
 
 const networkLabel: Record<string, string> = {
   'mainnet-beta': 'Mainnet Beta',
@@ -12,7 +12,7 @@ const networkLabel: Record<string, string> = {
 }
 const displayNetwork = networkLabel[network] || network
 
-// ─── TYPES ───────────────────────────────────────────────────────────────────
+// ─── TYPES 
 
 interface Props {
   onNext: () => void
@@ -20,7 +20,7 @@ interface Props {
   setCreatedVaultAddress: (address: string) => void
 }
 
-// ─── INNER COMPONENTS ─────────────────────────────────────────────────────────
+// ─── INNER COMPONENTS 
 
 const StepIndicator = () => (
   <div className='flex items-center gap-2 mb-5'>
@@ -86,7 +86,7 @@ const Spinner = ({
   </>
 )
 
-// ─── COMPONENT ────────────────────────────────────────────────────────────────
+// ─── COMPONENT 
 
 const Step3CreateVault: React.FC<Props> = ({
   onNext,

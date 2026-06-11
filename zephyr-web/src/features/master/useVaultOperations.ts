@@ -76,6 +76,13 @@ function parseSolanaError(err: unknown): string {
           return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
         }
 
+        if (logsStr.includes('AtomicCopierCountMismatch')) {
+          return (
+            'Trade failed: a linked copier vault has an outdated account layout. ' +
+            'The copier must re-create their vault. Your funds are safe.'
+          );
+        }
+
         if (
           logsStr.includes("insufficient lamports") ||
           logsStr.includes("insufficient funds") ||
@@ -714,16 +721,42 @@ export const useVaultOperations = () => {
             `Fetching ${onChainActiveCopierCount} copiers for atomic fan-out via RPC...`,
           );
 
-          const allCopiers = await program.account.copierVault.all([
+          const rawAccounts = await connection.getProgramAccounts(
+            program.programId,
             {
-              memcmp: {
-                offset: 40,
-                bytes: masterVaultPda.toBase58(),
-              },
+              filters: [
+                {
+                  // discriminator(8) + copier pubkey(32) = master_vault at offset 40
+                  memcmp: {
+                    offset: 40,
+                    bytes: masterVaultPda.toBase58(),
+                  },
+                },
+              ],
             },
-          ]);
+          );
 
-          const activeCopiers = allCopiers.filter((c) => !c.account.isPaused);
+          const activeCopiers = rawAccounts
+            .map(({ pubkey, account }) => {
+              try {
+                const decoded = program.coder.accounts.decode(
+                  "copierVault",
+                  account.data,
+                );
+                return { publicKey: pubkey, account: decoded };
+              } catch {
+                // Account is undersized (old layout) — skip silently.
+                // These copiers will be caught by the slot-based executor instead.
+                console.warn(
+                  `Skipping stale copier vault ${pubkey.toBase58()} (deserialization failed — likely old account layout)`,
+                );
+                return null;
+              }
+            })
+            .filter(
+              (c): c is NonNullable<typeof c> =>
+                c !== null && !c.account.isPaused,
+            );
 
           remainingAccounts = activeCopiers.map((c) => ({
             pubkey: c.publicKey,
@@ -732,7 +765,8 @@ export const useVaultOperations = () => {
           }));
 
           console.log(
-            `Prepared ${remainingAccounts.length} copier accounts for atomic fan-out (Found ${allCopiers.length} total)`,
+            `Prepared ${remainingAccounts.length} copier accounts for atomic fan-out ` +
+              `(${rawAccounts.length - activeCopiers.length} skipped as stale)`,
           );
         } else {
           console.log(

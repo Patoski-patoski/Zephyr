@@ -390,7 +390,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
     if use_atomic {
         require!(
-            copier_remaining_len == active_copier_count as usize,
+            copier_remaining_len >= active_copier_count as usize,
             VaultError::AtomicCopierCountMismatch
         );
     } else if active_copier_count > atomic_threshold {
@@ -640,7 +640,17 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             let mut data = acc_info.try_borrow_mut_data()?;
             require!(data.len() >= 8, VaultError::CopierVaultMasterMismatch);
 
-            let mut copier_vault = CopierVault::try_deserialize(&mut &data[..])?;
+            let mut copier_vault = match CopierVault::try_deserialize(&mut &data[..]) {
+                Ok(v) => v,
+                Err(_) => {
+                    msg!(
+                        "Skipping stale copier vault {}: old account layout, will be caught by slot executor",
+                        copier_vault_pubkey
+                    );
+                    continue; // skip instead of failing the whole tx
+                }
+            };
+            
             require!(
                 copier_vault.master_vault == master_vault_key,
                 VaultError::CopierVaultMasterMismatch
