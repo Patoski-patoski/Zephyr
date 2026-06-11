@@ -265,14 +265,21 @@ class LeaderboardService {
       GROUP BY mev.id
     `;
     const tradeCountByVaultId = new Map<string, number>(
-      tradeCountRows.map(r => [r.vaultId, Number(r.count)]),
+      tradeCountRows.map((r) => [r.vaultId, Number(r.count)]),
     );
 
     // Compute metrics for every vault
     const traders: LeaderboardEntry[] = vaults.map((vault, idx) => {
       const liveAumUsd = copierVaultsByMasterId.get(vault.id);
       const profitFactor = profitFactorsByVaultId.get(vault.id) || 1.0;
-      const metrics = this.computeMetrics(vault, period, startDate, liveAumUsd, profitFactor, tradeCountByVaultId.get(vault.id));
+      const metrics = this.computeMetrics(
+        vault,
+        period,
+        startDate,
+        liveAumUsd,
+        profitFactor,
+        tradeCountByVaultId.get(vault.id),
+      );
       const compositeScore = this.computeCompositeScore(metrics);
 
       return {
@@ -470,7 +477,7 @@ class LeaderboardService {
         AND vault_type = 'MASTER'
         AND executed_at >= ${ago48h}
         AND executed_at < ${ago24h}
-      `
+      `,
     ]);
 
     const vol24h = parseFloat(vol24hRow[0]?.vol ?? "0") || 0;

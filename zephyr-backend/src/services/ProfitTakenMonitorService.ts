@@ -193,7 +193,8 @@ class ProfitTakeMonitorService {
 
     for (const slot of slots) {
       if (!slot) continue;
-      const isClosed = slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
+      const isClosed =
+        slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
       if (isClosed || slot.profitTaken) continue;
 
       const assetMintStr = slot.assetMint.toString();
@@ -234,7 +235,8 @@ class ProfitTakeMonitorService {
 
     for (const slot of slots) {
       if (!slot) continue;
-      const isClosed = slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
+      const isClosed =
+        slot.state && typeof slot.state === "object" && "closed" in (slot.state as object);
       if (isClosed || slot.profitTaken) continue;
 
       const assetMintStr = slot.assetMint.toString();
@@ -361,10 +363,12 @@ class ProfitTakeMonitorService {
           select: { takeProfitSellBps: true },
         });
         if (!onChain || !vaultDb) return;
-        const targetSlot = (onChain.activePositions as Array<{
-          assetMint: { toString: () => string };
-          size: { toString: () => string };
-        }>).find((s) => s.assetMint.toString() === targetAssetMint);
+        const targetSlot = (
+          onChain.activePositions as Array<{
+            assetMint: { toString: () => string };
+            size: { toString: () => string };
+          }>
+        ).find((s) => s.assetMint.toString() === targetAssetMint);
         if (!targetSlot) return;
         const remainingSize: bigint = BigInt(targetSlot.size.toString());
         const sellBps = BigInt(vaultDb.takeProfitSellBps);
@@ -376,10 +380,12 @@ class ProfitTakeMonitorService {
           select: { stopLossSellBps: true },
         });
         if (!onChain || !vaultDb) return;
-        const targetSlot = (onChain.activePositions as Array<{
-          assetMint: { toString: () => string };
-          size: { toString: () => string };
-        }>).find((s) => s.assetMint.toString() === targetAssetMint);
+        const targetSlot = (
+          onChain.activePositions as Array<{
+            assetMint: { toString: () => string };
+            size: { toString: () => string };
+          }>
+        ).find((s) => s.assetMint.toString() === targetAssetMint);
         if (!targetSlot) return;
         const remainingSize: bigint = BigInt(targetSlot.size.toString());
         const sellBps = BigInt(vaultDb.stopLossSellBps);
