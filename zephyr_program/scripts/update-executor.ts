@@ -92,6 +92,13 @@ async function main() {
   console.log("\n📡 Sending transaction...");
 
   try {
+
+    await program.methods.updateConfig(
+      null, null, null, null, null, null, null,
+      0,    // atomic_threshold = 0 forces slot-based for all masters
+      null, null, null
+    ).accounts({ authority: deployerKeypair.publicKey, config: configPda }).rpc();
+
     const tx = await (program.methods as any)
       .updateConfig(
         null, // platform_fee_bps
