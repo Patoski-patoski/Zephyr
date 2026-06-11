@@ -41,3 +41,7 @@ zephyr_tracker.md
 commit.txt
 
 *.webm
+
+authority.json
+program-id-mainnet.json
+program-id.json

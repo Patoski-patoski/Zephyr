@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 *.webm
+
+zephyr_program/authority.json
+zephyr_program/program-id-mainnet.json
+zephyr_program/program-id.json
+zephyr_program/zephyr.so
