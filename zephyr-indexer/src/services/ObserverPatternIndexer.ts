@@ -1,7 +1,7 @@
 // zephyr-indexer/src/services/ObserverPatternIndexer.ts
 // Observer Pattern Indexer - Handles copy trading logic
 
-import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
 import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
 import { Zephyr, IDL } from "@zephyr/program";
 import { prisma, VaultType, TradeStatus } from "@zephyr/db";
@@ -217,16 +217,22 @@ class ObserverPatternIndexer {
         })
         .instruction();
 
+      const tipIx = SystemProgram.transfer({
+        fromPubkey: this.executorKeypair!.publicKey,
+        toPubkey: jitoTipAccount,
+        lamports: 100_000,
+      });
+
       const messageV0 = new TransactionMessage({
         payerKey: this.executorKeypair!.publicKey,
         recentBlockhash: blockhash,
-        instructions: [ix],
-      }).compileToV0Message();
+        instructions: [tipIx, ix],
+      }).compileToLegacyMessage();
 
-      const tx = new VersionedTransaction(messageV0);
-      tx.sign([this.executorKeypair!]);
+      const tx = new Transaction(messageV0);
+      tx.sign(this.executorKeypair!);
 
-      const signature = bs58.encode(tx.signatures[0]);
+      const signature = tx.signatures[0].signature?.toString("base64") ?? bs58.encode(tx.serialize());
 
       await jitoService.sendBundle([tx]);
 
@@ -407,7 +413,7 @@ class ObserverPatternIndexer {
 
     try {
       const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
-      const transactions: VersionedTransaction[] = [];
+      const transactions: Transaction[] = [];
       const recordPromises: Promise<any>[] = [];
 
       const [configPda] = PublicKey.findProgramAddressSync(
@@ -461,16 +467,22 @@ class ObserverPatternIndexer {
           })
           .instruction();
 
+        const tipIx = SystemProgram.transfer({
+          fromPubkey: this.executorKeypair!.publicKey,
+          toPubkey: jitoTipAccount,
+          lamports: 100_000,
+        });
+
         const messageV0 = new TransactionMessage({
           payerKey: this.executorKeypair!.publicKey,
           recentBlockhash: blockhash,
-          instructions: [ix],
-        }).compileToV0Message();
+          instructions: [tipIx, ix],
+        }).compileToLegacyMessage();
 
-        const tx = new VersionedTransaction(messageV0);
-        tx.sign([this.executorKeypair!]);
+        const tx = new Transaction(messageV0);
+        tx.sign(this.executorKeypair!);
         
-        const signature = bs58.encode(tx.signatures[0]);
+        const signature = tx.signatures[0].signature?.toString("base64") ?? bs58.encode(tx.serialize());
         transactions.push(tx);
 
         // Prepare DB record
@@ -484,7 +496,7 @@ class ObserverPatternIndexer {
         log.info(`📦 Jito bundle ${bundleIndex} sent`, {
           bundleId,
           txCount: transactions.length,
-          firstTx: bs58.encode(transactions[0].signatures[0]),
+          firstTx: bs58.encode(transactions[0].signatures[0].signature ?? Buffer.alloc(64)),
         });
         
         // Wait for all DB records to be created
@@ -544,6 +556,9 @@ class ObserverPatternIndexer {
       const amountOutRaw = BigInt(event.minAmountOut?.toString() ?? "0");
       const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(1_000_000_000);
 
+      const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+      const assetMint = isBuy ? event.tokenOut.toString() : event.tokenIn.toString();
+
       await prisma.trade.upsert({
         where: { signature: mirrorSignature },
         create: {
@@ -561,6 +576,8 @@ class ObserverPatternIndexer {
           amountOutDecimal,
           slippage: new Decimal(0),
           status: TradeStatus.CONFIRMED,
+          tradeType: this.resolveTradeType(event.tradeType),
+          assetMint,
         },
         update: {
           amountInRaw: copierAmount,
@@ -583,6 +600,13 @@ class ObserverPatternIndexer {
         copier: copier.vaultPda,
       });
     }
+  }
+
+  private resolveTradeType(tradeType: any): string {
+    if (tradeType?.buy) return "BUY";
+    if (tradeType?.sell) return "SELL";
+    if (tradeType?.partialSell) return "PARTIAL_SELL";
+    return "BUY";
   }
 
   private sleep(ms: number): Promise<void> {

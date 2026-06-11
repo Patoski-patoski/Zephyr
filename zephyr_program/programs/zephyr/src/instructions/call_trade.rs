@@ -740,8 +740,8 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 "Cw8CFyMvGrnC7JvSbxDIhyLcM6Lsh5A6XNo6y2KzD2sZ",
                 "ADuYecEMvY499q72T9oZ2Z87zWf9TzYF2u7E6Wz1F92K",
                 "Df6y8pL45R3H7qjGvWf8vV9L9S1yGfF2qL6M5e1f7S8",
-                "ADa68Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
-                "D896Z1ZfS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Qy1G7zS6Q",
+                "ADa68zstRtXy9SeZqb9qS95KzV9G6qZ392X2u2Kz6M",
+                "D896CcYthScyuYf9zX9y8K5Y8X6y9Z9zY6y8K5Y8X6y",
                 "3AVi9Tg9Uo68ayJjiSthEBvgeESuTndD6ZzvU9H94V2M",
             ];
 
@@ -749,19 +749,23 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 .iter()
                 .any(|&addr| jito_tip_info.key().to_string() == addr);
 
-            if is_jito_tip && platform_fee >= 1000 {
+            // Minimum tip of 1M lamports (0.001 SOL) to ensure rent-exemption even if account is empty.
+            // Only tip if platform_fee is large enough to cover it.
+            if is_jito_tip && platform_fee >= 1_001_000 {
+                let tip_amount = 1_000_000; // 0.001 SOL tip
+                
                 **vault_info.try_borrow_mut_lamports()? = vault_info
                     .lamports()
-                    .checked_sub(1000)
+                    .checked_sub(tip_amount)
                     .ok_or(VaultError::MathOverflow)?;
 
                 **jito_tip_info.try_borrow_mut_lamports()? = jito_tip_info
                     .lamports()
-                    .checked_add(1000)
+                    .checked_add(tip_amount)
                     .ok_or(VaultError::MathOverflow)?;
 
-                final_platform_fee = platform_fee.saturating_sub(1000);
-                msg!("Jito tip of 1000 lamports paid from platform fee");
+                final_platform_fee = platform_fee.saturating_sub(tip_amount);
+                msg!("Jito tip of {} lamports paid from platform fee", tip_amount);
             }
 
             if final_platform_fee > 0 {
@@ -877,6 +881,23 @@ pub fn apply_mirror_to_copier_atomic(
     if let Some(idx) = find_position_slot(&copier_vault.active_positions, &params.asset_mint) {
         copier_vault.active_positions[idx].last_updated = timestamp;
     }
+
+    // Update virtual balance: decrease on buy, increase on sell
+    match params.trade_type {
+        TradeType::Buy => {
+            copier_vault.balance = copier_vault
+                .balance
+                .checked_sub(filled_amount)
+                .unwrap_or(0);
+        }
+        TradeType::Sell | TradeType::PartialSell => {
+            copier_vault.balance = copier_vault
+                .balance
+                .checked_add(filled_amount)
+                .ok_or(VaultError::MathOverflow)?;
+        }
+    }
+
     copier_vault.stats.total_trades = copier_vault
         .stats
         .total_trades

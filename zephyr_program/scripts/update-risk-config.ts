@@ -87,12 +87,16 @@ async function main() {
   const maxDrawdownCapPct = Number(getEnv("MAX_DRAWDOWN_CAP_PCT", "90"));
   const maxTradeSizeCapPct = Number(getEnv("MAX_TRADE_SIZE_CAP_PCT", "100"));
   const minStopLossPct = Number(getEnv("MIN_STOP_LOSS_PCT", "1"));
+  const minVaultDepositLamports = getEnv("MIN_VAULT_DEPOSIT_LAMPORTS", "") !== "" 
+    ? new BN(process.env.MIN_VAULT_DEPOSIT_LAMPORTS!) 
+    : null;
 
   console.log(`  max_drawdown_cap_pct:   ${maxDrawdownCapPct}%`);
   console.log(`  max_trade_size_cap_pct: ${maxTradeSizeCapPct}%`);
   console.log(`  max_daily_loss_bps_cap: ${maxDailyLossBpsCap} (${(maxDailyLossBpsCap / 100).toFixed(0)}%)`);
   console.log(`  max_stop_loss_bps_cap:  ${maxStopLossBpsCap} (${(maxStopLossBpsCap / 100).toFixed(0)}%)`);
   console.log(`  min_stop_loss_pct:      ${minStopLossPct}%`);
+  console.log(`  min_vault_deposit:      ${minVaultDepositLamports ? minVaultDepositLamports.toString() : "No change"}`);
   console.log("═".repeat(50));
 
   const tx = new Transaction();
@@ -103,7 +107,8 @@ async function main() {
       maxDailyLossBpsCap,
       maxStopLossBpsCap,
       minStopLossPct,
-      null, null, null, null, null
+      minVaultDepositLamports, 
+      null, null, null, null
     )
     .accountsPartial({
       authority: deployerKeypair.publicKey,
