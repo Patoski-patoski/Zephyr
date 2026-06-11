@@ -17,6 +17,6 @@ export const useVaultBalance = (address?: string) => {
       return await getVaultTotalSolBalance(connection, publicKey);
     },
     enabled: !!address,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
   });
 };

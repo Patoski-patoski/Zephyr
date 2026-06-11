@@ -89,8 +89,10 @@ class Server {
     this.app.use(express.json());
     this.app.use(cookieParser());
 
-    // Apply global rate limiting to all requests
-    this.app.use(globalLimiter);
+    // Apply global rate limiting to all requests (skip in development to save Redis quota)
+    if (process.env.NODE_ENV !== "development") {
+      this.app.use(globalLimiter);
+    }
 
     const stream = {
       write: (message: string) => logger.http(message.trim()),

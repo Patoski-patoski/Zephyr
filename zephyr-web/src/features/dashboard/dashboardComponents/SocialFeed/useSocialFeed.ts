@@ -22,7 +22,7 @@ export function useSocialFeed() {
         return [];
       }
     },
-    refetchInterval: 30000, // Refresh every 30 seconds
+    refetchInterval: 60000, // Refresh every 60 seconds
   });
 
   const postMutation = useMutation({
