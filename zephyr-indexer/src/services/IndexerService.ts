@@ -166,8 +166,16 @@ class SolanaIndexer {
 
         if (!type) continue;
 
-        // Broaden field detection to support different IDL versions
-        const vaultAddress =
+        // Broaden field detection to support different IDL versions.
+        // For TradeMirroredEvent, we MUST prioritize the copier vault address
+        // so the event is associated with the follower's history, not the master's.
+        let vaultAddress =
+          eventName === "trademirroredevent"
+            ? (event.data.copierVault ?? event.data.copier_vault)
+            : null;
+
+        vaultAddress =
+          vaultAddress ??
           event.data.masterVault ??
           event.data.vault ??
           event.data.vaultAddress ??
