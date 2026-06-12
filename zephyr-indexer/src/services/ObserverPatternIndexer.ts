@@ -25,6 +25,12 @@ const MAX_JITTER_MS = 20;
 const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 50;
 
+const dummyWallet = {
+  publicKey: new PublicKey("11111111111111111111111111111111"),
+  signAllTransactions: async (txs: any) => txs,
+  signTransaction: async (tx: any) => tx,
+};
+
 /**
  * ObserverPatternIndexer handles the copy trading observer pattern.
  * Listens for TradeExecutedEvent (via Anchor's program.addEventListener)
@@ -54,8 +60,7 @@ class ObserverPatternIndexer {
       );
       this.disabled = true;
       // Still need a program instance for the event listener (read-only)
-      const dummyKeypair = Keypair.generate();
-      const wallet = new Wallet(dummyKeypair);
+      const wallet = new Wallet(dummyWallet as any);
       const provider = new AnchorProvider(
         this.connection,
         wallet,
@@ -227,12 +232,12 @@ class ObserverPatternIndexer {
         payerKey: this.executorKeypair!.publicKey,
         recentBlockhash: blockhash,
         instructions: [tipIx, ix],
-      }).compileToLegacyMessage();
+      }).compileToV0Message();
 
-      const tx = new Transaction(messageV0);
-      tx.sign(this.executorKeypair!);
+      const tx = new VersionedTransaction(messageV0);
+      tx.sign([this.executorKeypair!]);
 
-      const signature = tx.signatures[0].signature?.toString("base64") ?? bs58.encode(tx.serialize());
+      const signature = bs58.encode(tx.signatures[0]);
 
       await jitoService.sendBundle([tx]);
 
@@ -413,7 +418,7 @@ class ObserverPatternIndexer {
 
     try {
       const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
-      const transactions: Transaction[] = [];
+      const transactions: VersionedTransaction[] = [];
       const recordPromises: Promise<any>[] = [];
 
       const [configPda] = PublicKey.findProgramAddressSync(
@@ -477,12 +482,12 @@ class ObserverPatternIndexer {
           payerKey: this.executorKeypair!.publicKey,
           recentBlockhash: blockhash,
           instructions: [tipIx, ix],
-        }).compileToLegacyMessage();
+        }).compileToV0Message();
 
-        const tx = new Transaction(messageV0);
-        tx.sign(this.executorKeypair!);
+        const tx = new VersionedTransaction(messageV0);
+        tx.sign([this.executorKeypair!]);
         
-        const signature = tx.signatures[0].signature?.toString("base64") ?? bs58.encode(tx.serialize());
+        const signature = bs58.encode(tx.signatures[0]);
         transactions.push(tx);
 
         // Prepare DB record
@@ -496,7 +501,7 @@ class ObserverPatternIndexer {
         log.info(`📦 Jito bundle ${bundleIndex} sent`, {
           bundleId,
           txCount: transactions.length,
-          firstTx: bs58.encode(transactions[0].signatures[0].signature ?? Buffer.alloc(64)),
+          firstTx: bs58.encode(transactions[0].signatures[0]),
         });
         
         // Wait for all DB records to be created
@@ -538,26 +543,51 @@ class ObserverPatternIndexer {
     copierAmount: bigint,
   ) {
     try {
-      // Resolve master trade DB row — we need its CUID id, not signature
-      const masterTrade = await prisma.trade.findFirst({
-        where: { signature: masterSignature, vaultType: VaultType.MASTER },
-        select: { id: true, masterExecutionVaultId: true },
-      });
+      // 1. Robust Master Trade Linkage: Wait up to 5s for the main indexer to create the master trade row.
+      // This avoids "will link without FK" warnings and ensures UI shows correct master trade data.
+      let masterTrade = null;
+      for (let i = 0; i < 5; i++) {
+        masterTrade = await prisma.trade.findFirst({
+          where: { signature: masterSignature, vaultType: VaultType.MASTER },
+          select: { id: true, masterExecutionVaultId: true, tokenIn: true, tokenOut: true },
+        });
+        if (masterTrade) break;
+        await this.sleep(1000);
+      }
 
       if (!masterTrade) {
-        log.warn("Master trade not yet in DB when recording mirror — will link without FK", {
+        log.warn("Master trade not yet in DB when recording mirror — linking with metadata from event", {
           masterSignature,
           copier: copier.vaultPda,
         });
       }
 
-      const amountInDecimal = new Decimal(copierAmount.toString()).div(1_000_000_000);
+      // 2. Resolve token metadata for correct decimal handling.
+      // The old logic divided everything by 1e9, which broke non-SOL tokens (e.g. JUP 1e6).
+      const tokenIn = event.tokenIn.toString();
+      const tokenOut = event.tokenOut.toString();
+      
+      const [metaIn, metaOut] = await Promise.all([
+        import("@zephyr/core").then(m => m.getTokenMetadata(this.connection, tokenIn)),
+        import("@zephyr/core").then(m => m.getTokenMetadata(this.connection, tokenOut)),
+      ]);
+
+      const amountInDecimal = new Decimal(copierAmount.toString()).div(Math.pow(10, metaIn.decimals));
+      
       // Use minAmountOut as a best estimate for amountOut until TradeMirroredEvent arrives
-      const amountOutRaw = BigInt(event.minAmountOut?.toString() ?? "0");
-      const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(1_000_000_000);
+      // Scaling it proportionally from the master's trade.
+      const masterAmountIn = BigInt(event.amountIn.toString());
+      const masterAmountOut = BigInt(event.minAmountOut?.toString() ?? "0");
+      
+      let amountOutRaw = 0n;
+      if (masterAmountIn > 0n) {
+        amountOutRaw = (copierAmount * masterAmountOut) / masterAmountIn;
+      }
+      
+      const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(Math.pow(10, metaOut.decimals));
 
       const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
-      const assetMint = isBuy ? event.tokenOut.toString() : event.tokenIn.toString();
+      const assetMint = isBuy ? tokenOut : tokenIn;
 
       await prisma.trade.upsert({
         where: { signature: mirrorSignature },
@@ -568,8 +598,10 @@ class ObserverPatternIndexer {
           copierVaultId: copier.id,
           masterExecutionVaultId: masterTrade?.masterExecutionVaultId ?? copier.masterExecutionVault?.id,
           masterTradeId: masterTrade?.id,
-          tokenIn: event.tokenIn.toString(),
-          tokenOut: event.tokenOut.toString(),
+          tokenIn,
+          tokenOut,
+          tokenInSymbol: metaIn.symbol,
+          tokenOutSymbol: metaOut.symbol,
           amountInRaw: copierAmount,
           amountOutRaw,
           amountInDecimal,
@@ -593,6 +625,8 @@ class ObserverPatternIndexer {
         copier: copier.vaultPda,
         mirrorSignature,
         masterTradeId: masterTrade?.id,
+        amountIn: amountInDecimal.toString(),
+        amountOut: amountOutDecimal.toString(),
       });
     } catch (error: any) {
       log.error("Failed to record mirror trade in DB", {
