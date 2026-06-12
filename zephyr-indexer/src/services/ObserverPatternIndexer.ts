@@ -222,16 +222,10 @@ class ObserverPatternIndexer {
         })
         .instruction();
 
-      const tipIx = SystemProgram.transfer({
-        fromPubkey: this.executorKeypair!.publicKey,
-        toPubkey: jitoTipAccount,
-        lamports: 100_000,
-      });
-
       const messageV0 = new TransactionMessage({
         payerKey: this.executorKeypair!.publicKey,
         recentBlockhash: blockhash,
-        instructions: [tipIx, ix],
+        instructions: [ix],
       }).compileToV0Message();
 
       const tx = new VersionedTransaction(messageV0);
@@ -472,16 +466,10 @@ class ObserverPatternIndexer {
           })
           .instruction();
 
-        const tipIx = SystemProgram.transfer({
-          fromPubkey: this.executorKeypair!.publicKey,
-          toPubkey: jitoTipAccount,
-          lamports: 100_000,
-        });
-
         const messageV0 = new TransactionMessage({
           payerKey: this.executorKeypair!.publicKey,
           recentBlockhash: blockhash,
-          instructions: [tipIx, ix],
+          instructions: [ix],
         }).compileToV0Message();
 
         const tx = new VersionedTransaction(messageV0);
