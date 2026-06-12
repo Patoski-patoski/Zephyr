@@ -290,7 +290,7 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
     let (filled_amount, proportional_amount, slippage_bps, old_state, new_state) =
         apply_mirror_to_copier(copier_vault, master_capital, &params, clock.unix_timestamp)?;
 
-    // ── Fee Collection & Jito Tip ────────────────────────────────────────
+    // ── Fee Collection ─────────────────────────────────────────────────
     let volume_fee_bps = master_vault.volume_fee_percent;
     let volume_fee = (proportional_amount as u128)
         .checked_mul(volume_fee_bps as u128)
@@ -299,44 +299,8 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
         .unwrap_or(0);
 
     let vault_info = copier_vault.to_account_info();
-    let jito_tip_info = ctx.accounts.jito_tip_wallet.to_account_info();
 
-    // Jito tip — always pay from copier vault if it's a known tip account
-    let jito_tip_accounts = [
-        "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
-        "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe",
-        "Cw8CFyMvGrnC7JvSbxDIhyLcM6Lsh5A6XNo6y2KzD2sZ",
-        "ADuYecEMvY499q72T9oZ2Z87zWf9TzYF2u7E6Wz1F92K",
-        "Df6y8pL45R3H7qjGvWf8vV9L9S1yGfF2qL6M5e1f7S8",
-        "ADa68zstRtXy9SeZqb9qS95KzV9G6qZ392X2u2Kz6M",
-        "D896CcYthScyuYf9zX9y8K5Y8X6y9Z9zY6y8K5Y8X6y",
-        "3AVi9Tg9Uo68ayJjiSthEBvgeESuTndD6ZzvU9H94V2M",
-    ];
-
-    let is_jito_tip = jito_tip_accounts
-        .iter()
-        .any(|&addr| jito_tip_info.key().to_string() == addr);
-
-    if is_jito_tip {
-        let current_balance = vault_info.lamports();
-        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
-        let spendable = current_balance.saturating_sub(rent_exempt);
-        let tip_amount = 1_000_000.min(spendable); // 0.001 SOL max, capped at spendable
-
-        if tip_amount > 0 {
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(tip_amount)
-                .ok_or(VaultError::MathOverflow)?;
-
-            **jito_tip_info.try_borrow_mut_lamports()? = jito_tip_info
-                .lamports()
-                .checked_add(tip_amount)
-                .ok_or(VaultError::MathOverflow)?;
-        }
-    }
-
-    // Platform fee — collected after tip
+    // Platform fee — copier vault pays, no Jito tip deducted from vault
     if volume_fee > 0 {
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
