@@ -769,7 +769,11 @@ export const useVaultOperations = () => {
                   "copierVault",
                   account.data,
                 );
-                return { publicKey: pubkey, account: decoded, lamports: account.lamports };
+                return {
+                  publicKey: pubkey,
+                  account: decoded,
+                  lamports: account.lamports,
+                };
               } catch {
                 // Account is undersized (old layout) — skip silently.
                 // These copiers will be caught by the slot-based executor instead.
@@ -1254,7 +1258,10 @@ export const useVaultOperations = () => {
           JITO_TIP_WALLET.toBase58(),
         ]);
 
-        const allRemainingAccounts = [...remainingAccounts, ...jupiterSlice].map((a) => {
+        const allRemainingAccounts = [
+          ...remainingAccounts,
+          ...jupiterSlice,
+        ].map((a) => {
           if (feeAccountKeys.has(a.pubkey.toBase58())) {
             return { ...a, isWritable: true };
           }
