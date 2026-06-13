@@ -222,17 +222,10 @@ class ObserverPatternIndexer {
         })
         .instruction();
 
-      // Platform-funded Jito tip — paid from executor wallet, not from copier vault
-      const tipIx = SystemProgram.transfer({
-        fromPubkey: this.executorKeypair!.publicKey,
-        toPubkey: jitoTipAccount,
-        lamports: 100_000, // 0.0001 SOL
-      });
-
       const messageV0 = new TransactionMessage({
         payerKey: this.executorKeypair!.publicKey,
         recentBlockhash: blockhash,
-        instructions: [tipIx, ix],
+        instructions: [ix],
       }).compileToLegacyMessage();
 
       const tx = new VersionedTransaction(messageV0);
@@ -473,17 +466,10 @@ class ObserverPatternIndexer {
           })
           .instruction();
 
-        // Platform-funded Jito tip — paid from executor wallet, not from copier vault
-        const tipIx = SystemProgram.transfer({
-          fromPubkey: this.executorKeypair!.publicKey,
-          toPubkey: jitoTipAccount,
-          lamports: 100_000, // 0.0001 SOL
-        });
-
         const messageV0 = new TransactionMessage({
           payerKey: this.executorKeypair!.publicKey,
           recentBlockhash: blockhash,
-          instructions: [tipIx, ix],
+          instructions: [ix],
         }).compileToLegacyMessage();
 
         const tx = new VersionedTransaction(messageV0);
