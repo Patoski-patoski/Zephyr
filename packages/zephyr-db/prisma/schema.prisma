@@ -350,6 +350,8 @@ model Trade {
   feesCollectedRaw     BigInt?   @map("fees_collected_raw")
   feesCollectedDecimal Decimal?  @map("fees_collected_decimal") @db.Decimal(20, 8)
 
+  realizedProfitRaw BigInt? @map("realized_profit_raw")
+
   masterExecutionVault MasterExecutionVault? @relation(fields: [masterExecutionVaultId], references: [id], onDelete: SetNull)
   copierVault          CopierVault?          @relation(fields: [copierVaultId], references: [id], onDelete: SetNull)
   masterTrade          Trade?                @relation("CopiedTrades", fields: [masterTradeId], references: [id], onDelete: SetNull)

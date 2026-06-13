@@ -12,6 +12,7 @@ const log = logger.child({ module: "EventListener" });
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from real-time price service
 // Internal backend for cache invalidation
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
 const BACKEND_INTERNAL_URL = (process.env.BACKEND_INTERNAL_URL || "http://localhost:3002").replace("localhost", "127.0.0.1");
@@ -556,6 +557,23 @@ class EventListenerService {
         tradeType 
       });
 
+      const realizedProfit = parseBigInt((realizedProfitRaw ?? "0") as string | number | bigint);
+
+      // Compute volumeUsd for protocol volume tracking
+      let volumeUsd = new Decimal(0);
+      if (tokenIn === USDC_MINT) {
+        volumeUsd = amountInDecimal;
+      } else if (tokenOut === USDC_MINT) {
+        volumeUsd = amountOutDecimal;
+      } else if (tokenIn === SOL_MINT) {
+        volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
+      } else if (tokenOut === SOL_MINT) {
+        volumeUsd = amountOutDecimal.mul(SOL_PRICE_USD);
+      } else if (oraclePriceDecimal) {
+        // TOKEN→TOKEN fallback: use oracle price (output token price in USD)
+        volumeUsd = amountOutDecimal.mul(oraclePriceDecimal);
+      }
+
       await prisma.trade.upsert({
         where: { signature },
         create: {
@@ -578,6 +596,8 @@ class EventListenerService {
           oraclePrice: oraclePriceDecimal,
           status: TradeStatus.CONFIRMED,
           executedAt: event.timestamp || new Date(),
+          realizedProfitRaw: realizedProfit,
+          volumeUsd: volumeUsd.gt(0) ? volumeUsd : null,
         },
         update: {
           masterExecutionVaultId: masterVaultRecord.id,
@@ -594,6 +614,8 @@ class EventListenerService {
           assetMint,
           oraclePrice: oraclePriceDecimal,
           status: TradeStatus.CONFIRMED,
+          realizedProfitRaw: realizedProfit,
+          volumeUsd: volumeUsd.gt(0) ? volumeUsd : null,
         },
       });
       log.info("✅ Trade record upserted successfully", { signature });
@@ -692,7 +714,6 @@ class EventListenerService {
       volumeUsd = amountOutDecimal;
     } else {
       // Fallback: estimate via SOL price if one side is SOL
-      const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from real-time price service
       if (tokenIn === SOL_MINT) {
         volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
       } else if (tokenOut === SOL_MINT) {
