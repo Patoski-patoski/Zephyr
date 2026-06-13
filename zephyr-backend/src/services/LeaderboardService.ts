@@ -981,21 +981,34 @@ class LeaderboardService {
         return aumByVault;
       }
 
-      // 2. Fetch missing from DB
-      const copierVaults = await prisma.copierVault.findMany({
-        where: {
-          masterExecutionVaultId: { in: missingVaultIds },
-          isPaused: false,
-        },
-        select: {
-          masterExecutionVaultId: true,
-          balance: true,
-        },
-      });
+      // 2. Fetch missing from DB — AUM = master vault balance + copier vault balances
+      const [copierVaults, masterVaults] = await Promise.all([
+        prisma.copierVault.findMany({
+          where: {
+            masterExecutionVaultId: { in: missingVaultIds },
+            isPaused: false,
+          },
+          select: {
+            masterExecutionVaultId: true,
+            balance: true,
+          },
+        }),
+        prisma.masterExecutionVault.findMany({
+          where: { id: { in: missingVaultIds } },
+          select: { id: true, balance: true },
+        }),
+      ]);
 
       const dbResults = new Map<string, number>();
       for (const id of missingVaultIds) dbResults.set(id, 0);
 
+      // Include master vault's own balance
+      for (const mv of masterVaults) {
+        const sol = Number(BigInt(mv.balance)) / 1_000_000_000;
+        dbResults.set(mv.id, sol * solPriceUsd);
+      }
+
+      // Add copier vault balances on top
       for (const cv of copierVaults) {
         const sol = Number(BigInt(cv.balance)) / 1_000_000_000;
         const current = dbResults.get(cv.masterExecutionVaultId) || 0;

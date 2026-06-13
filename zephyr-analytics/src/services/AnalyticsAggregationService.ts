@@ -332,15 +332,23 @@ class AnalyticsAggregationService {
     solPriceUsd: number,
   ): Promise<number> {
     try {
-      const copierVaults = await prisma.copierVault.findMany({
-        where: { masterExecutionVaultId, isPaused: false },
-        select: { balance: true },
-      });
+      const [copierVaults, masterVault] = await Promise.all([
+        prisma.copierVault.findMany({
+          where: { masterExecutionVaultId, isPaused: false },
+          select: { balance: true },
+        }),
+        prisma.masterExecutionVault.findUnique({
+          where: { id: masterExecutionVaultId },
+          select: { balance: true },
+        }),
+      ]);
 
-      const totalLamports = copierVaults.reduce(
+      const copierLamports = copierVaults.reduce(
         (sum, cv) => sum + BigInt(cv.balance),
         0n,
       );
+      const masterLamports = masterVault ? BigInt(masterVault.balance) : 0n;
+      const totalLamports = copierLamports + masterLamports;
       const aumSol = Number(totalLamports) / 1e9;
       return parseFloat((aumSol * solPriceUsd).toFixed(2));
     } catch (err: any) {
