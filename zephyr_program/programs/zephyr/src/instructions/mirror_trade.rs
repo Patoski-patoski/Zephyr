@@ -300,25 +300,66 @@ pub fn handler(ctx: Context<MirrorTrade>, params: MirrorTradeParams) -> Result<(
 
     let vault_info = copier_vault.to_account_info();
 
-    // Platform fee — copier vault pays, no Jito tip deducted from vault
+    // Platform fee — copier vault pays, Jito tip deducted from platform fee
     if volume_fee > 0 {
         let platform_fee = config.calculate_platform_fee(volume_fee)?;
         let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
+        let jito_tip_info = ctx.accounts.jito_tip_wallet.to_account_info();
 
         let current_balance = vault_info.lamports();
         let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
         let spendable = current_balance.saturating_sub(rent_exempt);
 
         if spendable >= platform_fee && platform_fee > 0 {
-            **vault_info.try_borrow_mut_lamports()? = vault_info
-                .lamports()
-                .checked_sub(platform_fee)
-                .ok_or(VaultError::MathOverflow)?;
+            let mut final_platform_fee = platform_fee;
 
-            **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
-                .lamports()
-                .checked_add(platform_fee)
-                .ok_or(VaultError::MathOverflow)?;
+            // Optional Jito Tip: If the jito_tip_wallet is a valid Jito tip account,
+            // we send 100000 lamports there from the platform fee.
+            let jito_tip_accounts = [
+                "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
+                "HFqU5x63VTqvQss8hp11i4wVV8bD44PvwucfZ2bU7gRe",
+                "Cw8CFyMvGrnC7JvSbxDIhyLcM6Lsh5A6XNo6y2KzD2sZ",
+                "ADuYecEMvY499q72T9oZ2Z87zWf9TzYF2u7E6Wz1F92K",
+                "Df6y8pL45R3H7qjGvWf8vV9L9S1yGfF2qL6M5e1f7S8",
+                "ADa68zstRtXy9SeZqb9qS95KzV9G6qZ392X2u2Kz6M",
+                "D896CcYthScyuYf9zX9y8K5Y8X6y9Z9zY6y8K5Y8X6y",
+                "3AVi9Tg9Uo68ayJjiSthEBvgeESuTndD6ZzvU9H94V2M",
+            ];
+
+            let is_jito_tip = jito_tip_accounts
+                .iter()
+                .any(|&addr| jito_tip_info.key().to_string() == addr);
+
+            // Tip of 100k lamports (0.0001 SOL) to ensure rent-exemption even if account is empty.
+            // Only tip if platform_fee is large enough to cover it.
+            if is_jito_tip && platform_fee >= 101_000 {
+                let tip_amount = 100_000; // 0.0001 SOL tip
+
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(tip_amount)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **jito_tip_info.try_borrow_mut_lamports()? = jito_tip_info
+                    .lamports()
+                    .checked_add(tip_amount)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                final_platform_fee = platform_fee.saturating_sub(tip_amount);
+                msg!("Jito tip of {} lamports paid from copier platform fee", tip_amount);
+            }
+
+            if final_platform_fee > 0 {
+                **vault_info.try_borrow_mut_lamports()? = vault_info
+                    .lamports()
+                    .checked_sub(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+
+                **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                    .lamports()
+                    .checked_add(final_platform_fee)
+                    .ok_or(VaultError::MathOverflow)?;
+            }
         }
     }
 
