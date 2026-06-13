@@ -218,7 +218,7 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature, realizedProfit } = event.data;
+    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature, realizedProfit, oraclePrice } = event.data;
 
     log.info("🔄 Trade Executed Event Detected", {
       masterVault: masterVault,
@@ -318,6 +318,11 @@ class EventListenerService {
     }
 
     // Compute volumeUsd for protocol volume tracking
+    // Convert oracle price from micro-USD to USD if available
+    const oraclePriceDecimal = oraclePrice
+      ? new Decimal(oraclePrice.toString()).div(1_000_000)
+      : null;
+
     let volumeUsd = new Decimal(0);
     if (tokenIn === USDC_MINT) {
       volumeUsd = amountInDecimal;
@@ -327,6 +332,9 @@ class EventListenerService {
       volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
     } else if (tokenOut === SOL_MINT) {
       volumeUsd = amountOutDecimal.mul(SOL_PRICE_USD);
+    } else if (oraclePriceDecimal) {
+      // TOKEN→TOKEN fallback: use oracle price (output token price in USD)
+      volumeUsd = amountOutDecimal.mul(oraclePriceDecimal);
     }
 
     // Create the Trade Record with dynamic slippage
