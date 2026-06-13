@@ -10,6 +10,10 @@ import { cachingService } from "./RedisCachingService";
 
 const log = logger.child({ module: "EventListener" });
 
+const SOL_MINT = "So11111111111111111111111111111111111111112";
+const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const SOL_PRICE_USD = new Decimal(150); // TODO: fetch from real-time price service
+
 // Slippage Protection Constants
 const DEFAULT_SLIPPAGE_BPS = 50; // 0.5% default
 const SLIPPAGE_BUFFER_BPS = 50; // 0.5% buffer for network conditions
@@ -214,7 +218,7 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature } = event.data;
+    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature, realizedProfit } = event.data;
 
     log.info("🔄 Trade Executed Event Detected", {
       masterVault: masterVault,
@@ -302,6 +306,29 @@ class EventListenerService {
       select: { id: true },
     });
 
+    // Increment totalTrades on the master vault
+    if (masterVaultRecord) {
+      await prisma.masterExecutionVault.update({
+        where: { id: masterVaultRecord.id },
+        data: {
+          totalTrades: { increment: 1 },
+          updatedAt: new Date(),
+        },
+      });
+    }
+
+    // Compute volumeUsd for protocol volume tracking
+    let volumeUsd = new Decimal(0);
+    if (tokenIn === USDC_MINT) {
+      volumeUsd = amountInDecimal;
+    } else if (tokenOut === USDC_MINT) {
+      volumeUsd = amountOutDecimal;
+    } else if (tokenIn === SOL_MINT) {
+      volumeUsd = amountInDecimal.mul(SOL_PRICE_USD);
+    } else if (tokenOut === SOL_MINT) {
+      volumeUsd = amountOutDecimal.mul(SOL_PRICE_USD);
+    }
+
     // Create the Trade Record with dynamic slippage
     await prisma.trade.create({
       data: {
@@ -318,6 +345,8 @@ class EventListenerService {
         amountInDecimal: amountInDecimal, // Store amountInDecimal
         amountOutDecimal: amountOutDecimal, // Store amountOutDecimal
         slippage: slippageDecimal, // 🛡️ Dynamic slippage from price impact
+        realizedProfitRaw: realizedProfit ? BigInt(realizedProfit) : null,
+        volumeUsd: volumeUsd.gt(0) ? volumeUsd : null,
       },
     });
 

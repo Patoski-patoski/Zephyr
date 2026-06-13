@@ -258,8 +258,9 @@ class AnalyticsAggregationService {
   // Metric Computations
   /***
    * Win rate across all-time confirmed master trades.
-   * "Winning" = amountOut > amountIn (the swap returned more than it cost).
-   * Uses raw SQL because Prisma doesn't support column-to-column comparisons.
+   * "Winning" = realizedProfit > 0 (the on-chain program tracks actual P&L).
+   * For BUY trades, realizedProfit is 0 (no P&L until sell).
+   * Only SELL/PARTIAL_SELL trades contribute to win rate.
    *
    * Returns basis points: 10_000 = 100%.
    */
@@ -269,13 +270,13 @@ class AnalyticsAggregationService {
     try {
       const rows = await prisma.$queryRaw<WinRateRaw[]>`
         SELECT 
-          COUNT(*) FILTER (WHERE amount_out_decimal > amount_in_decimal)::bigint AS winning,
-          COUNT(*)::bigint AS total
+          COUNT(*) FILTER (WHERE realized_profit_raw > 0)::bigint AS winning,
+          COUNT(*) FILTER (WHERE trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS total
           FROM trades
           WHERE master_execution_vault_id = ${masterExecutionVaultId}
           AND status = 'CONFIRMED'
           AND vault_type = 'MASTER'
-          
+          AND trade_type IN ('SELL', 'PARTIAL_SELL')
       `;
 
       const row = rows[0];
@@ -458,7 +459,7 @@ class AnalyticsAggregationService {
     solPriceUsd: number,
   ): Promise<DailyTradeStats> {
     try {
-      // fetch today's confirmed master trdes (minimal columns)
+      // fetch today's confirmed master trades
       const todayTrades = await prisma.trade.findMany({
         where: {
           masterExecutionVaultId,
@@ -468,8 +469,9 @@ class AnalyticsAggregationService {
         },
         select: {
           amountInDecimal: true,
-          amountOutDecimal: true,
           amountInRaw: true,
+          realizedProfitRaw: true,
+          tradeType: true,
         },
       });
 
@@ -479,9 +481,15 @@ class AnalyticsAggregationService {
 
       for (const trade of todayTrades) {
         const inDec = parseFloat(trade.amountInDecimal.toString());
-        const outDec = parseFloat((trade.amountOutDecimal ?? 0).toString());
 
-        if (outDec > inDec) dailyWinningTrades++;
+        // Only SELL/PARTIAL_SELL trades can be winning (buys have 0 P&L)
+        if (
+          (trade.tradeType === "SELL" || trade.tradeType === "PARTIAL_SELL") &&
+          trade.realizedProfitRaw &&
+          trade.realizedProfitRaw > 0n
+        ) {
+          dailyWinningTrades++;
+        }
 
         dailyVolSol += inDec;
 

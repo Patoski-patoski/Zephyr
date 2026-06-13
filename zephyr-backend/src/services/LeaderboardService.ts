@@ -768,7 +768,7 @@ class LeaderboardService {
               100
             : 0,
         activeCopiers: vault._count?.copierVaults || 0,
-        totalTrades: vault.totalTrades || liveTradeCount || 0,
+        totalTrades: liveTradeCount || vault.totalTrades || 0,
         daysActive: vault.daysActive || 0,
         copierRetentionPct: (vault.copierRetentionBps || 0) / 100,
         profitFactor,
@@ -811,7 +811,7 @@ class LeaderboardService {
       pnlUsd,
       roiPct,
       activeCopiers: vault._count?.copierVaults || 0,
-      totalTrades: trades || vault.totalTrades || liveTradeCount || 0,
+      totalTrades: trades || liveTradeCount || vault.totalTrades || 0,
       daysActive: vault.daysActive || 0,
       copierRetentionPct: copierRetentionBps / 100,
       profitFactor,
