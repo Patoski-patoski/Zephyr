@@ -17,8 +17,11 @@
 //   migration would improve sorting accuracy for short-term windows.
 
 import { prisma } from "@zephyr/db";
-import { logger, fetchPythPrice } from "@zephyr/core";
+import { logger, fetchPythPrice, solanaService } from "@zephyr/core";
 import { cachingService, CACHE_KEYS, CACHE_TTL } from "./RedisCachingService";
+import { masterVaultService } from "./MasterVaultService";
+import { getVaultTotalSolBalance } from "./VaultBalanceHelper";
+import { PublicKey } from "@solana/web3.js";
 
 const log = logger.child({ module: "LeaderboardService" });
 
@@ -50,11 +53,15 @@ export interface LeaderboardEntry {
   vaultPda: string;
   user: {
     walletAddress: string;
+    username: string | null;
     displayName: string | null;
     avatar: string | null;
     isVerified: boolean;
-    createdAt?: string;
-    updatedAt?: string;
+    twitter?: string | null;
+    telegram?: string | null;
+    discord?: string | null;
+    createdAt: string;
+    updatedAt: string;
   };
   currentTier: number;
   tierLabel: string;
@@ -256,29 +263,61 @@ class LeaderboardService {
     // Fetch Profit Factors for this page
     const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
 
-    // Fetch live trade counts for vaults where totalTrades is 0
-    const tradeCountRows = await prisma.$queryRaw<{ vaultId: string; count: bigint }[]>`
-      SELECT mev.id AS "vaultId", COUNT(t.id)::bigint AS count
-      FROM master_execution_vaults mev
-      LEFT JOIN trades t ON t.master_execution_vault_id = mev.id AND t.status IN ('CONFIRMED', 'PENDING')
-      WHERE mev.id = ANY(${vaultIds})
-      GROUP BY mev.id
-    `;
-    const tradeCountByVaultId = new Map<string, number>(
-      tradeCountRows.map((r) => [r.vaultId, Number(r.count)]),
+    // Fetch live trade stats for this period ONLY
+    const tradeStatsRows = startDate
+      ? await prisma.$queryRaw<
+          { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
+        >`
+          SELECT 
+            mev.id AS "vaultId", 
+            COUNT(t.id)::bigint AS total,
+            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
+            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
+          FROM master_execution_vaults mev
+          LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
+            AND t.status IN ('CONFIRMED', 'PENDING')
+            AND t.vault_type = 'MASTER'
+            AND t.executed_at >= ${startDate}
+          WHERE mev.id IN (${vaultIds})
+          GROUP BY mev.id
+        `
+      : await prisma.$queryRaw<
+          { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
+        >`
+          SELECT 
+            mev.id AS "vaultId", 
+            COUNT(t.id)::bigint AS total,
+            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
+            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
+          FROM master_execution_vaults mev
+          LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
+            AND t.status IN ('CONFIRMED', 'PENDING')
+            AND t.vault_type = 'MASTER'
+          WHERE mev.id IN (${vaultIds})
+          GROUP BY mev.id
+        `;
+
+    const tradeStatsByVaultId = new Map<string, { total: number; winning: number; sells: number }>(
+      tradeStatsRows.map((r) => [
+        r.vaultId,
+        { total: Number(r.total), winning: Number(r.winning), sells: Number(r.sells) },
+      ]),
     );
 
     // Compute metrics for every vault
     const traders: LeaderboardEntry[] = vaults.map((vault, idx) => {
       const liveAumUsd = copierVaultsByMasterId.get(vault.id);
       const profitFactor = profitFactorsByVaultId.get(vault.id) || 1.0;
+      const stats = tradeStatsByVaultId.get(vault.id);
       const metrics = this.computeMetrics(
         vault,
         period,
         startDate,
         liveAumUsd,
         profitFactor,
-        tradeCountByVaultId.get(vault.id),
+        stats?.total,
+        stats?.winning,
+        stats?.sells,
       );
       const compositeScore = this.computeCompositeScore(metrics);
 
@@ -370,17 +409,51 @@ class LeaderboardService {
     const solPriceMicroUsd = await this.getCachedSolPrice();
     const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
 
-    // Fetch live AUM for spotlight candidates
+    // Fetch live trade stats for spotlight candidates
     const vaultIds = vaults.map((v) => v.id);
     const liveAumByVaultId = await this.getLiveAumByVaultIds(vaultIds, solPriceUsd);
     const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
+
+    // Fetch live trade stats for spotlight period (7d)
+    const tradeStatsRows = await prisma.$queryRaw<
+      { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
+    >`
+      SELECT 
+        mev.id AS "vaultId", 
+        COUNT(t.id)::bigint AS total,
+        COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
+        COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
+      FROM master_execution_vaults mev
+      LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
+        AND t.status IN ('CONFIRMED', 'PENDING')
+        AND t.vault_type = 'MASTER'
+        AND t.executed_at >= ${startDate}
+      WHERE mev.id IN (${vaultIds})
+      GROUP BY mev.id
+    `;
+    const tradeStatsByVaultId = new Map<string, { total: number; winning: number; sells: number }>(
+      tradeStatsRows.map((r) => [
+        r.vaultId,
+        { total: Number(r.total), winning: Number(r.winning), sells: Number(r.sells) },
+      ]),
+    );
 
     // Rank vaults by 7-day composite score
     const scored = vaults
       .map((vault) => {
         const liveAumUsd = liveAumByVaultId.get(vault.id);
         const profitFactor = profitFactorsByVaultId.get(vault.id) || 1.0;
-        const metrics = this.computeMetrics(vault, "7d", startDate, liveAumUsd, profitFactor);
+        const liveStats = tradeStatsByVaultId.get(vault.id);
+        const metrics = this.computeMetrics(
+          vault,
+          "7d",
+          startDate,
+          liveAumUsd,
+          profitFactor,
+          liveStats?.total,
+          liveStats?.winning,
+          liveStats?.sells,
+        );
         return { vault, metrics, score: this.computeCompositeScore(metrics) };
       })
       .sort((a, b) => b.score - a.score);
@@ -700,9 +773,8 @@ class LeaderboardService {
     const solPriceMicroUsd = await this.getCachedSolPrice();
     const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
 
-    // Fetch live AUM for single trader
-    const liveAumByVaultId = await this.getLiveAumByVaultIds([vault.id], solPriceUsd);
-    const liveAumUsd = liveAumByVaultId.get(vault.id);
+    // Fetch TRULY LIVE AUM for single trader profile (consistent with owner view)
+    const liveAumUsd = await masterVaultService.getLiveAum(vault.vaultPda, solPriceUsd);
     const profitFactors = await this.calculateProfitFactors([vault.id]);
 
     const metrics = this.computeMetrics(
@@ -746,6 +818,8 @@ class LeaderboardService {
     liveAumUsd?: number,
     profitFactor: number = 1.0,
     liveTradeCount?: number,
+    liveWinningCount?: number,
+    liveSellCount?: number,
   ): TraderMetrics {
     const snaps = vault.performanceSnapshots || [];
     const sharpeRatio = this.computeSharpeRatio(snaps);
@@ -768,7 +842,7 @@ class LeaderboardService {
               100
             : 0,
         activeCopiers: vault._count?.copierVaults || 0,
-        totalTrades: liveTradeCount || vault.totalTrades || 0,
+        totalTrades: liveTradeCount !== undefined ? liveTradeCount : vault.totalTrades || 0,
         daysActive: vault.daysActive || 0,
         copierRetentionPct: (vault.copierRetentionBps || 0) / 100,
         profitFactor,
@@ -778,9 +852,18 @@ class LeaderboardService {
 
     // Aggregates for the window
     const volumeUsd = snaps.reduce((acc: number, s: any) => acc + toFloat(s.dailyVolumeUsd), 0);
-    const trades = snaps.reduce((acc: number, s: any) => acc + (s.dailyTrades || 0), 0);
-    const wins = snaps.reduce((acc: number, s: any) => acc + (s.dailyWinningTrades || 0), 0);
-    const winRatePct = trades > 0 ? (wins / trades) * 100 : (vault.winRateBps || 0) / 100;
+    const trades =
+      liveTradeCount !== undefined
+        ? liveTradeCount
+        : snaps.reduce((acc: number, s: any) => acc + (s.dailyTrades || 0), 0);
+    const wins =
+      liveWinningCount !== undefined
+        ? liveWinningCount
+        : snaps.reduce((acc: number, s: any) => acc + (s.dailyWinningTrades || 0), 0);
+
+    // For win rate: if we have liveSellCount, use it. Else we use total trades from snaps as fallback denominator.
+    const denominator = liveSellCount !== undefined ? liveSellCount : trades;
+    const winRatePct = denominator > 0 ? (wins / denominator) * 100 : (vault.winRateBps || 0) / 100;
 
     const maxDrawdownPct =
       snaps.length > 0
@@ -811,7 +894,7 @@ class LeaderboardService {
       pnlUsd,
       roiPct,
       activeCopiers: vault._count?.copierVaults || 0,
-      totalTrades: trades || liveTradeCount || vault.totalTrades || 0,
+      totalTrades: trades,
       daysActive: vault.daysActive || 0,
       copierRetentionPct: copierRetentionBps / 100,
       profitFactor,
@@ -981,38 +1064,55 @@ class LeaderboardService {
         return aumByVault;
       }
 
-      // 2. Fetch missing from DB — AUM = master vault balance + copier vault balances
+      // 2. Fetch vault PDAs from DB, then get LIVE on-chain balances via RPC
+      //    This matches the frontend's getVaultTotalSolBalance() which includes
+      //    native SOL + wSOL ATA — the only way to get accurate AUM.
       const [copierVaults, masterVaults] = await Promise.all([
         prisma.copierVault.findMany({
-          where: {
-            masterExecutionVaultId: { in: missingVaultIds },
-            isPaused: false,
-          },
-          select: {
-            masterExecutionVaultId: true,
-            balance: true,
-          },
+          where: { masterExecutionVaultId: { in: missingVaultIds } },
+          select: { masterExecutionVaultId: true, vaultPda: true },
         }),
         prisma.masterExecutionVault.findMany({
           where: { id: { in: missingVaultIds } },
-          select: { id: true, balance: true },
+          select: { id: true, vaultPda: true },
         }),
       ]);
 
-      const dbResults = new Map<string, number>();
-      for (const id of missingVaultIds) dbResults.set(id, 0);
+      const connection = solanaService.getConnection();
 
-      // Include master vault's own balance
+      // Fetch live SOL balance for each vault via RPC (in parallel, with error handling)
+      const balancePromises: Promise<{ id: string; sol: number }>[] = [];
+
       for (const mv of masterVaults) {
-        const sol = Number(BigInt(mv.balance)) / 1_000_000_000;
-        dbResults.set(mv.id, sol * solPriceUsd);
+        balancePromises.push(
+          getVaultTotalSolBalance(connection, new PublicKey(mv.vaultPda))
+            .then((sol) => ({ id: mv.id, sol }))
+            .catch(() => ({ id: mv.id, sol: 0 })),
+        );
       }
 
-      // Add copier vault balances on top
       for (const cv of copierVaults) {
-        const sol = Number(BigInt(cv.balance)) / 1_000_000_000;
-        const current = dbResults.get(cv.masterExecutionVaultId) || 0;
-        dbResults.set(cv.masterExecutionVaultId, current + sol * solPriceUsd);
+        balancePromises.push(
+          getVaultTotalSolBalance(connection, new PublicKey(cv.vaultPda))
+            .then((sol) => ({ id: cv.masterExecutionVaultId, sol }))
+            .catch(() => ({ id: cv.masterExecutionVaultId, sol: 0 })),
+        );
+      }
+
+      const balances = await Promise.all(balancePromises);
+
+      // Aggregate: sum SOL per master vault, then convert to USD
+      const solByMasterId = new Map<string, number>();
+      for (const id of missingVaultIds) solByMasterId.set(id, 0);
+
+      for (const b of balances) {
+        const current = solByMasterId.get(b.id) || 0;
+        solByMasterId.set(b.id, current + b.sol);
+      }
+
+      const dbResults = new Map<string, number>();
+      for (const [id, totalSol] of solByMasterId) {
+        dbResults.set(id, totalSol * solPriceUsd);
       }
 
       // 3. Cache the new results
@@ -1030,7 +1130,7 @@ class LeaderboardService {
 
       return aumByVault;
     } catch (err) {
-      log.warn("Failed to fetch live AUM from DB/Cache, falling back to cached rolling AUM", {
+      log.warn("Failed to fetch live AUM, falling back to cached rolling AUM", {
         error: err,
       });
       return new Map();

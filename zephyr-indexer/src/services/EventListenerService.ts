@@ -187,6 +187,43 @@ class EventListenerService {
     this.programId = programId;
   }
 
+  public getConnection(): Connection {
+    return this.connection;
+  }
+
+  /**
+   * Calculate total SOL balance (Native + Wrapped) for a vault PDA.
+   */
+  public async getVaultTotalSolBalance(vaultPda: string): Promise<bigint> {
+    try {
+      const pubkey = new PublicKey(vaultPda);
+      const WSOL_MINT = new PublicKey("So11111111111111111111111111111111111111112");
+      const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+
+      // 1. Native balance
+      const nativeLamports = await this.connection.getBalance(pubkey);
+
+      // 2. Wrapped SOL balance
+      const wsolAta = PublicKey.findProgramAddressSync(
+        [pubkey.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), WSOL_MINT.toBuffer()],
+        new PublicKey("ATokenGPvbdQxrXGB2lxX2E2fQ89L26qx4VGJ7u7pkH"),
+      )[0];
+
+      let wsolLamports = 0n;
+      try {
+        const info = await this.connection.getTokenAccountBalance(wsolAta);
+        wsolLamports = BigInt(info.value.amount);
+      } catch {
+        // ATA does not exist — treat as 0
+      }
+
+      return BigInt(nativeLamports) + wsolLamports;
+    } catch (err: any) {
+      log.warn("Failed to get total SOL balance for vault", { vaultPda, error: err.message });
+      return 0n;
+    }
+  }
+
   /**
    * Handle a vault creation event and confirm its activation in the database.
    * This logs the creation, persists the event,
@@ -343,10 +380,16 @@ class EventListenerService {
         });
       }
     } else {
-      // Master vault - just update timestamp
+      // Master vault - update balance and totalDeposits
+      const newBalanceBig = parseBigInt(newBalance);
+      const amountBig = parseBigInt(amount);
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
-        data: { updatedAt: new Date() },
+        data: {
+          balance: newBalanceBig,
+          totalDeposits: { increment: amountBig },
+          updatedAt: new Date(),
+        },
       });
       
       // Get master user and create notification
@@ -391,6 +434,7 @@ class EventListenerService {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress },
         data: {
+          balance: parseBigInt(newBalance),
           updatedAt: new Date(),
         },
       });
@@ -502,12 +546,14 @@ class EventListenerService {
 
     log.debug("Found master vault record", { masterVaultId: masterVaultRecord.id });
 
-    // Update Master Vault updatedAt and increment totalTrades
+    // Update Master Vault updatedAt and increment totalTrades, and refresh balance (including wSOL)
+    const currentBalance = await this.getVaultTotalSolBalance(masterVault);
     await prisma.masterExecutionVault.update({
       where: { vaultPda: masterVault },
       data: {
         updatedAt: new Date(),
         totalTrades: { increment: 1 },
+        balance: currentBalance,
       },
     });
 

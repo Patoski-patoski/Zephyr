@@ -60,8 +60,24 @@ router.post("/chart/candle", async (req, res) => {
 router.post("/cache/invalidate/trades", async (req, res) => {
   try {
     await cachingService.invalidateTrades();
+    // Also invalidate leaderboard when trades change, as metrics depend on them
+    await cachingService.deletePattern("leaderboard");
+    // Clear ALL master AUM caches to ensure live values on leaderboard
+    await cachingService.deletePattern("master:");
     // Broadcast to connected clients so UI can refresh immediately
     webSocketService.broadcast("TRADES_UPDATED", { timestamp: Date.now() });
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ success: false, error: String(err) });
+  }
+});
+
+/**
+ * POST /internal/cache/invalidate/leaderboard
+ */
+router.post("/cache/invalidate/leaderboard", async (req, res) => {
+  try {
+    await cachingService.deletePattern("leaderboard");
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, error: String(err) });

@@ -7,6 +7,7 @@ import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 import { getDefaultAvatar } from "../utils/user";
 import { MasterExecutionVaultUpdateInput, MasterExecutionVaultCreateInput } from "@zephyr/db";
+import { getVaultTotalSolBalance } from "./VaultBalanceHelper";
 
 // Define expected structure from on-chain data (after IDL regeneration)
 interface PositionDataOnChain {
@@ -326,6 +327,41 @@ class MasterVaultService {
       totalTrades: { increment: 1 },
       updatedAt: new Date(), // Use updatedAt instead of lastTradeAt
     });
+  }
+
+  /**
+   * Calculate truly live AUM (Master + Copiers) from on-chain balances.
+   * This is heavy (multiple RPC calls) so should only be used for single profile views.
+   */
+  async getLiveAum(vaultPda: string, solPriceUsd: number): Promise<number> {
+    try {
+      const dbVault = await masterVaultRepository.findMasterVaultByPda(vaultPda);
+      if (!dbVault) return 0;
+
+      const connection = solanaService.getConnection();
+
+      // 1. Get Master Vault live balance
+      const masterBalance = await getVaultTotalSolBalance(connection, new PublicKey(vaultPda));
+
+      // 2. Get all copier vaults for this master (including paused to be consistent)
+      const copiers = await prisma.copierVault.findMany({
+        where: { masterExecutionVaultId: dbVault.id },
+        select: { vaultPda: true },
+      });
+
+      // 3. Get all copier balances in parallel
+      const copierBalances = await Promise.all(
+        copiers.map((c) =>
+          getVaultTotalSolBalance(connection, new PublicKey(c.vaultPda)).catch(() => 0),
+        ),
+      );
+
+      const totalSol = masterBalance + copierBalances.reduce((a, b) => a + b, 0);
+      return totalSol * solPriceUsd;
+    } catch (err) {
+      log.warn("Failed to calculate live AUM", { vaultPda, error: err });
+      return 0;
+    }
   }
 
   /**

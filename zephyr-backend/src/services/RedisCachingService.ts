@@ -403,7 +403,7 @@ export const CACHE_TTL = {
   USER_PROFILE: 300, // 5 minutes
   USER_VAULTS: 120, // 2 minutes
   VAULT: 120, // 2 minutes
-  MASTER_AUM: 300, // 5 minutes
+  MASTER_AUM: 60, // 1 minute
   TOP_TRADES: 60, // 1 minute
   FIRST_CALLERS: 60, // 1 minute
   RECENT_TRADES: 120, // 2 minutes

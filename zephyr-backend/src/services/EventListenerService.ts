@@ -162,6 +162,7 @@ class EventListenerService {
       await prisma.masterExecutionVault.update({
         where: { vaultPda: event.vaultAddress.toString() },
         data: {
+          balance: BigInt(newBalance),
           totalDeposits: { increment: BigInt(amount) },
           updatedAt: new Date(),
         },
@@ -180,6 +181,17 @@ class EventListenerService {
         include: { copier: true },
       });
     }
+
+    // Invalidate AUM cache so leaderboard picks up new balance
+    try {
+      const vaultRecord = await prisma.masterExecutionVault.findUnique({
+        where: { vaultPda: event.vaultAddress.toString() },
+        select: { id: true },
+      });
+      if (vaultRecord) {
+        await cachingService.delete(`master:${vaultRecord.id}:aum`);
+      }
+    } catch { /* non-critical */ }
   }
 
   /**
@@ -218,7 +230,16 @@ class EventListenerService {
    */
 
   public async handleTradeExecuted(event: VaultEvent) {
-    const { tokenIn, tokenOut, amountIn, minAmountOut, masterVault, signature, realizedProfit, oraclePrice } = event.data;
+    const {
+      tokenIn,
+      tokenOut,
+      amountIn,
+      minAmountOut,
+      masterVault,
+      signature,
+      realizedProfit,
+      oraclePrice,
+    } = event.data;
 
     log.info("🔄 Trade Executed Event Detected", {
       masterVault: masterVault,

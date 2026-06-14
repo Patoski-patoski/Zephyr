@@ -95,10 +95,10 @@ const Leaderboard: React.FC = () => {
           const aumUsd = (balanceLamports / 1e9) * solPrice
           if (aumUsd > 0) {
             const fmt = aumUsd >= 1_000_000
-              ? `${(aumUsd / 1_000_000).toFixed(1)}M`
+              ? `${(aumUsd / 1_000_000).toFixed(2)}M`
               : aumUsd >= 1_000
-                ? `${(aumUsd / 1_000).toFixed(1)}K`
-                : aumUsd.toFixed(0)
+                ? `${(aumUsd / 1_000).toFixed(2)}K`
+                : aumUsd.toFixed(2)
             map[zeroAumVaults[i]] = `$${fmt}`
           }
         }
