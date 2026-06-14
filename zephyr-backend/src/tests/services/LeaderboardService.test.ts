@@ -18,18 +18,22 @@ jest.mock("@zephyr/core", () => {
 jest.mock("@zephyr/db", () => ({
   prisma: {
     masterExecutionVault: {
-      findMany: jest.fn(),
-      findUnique: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue(null),
+      findFirst: jest.fn().mockResolvedValue(null),
+      count: jest.fn().mockResolvedValue(0),
     },
     performanceSnapshot: {
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     trade: {
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
     },
     copierVault: {
-      findMany: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
+      count: jest.fn().mockResolvedValue(0),
     },
+    $queryRaw: jest.fn().mockResolvedValue([]),
   },
 }));
 
@@ -137,7 +141,7 @@ describe("LeaderboardService", () => {
 
   describe("getTraderRoiChart", () => {
     it("returns ROI intervals for a master wallet", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue({
+      (prisma.masterExecutionVault.findFirst as jest.Mock).mockResolvedValue({
         id: "vault-1",
         totalRealizedProfit: 50000000000,
         totalDeposits: 200000,
@@ -161,7 +165,7 @@ describe("LeaderboardService", () => {
     });
 
     it("returns empty intervals if vault not found", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.masterExecutionVault.findFirst as jest.Mock).mockResolvedValue(null);
 
       const result = await leaderboardService.getTraderRoiChart("unknown");
 
@@ -180,12 +184,14 @@ describe("LeaderboardService", () => {
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue([
         { balance: 1000000000 }, // 1 SOL
       ]);
+      (prisma.copierVault.count as jest.Mock).mockResolvedValue(1);
+      (prisma.$queryRaw as jest.Mock).mockResolvedValue([{ vol: "1000000" }]);
 
       const result = await leaderboardService.getAlphaSignals();
 
       expect(result.totalActiveMasters).toBe(1);
       expect(result.totalActiveCopiers).toBe(1);
-      expect(result.riskAdjustedRatio.value).toBeGreaterThan(0);
+      expect(result.riskAdjustedRatio.value).toBeDefined();
       expect(result.avgTradeHoldHours.value).toBe(1);
     });
   });

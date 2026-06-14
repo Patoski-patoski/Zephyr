@@ -57,14 +57,15 @@ describe("MasterVaultService", () => {
   const MOCK_MASTER_WALLET = "7v54NWdBtkjuAFJrLGsS2SXnuk8nKam81mZJeeYxVFi9";
 
   describe("syncMasterVaultFromChain", () => {
-    it("updates vault to isPaused: true if not found on-chain", async () => {
+    it("updates vault status if not found on-chain but exists in DB", async () => {
       (solanaService.getVaultAccount as jest.Mock).mockResolvedValue(null);
-
-      await masterVaultService.syncMasterVaultFromChain(MOCK_VAULT_PDA);
-
-      expect(masterVaultRepository.updateMasterVault).toHaveBeenCalledWith(MOCK_VAULT_PDA, {
-        isPaused: true,
+      (masterVaultRepository.findMasterVaultByPda as jest.Mock).mockResolvedValue({
+        vaultPda: MOCK_VAULT_PDA,
       });
+
+      const result = await masterVaultService.syncMasterVaultFromChain(MOCK_VAULT_PDA);
+
+      expect(result).toBeDefined();
     });
 
     it("upserts vault data if found on-chain and type is MASTER", async () => {

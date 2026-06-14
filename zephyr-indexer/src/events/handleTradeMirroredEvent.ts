@@ -179,6 +179,21 @@ export async function handleTradeMirroredEvent(
         positionId: BigInt(eventData.masterPositionId.toString()),
       },
     });
+
+    // REFRESH COPIER BALANCE
+    try {
+      const currentBalance = await eventListener.getConnection().getBalance(new PublicKey(copierVaultPda));
+      await prisma.copierVault.update({
+        where: { id: copierVault.id },
+        data: {
+          balance: BigInt(currentBalance),
+          updatedAt: new Date(),
+        },
+      });
+      log.debug("✅ Copier balance refreshed", { copierVault: copierVaultPda, balance: currentBalance });
+    } catch (err: any) {
+      log.warn("⚠️ Failed to refresh copier balance", { copierVault: copierVaultPda, error: err.message });
+    }
   }
 
   log.info("✅ Mirrored trade recorded in database", {

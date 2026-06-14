@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, Link } from 'react-router-dom'
 import { useConnection } from '@solana/wallet-adapter-react'
 import { PublicKey } from '@solana/web3.js'
 
@@ -16,8 +16,14 @@ type Params = {
   address?: string
 }
 
-function isPublicKey(input: string): boolean {
-  return /^[A-HJ-NP-Za-km-z1-9]{32,44}$/.test(input)
+function isValidSolanaAddress(input: string): boolean {
+  if (!input || input.length < 32 || input.length > 44) return false
+  try {
+    new PublicKey(input)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export default function VisitorProfile () {
@@ -30,25 +36,21 @@ export default function VisitorProfile () {
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 150
 
-  const [prevAddress, setPrevAddress] = useState<string | undefined>(address)
-  if (address !== prevAddress) {
-    setPrevAddress(address)
+  // Standardize vaultAddress resolution
+  useEffect(() => {
     if (!address) {
       setVaultAddress(undefined)
-    } else if (isPublicKey(address)) {
-      setVaultAddress(address)
-    }
-  }
-
-  useEffect(() => {
-    if (!address || isPublicKey(address)) {
       return
     }
 
-    const timer = setTimeout(() => {
-      setResolving(true)
-    }, 0)
+    if (isValidSolanaAddress(address)) {
+      setVaultAddress(address)
+      setResolving(false)
+      return
+    }
 
+    // It's a username - resolve to wallet
+    setResolving(true)
     fetch(`${API_BASE}/api/users/by-username/${encodeURIComponent(address)}`)
       .then(res => res.json())
       .then(data => {
@@ -62,15 +64,13 @@ export default function VisitorProfile () {
         setVaultAddress(undefined)
       })
       .finally(() => setResolving(false))
-
-    return () => clearTimeout(timer)
   }, [address])
 
   const { trader, loading, error } = useTraderProfile(vaultAddress)
   const isLoading = resolving || loading
 
   useEffect(() => {
-    if (!trader?.vaultAddress || !trader.aum || trader.aum !== '$0') return
+    if (!trader?.vaultAddress || !trader.aum || trader.aum === '$0') return
     const fetchOnChain = async () => {
       try {
         const pk = new PublicKey(trader.vaultAddress!)
@@ -86,18 +86,40 @@ export default function VisitorProfile () {
     if (!trader) return null
     if (onChainAum !== null) {
       const fmt = onChainAum >= 1_000_000
-        ? `${(onChainAum / 1_000_000).toFixed(1)}M`
+        ? `${(onChainAum / 1_000_000).toFixed(2)}M`
         : onChainAum >= 1_000
-          ? `${(onChainAum / 1_000).toFixed(1)}K`
-          : onChainAum.toFixed(0)
+          ? `${(onChainAum / 1_000).toFixed(2)}K`
+          : onChainAum.toFixed(2)
       return { ...trader, aum: `$${fmt}` }
     }
     return trader
   }, [trader, onChainAum])
 
   if (isLoading) return <ProfileSkeleton />
-  if (error) return <div className='text-white'>{error}</div>
-  if (!displayTrader) return <div className='text-white'>Trader not found</div>
+
+  if (error || !displayTrader) {
+    return (
+      <div className='min-h-screen bg-[#061414] text-white flex flex-col items-center justify-center p-6'>
+        <div className='bg-[#0b2c2c] border border-white/10 rounded-2xl p-8 max-w-md w-full text-center shadow-2xl'>
+          <div className='bg-red-500/20 text-red-400 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6'>
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </div>
+          <h2 className='text-2xl font-bold mb-2'>Trader Not Found</h2>
+          <p className='text-gray-400 mb-8'>
+            The profile you are looking for does not exist or hasn't created a master vault yet.
+          </p>
+          <Link 
+            to="/leaderboard"
+            className='inline-block bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-xl transition active:scale-95'
+          >
+            Back to Leaderboard
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className='min-h-screen bg-[#061414] text-white p-4 md:p-6 pb-40 lg:pb-0'>
