@@ -191,7 +191,9 @@ class EventListenerService {
       if (vaultRecord) {
         await cachingService.delete(`master:${vaultRecord.id}:aum`);
       }
-    } catch { /* non-critical */ }
+    } catch {
+      /* non-critical */
+    }
   }
 
   /**

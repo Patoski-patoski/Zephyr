@@ -117,6 +117,10 @@ class AnalyticsAggregationService {
     this.cachedSolPriceUsd = await this.fetchSolPrice();
     log.info("Oracle price fetched", { solPriceUsd: this.cachedSolPriceUsd });
 
+    // Aggregate for "yesterday" (the most recent completed UTC day)
+    const snapshotDate = this.daysAgoUtcMidnight(1);
+    const endDate = this.todayUtcMidnight();
+
     const vaults = await prisma.masterExecutionVault.findMany({
       where: { isPaused: false },
       select: {
@@ -127,17 +131,18 @@ class AnalyticsAggregationService {
         currentTier: true,
         highWaterMark: true,
         totalRealizedProfit: true,
+        totalTrades: true,
       },
     });
 
-    log.info(`Found ${vaults.length} active master vault(s) to aggregate`);
+    log.info(`Found ${vaults.length} active master vault(s) to aggregate for ${snapshotDate.toISOString().split('T')[0]}`);
 
     let succeeded = 0;
     let failed = 0;
 
     for (const vault of vaults) {
       try {
-        await this.aggregateVault(vault);
+        await this.aggregateVault(vault, snapshotDate, endDate);
         succeeded++;
       } catch (err: any) {
         failed++;
@@ -170,6 +175,7 @@ class AnalyticsAggregationService {
         currentTier: true,
         highWaterMark: true,
         totalRealizedProfit: true,
+        totalTrades: true,
       },
     });
 
@@ -183,25 +189,32 @@ class AnalyticsAggregationService {
       this.cachedSolPriceUsd = await this.fetchSolPrice();
     }
 
-    await this.aggregateVault(vault);
+    // For on-demand, we aggregate "today so far" into today's snapshot row
+    const today = this.todayUtcMidnight();
+    const now = new Date();
+    await this.aggregateVault(vault, today, now);
   }
 
-  private async aggregateVault(vault: {
-    id: string;
-    vaultPda: string;
-    masterWallet: string;
-    createdAt: Date;
-    currentTier: number;
-    highWaterMark: bigint;
-    totalRealizedProfit: bigint;
-  }): Promise<void> {
-    const today = this.todayUtcMidnight();
-    const sinceDate = this.daysAgoUtcMidnight(ROLLING_DAYS);
+  private async aggregateVault(
+    vault: {
+      id: string;
+      vaultPda: string;
+      masterWallet: string;
+      createdAt: Date;
+      currentTier: number;
+      highWaterMark: bigint;
+      totalRealizedProfit: bigint;
+      totalTrades: number;
+    },
+    snapshotDate: Date,
+    endDate: Date
+  ): Promise<void> {
+    const rollingSince = this.daysAgoUtcMidnight(ROLLING_DAYS);
 
     log.debug("Aggregating vault", {
       vaultPda: vault.vaultPda,
-      today,
-      sinceDate,
+      snapshotDate,
+      endDate,
     });
 
     const [
@@ -214,12 +227,12 @@ class AnalyticsAggregationService {
       dailyStats,
     ] = await Promise.all([
       this.computerWinRate(vault.id),
-      this.computeRollingVolume(vault.id, sinceDate, this.cachedSolPriceUsd),
+      this.computeRollingVolume(vault.id, rollingSince, this.cachedSolPriceUsd),
       this.computeRollingAum(vault.id, this.cachedSolPriceUsd),
       this.computeMaxDrawdown(vault.id),
       this.computeCopierRetention(vault.id),
       this.countActiveCopiers(vault.id),
-      this.computeDailyTradeStats(vault.id, today, this.cachedSolPriceUsd),
+      this.computeDailyTradeStats(vault.id, snapshotDate, endDate, this.cachedSolPriceUsd),
     ]);
 
     const daysActive = this.computeDaysActive(vault.createdAt);
@@ -240,11 +253,12 @@ class AnalyticsAggregationService {
     await Promise.all([
       this.writeDailySnapShot({
         masterExecutionVaultId: vault.id,
-        today,
+        snapshotDate,
         metrics,
         dailyStats,
         tierAtSnapshot: vault.currentTier,
         totalRealizedProfit: vault.totalRealizedProfit ? Number(vault.totalRealizedProfit) : 0,
+        totalTradesLifetime: vault.totalTrades,
       }),
       this.updateVaultMetrics(vault.id, metrics),
     ]);
@@ -252,6 +266,7 @@ class AnalyticsAggregationService {
     log.info("✅ Vault aggregated", {
       vaultPda: vault.vaultPda,
       tier: vault.currentTier,
+      snapshotDate: snapshotDate.toISOString().split('T')[0],
     });
   }
 
@@ -457,23 +472,22 @@ class AnalyticsAggregationService {
   }
 
   /**
-   * Stats for the current calender day - written into the snapshot row.
-   * "Today" starts at UTC midnight so comparisons are deterministically
-   * regardless of when in the day the cron fires.
+   * Stats for a specific date range (usually yesterday 00:00 to today 00:00).
    */
   private async computeDailyTradeStats(
     masterExecutionVaultId: string,
-    todayUtc: Date,
+    startDate: Date,
+    endDate: Date,
     solPriceUsd: number,
   ): Promise<DailyTradeStats> {
     try {
-      // fetch today's confirmed master trades
-      const todayTrades = await prisma.trade.findMany({
+      // fetch trades within the range
+      const rangeTrades = await prisma.trade.findMany({
         where: {
           masterExecutionVaultId,
           vaultType: "MASTER",
           status: "CONFIRMED",
-          executedAt: { gte: todayUtc },
+          executedAt: { gte: startDate, lt: endDate },
         },
         select: {
           amountInDecimal: true,
@@ -487,7 +501,7 @@ class AnalyticsAggregationService {
       let dailyVolSol = 0;
       let dailyFeesLamports = 0n;
 
-      for (const trade of todayTrades) {
+      for (const trade of rangeTrades) {
         const inDec = parseFloat(trade.amountInDecimal.toString());
 
         // Only SELL/PARTIAL_SELL trades can be winning (buys have 0 P&L)
@@ -507,7 +521,7 @@ class AnalyticsAggregationService {
       }
 
       return {
-        dailyTrades: todayTrades.length,
+        dailyTrades: rangeTrades.length,
         dailyWinningTrades,
         dailyVolumeUsd: parseFloat((dailyVolSol * solPriceUsd).toFixed(2)),
         dailyFeesEarnedRaw: dailyFeesLamports,
@@ -541,31 +555,33 @@ class AnalyticsAggregationService {
    */
   private async writeDailySnapShot(params: {
     masterExecutionVaultId: string;
-    today: Date;
+    snapshotDate: Date;
     metrics: VaultMetrics;
     dailyStats: DailyTradeStats;
     tierAtSnapshot: number;
     totalRealizedProfit: number;
+    totalTradesLifetime: number;
   }): Promise<void> {
     const {
       masterExecutionVaultId,
-      today,
+      snapshotDate,
       metrics,
       dailyStats,
       tierAtSnapshot,
       totalRealizedProfit,
+      totalTradesLifetime,
     } = params;
 
     const data = {
       masterExecutionVaultId,
-      snapshotDate: today,
+      snapshotDate,
       dailyVolumeUsd: new Decimal(dailyStats.dailyVolumeUsd.toFixed(2)),
       dailyTrades: dailyStats.dailyTrades,
       dailyWinningTrades: dailyStats.dailyWinningTrades,
       dailyFeesEarnedRaw: dailyStats.dailyFeesEarnedRaw,
       rolling30dVolumeUsd: new Decimal(metrics.rolling30dVolumeUsd.toFixed(2)),
       rolling30dAumUsd: new Decimal(metrics.rollingAumUsd.toFixed(2)),
-      totalTradesLifetime: 0, // filled from vault.totalTrades in extended version
+      totalTradesLifetime,
       winRateBps: metrics.winRateBps,
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
@@ -578,7 +594,7 @@ class AnalyticsAggregationService {
       where: {
         vault_snapshot_date: {
           masterExecutionVaultId,
-          snapshotDate: today,
+          snapshotDate,
         },
       },
       create: data,
@@ -590,6 +606,7 @@ class AnalyticsAggregationService {
         dailyFeesEarnedRaw: data.dailyFeesEarnedRaw,
         rolling30dVolumeUsd: data.rolling30dVolumeUsd,
         rolling30dAumUsd: data.rolling30dAumUsd,
+        totalTradesLifetime: data.totalTradesLifetime,
         winRateBps: data.winRateBps,
         maxDrawdownBps: data.maxDrawdownBps,
         copierCount: data.copierCount,
