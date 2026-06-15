@@ -16,19 +16,25 @@ class EventProcessingQueue {
     async (job: Job<VaultEvent>) => {
       await this.processEvent(job);
     },
-    { concurrency: 20 }
+    { concurrency: 20 },
   );
 
   constructor() {
     this.worker.on("failed", (job, err) => {
-      log.error(`❌ Event processing failed for ${job?.data.type} in ${job?.data.signature}`, {
-        error: err.message,
-      });
+      log.error(
+        `❌ Event processing failed for ${job?.data.type} in ${job?.data.signature}`,
+        {
+          error: err.message,
+        },
+      );
     });
   }
 
   public async addJob(data: VaultEvent) {
-    await this.queue.add(`${data.type}-${data.signature}-${data.vaultAddress}`, data);
+    await this.queue.add(
+      `${data.type}-${data.signature}-${data.vaultAddress}`,
+      data,
+    );
   }
 
   private async processEvent(job: Job<VaultEvent>) {

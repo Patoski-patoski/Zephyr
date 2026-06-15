@@ -1,10 +1,6 @@
 // zephyr-indexer/src/services/JitoService.ts
 
-import {
-  VersionedTransaction,
-  Transaction,
-  PublicKey,
-} from "@solana/web3.js";
+import { VersionedTransaction, Transaction, PublicKey } from "@solana/web3.js";
 import { logger } from "@zephyr/core";
 import bs58 from "bs58";
 
@@ -47,7 +43,7 @@ type JitoRpcResponse = JitoRpcSuccessResponse | JitoRpcErrorResponse;
  */
 class JitoService {
   private readonly engineUrl: string;
-  
+
   // Statically define hardcoded Jito tip accounts as read-only strings
   private readonly tipAccounts: readonly string[] = [
     "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
@@ -61,7 +57,9 @@ class JitoService {
   ];
 
   constructor() {
-    this.engineUrl = process.env.JITO_BLOCK_ENGINE_URL || "https://mainnet.block-engine.jito.wtf/api/v1/bundles";
+    this.engineUrl =
+      process.env.JITO_BLOCK_ENGINE_URL ||
+      "https://mainnet.block-engine.jito.wtf/api/v1/bundles";
     log.info(`JitoService initialized with engine: ${this.engineUrl}`);
   }
 
@@ -70,19 +68,23 @@ class JitoService {
    * @param transactions Array of signed VersionedTransactions or legacy Transactions
    * @returns Promise resolving to the bundle ID string
    */
-  public async sendBundle(transactions: (VersionedTransaction | Transaction)[]): Promise<string> {
+  public async sendBundle(
+    transactions: (VersionedTransaction | Transaction)[],
+  ): Promise<string> {
     if (transactions.length === 0) {
       throw new Error("Cannot send an empty bundle");
     }
 
     let targetTransactions = transactions;
     if (targetTransactions.length > 5) {
-      log.warn(`Bundle size (${targetTransactions.length}) exceeds Jito limit (5). Truncating.`);
+      log.warn(
+        `Bundle size (${targetTransactions.length}) exceeds Jito limit (5). Truncating.`,
+      );
       targetTransactions = targetTransactions.slice(0, 5);
     }
 
     const encodedTransactions: string[] = targetTransactions.map((tx) =>
-      bs58.encode(tx.serialize())
+      bs58.encode(tx.serialize()),
     );
 
     const payload: JitoBundleRequest = {
@@ -108,14 +110,17 @@ class JitoService {
       const data = (await response.json()) as JitoRpcResponse;
 
       if (data.error) {
-        throw new Error(`Jito RPC error ${data.error.code}: ${data.error.message}`);
+        throw new Error(
+          `Jito RPC error ${data.error.code}: ${data.error.message}`,
+        );
       }
 
       const bundleId = data.result;
       log.info(`✅ Jito bundle sent successfully`, { bundleId });
       return bundleId;
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       log.error("❌ Failed to send Jito bundle", { error: errorMessage });
       throw error;
     }
@@ -125,7 +130,8 @@ class JitoService {
    * Helper to get a random Jito tip account.
    */
   public getRandomTipAccount(): PublicKey {
-    const randomAddr = this.tipAccounts[Math.floor(Math.random() * this.tipAccounts.length)];
+    const randomAddr =
+      this.tipAccounts[Math.floor(Math.random() * this.tipAccounts.length)];
     return new PublicKey(randomAddr);
   }
 }

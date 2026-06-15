@@ -5,7 +5,6 @@ import { BN, AnchorProvider } from "@coral-xyz/anchor";
 import { prisma } from "@zephyr/db";
 import bs58 from "bs58";
 import { initializeObserverPatternIndexer } from "../../services/ObserverPatternIndexer";
-import { solanaService } from "@zephyr/core";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
@@ -15,10 +14,11 @@ jest.mock("@zephyr/core", () => ({
     getConnection: jest.fn().mockReturnValue({}),
     getProgramId: jest
       .fn()
-      .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
+      .mockReturnValue(
+        new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"),
+      ),
   },
 }));
-
 
 // ─── Anchor mock ──────────────────────────────────────────────────────────────
 //
@@ -47,11 +47,13 @@ jest.mock("@coral-xyz/anchor", () => {
         }),
       },
     })),
-    AnchorProvider: jest.fn().mockImplementation((connection, wallet, options) => ({
-      connection,
-      wallet,
-      opts: options,
-    })),
+    AnchorProvider: jest
+      .fn()
+      .mockImplementation((connection, wallet, options) => ({
+        connection,
+        wallet,
+        opts: options,
+      })),
     Wallet: jest.fn().mockImplementation((keypair) => ({
       publicKey: keypair.publicKey,
       signAllTransactions: jest.fn(),
@@ -60,7 +62,9 @@ jest.mock("@coral-xyz/anchor", () => {
   };
 });
 
-(AnchorProvider as any).defaultOptions = jest.fn().mockReturnValue({ commitment: "confirmed" });
+(AnchorProvider as any).defaultOptions = jest
+  .fn()
+  .mockReturnValue({ commitment: "confirmed" });
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
@@ -71,7 +75,9 @@ describe("ObserverPatternIndexer", () => {
 
   beforeAll(() => {
     // The constructor requires EXECUTOR_PRIVATE_KEY in env
-    process.env.EXECUTOR_PRIVATE_KEY = bs58.encode(Keypair.generate().secretKey);
+    process.env.EXECUTOR_PRIVATE_KEY = bs58.encode(
+      Keypair.generate().secretKey,
+    );
 
     // initializeObserverPatternIndexer() takes NO program argument (fixed from old API)
     indexer = initializeObserverPatternIndexer();
@@ -87,7 +93,10 @@ describe("ObserverPatternIndexer", () => {
     it("registers a tradeExecutedEvent listener", async () => {
       await indexer.start();
 
-      expect(mockAddEventListener).toHaveBeenCalledWith("tradeExecutedEvent", expect.any(Function));
+      expect(mockAddEventListener).toHaveBeenCalledWith(
+        "tradeExecutedEvent",
+        expect.any(Function),
+      );
     });
 
     it("does not register a second listener if already running", async () => {
@@ -129,7 +138,9 @@ describe("ObserverPatternIndexer", () => {
     });
 
     it("returns zeroed stats when prisma throws (graceful degradation)", async () => {
-      (prisma.copierVault.count as jest.Mock).mockRejectedValue(new Error("DB offline"));
+      (prisma.copierVault.count as jest.Mock).mockRejectedValue(
+        new Error("DB offline"),
+      );
 
       const stats = await indexer.getStats();
 
@@ -155,7 +166,11 @@ describe("ObserverPatternIndexer", () => {
     it("queries copier vaults for the master vault PDA", async () => {
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue([]);
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       expect(prisma.copierVault.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -171,7 +186,11 @@ describe("ObserverPatternIndexer", () => {
     it("skips mirror trade execution when no active copiers exist", async () => {
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue([]);
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       expect(mockMirrorTradeRpc).not.toHaveBeenCalled();
     });
@@ -186,13 +205,20 @@ describe("ObserverPatternIndexer", () => {
           copyActive: true,
           balance: BigInt(1_000_000_000),
           copier: { walletAddress: "copier-wallet" },
-          masterExecutionVault: { masterWallet: "master-wallet", vaultPda: MASTER_VAULT_PDA },
+          masterExecutionVault: {
+            masterWallet: "master-wallet",
+            vaultPda: MASTER_VAULT_PDA,
+          },
         },
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
       (prisma.trade.create as jest.Mock).mockResolvedValue({});
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       expect(mockMirrorTradeRpc).toHaveBeenCalledTimes(1);
     });
@@ -207,13 +233,20 @@ describe("ObserverPatternIndexer", () => {
           copyActive: true,
           balance: BigInt(1_000_000_000),
           copier: { walletAddress: "copier-wallet" },
-          masterExecutionVault: { masterWallet: "master-wallet", vaultPda: MASTER_VAULT_PDA },
+          masterExecutionVault: {
+            masterWallet: "master-wallet",
+            vaultPda: MASTER_VAULT_PDA,
+          },
         },
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
       (prisma.trade.create as jest.Mock).mockResolvedValue({});
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       expect(prisma.trade.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -236,12 +269,19 @@ describe("ObserverPatternIndexer", () => {
           copyActive: true,
           balance: BigInt(1_000_000_000),
           copier: { walletAddress: "copier-wallet" },
-          masterExecutionVault: { masterWallet: "master-wallet", vaultPda: MASTER_VAULT_PDA },
+          masterExecutionVault: {
+            masterWallet: "master-wallet",
+            vaultPda: MASTER_VAULT_PDA,
+          },
         },
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       // shouldMirrorTrade returns { allowed: false } for paused vaults
       expect(mockMirrorTradeRpc).not.toHaveBeenCalled();
@@ -257,12 +297,19 @@ describe("ObserverPatternIndexer", () => {
           copyActive: true,
           balance: BigInt(0), // empty
           copier: { walletAddress: "copier-wallet" },
-          masterExecutionVault: { masterWallet: "master-wallet", vaultPda: MASTER_VAULT_PDA },
+          masterExecutionVault: {
+            masterWallet: "master-wallet",
+            vaultPda: MASTER_VAULT_PDA,
+          },
         },
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
 
-      await (indexer as any).handleTradeExecuted(mockEvent, 12345, "original-sig");
+      await (indexer as any).handleTradeExecuted(
+        mockEvent,
+        12345,
+        "original-sig",
+      );
 
       expect(mockMirrorTradeRpc).not.toHaveBeenCalled();
     });

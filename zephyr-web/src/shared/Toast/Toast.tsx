@@ -1,6 +1,5 @@
 // src/components/Toast/Toast.tsx
 import React, { useEffect, useState } from 'react'
-import { FaCircleCheck } from 'react-icons/fa6'
 import { FiCheck, FiX, FiInfo } from 'react-icons/fi'
 import { useGeneralContext } from '../../Context/GeneralContext'
 
@@ -18,15 +17,15 @@ interface ToastProps {
 const iconConfig = {
   success: {
     icon: <FiCheck size={13} strokeWidth={3} />,
-    iconClass: 'text-white border-[#444] bg-[#2a2a2a]'
+    iconClass: 'text-[#14b8a6] border-[#14b8a6]/30 bg-[#14b8a6]/10'
   },
   error: {
     icon: <FiX size={13} strokeWidth={3} />,
-    iconClass: 'text-red-400 border-[#5a2a2a] bg-[#2a1a1a]'
+    iconClass: 'text-red-400 border-red-400/30 bg-red-400/10'
   },
   info: {
     icon: <FiInfo size={13} />,
-    iconClass: 'text-blue-400 border-[#2a4a6a] bg-[#1a2a3a]'
+    iconClass: 'text-blue-400 border-blue-400/30 bg-blue-400/10'
   }
 }
 
@@ -120,9 +119,9 @@ export const Toast: React.FC<ToastProps> = ({
         className='
           absolute -top-2 -left-2 z-10
           w-5 h-5 rounded-full
-          bg-[#2a2a2a] border border-[#444]
+          bg-[#102221] border border-[#14b8a6]/30
           flex items-center justify-center
-          text-[#aaa] hover:text-white
+          text-[#14b8a6]/60 hover:text-[#14b8a6]
           transition cursor-pointer
         '
       >
@@ -133,9 +132,10 @@ export const Toast: React.FC<ToastProps> = ({
       <div
         className='
           flex items-start gap-3
-          bg-black border border-[#2e2e2e]
+          bg-[#102221] border border-[#14b8a6]/30
           rounded-2xl px-4 py-3
           min-w-[280px] max-w-[360px]
+          shadow-[0_8px_30px_rgb(0,0,0,0.3)]
         '
       >
         {/* circle icon */}
@@ -151,26 +151,21 @@ export const Toast: React.FC<ToastProps> = ({
         </div>
 
         {/* text */}
-        <div className='flex gap-2'>
-          <span className='text-white'>
-            <FaCircleCheck className='h-5 w-5' />
-          </span>
-          <div>
-            <p className='text-white text-[13px] font-semibold m-0'>
-              {message}
+        <div className='flex-1'>
+          <p className='text-white text-[13px] font-semibold m-0'>
+            {message}
+          </p>
+          {subMessage && (
+            <p className='text-[#8fb3ae] text-[12px] mt-[3px] m-0'>
+              {subMessage}
             </p>
-            {subMessage && (
-              <p className='text-[#888] text-[12px] mt-[3px] m-0'>
-                {subMessage}
-              </p>
-            )}
+          )}
 
-            {callTradeToast && (
-              <span className='inline-block rounded-md font-semibold p-2 text-[12px] mt-[3px] m-0 bg-white text-black'>
-                Share to Feed
-              </span>
-            )}
-          </div>
+          {callTradeToast && (
+            <span className='inline-block rounded-md font-semibold p-2 text-[12px] mt-[3px] m-0 bg-[#14b8a6] text-[#102221]'>
+              Share to Feed
+            </span>
+          )}
         </div>
       </div>
     </div>

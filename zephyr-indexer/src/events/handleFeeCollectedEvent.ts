@@ -58,8 +58,12 @@ export async function handleFeeCollectedEvent(
   // Update master vault with fee info
   const totalFeeRaw = parseEventBigInt(eventData.totalFee.toString());
   const traderFeeRaw = parseEventBigInt(eventData.traderFee.toString());
-  const totalFeeDecimal = new Decimal(totalFeeRaw.toString()).div(1_000_000_000);
-  const traderFeeDecimal = new Decimal(traderFeeRaw.toString()).div(1_000_000_000);
+  const totalFeeDecimal = new Decimal(totalFeeRaw.toString()).div(
+    1_000_000_000,
+  );
+  const traderFeeDecimal = new Decimal(traderFeeRaw.toString()).div(
+    1_000_000_000,
+  );
 
   await prisma.masterExecutionVault.update({
     where: { vaultPda: eventData.masterVault.toBase58() },
@@ -69,10 +73,10 @@ export async function handleFeeCollectedEvent(
     },
   });
 
-  // Find and update the associated trade if it exists.
+  // Find and update the associated trade if it exists
   // Prefer matching by exact transaction signature (most robust). Fallback to
   // the most-recent confirmed trade for the vault if signature match not found
-  // (backwards compatibility with older indexing runs).
+  // (backwards compatibility with older indexing runs)
   const signature = tx.transaction.signatures[0];
 
   let trade = null;
@@ -80,9 +84,8 @@ export async function handleFeeCollectedEvent(
     trade = await prisma.trade.findUnique({
       where: { signature },
     });
-  } catch (err) {
+  } catch {
     // findUnique may throw if signature indexing not ready; ignore and fallback
-    trade = null as any;
   }
 
   if (!trade) {

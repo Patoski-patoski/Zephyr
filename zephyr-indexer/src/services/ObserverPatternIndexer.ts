@@ -1,7 +1,7 @@
 // zephyr-indexer/src/services/ObserverPatternIndexer.ts
 // Observer Pattern Indexer - Handles copy trading logic
 
-import { Connection, Keypair, PublicKey, SystemProgram, Transaction } from "@solana/web3.js";
+import { Connection, Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
 import { Program, BN, Wallet, AnchorProvider } from "@coral-xyz/anchor";
 import { Zephyr, IDL } from "@zephyr/program";
 import { prisma, VaultType, TradeStatus } from "@zephyr/db";
@@ -9,7 +9,6 @@ import { solanaService } from "@zephyr/core";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import bs58 from "bs58";
-import { mirrorTradeQueue, MirrorTradeJobData } from "./MirrorTradeQueue";
 import { jitoService } from "./JitoService";
 import { TransactionMessage, VersionedTransaction } from "@solana/web3.js";
 
@@ -19,8 +18,6 @@ const log = logger.child({ module: "ObserverPatternIndexer" });
 
 const SLOT_GRACE_WINDOW = 50;
 const SLOTS_PER_SECOND = 2.5;
-const MAX_EXECUTION_TIME_MS = (SLOT_GRACE_WINDOW / SLOTS_PER_SECOND) * 1000;
-const MIN_JITTER_MS = 5;
 const MAX_JITTER_MS = 20;
 const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 50;
@@ -116,7 +113,9 @@ class ObserverPatternIndexer {
       },
     );
 
-    log.info("✅ Observer Pattern Indexer active — listening for TradeExecutedEvent");
+    log.info(
+      "✅ Observer Pattern Indexer active — listening for TradeExecutedEvent",
+    );
   }
 
   /**
@@ -169,7 +168,8 @@ class ObserverPatternIndexer {
     if (this.disabled) return;
 
     try {
-      const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
+      const { blockhash } =
+        await this.connection.getLatestBlockhash("confirmed");
 
       const [configPda] = PublicKey.findProgramAddressSync(
         [Buffer.from("config")],
@@ -179,7 +179,8 @@ class ObserverPatternIndexer {
       const feeWallet = config.feeWallet;
       const jitoTipAccount = jitoService.getRandomTipAccount();
 
-      const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+      const isBuy =
+        event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
       const assetMint = new PublicKey(
         isBuy ? event.tokenOut.toString() : event.tokenIn.toString(),
       );
@@ -241,7 +242,13 @@ class ObserverPatternIndexer {
         masterSignature: originalSignature,
       });
 
-      await this.recordMirrorTrade(copier, event, originalSignature, signature, copierAmount);
+      await this.recordMirrorTrade(
+        copier,
+        event,
+        originalSignature,
+        signature,
+        copierAmount,
+      );
     } catch (error: any) {
       log.error("❌ Failed to execute mirror trade from queue", {
         error: error.message,
@@ -255,20 +262,28 @@ class ObserverPatternIndexer {
   /**
    * Check if we should proceed with execution based on remaining grace window.
    */
-  private shouldProceedWithExecution(eventReceivedAt: number, copiersRemaining: number): boolean {
+  private shouldProceedWithExecution(
+    eventReceivedAt: number,
+    copiersRemaining: number,
+  ): boolean {
     const slotsRemaining = this.getSlotsRemainingInGraceWindow(eventReceivedAt);
     const estimatedTimePerCopier = BATCH_SIZE * (MAX_JITTER_MS + 500);
     const msRemaining = (slotsRemaining / SLOTS_PER_SECOND) * 1000;
-    const estimatedTimeNeeded = copiersRemaining > BATCH_SIZE
-      ? Math.ceil(copiersRemaining / BATCH_SIZE) * (BATCH_DELAY_MS + estimatedTimePerCopier)
-      : copiersRemaining * (MAX_JITTER_MS + 200);
+    const estimatedTimeNeeded =
+      copiersRemaining > BATCH_SIZE
+        ? Math.ceil(copiersRemaining / BATCH_SIZE) *
+          (BATCH_DELAY_MS + estimatedTimePerCopier)
+        : copiersRemaining * (MAX_JITTER_MS + 200);
 
     if (slotsRemaining <= 2) {
-      log.warn("⚠️ Grace window nearly expired — executing remaining copiers immediately", {
-        slotsRemaining,
-        msRemaining: Math.round(msRemaining),
-        remaining: copiersRemaining,
-      });
+      log.warn(
+        "⚠️ Grace window nearly expired — executing remaining copiers immediately",
+        {
+          slotsRemaining,
+          msRemaining: Math.round(msRemaining),
+          remaining: copiersRemaining,
+        },
+      );
     }
 
     return msRemaining > estimatedTimeNeeded || slotsRemaining > 2;
@@ -280,7 +295,11 @@ class ObserverPatternIndexer {
    * 2. Find active copiers for the master vault.
    * 3. Fan-out mirror_trade for each copier.
    */
-  private async handleTradeExecuted(event: any, slot: number, signature: string) {
+  private async handleTradeExecuted(
+    event: any,
+    slot: number,
+    signature: string,
+  ) {
     const eventReceivedAt = Date.now();
     const masterVaultPda = event.masterVault.toString();
     const amountIn: BN = event.amountIn;
@@ -305,10 +324,13 @@ class ObserverPatternIndexer {
     }
 
     if (this.disabled) {
-      log.warn("ObserverPatternIndexer is disabled — skipping on-chain mirror_trade", {
-        masterVault: masterVaultPda,
-        signature,
-      });
+      log.warn(
+        "ObserverPatternIndexer is disabled — skipping on-chain mirror_trade",
+        {
+          masterVault: masterVaultPda,
+          signature,
+        },
+      );
       return;
     }
 
@@ -320,12 +342,21 @@ class ObserverPatternIndexer {
     }
 
     const msElapsed = Date.now() - eventReceivedAt;
-    log.info(`📊 Found ${copiers.length} active copier(s) — starting mirror fan-out`, {
-      masterVaultPda,
-      msElapsed,
-    });
+    log.info(
+      `📊 Found ${copiers.length} active copier(s) — starting mirror fan-out`,
+      {
+        masterVaultPda,
+        msElapsed,
+      },
+    );
 
-    await this.triggerMirrorTrades(event, copiers, signature, slot, eventReceivedAt);
+    await this.triggerMirrorTrades(
+      event,
+      copiers,
+      signature,
+      slot,
+      eventReceivedAt,
+    );
   }
 
   /**
@@ -341,7 +372,9 @@ class ObserverPatternIndexer {
         },
         include: {
           copier: { select: { walletAddress: true, displayName: true } },
-          masterExecutionVault: { select: { masterWallet: true, vaultPda: true, id: true } },
+          masterExecutionVault: {
+            select: { masterWallet: true, vaultPda: true, id: true },
+          },
         },
       });
     } catch (error: any) {
@@ -376,8 +409,8 @@ class ObserverPatternIndexer {
         chunk,
         index,
         originalSignature,
-        eventReceivedAt
-      )
+        eventReceivedAt,
+      ),
     );
 
     await Promise.all(bundlePromises);
@@ -406,12 +439,13 @@ class ObserverPatternIndexer {
     copiers: any[],
     bundleIndex: number,
     originalSignature: string,
-    eventReceivedAt: number,
+    _eventReceivedAt: number,
   ) {
     if (this.disabled) return;
 
     try {
-      const { blockhash } = await this.connection.getLatestBlockhash("confirmed");
+      const { blockhash } =
+        await this.connection.getLatestBlockhash("confirmed");
       const transactions: VersionedTransaction[] = [];
       const recordPromises: Promise<any>[] = [];
 
@@ -427,7 +461,8 @@ class ObserverPatternIndexer {
         const guardResult = this.shouldMirrorTrade(copier, event);
         if (!guardResult.allowed) continue;
 
-        const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+        const isBuy =
+          event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
         const assetMint = new PublicKey(
           isBuy ? event.tokenOut.toString() : event.tokenIn.toString(),
         );
@@ -474,13 +509,19 @@ class ObserverPatternIndexer {
 
         const tx = new VersionedTransaction(messageV0);
         tx.sign([this.executorKeypair!]);
-        
+
         const signature = bs58.encode(tx.signatures[0]);
         transactions.push(tx);
 
         // Prepare DB record
         recordPromises.push(
-          this.recordMirrorTrade(copier, event, originalSignature, signature, copierAmount)
+          this.recordMirrorTrade(
+            copier,
+            event,
+            originalSignature,
+            signature,
+            copierAmount,
+          ),
         );
       }
 
@@ -491,7 +532,7 @@ class ObserverPatternIndexer {
           txCount: transactions.length,
           firstTx: bs58.encode(transactions[0].signatures[0]),
         });
-        
+
         // Wait for all DB records to be created
         await Promise.all(recordPromises);
       }
@@ -512,7 +553,8 @@ class ObserverPatternIndexer {
     _event: any,
   ): { allowed: boolean; reason?: string } {
     if (copier.isPaused) return { allowed: false, reason: "vault is paused" };
-    if (!copier.copyActive) return { allowed: false, reason: "copyActive is false" };
+    if (!copier.copyActive)
+      return { allowed: false, reason: "copyActive is false" };
     if (!copier.balance || BigInt(copier.balance) <= 0n) {
       return { allowed: false, reason: "vault balance is zero" };
     }
@@ -537,44 +579,61 @@ class ObserverPatternIndexer {
       for (let i = 0; i < 5; i++) {
         masterTrade = await prisma.trade.findFirst({
           where: { signature: masterSignature, vaultType: VaultType.MASTER },
-          select: { id: true, masterExecutionVaultId: true, tokenIn: true, tokenOut: true },
+          select: {
+            id: true,
+            masterExecutionVaultId: true,
+            tokenIn: true,
+            tokenOut: true,
+          },
         });
         if (masterTrade) break;
         await this.sleep(1000);
       }
 
       if (!masterTrade) {
-        log.warn("Master trade not yet in DB when recording mirror — linking with metadata from event", {
-          masterSignature,
-          copier: copier.vaultPda,
-        });
+        log.warn(
+          "Master trade not yet in DB when recording mirror — linking with metadata from event",
+          {
+            masterSignature,
+            copier: copier.vaultPda,
+          },
+        );
       }
 
       // 2. Resolve token metadata for correct decimal handling.
       // The old logic divided everything by 1e9, which broke non-SOL tokens (e.g. JUP 1e6).
       const tokenIn = event.tokenIn.toString();
       const tokenOut = event.tokenOut.toString();
-      
+
       const [metaIn, metaOut] = await Promise.all([
-        import("@zephyr/core").then(m => m.getTokenMetadata(this.connection, tokenIn)),
-        import("@zephyr/core").then(m => m.getTokenMetadata(this.connection, tokenOut)),
+        import("@zephyr/core").then((m) =>
+          m.getTokenMetadata(this.connection, tokenIn),
+        ),
+        import("@zephyr/core").then((m) =>
+          m.getTokenMetadata(this.connection, tokenOut),
+        ),
       ]);
 
-      const amountInDecimal = new Decimal(copierAmount.toString()).div(Math.pow(10, metaIn.decimals));
-      
+      const amountInDecimal = new Decimal(copierAmount.toString()).div(
+        Math.pow(10, metaIn.decimals),
+      );
+
       // Use minAmountOut as a best estimate for amountOut until TradeMirroredEvent arrives
       // Scaling it proportionally from the master's trade.
       const masterAmountIn = BigInt(event.amountIn.toString());
       const masterAmountOut = BigInt(event.minAmountOut?.toString() ?? "0");
-      
+
       let amountOutRaw = 0n;
       if (masterAmountIn > 0n) {
         amountOutRaw = (copierAmount * masterAmountOut) / masterAmountIn;
       }
-      
-      const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(Math.pow(10, metaOut.decimals));
 
-      const isBuy = event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
+      const amountOutDecimal = new Decimal(amountOutRaw.toString()).div(
+        Math.pow(10, metaOut.decimals),
+      );
+
+      const isBuy =
+        event.tradeType?.buy != null || event.tradeType?.partialBuy != null;
       const assetMint = isBuy ? tokenOut : tokenIn;
 
       await prisma.trade.upsert({
@@ -584,7 +643,9 @@ class ObserverPatternIndexer {
           vaultPda: copier.vaultPda,
           vaultType: VaultType.COPIER,
           copierVaultId: copier.id,
-          masterExecutionVaultId: masterTrade?.masterExecutionVaultId ?? copier.masterExecutionVault?.id,
+          masterExecutionVaultId:
+            masterTrade?.masterExecutionVaultId ??
+            copier.masterExecutionVault?.id,
           masterTradeId: masterTrade?.id,
           tokenIn,
           tokenOut,
@@ -646,12 +707,13 @@ class ObserverPatternIndexer {
 
   public async getStats() {
     try {
-      const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] = await Promise.all([
-        prisma.copierVault.count({ where: { isPaused: false } }),
-        prisma.copierVault.count({ where: { copyActive: true } }),
-        prisma.masterExecutionVault.count({ where: { isPaused: false } }),
-        prisma.trade.count({ where: { vaultType: "COPIER" } }),
-      ]);
+      const [totalCopiers, activeCopiers, totalMasters, mirrorTrades] =
+        await Promise.all([
+          prisma.copierVault.count({ where: { isPaused: false } }),
+          prisma.copierVault.count({ where: { copyActive: true } }),
+          prisma.masterExecutionVault.count({ where: { isPaused: false } }),
+          prisma.trade.count({ where: { vaultType: "COPIER" } }),
+        ]);
 
       return {
         isRunning: this.isRunning,

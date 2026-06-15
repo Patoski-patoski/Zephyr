@@ -21,7 +21,7 @@ import { logger } from "@zephyr/core";
 process.on("unhandledRejection", (reason: any) => {
   const msg = reason?.message || String(reason);
   const stack = reason?.stack || "";
-  
+
   if (msg.includes("ECONNRESET")) {
     logger.error("🌐 Connection Reset (unhandledRejection)", {
       message: msg,
@@ -63,7 +63,7 @@ function initializeAnchorProgram(): Program<Zephyr> {
 async function waitForBackend(url: string, maxAttempts = 10): Promise<boolean> {
   // Normalize localhost to 127.0.0.1 for Node fetch to avoid IPv6 resets
   const normalizedUrl = url.replace("localhost", "127.0.0.1");
-  
+
   for (let i = 0; i < maxAttempts; i++) {
     try {
       const response = await fetch(`${normalizedUrl}/health`);
@@ -73,7 +73,9 @@ async function waitForBackend(url: string, maxAttempts = 10): Promise<boolean> {
         logger.debug("Backend not ready (ECONNRESET)... retrying");
       }
     }
-    logger.info(`Waiting for backend at ${normalizedUrl}... (attempt ${i + 1}/${maxAttempts})`);
+    logger.info(
+      `Waiting for backend at ${normalizedUrl}... (attempt ${i + 1}/${maxAttempts})`,
+    );
     await new Promise((resolve) => setTimeout(resolve, 3000));
   }
   return false;
@@ -84,7 +86,8 @@ async function start() {
 
   await indexer.start();
 
-  const backendUrl = process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
+  const backendUrl =
+    process.env.BACKEND_INTERNAL_URL || "http://localhost:3002";
   await waitForBackend(backendUrl);
 
   try {
@@ -102,7 +105,9 @@ async function start() {
     logger.error("Backfill service failed during startup", err);
   }
 
-  let observerIndexer: ReturnType<typeof initializeObserverPatternIndexer> | null = null;
+  let observerIndexer: ReturnType<
+    typeof initializeObserverPatternIndexer
+  > | null = null;
   try {
     observerIndexer = initializeObserverPatternIndexer();
     await observerIndexer.start();
@@ -115,19 +120,22 @@ async function start() {
   }
 
   const program = initializeAnchorProgram();
-  
+
   // Start Health Check Server
   const healthServer = startHealthCheckServer();
 
   // Log program info
-  logger.info("📋 IDL Information", { 
+  logger.info("📋 IDL Information", {
     programId: program.programId.toString(),
     hasCoder: !!program.coder,
     hasEvents: !!program.coder?.events,
   });
 
   logger.info("✅ Zephyr Indexer fully started");
-  logger.info("🎯 Listening for events on program: " + (program.programId?.toString() || "unknown"));
+  logger.info(
+    "🎯 Listening for events on program: " +
+      (program.programId?.toString() || "unknown"),
+  );
 
   // Start price poller for chart candles
   try {

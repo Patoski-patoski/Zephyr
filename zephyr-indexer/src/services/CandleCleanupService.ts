@@ -25,7 +25,9 @@ class CandleCleanupService {
       this.pruneOldCandles();
     }, this.CLEANUP_INTERVAL_MS);
 
-    log.info(`🧹 Candle cleanup scheduled every ${this.CLEANUP_INTERVAL_MS / (60 * 60 * 1000)} hours`);
+    log.info(
+      `🧹 Candle cleanup scheduled every ${this.CLEANUP_INTERVAL_MS / (60 * 60 * 1000)} hours`,
+    );
   }
 
   public stop() {
@@ -71,15 +73,17 @@ class CandleCleanupService {
 
       const totalDeleted = resShort.count + resM1.count + resMid.count;
       if (totalDeleted > 0) {
-        log.info(`🧹 Candle pruning complete. Deleted ${totalDeleted} old candles.`, {
-          short: resShort.count,
-          m1: resM1.count,
-          mid: resMid.count,
-        });
+        log.info(
+          `🧹 Candle pruning complete. Deleted ${totalDeleted} old candles.`,
+          {
+            short: resShort.count,
+            m1: resM1.count,
+            mid: resMid.count,
+          },
+        );
       } else {
         log.info("🧹 Candle pruning complete. No old candles found to prune.");
       }
-
     } catch (error) {
       log.error("🧹 Failed to prune old candles:", error);
     }

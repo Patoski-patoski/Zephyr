@@ -1,4 +1,3 @@
-import { prisma, CandleInterval } from "@zephyr/db";
 import { logger } from "@zephyr/core";
 import { Decimal } from "@prisma/client/runtime/client";
 import { ohlcService } from "./OHLCService";
@@ -23,16 +22,6 @@ const DEFAULT_TOKEN_LIST = [
   { symbol: "AI16Z", quote: "USDC" },
   { symbol: "FWIF", quote: "USDC" },
 ];
-
-interface PythPriceResponse {
-  id: string;
-  price?: {
-    price: string;
-    conf: string;
-    expo: number;
-    publish_time: number;
-  };
-}
 
 interface TokenSearchResult {
   id: string;
@@ -91,7 +80,10 @@ class PricePollerService {
       try {
         await this.pollToken(token.symbol, token.quote);
       } catch (err) {
-        log.error("Failed to poll token", { symbol: token.symbol, err: (err as Error).message });
+        log.error("Failed to poll token", {
+          symbol: token.symbol,
+          err: (err as Error).message,
+        });
       }
     }
 
@@ -145,15 +137,15 @@ class PricePollerService {
 
     try {
       const res = await fetch(
-        `${PRICE_FEEDS_SEARCH}?query=${encodeURIComponent(upperSymbol)}&asset_type=crypto`
+        `${PRICE_FEEDS_SEARCH}?query=${encodeURIComponent(upperSymbol)}&asset_type=crypto`,
       );
 
       if (!res.ok) return null;
 
-      const data = await res.json() as TokenSearchResult[];
+      const data = (await res.json()) as TokenSearchResult[];
 
       const match = data.find(
-        (t) => t.attributes.base?.toUpperCase() === upperSymbol
+        (t) => t.attributes.base?.toUpperCase() === upperSymbol,
       );
 
       if (match) {
@@ -164,7 +156,10 @@ class PricePollerService {
 
       return null;
     } catch (err) {
-      log.error("Failed to search Pyth ID", { err: (err as Error).message, symbol });
+      log.error("Failed to search Pyth ID", {
+        err: (err as Error).message,
+        symbol,
+      });
       return null;
     }
   }
@@ -173,16 +168,20 @@ class PricePollerService {
    * Fetch price from Pyth for a given ID.
    */
   private async fetchPythPrice(
-    pythId: string
+    pythId: string,
   ): Promise<{ price: number; timestamp: number } | null> {
     try {
       const res = await fetch(
-        `${PRICE_UPDATES_LATEST}?ids%5B%5D=${pythId}&encoding=hex`
+        `${PRICE_UPDATES_LATEST}?ids%5B%5D=${pythId}&encoding=hex`,
       );
 
       if (!res.ok) return null;
 
-      const data = await res.json() as { parsed?: Array<{ price?: { price: string; expo: number; publish_time: number } }> };
+      const data = (await res.json()) as {
+        parsed?: Array<{
+          price?: { price: string; expo: number; publish_time: number };
+        }>;
+      };
       const parsed = data.parsed?.[0];
 
       if (!parsed?.price?.price) return null;

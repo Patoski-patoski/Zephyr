@@ -41,8 +41,12 @@ export async function handleVaultCreatedEvent(
         masterVaultLink: data.masterVault?.toBase58(),
       },
     });
-    log.info("Vault Created Event Handled", { signature: tx.transaction.signatures[0] });
+    log.info("Vault Created Event Handled", {
+      signature: tx.transaction.signatures[0],
+    });
   } else {
-    log.warn("VaultCreatedEvent received with no vault address", { data: event.data });
+    log.warn("VaultCreatedEvent received with no vault address", {
+      data: event.data,
+    });
   }
 }

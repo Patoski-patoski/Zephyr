@@ -1,5 +1,10 @@
 import { Job } from "bullmq";
-import { QueueService, logger, solanaService, fetchParsedTransaction } from "@zephyr/core";
+import {
+  QueueService,
+  logger,
+  solanaService,
+  fetchParsedTransaction,
+} from "@zephyr/core";
 import { indexer } from "./IndexerService";
 
 const log = logger.child({ module: "TransactionIngestionQueue" });
@@ -14,7 +19,9 @@ export interface TransactionIngestionJobData {
  * Uses rate-limited RPC calls with automatic 429 retry and exponential backoff.
  */
 class TransactionIngestionQueue {
-  private queue = QueueService.createQueue<TransactionIngestionJobData>("transaction-ingestion");
+  private queue = QueueService.createQueue<TransactionIngestionJobData>(
+    "transaction-ingestion",
+  );
   private worker = QueueService.createWorker<TransactionIngestionJobData>(
     "transaction-ingestion",
     async (job: Job<TransactionIngestionJobData>) => {
@@ -26,7 +33,7 @@ class TransactionIngestionQueue {
         max: 8,
         duration: 1000,
       },
-    }
+    },
   );
 
   constructor() {
@@ -49,7 +56,9 @@ class TransactionIngestionQueue {
     const tx = await fetchParsedTransaction(connection, signature);
 
     if (!tx) {
-      log.debug("Transaction not found - it might be too fresh for the RPC", { signature });
+      log.debug("Transaction not found - it might be too fresh for the RPC", {
+        signature,
+      });
       throw new Error(`Transaction ${signature} not found`);
     }
 

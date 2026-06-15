@@ -19,7 +19,9 @@ import { eventProcessingQueue } from "./EventProcessingQueue";
 
 const log = logger.child({ module: "IndexerService" });
 const INTERNAL_KEY = process.env.INTERNAL_API_KEY || "";
-const BACKEND_URL = (process.env.BACKEND_INTERNAL_URL || "http://localhost:3002").replace("localhost", "127.0.0.1");
+const BACKEND_URL = (
+  process.env.BACKEND_INTERNAL_URL || "http://localhost:3002"
+).replace("localhost", "127.0.0.1");
 
 /**
  * SolanaIndexer streams on-chain program activity and keeps vault data
@@ -74,9 +76,14 @@ class SolanaIndexer {
       (logs, context) => {
         const { signature } = logs;
         // Fire and forget to avoid blocking the WebSocket callback
-        transactionIngestionQueue.addJob({ signature, slot: context.slot }).catch((err) => {
-          log.error("Failed to queue transaction logs", { signature, error: err.message });
-        });
+        transactionIngestionQueue
+          .addJob({ signature, slot: context.slot })
+          .catch((err) => {
+            log.error("Failed to queue transaction logs", {
+              signature,
+              error: err.message,
+            });
+          });
       },
       "confirmed",
     );
@@ -106,7 +113,10 @@ class SolanaIndexer {
       for (const logMessage of tx.meta.logMessages) {
         if (!logMessage.startsWith("Program data: ")) continue;
         try {
-          const buf = Buffer.from(logMessage.substring("Program data: ".length), "base64");
+          const buf = Buffer.from(
+            logMessage.substring("Program data: ".length),
+            "base64",
+          );
           const event = this.anchorProgram.coder.events.decode(buf as any);
           if (event) decoded.push(event);
         } catch (e) {
@@ -207,7 +217,10 @@ class SolanaIndexer {
           ),
         });
 
-        log.info("📥 Event queued for processing", { eventName: event.name, type });
+        log.info("📥 Event queued for processing", {
+          eventName: event.name,
+          type,
+        });
       }
     } catch (error) {
       log.error("Error processing transaction", { err: error });
@@ -224,18 +237,18 @@ class SolanaIndexer {
         },
       );
       if (!response.ok) {
-        log.warn("Backend vault sync failed", { 
-          vaultAddress, 
+        log.warn("Backend vault sync failed", {
+          vaultAddress,
           status: response.status,
-          statusText: response.statusText
+          statusText: response.statusText,
         });
       }
     } catch (err: any) {
-      log.error("Could not reach backend for vault sync", { 
+      log.error("Could not reach backend for vault sync", {
         vaultAddress,
         error: err.message,
         code: err.code,
-        syscall: err.syscall
+        syscall: err.syscall,
       });
     }
   }
@@ -243,9 +256,16 @@ class SolanaIndexer {
   async syncAllVaults() {
     try {
       log.info("Syncing all known vaults from the database...");
-      const masterVaults = await prisma.masterExecutionVault.findMany({ select: { vaultPda: true } });
-      const copierVaults = await prisma.copierVault.findMany({ select: { vaultPda: true } });
-      const allVaultPdas = [...masterVaults.map((v) => v.vaultPda), ...copierVaults.map((v) => v.vaultPda)];
+      const masterVaults = await prisma.masterExecutionVault.findMany({
+        select: { vaultPda: true },
+      });
+      const copierVaults = await prisma.copierVault.findMany({
+        select: { vaultPda: true },
+      });
+      const allVaultPdas = [
+        ...masterVaults.map((v) => v.vaultPda),
+        ...copierVaults.map((v) => v.vaultPda),
+      ];
 
       for (const pda of allVaultPdas) {
         try {
@@ -258,7 +278,9 @@ class SolanaIndexer {
       }
       log.info("✅ All vaults synced.");
     } catch (error: any) {
-      log.error("❌ Critical error during syncAllVaults.", { message: error.message });
+      log.error("❌ Critical error during syncAllVaults.", {
+        message: error.message,
+      });
     }
   }
 }
