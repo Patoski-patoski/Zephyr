@@ -199,14 +199,25 @@ router.get("/alpha-signals", async (_req: Request, res: Response, next: NextFunc
 router.get("/trader/:vaultAddress", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { vaultAddress } = z.object({ vaultAddress: publicKeySchema }).parse(req.params);
-    const trader = await leaderboardService.getTraderByVaultAddress(vaultAddress);
+    const cacheKey = cachingService.buildKey("leaderboard", "trader", vaultAddress);
 
-    if (!trader) {
+    const result = await cachingService.wrap(
+      cacheKey,
+      async () => {
+        const data = await leaderboardService.getTraderByVaultAddress(vaultAddress);
+        return data ? serializeBigInt(data) : null;
+      },
+      CACHE_TTL.MASTER_AUM, // 60s — profile views need fresh AUM but not every request
+      true, // Enable SWR for background refresh
+    );
+
+    if (!result.data) {
       res.status(404).json({ success: false, error: "Trader not found" });
       return;
     }
 
-    res.json({ success: true, data: serializeBigInt(trader) });
+    res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
+    res.json({ success: true, data: result.data, cached: result.cached });
   } catch (error) {
     handleZodError(error, next);
     next(error);
@@ -239,10 +250,21 @@ router.get("/trader/:vaultAddress", async (req: Request, res: Response, next: Ne
 router.get("/traders/:address/roi", async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { address } = roiAddressSchema.parse(req.params);
-    const result = await leaderboardService.getTraderRoiChart(address);
-    res.json({ success: true, data: serializeBigInt(result) });
+    const cacheKey = cachingService.buildKey("leaderboard", "roi", address);
+
+    const result = await cachingService.wrap(
+      cacheKey,
+      async () => {
+        const data = await leaderboardService.getTraderRoiChart(address);
+        return serializeBigInt(data);
+      },
+      CACHE_TTL.LEADERBOARD, // 10 minutes — ROI chart data is historical, rarely changes
+      true,
+    );
+
+    res.setHeader("X-Cache", result.cached ? (result.stale ? "HIT (STALE)" : "HIT") : "MISS");
+    res.json({ success: true, data: result.data, cached: result.cached });
   } catch (error) {
-    handleZodError(error, next);
     next(error);
   }
 });

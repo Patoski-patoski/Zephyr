@@ -1,6 +1,5 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { useConnection } from '@solana/wallet-adapter-react'
 import { PublicKey } from '@solana/web3.js'
 
 import { ProfileSkeleton } from './components/Skeletons'
@@ -9,7 +8,6 @@ import StatsGrid from './components/StatsGrid'
 import PerformanceSection from './components/PerformanceSection'
 import RiskSection from './components/RiskSection'
 import { useTraderProfile } from '../../features/dashboard/dashboardComponents/sidenavPages/Leaderboard/useLeaderboard'
-import { useSolPrice } from '../../core/hooks/usePrice'
 import { API_BASE } from '../../core/query/authClient'
 
 type Params = {
@@ -28,72 +26,53 @@ function isValidSolanaAddress(input: string): boolean {
 
 export default function VisitorProfile () {
   const { address } = useParams<Params>()
-  const [vaultAddress, setVaultAddress] = useState<string | undefined>(undefined)
+  const [resolvedAddress, setResolvedAddress] = useState<string | undefined>(undefined)
   const [resolving, setResolving] = useState(false)
-  const [onChainAum, setOnChainAum] = useState<number | null>(null)
+  const [prevAddress, setPrevAddress] = useState(address)
 
-  const { connection } = useConnection()
-  const { data: solPriceData } = useSolPrice()
-  const solPrice = solPriceData?.price ?? 150
+  // Adjust state during rendering if address changes
+  if (address !== prevAddress) {
+    setPrevAddress(address)
+    setResolvedAddress(undefined)
+    setResolving(!!address && !isValidSolanaAddress(address))
+  }
 
-  // Standardize vaultAddress resolution
+  // Derive vaultAddress: use address directly if it's a valid Solana address,
+  // otherwise use the resolvedAddress from username lookup.
+  const isDirectAddress = !!address && isValidSolanaAddress(address)
+  const vaultAddress = isDirectAddress ? address : resolvedAddress
+
   useEffect(() => {
-    if (!address) {
-      setVaultAddress(undefined)
-      return
-    }
-
-    if (isValidSolanaAddress(address)) {
-      setVaultAddress(address)
-      setResolving(false)
-      return
-    }
+    if (!address || isDirectAddress) return
 
     // It's a username - resolve to wallet
-    setResolving(true)
+    let aborted = false
+    
     fetch(`${API_BASE}/api/users/by-username/${encodeURIComponent(address)}`)
       .then(res => res.json())
       .then(data => {
-        if (data.success && data.user) {
-          setVaultAddress(data.user.walletAddress)
-        } else {
-          setVaultAddress(undefined)
+        if (!aborted) {
+          if (data.success && data.user) {
+            setResolvedAddress(data.user.walletAddress)
+          } else {
+            setResolvedAddress(undefined)
+          }
         }
       })
       .catch(() => {
-        setVaultAddress(undefined)
+        if (!aborted) setResolvedAddress(undefined)
       })
-      .finally(() => setResolving(false))
-  }, [address])
+      .finally(() => {
+        if (!aborted) setResolving(false)
+      })
 
-  const { trader, loading, error } = useTraderProfile(vaultAddress)
+    return () => {
+      aborted = true
+    }
+  }, [address, isDirectAddress])
+
+  const { trader: displayTrader, loading, error } = useTraderProfile(vaultAddress)
   const isLoading = resolving || loading
-
-  useEffect(() => {
-    if (!trader?.vaultAddress || !trader.aum || trader.aum === '$0') return
-    const fetchOnChain = async () => {
-      try {
-        const pk = new PublicKey(trader.vaultAddress!)
-        const balanceLamports = await connection.getBalance(pk)
-        const aumUsd = (balanceLamports / 1e9) * solPrice
-        if (aumUsd > 0) setOnChainAum(aumUsd)
-      } catch { /* ignore */ }
-    }
-    fetchOnChain()
-  }, [trader?.vaultAddress, trader?.aum, connection, solPrice])
-
-  const displayTrader = useMemo(() => {
-    if (!trader) return null
-    if (onChainAum !== null) {
-      const fmt = onChainAum >= 1_000_000
-        ? `${(onChainAum / 1_000_000).toFixed(2)}M`
-        : onChainAum >= 1_000
-          ? `${(onChainAum / 1_000).toFixed(2)}K`
-          : onChainAum.toFixed(2)
-      return { ...trader, aum: `$${fmt}` }
-    }
-    return trader
-  }, [trader, onChainAum])
 
   if (isLoading) return <ProfileSkeleton />
 

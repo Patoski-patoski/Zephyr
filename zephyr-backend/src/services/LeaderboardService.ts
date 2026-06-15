@@ -16,7 +16,7 @@
 //   Adding a 'dailyPnL' or 'dailyRoi' column to PerformanceSnapshot in a future
 //   migration would improve sorting accuracy for short-term windows.
 
-import { prisma } from "@zephyr/db";
+import { prisma, VaultType, TradeType, Prisma } from "@zephyr/db";
 import { logger, fetchPythPrice, solanaService } from "@zephyr/core";
 import { cachingService, CACHE_KEYS, CACHE_TTL } from "./RedisCachingService";
 import { masterVaultService } from "./MasterVaultService";
@@ -104,6 +104,7 @@ const TIER_SHORT_LABELS: Record<number, string> = {
 function periodToStartDate(period: Period): Date | null {
   if (period === "all") return null;
   const days = parseInt(period);
+  if (isNaN(days)) return null;
   const d = new Date();
   d.setUTCDate(d.getUTCDate() - days);
   d.setUTCHours(0, 0, 0, 0);
@@ -170,11 +171,11 @@ class LeaderboardService {
     const orderBy: any[] = [];
     switch (sort) {
       case "pnl":
-        // Sort by PnL, then by AUM as tiebreaker
         orderBy.push({ totalRealizedProfit: "desc" });
         orderBy.push({ rollingAumUsd: "desc" });
         break;
       case "roi":
+        // Fallback to volume for ROI sorting if performance snapshots aren't available for ranking
         orderBy.push({ rollingVolumeUsd: "desc" });
         break;
       case "winRate":
@@ -193,7 +194,6 @@ class LeaderboardService {
         orderBy.push({ rollingVolumeUsd: "desc" });
         break;
       default:
-        // Default: PnL with AUM tiebreaker
         orderBy.push({ totalRealizedProfit: "desc" });
         orderBy.push({ rollingAumUsd: "desc" });
     }
@@ -225,7 +225,7 @@ class LeaderboardService {
                 performanceSnapshots: {
                   where: { snapshotDate: { gte: startDate } },
                   orderBy: { snapshotDate: "desc" },
-                  take: 30, // Only fetch last 30 days, not all
+                  take: 100, // Increased from 30 to support 90d window
                   select: {
                     snapshotDate: true,
                     dailyVolumeUsd: true,
@@ -235,6 +235,7 @@ class LeaderboardService {
                     rolling30dAumUsd: true,
                     copierRetentionBps: true,
                     dailyFeesEarnedRaw: true,
+                    cumulativeRealizedProfitUsd: true,
                   },
                 },
               }
@@ -252,56 +253,19 @@ class LeaderboardService {
       }),
     ]);
 
-    // Get current SOL price (cached)
-    const solPriceMicroUsd = await this.getCachedSolPrice();
-    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
-
-    // Fetch live AUM ONLY for the vaults on this page
+    const solPriceUsd = Number(await this.getCachedSolPrice()) / 1_000_000;
     const vaultIds = vaults.map((v) => v.id);
-    const copierVaultsByMasterId = await this.getLiveAumByVaultIds(vaultIds, solPriceUsd);
 
-    // Fetch Profit Factors for this page
-    const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
-
-    // Fetch live trade stats for this period ONLY
-    const tradeStatsRows = startDate
-      ? await prisma.$queryRaw<
-          { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
-        >`
-          SELECT 
-            mev.id AS "vaultId", 
-            COUNT(t.id)::bigint AS total,
-            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
-            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
-          FROM master_execution_vaults mev
-          LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
-            AND t.status IN ('CONFIRMED', 'PENDING')
-            AND t.vault_type = 'MASTER'
-            AND t.executed_at >= ${startDate}
-          WHERE mev.id IN (${vaultIds})
-          GROUP BY mev.id
-        `
-      : await prisma.$queryRaw<
-          { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
-        >`
-          SELECT 
-            mev.id AS "vaultId", 
-            COUNT(t.id)::bigint AS total,
-            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
-            COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
-          FROM master_execution_vaults mev
-          LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
-            AND t.status IN ('CONFIRMED', 'PENDING')
-            AND t.vault_type = 'MASTER'
-          WHERE mev.id IN (${vaultIds})
-          GROUP BY mev.id
-        `;
-
-    const tradeStatsByVaultId = new Map<string, { total: number; winning: number; sells: number }>(
-      tradeStatsRows.map((r) => [
-        r.vaultId,
-        { total: Number(r.total), winning: Number(r.winning), sells: Number(r.sells) },
-      ]),
+    // Fetch dependent metrics in parallel
+    const [copierVaultsByMasterId, profitFactorsByVaultId, tradeStatsByVaultId] = await Promise.all(
+      [
+        this.getLiveAumByVaultIds(vaultIds, solPriceUsd),
+        this.calculateProfitFactors(vaultIds),
+        // ONLY fetch period trade stats if NOT "all" to avoid heavy table scan and fix discrepancy
+        period !== "all"
+          ? this.fetchTradeStatsForVaults(vaultIds, startDate)
+          : Promise.resolve(new Map<string, { total: number; winning: number; sells: number }>()),
+      ],
     );
 
     // Compute metrics for every vault
@@ -309,6 +273,7 @@ class LeaderboardService {
       const liveAumUsd = copierVaultsByMasterId.get(vault.id);
       const profitFactor = profitFactorsByVaultId.get(vault.id) || 1.0;
       const stats = tradeStatsByVaultId.get(vault.id);
+
       const metrics = this.computeMetrics(
         vault,
         period,
@@ -327,9 +292,8 @@ class LeaderboardService {
         vaultPda: vault.vaultPda,
         user: vault.user,
         currentTier: vault.currentTier,
-        tierLabel: (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
-        tierShortLabel:
-          (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+        tierLabel: TIER_SHORT_LABELS[vault.currentTier] || "Community",
+        tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] || "Community",
         metrics,
         compositeScore,
       };
@@ -395,6 +359,7 @@ class LeaderboardService {
         performanceSnapshots: {
           where: { snapshotDate: { gte: startDate } },
           orderBy: { snapshotDate: "desc" },
+          take: 7,
         },
       },
       orderBy: { totalRealizedProfit: "desc" },
@@ -405,38 +370,14 @@ class LeaderboardService {
       return { trader: null, week: currentWeekLabel(), highlights: [] };
     }
 
-    // Get current SOL price (cached)
-    const solPriceMicroUsd = await this.getCachedSolPrice();
-    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
-
-    // Fetch live trade stats for spotlight candidates
+    const solPriceUsd = Number(await this.getCachedSolPrice()) / 1_000_000;
     const vaultIds = vaults.map((v) => v.id);
-    const liveAumByVaultId = await this.getLiveAumByVaultIds(vaultIds, solPriceUsd);
-    const profitFactorsByVaultId = await this.calculateProfitFactors(vaultIds);
 
-    // Fetch live trade stats for spotlight period (7d)
-    const tradeStatsRows = await prisma.$queryRaw<
-      { vaultId: string; total: bigint; winning: bigint; sells: bigint }[]
-    >`
-      SELECT 
-        mev.id AS "vaultId", 
-        COUNT(t.id)::bigint AS total,
-        COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL') AND t.realized_profit_raw > 0)::bigint AS winning,
-        COUNT(t.id) FILTER (WHERE t.trade_type IN ('SELL', 'PARTIAL_SELL'))::bigint AS sells
-      FROM master_execution_vaults mev
-      LEFT JOIN trades t ON t.master_execution_vault_id = mev.id 
-        AND t.status IN ('CONFIRMED', 'PENDING')
-        AND t.vault_type = 'MASTER'
-        AND t.executed_at >= ${startDate}
-      WHERE mev.id IN (${vaultIds})
-      GROUP BY mev.id
-    `;
-    const tradeStatsByVaultId = new Map<string, { total: number; winning: number; sells: number }>(
-      tradeStatsRows.map((r) => [
-        r.vaultId,
-        { total: Number(r.total), winning: Number(r.winning), sells: Number(r.sells) },
-      ]),
-    );
+    const [liveAumByVaultId, profitFactorsByVaultId, tradeStatsByVaultId] = await Promise.all([
+      this.getLiveAumByVaultIds(vaultIds, solPriceUsd),
+      this.calculateProfitFactors(vaultIds),
+      this.fetchTradeStatsForVaults(vaultIds, startDate),
+    ]);
 
     // Rank vaults by 7-day composite score
     const scored = vaults
@@ -563,8 +504,7 @@ class LeaderboardService {
       protocolVolume24hChange = 100;
     }
 
-    const solPriceMicroUsd = await this.getCachedSolPrice();
-    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
+    const solPriceUsd = Number(await this.getCachedSolPrice()) / 1_000_000;
 
     // Fetch protocol-wide Sharpe Ratio for signal
     const protocolSharpe = await this.computeProtocolSharpe();
@@ -645,13 +585,11 @@ class LeaderboardService {
       const targetDate = new Date(now);
       targetDate.setUTCDate(targetDate.getUTCDate() - day);
 
-      // Find closest snapshot to target date
       const snap =
         snapshots.find((s) => s.snapshotDate <= targetDate) || snapshots[snapshots.length - 1];
 
       if (!snap) return { day, roiPct: 0, volumeUsd: 0, winRatePct: 0, aumUsd: 0 };
 
-      // Calculate ROI relative to initial deposit or starting high water mark
       const currentProfit = toFloat(snap.cumulativeRealizedProfitUsd);
       const roiPct =
         toFloat(vault.totalDeposits) > 0
@@ -677,7 +615,6 @@ class LeaderboardService {
     const cleanId = vaultPda.trim();
     log.debug("Fetching trader profile", { identifier: cleanId });
 
-    // 1. Attempt to find directly in MasterExecutionVault
     let vault = await prisma.masterExecutionVault.findFirst({
       where: {
         OR: [{ vaultPda: cleanId }, { masterWallet: cleanId }, { id: cleanId }],
@@ -717,11 +654,7 @@ class LeaderboardService {
       },
     });
 
-    // 2. If not found, maybe it's a CopierVault PDA? Resolve to its Master.
     if (!vault) {
-      log.debug("Identifier not found in MasterExecutionVault, checking CopierVault", {
-        identifier: cleanId,
-      });
       const copier = await prisma.copierVault.findUnique({
         where: { vaultPda: cleanId },
         select: { masterExecutionVaultId: true },
@@ -764,16 +697,9 @@ class LeaderboardService {
       }
     }
 
-    if (!vault) {
-      log.warn("Trader not found for identifier", { identifier: cleanId });
-      return null;
-    }
+    if (!vault) return null;
 
-    // Get current SOL price (cached)
-    const solPriceMicroUsd = await this.getCachedSolPrice();
-    const solPriceUsd = Number(solPriceMicroUsd) / 1_000_000;
-
-    // Fetch TRULY LIVE AUM for single trader profile (consistent with owner view)
+    const solPriceUsd = Number(await this.getCachedSolPrice()) / 1_000_000;
     const liveAumUsd = await masterVaultService.getLiveAum(vault.vaultPda, solPriceUsd);
     const profitFactors = await this.calculateProfitFactors([vault.id]);
 
@@ -796,9 +722,8 @@ class LeaderboardService {
         updatedAt: vault.user.updatedAt.toISOString(),
       },
       currentTier: vault.currentTier,
-      tierLabel: (vault.currentTier > 0 && TIER_LABELS[vault.currentTier]) || "Community",
-      tierShortLabel:
-        (vault.currentTier > 0 && TIER_SHORT_LABELS[vault.currentTier]) || "Community",
+      tierLabel: TIER_LABELS[vault.currentTier] || "Community",
+      tierShortLabel: TIER_SHORT_LABELS[vault.currentTier] || "Community",
       metrics,
       compositeScore,
     };
@@ -806,11 +731,6 @@ class LeaderboardService {
 
   // ── Private helpers ────────────────────────────────────────────────────────
 
-  /**
-   * Metrics calculation:
-   * All-time → pull directly from MasterExecutionVault columns.
-   * Period    → aggregate from PerformanceSnapshot rows for that window.
-   */
   private computeMetrics(
     vault: any,
     period: Period,
@@ -824,15 +744,16 @@ class LeaderboardService {
     const snaps = vault.performanceSnapshots || [];
     const sharpeRatio = this.computeSharpeRatio(snaps);
 
+    // Always prefer live on-chain AUM; fall back to DB snapshot only if live unavailable
+    const fallbackAumUsd = toFloat(vault.rollingAumUsd);
+    const aumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : fallbackAumUsd;
+
     if (period === "all" || !startDate) {
-      // Use live AUM if available, fallback to cached
-      const cachedAumUsd = toFloat(vault.rollingAumUsd);
-      const displayAumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
       return {
         volumeUsd: toNum(vault.totalVolume) / 1_000_000,
         winRatePct: vault.winRateBps / 100,
         maxDrawdownPct: vault.maxDrawdownBps / 100,
-        aumUsd: displayAumUsd,
+        aumUsd,
         pnlUsd: toNum(vault.totalRealizedProfit) / 1_000_000,
         roiPct:
           vault.totalDeposits > 0
@@ -842,7 +763,7 @@ class LeaderboardService {
               100
             : 0,
         activeCopiers: vault._count?.copierVaults || 0,
-        totalTrades: liveTradeCount !== undefined ? liveTradeCount : vault.totalTrades || 0,
+        totalTrades: vault.totalTrades || 0,
         daysActive: vault.daysActive || 0,
         copierRetentionPct: (vault.copierRetentionBps || 0) / 100,
         profitFactor,
@@ -850,7 +771,6 @@ class LeaderboardService {
       };
     }
 
-    // Aggregates for the window
     const volumeUsd = snaps.reduce((acc: number, s: any) => acc + toFloat(s.dailyVolumeUsd), 0);
     const trades =
       liveTradeCount !== undefined
@@ -861,7 +781,6 @@ class LeaderboardService {
         ? liveWinningCount
         : snaps.reduce((acc: number, s: any) => acc + (s.dailyWinningTrades || 0), 0);
 
-    // For win rate: if we have liveSellCount, use it. Else we use total trades from snaps as fallback denominator.
     const denominator = liveSellCount !== undefined ? liveSellCount : trades;
     const winRatePct = denominator > 0 ? (wins / denominator) * 100 : (vault.winRateBps || 0) / 100;
 
@@ -870,21 +789,13 @@ class LeaderboardService {
         ? Math.max(...snaps.map((s: any) => s.maxDrawdownBps ?? 0)) / 100
         : (vault.maxDrawdownBps ?? 0) / 100;
 
-    // AUM: use live if available, fallback to snapshot/cached
-    const latestSnap = snaps[0]; // ordered desc
-    const cachedAumUsd = latestSnap
-      ? toFloat(latestSnap.rolling30dAumUsd)
-      : toFloat(vault.rollingAumUsd);
-    const aumUsd = liveAumUsd !== undefined && liveAumUsd > 0 ? liveAumUsd : cachedAumUsd;
+    const latestSnap = snaps[0];
+    const pnlUsd = latestSnap
+      ? toFloat(latestSnap.cumulativeRealizedProfitUsd)
+      : toNum(vault.totalRealizedProfit) / 1_000_000;
 
-    const copierRetentionBps = latestSnap?.copierRetentionBps ?? vault.copierRetentionBps ?? 0;
-
-    const pnlUsd = toNum(vault.totalRealizedProfit) / 1_000_000;
     const roiPct =
-      vault.totalDeposits > 0
-        ? (toNum(vault.totalRealizedProfit) / 1_000_000 / (toFloat(vault.totalDeposits) / 1e9)) *
-          100
-        : 0;
+      vault.totalDeposits > 0 ? (pnlUsd / (toFloat(vault.totalDeposits) / 1e9)) * 100 : 0;
 
     return {
       volumeUsd,
@@ -896,97 +807,61 @@ class LeaderboardService {
       activeCopiers: vault._count?.copierVaults || 0,
       totalTrades: trades,
       daysActive: vault.daysActive || 0,
-      copierRetentionPct: copierRetentionBps / 100,
+      copierRetentionPct: (latestSnap?.copierRetentionBps ?? vault.copierRetentionBps ?? 0) / 100,
       profitFactor,
       sharpeRatio,
     };
   }
 
-  /**
-   * Composite score (0-100) weighting based on Industrial DeFi standards:
-   *   40% — Profitability (ROI + Profit Factor + Absolute PnL)
-   *   30% — Risk Control (Sharpe Ratio + Max Drawdown inverse)
-   *   20% — Consistency (Win Rate * Volume Confidence)
-   *   10% — Popularity (AUM & Copiers)
-   */
   private computeCompositeScore(m: TraderMetrics): number {
-    // 1. Profitability (40%)
     const roiScore = Math.min(100, (Math.max(0, m.roiPct) / 150) * 100) * 0.15;
     const pfScore = Math.min(100, (Math.max(0, m.profitFactor - 1) / 2) * 100) * 0.15;
     const pnlScore = Math.min(100, (Math.max(0, m.pnlUsd) / 250_000) * 100) * 0.1;
-
-    // 2. Risk (30%)
     const sharpeScore = Math.min(100, (Math.max(0, m.sharpeRatio) / 4) * 100) * 0.15;
     const mddScore = Math.max(0, 100 - m.maxDrawdownPct * 2.5) * 0.15;
-
-    // 3. Consistency (20%)
     const confidenceFactor = Math.min(1, Math.log1p(m.volumeUsd) / Math.log1p(100_000));
     const winScore = m.winRatePct * confidenceFactor * 0.2;
-
-    // 4. Popularity (10%)
     const aumScore = Math.min(100, Math.log1p(m.aumUsd / 2000) * 12) * 0.05;
     const copierScore = Math.min(100, Math.log1p(m.activeCopiers) * 20) * 0.05;
 
     let baseScore =
       roiScore + pfScore + pnlScore + sharpeScore + mddScore + winScore + aumScore + copierScore;
-
-    // 5. Severe Risk Multiplier
     if (m.maxDrawdownPct > 25) {
-      const penaltyMultiplier = Math.max(0, 1 - (m.maxDrawdownPct - 25) / 35);
-      baseScore *= penaltyMultiplier;
+      baseScore *= Math.max(0, 1 - (m.maxDrawdownPct - 25) / 35);
     }
-
     return Math.max(0, Math.min(100, baseScore));
   }
 
-  /**
-   * Calculate Sharpe Ratio from daily returns.
-   * Daily Return = (cumulativePnL[t] - cumulativePnL[t-1]) / AUM[t-1]
-   */
   private computeSharpeRatio(snapshots: any[]): number {
     if (snapshots.length < 5) return 0;
-
     const returns: number[] = [];
     for (let i = 0; i < snapshots.length - 1; i++) {
       const current = toFloat(snapshots[i].cumulativeRealizedProfitUsd);
       const previous = toFloat(snapshots[i + 1].cumulativeRealizedProfitUsd);
-      const aum = toFloat(snapshots[i + 1].rolling30dAumUsd) || 100; // avoid div by zero
-
-      const dailyReturn = (current - previous) / aum;
-      returns.push(dailyReturn);
+      const aum = toFloat(snapshots[i + 1].rolling30dAumUsd) || 100;
+      returns.push((current - previous) / aum);
     }
-
     if (returns.length === 0) return 0;
-
     const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
     const stdDev = Math.sqrt(
       returns.map((x) => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length,
     );
-
-    if (stdDev === 0) return 0;
-
-    // Annualize Sharpe (assuming 365 trading days in crypto)
-    return (avgReturn / stdDev) * Math.sqrt(365);
+    return stdDev > 0 ? (avgReturn / stdDev) * Math.sqrt(365) : 0;
   }
 
-  /**
-   * Calculate Profit Factor: Gross Profit / Gross Loss
-   */
   private async calculateProfitFactors(vaultIds: string[]): Promise<Map<string, number>> {
     if (vaultIds.length === 0) return new Map();
-
     const results = await prisma.$queryRaw<any[]>`
       SELECT 
         master_execution_vault_id as id,
         SUM(CASE WHEN amount_out_decimal > amount_in_decimal THEN amount_out_decimal - amount_in_decimal ELSE 0 END)::text as profit,
         SUM(CASE WHEN amount_out_decimal < amount_in_decimal THEN amount_in_decimal - amount_out_decimal ELSE 0 END)::text as loss
       FROM trades
-      WHERE master_execution_vault_id IN (${vaultIds})
+      WHERE master_execution_vault_id IN (${Prisma.join(vaultIds)})
       AND status = 'CONFIRMED'
       AND vault_type = 'MASTER'
       GROUP BY master_execution_vault_id
     `;
-
     const factorMap = new Map<string, number>();
     for (const r of results) {
       const profit = parseFloat(r.profit || "0");
@@ -996,13 +871,75 @@ class LeaderboardService {
     return factorMap;
   }
 
+  private async fetchTradeStatsForVaults(
+    vaultIds: string[],
+    startDate?: Date | null,
+  ): Promise<Map<string, { total: number; winning: number; sells: number }>> {
+    if (vaultIds.length === 0) return new Map();
+
+    const [winCounts, sellCounts, allCounts] = await Promise.all([
+      prisma.trade.groupBy({
+        by: ["masterExecutionVaultId"],
+        where: {
+          masterExecutionVaultId: { in: vaultIds },
+          vaultType: VaultType.MASTER,
+          tradeType: { in: [TradeType.SELL, TradeType.PARTIAL_SELL] },
+          realizedProfitRaw: { gt: 0n },
+          ...(startDate ? { executedAt: { gte: startDate } } : {}),
+        },
+        _count: { _all: true },
+      }),
+      prisma.trade.groupBy({
+        by: ["masterExecutionVaultId"],
+        where: {
+          masterExecutionVaultId: { in: vaultIds },
+          vaultType: VaultType.MASTER,
+          tradeType: { in: [TradeType.SELL, TradeType.PARTIAL_SELL] },
+          ...(startDate ? { executedAt: { gte: startDate } } : {}),
+        },
+        _count: { _all: true },
+      }),
+      prisma.trade.groupBy({
+        by: ["masterExecutionVaultId"],
+        where: {
+          masterExecutionVaultId: { in: vaultIds },
+          vaultType: VaultType.MASTER,
+          ...(startDate ? { executedAt: { gte: startDate } } : {}),
+        },
+        _count: { _all: true },
+      }),
+    ]);
+
+    const statsMap = new Map<string, { total: number; winning: number; sells: number }>();
+    for (const id of vaultIds) statsMap.set(id, { total: 0, winning: 0, sells: 0 });
+
+    for (const row of winCounts) {
+      if (row.masterExecutionVaultId) {
+        const s = statsMap.get(row.masterExecutionVaultId);
+        if (s) s.winning = row._count._all;
+      }
+    }
+    for (const row of sellCounts) {
+      if (row.masterExecutionVaultId) {
+        const s = statsMap.get(row.masterExecutionVaultId);
+        if (s) s.sells = row._count._all;
+      }
+    }
+    for (const row of allCounts) {
+      if (row.masterExecutionVaultId) {
+        const s = statsMap.get(row.masterExecutionVaultId);
+        if (s) s.total = row._count._all;
+      }
+    }
+
+    return statsMap;
+  }
+
   private async computeProtocolSharpe(): Promise<number> {
     const snapshots = await prisma.performanceSnapshot.findMany({
       orderBy: { snapshotDate: "desc" },
       take: 100,
     });
-
-    // Group snapshots by date to get daily protocol-wide PnL and AUM
     const dailyData = new Map<string, { pnl: number; aum: number }>();
     for (const s of snapshots) {
       const date = s.snapshotDate.toISOString().split("T")[0];
@@ -1012,61 +949,36 @@ class LeaderboardService {
         aum: current.aum + toFloat(s.rolling30dAumUsd),
       });
     }
-
     const sortedDates = Array.from(dailyData.keys()).sort().reverse();
     const returns: number[] = [];
     for (let i = 0; i < sortedDates.length - 1; i++) {
       const today = dailyData.get(sortedDates[i])!;
       const yesterday = dailyData.get(sortedDates[i + 1])!;
-      if (yesterday.aum > 0) {
-        returns.push((today.pnl - yesterday.pnl) / yesterday.aum);
-      }
+      if (yesterday.aum > 0) returns.push((today.pnl - yesterday.pnl) / yesterday.aum);
     }
-
     if (returns.length < 2) return 0;
     const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
     const stdDev = Math.sqrt(
       returns.map((x) => Math.pow(x - avgReturn, 2)).reduce((a, b) => a + b) / returns.length,
     );
-
     return stdDev > 0 ? (avgReturn / stdDev) * Math.sqrt(365) : 0;
   }
 
-  /**
-   * Fetch live AUM directly from database copier vault balances with Redis caching.
-   * Removing synchronous RPC calls significantly improves leaderboard load times.
-   * Returns a map of masterExecutionVaultId -> total AUM in USD.
-   */
   private async getLiveAumByVaultIds(
     vaultIds: string[],
     solPriceUsd: number,
   ): Promise<Map<string, number>> {
     if (vaultIds.length === 0) return new Map();
-
     const aumByVault = new Map<string, number>();
-    const cacheKeys = vaultIds.map((id) => CACHE_KEYS.MASTER_AUM(id));
-
     try {
-      // 1. Try to get from Cache
+      const cacheKeys = vaultIds.map((id) => CACHE_KEYS.MASTER_AUM(id));
       const cachedValues = await cachingService.multiGet<number>(cacheKeys);
       const missingVaultIds: string[] = [];
-
       for (let i = 0; i < vaultIds.length; i++) {
-        const cached = cachedValues[i];
-        if (cached !== null) {
-          aumByVault.set(vaultIds[i], cached);
-        } else {
-          missingVaultIds.push(vaultIds[i]);
-        }
+        if (cachedValues[i] !== null) aumByVault.set(vaultIds[i], cachedValues[i]!);
+        else missingVaultIds.push(vaultIds[i]);
       }
-
-      if (missingVaultIds.length === 0) {
-        return aumByVault;
-      }
-
-      // 2. Fetch vault PDAs from DB, then get LIVE on-chain balances via RPC
-      //    This matches the frontend's getVaultTotalSolBalance() which includes
-      //    native SOL + wSOL ATA — the only way to get accurate AUM.
+      if (missingVaultIds.length === 0) return aumByVault;
       const [copierVaults, masterVaults] = await Promise.all([
         prisma.copierVault.findMany({
           where: { masterExecutionVaultId: { in: missingVaultIds } },
@@ -1077,63 +989,38 @@ class LeaderboardService {
           select: { id: true, vaultPda: true },
         }),
       ]);
-
       const connection = solanaService.getConnection();
-
-      // Fetch live SOL balance for each vault via RPC (in parallel, with error handling)
       const balancePromises: Promise<{ id: string; sol: number }>[] = [];
-
-      for (const mv of masterVaults) {
+      for (const mv of masterVaults)
         balancePromises.push(
           getVaultTotalSolBalance(connection, new PublicKey(mv.vaultPda))
             .then((sol) => ({ id: mv.id, sol }))
             .catch(() => ({ id: mv.id, sol: 0 })),
         );
-      }
-
-      for (const cv of copierVaults) {
+      for (const cv of copierVaults)
         balancePromises.push(
           getVaultTotalSolBalance(connection, new PublicKey(cv.vaultPda))
             .then((sol) => ({ id: cv.masterExecutionVaultId, sol }))
             .catch(() => ({ id: cv.masterExecutionVaultId, sol: 0 })),
         );
-      }
-
       const balances = await Promise.all(balancePromises);
-
-      // Aggregate: sum SOL per master vault, then convert to USD
       const solByMasterId = new Map<string, number>();
       for (const id of missingVaultIds) solByMasterId.set(id, 0);
-
-      for (const b of balances) {
-        const current = solByMasterId.get(b.id) || 0;
-        solByMasterId.set(b.id, current + b.sol);
-      }
-
+      for (const b of balances) solByMasterId.set(b.id, (solByMasterId.get(b.id) || 0) + b.sol);
       const dbResults = new Map<string, number>();
-      for (const [id, totalSol] of solByMasterId) {
-        dbResults.set(id, totalSol * solPriceUsd);
-      }
-
-      // 3. Cache the new results
-      const cacheEntries = missingVaultIds.map((id) => ({
-        key: CACHE_KEYS.MASTER_AUM(id),
-        data: dbResults.get(id) || 0,
-        ttl: CACHE_TTL.MASTER_AUM,
-      }));
-      await cachingService.multiSet(cacheEntries);
-
-      // Merge results
-      for (const [id, val] of dbResults) {
-        aumByVault.set(id, val);
-      }
-
+      for (const [id, totalSol] of solByMasterId) dbResults.set(id, totalSol * solPriceUsd);
+      await cachingService.multiSet(
+        missingVaultIds.map((id) => ({
+          key: CACHE_KEYS.MASTER_AUM(id),
+          data: dbResults.get(id) || 0,
+          ttl: CACHE_TTL.MASTER_AUM,
+        })),
+      );
+      for (const [id, val] of dbResults) aumByVault.set(id, val);
       return aumByVault;
     } catch (err) {
-      log.warn("Failed to fetch live AUM, falling back to cached rolling AUM", {
-        error: err,
-      });
-      return new Map();
+      log.warn("Failed to fetch live AUM", { error: err });
+      return aumByVault;
     }
   }
 }

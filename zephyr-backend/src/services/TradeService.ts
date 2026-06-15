@@ -203,18 +203,18 @@ class TradeService {
     return trades;
   }
 
-  async getFirstCallers(limit = 10) {
+  async getFirstCallers(limit = 10, days = 7) {
     try {
       const MasterType = VaultType.MASTER;
       const ConfirmedStatus = TradeStatus.CONFIRMED;
-      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const timeWindow = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-      // Get all trades in the time window
       const allTrades = await prisma.trade.findMany({
         where: {
           vaultType: MasterType,
           status: ConfirmedStatus,
-          executedAt: { gte: twentyFourHoursAgo },
+          tradeType: "BUY",
+          executedAt: { gte: timeWindow },
         },
         include: {
           masterExecutionVault: {
@@ -224,7 +224,6 @@ class TradeService {
         orderBy: { executedAt: "asc" },
       });
 
-      // Get first caller for each token (group by tokenOut, take first)
       const firstCallerMap = new Map<string, (typeof allTrades)[0]>();
       for (const trade of allTrades) {
         if (!firstCallerMap.has(trade.tokenOut)) {
@@ -232,32 +231,80 @@ class TradeService {
         }
       }
 
-      const firstCallers = Array.from(firstCallerMap.values()).slice(0, limit);
+      const candidates = Array.from(firstCallerMap.values());
 
-      return firstCallers.map((trade) => ({
-        id: trade.id,
-        vaultPda: trade.vaultPda,
-        signature: trade.signature,
-        tokenIn: trade.tokenIn,
-        tokenOut: trade.tokenOut,
-        amountInDecimal: trade.amountInDecimal.toString(),
-        amountOutDecimal: trade.amountOutDecimal.toString(),
-        executedAt: trade.executedAt,
-        isFirstCaller: true,
-        masterExecutionVault: {
-          masterWallet: trade.masterExecutionVault?.masterWallet || "",
-          vaultPda: trade.masterExecutionVault?.vaultPda || "",
-          currentTier: trade.masterExecutionVault?.currentTier || 1,
-          user: {
-            displayName: trade.masterExecutionVault?.user?.displayName || null,
-            avatar: trade.masterExecutionVault?.user?.avatar || null,
+      const uniqueMints = [...new Set(candidates.map((t) => t.tokenOut))];
+      const priceMap = await this.fetchJupiterPrices(uniqueMints);
+
+      const firstCallersWithROI = candidates.map((trade) => {
+        const amountIn = trade.amountInDecimal.toNumber();
+        const amountOut = trade.amountOutDecimal.toNumber();
+        const entryPrice = amountOut > 0 ? amountIn / amountOut : 0;
+        const currentPrice = priceMap.get(trade.tokenOut) ?? null;
+
+        const multiple = currentPrice !== null && entryPrice > 0 ? currentPrice / entryPrice : 1;
+        const roi = multiple !== 1 ? (multiple - 1) * 100 : 0;
+
+        return {
+          id: trade.id,
+          vaultPda: trade.vaultPda,
+          signature: trade.signature,
+          tokenIn: trade.tokenIn,
+          tokenOut: trade.tokenOut,
+          tokenOutSymbol: trade.tokenOutSymbol,
+          amountInDecimal: trade.amountInDecimal.toString(),
+          amountOutDecimal: trade.amountOutDecimal.toString(),
+          entryPrice,
+          currentPrice,
+          multiple,
+          roi,
+          executedAt: trade.executedAt,
+          isFirstCaller: true,
+          masterExecutionVault: {
+            masterWallet: trade.masterExecutionVault?.masterWallet || "",
+            vaultPda: trade.masterExecutionVault?.vaultPda || "",
+            currentTier: trade.masterExecutionVault?.currentTier || 1,
+            user: {
+              displayName: trade.masterExecutionVault?.user?.displayName || null,
+              avatar: trade.masterExecutionVault?.user?.avatar || null,
+            },
           },
-        },
-      }));
+        };
+      });
+
+      return firstCallersWithROI.sort((a, b) => b.roi - a.roi).slice(0, limit);
     } catch (error) {
       log.error("Error in getFirstCallers", { error: error.message, stack: error.stack });
       throw error;
     }
+  }
+
+  private async fetchJupiterPrices(mints: string[]): Promise<Map<string, number>> {
+    const priceMap = new Map<string, number>();
+    if (mints.length === 0) return priceMap;
+
+    try {
+      const ids = mints.join(",");
+      const res = await fetch(`https://api.jup.ag/price/v2?ids=${ids}`);
+      if (!res.ok) return priceMap;
+
+      const data = (await res.json()) as {
+        data?: Record<string, { price?: string }>;
+      };
+      if (!data.data) return priceMap;
+
+      for (const [mint, info] of Object.entries(data.data)) {
+        if (info.price) {
+          priceMap.set(mint, parseFloat(info.price));
+        }
+      }
+    } catch (err) {
+      log.warn("Failed to fetch Jupiter prices for first callers", {
+        error: (err as Error).message,
+      });
+    }
+
+    return priceMap;
   }
 
   async getRecentTrades(limit = 20) {

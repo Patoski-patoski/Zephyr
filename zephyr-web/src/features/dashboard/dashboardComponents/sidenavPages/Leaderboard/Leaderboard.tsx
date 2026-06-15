@@ -8,8 +8,6 @@ import {
   AreaChart
 } from 'recharts'
 import React, { useEffect, useRef, useState, useMemo } from 'react'
-import { useConnection } from '@solana/wallet-adapter-react'
-import { PublicKey } from '@solana/web3.js'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { useLeaderboard } from './useLeaderboard'
 import type {
@@ -18,11 +16,10 @@ import type {
   LeaderboardSort
 } from './leaderboar.types'
 import { Link } from 'react-router-dom'
-import { TierBadge } from '../../../../../Pages/Components/TierBadge'
-import { profileUrl } from '../../../../../utils/formatters'
-import { useSolPrice } from '../../../../../core/hooks/usePrice'
+import { TierBadge } from '@/Pages/Components/TierBadge'
+import { profileUrl } from '@/utils/formatters'
 
-// ─── Movement indicator ───────────────────────────────────────────────────────
+// ─── Movement indicator for rank changes (up, down, same)
 type Movement = 'up' | 'down' | 'same'
 
 const RankMovement = ({ movement }: { movement: Movement }) => {
@@ -73,40 +70,7 @@ const Leaderboard: React.FC = () => {
   const totalTraders = data?.total ?? 0
   const totalPages = Math.ceil(totalTraders / 20)
 
-  const { connection } = useConnection()
-  const { data: solPriceData } = useSolPrice()
-  const solPrice = solPriceData?.price ?? 150
-  const [onChainAum, setOnChainAum] = useState<Record<string, string>>({})
 
-  const zeroAumVaults = useMemo(
-    () => leaders.filter(t => t.aum === '$0' && t.vaultAddress).map(t => t.vaultAddress!),
-    [leaders]
-  )
-
-  useEffect(() => {
-    if (zeroAumVaults.length === 0) return
-    const fetchOnChain = async () => {
-      try {
-        const pks = zeroAumVaults.map(v => new PublicKey(v))
-        const infos = await connection.getMultipleAccountsInfo(pks)
-        const map: Record<string, string> = {}
-        for (let i = 0; i < pks.length; i++) {
-          const balanceLamports = infos[i]?.lamports ?? 0
-          const aumUsd = (balanceLamports / 1e9) * solPrice
-          if (aumUsd > 0) {
-            const fmt = aumUsd >= 1_000_000
-              ? `${(aumUsd / 1_000_000).toFixed(2)}M`
-              : aumUsd >= 1_000
-                ? `${(aumUsd / 1_000).toFixed(2)}K`
-                : aumUsd.toFixed(2)
-            map[zeroAumVaults[i]] = `$${fmt}`
-          }
-        }
-        if (Object.keys(map).length > 0) setOnChainAum(map)
-      } catch { /* ignore */ }
-    }
-    fetchOnChain()
-  }, [zeroAumVaults, connection, solPrice])
 
   const performanceData = [
     { date: 'Day 1', roi: 0 },
@@ -406,7 +370,7 @@ const Leaderboard: React.FC = () => {
                       <td className='dd text-[#19d3c5] font-bold'>
                         {trader.pnl}
                       </td>
-                      <td className='pdd'>{onChainAum[trader.vaultAddress || ''] || trader.aum}</td>
+                      <td className='pdd'>{trader.aum}</td>
                       <td className='pdd'>{trader.winRate}</td>
                       <td className='pdd text-red-400 font-semibold'>
                         {trader.drawdown}
@@ -518,7 +482,7 @@ const Leaderboard: React.FC = () => {
                   <span className='text-[#19d3c5]'>● Cumulative ROI</span>
                 </div>
                 <div
-                  className='h-44 mt-6 min-h-[100px]'
+                  className='h-44 mt-6 min-h-[100px] relative'
                   ref={chartContainerRef}
                 >
                   {/* Check container has valid dimensions before rendering */}
@@ -527,6 +491,8 @@ const Leaderboard: React.FC = () => {
                       width='100%'
                       height='100%'
                       minWidth={0}
+                      minHeight={100}
+                      debounce={1}
                     >
                       <AreaChart
                         data={performanceData}

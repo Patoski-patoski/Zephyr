@@ -68,12 +68,13 @@ router.get("/top-profitable", async (req, res, next) => {
 
 /**
  * GET /api/trades/first-callers
- * Get first caller for each token traded in the last 24h
+ * Get first caller for each token traded, ranked by ROI
  */
 router.get("/first-callers", async (req, res, next) => {
   try {
     const { limit } = paginationQuerySchema.parse(req.query);
-    const cacheKey = cachingService.buildKey("trades", "firstCallers", limit);
+    const days = z.coerce.number().int().min(1).max(30).default(7).parse(req.query.days);
+    const cacheKey = cachingService.buildKey("trades", "firstCallers", limit, days);
 
     const cached = await cachingService.get<any>(cacheKey);
     if (cached.cached && cached.data) {
@@ -81,7 +82,7 @@ router.get("/first-callers", async (req, res, next) => {
       return res.json({ success: true, data: cached.data, cached: true });
     }
 
-    const trades = await tradeService.getFirstCallers(limit);
+    const trades = await tradeService.getFirstCallers(limit, days);
     await cachingService.set(cacheKey, serializeBigInt(trades), CACHE_TTL.FIRST_CALLERS);
     res.setHeader("X-Cache", "MISS");
     res.json({

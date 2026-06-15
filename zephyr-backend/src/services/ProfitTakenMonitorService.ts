@@ -349,7 +349,7 @@ class ProfitTakeMonitorService {
   ): Promise<void> {
     try {
       let sellQuantity: bigint = 0n;
-      let targetAssetMint: string = targetMint;
+      const targetAssetMint: string = targetMint;
       const SOL_MINT = "So11111111111111111111111111111111111111112";
       const USDC_MINT_DEVNET = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU";
 

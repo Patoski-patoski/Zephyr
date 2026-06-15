@@ -7,7 +7,7 @@ import 'swiper/css'
 import 'swiper/css/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import { useGeneralContext } from '@/Context/GeneralContext'
 import { useTokenMetadata } from '@core/hooks/useTokenMetadata'
 import SocialFeed from '@features/dashboard/dashboardComponents/SocialFeed/SocialFeed'
@@ -21,8 +21,6 @@ import SearchModeDropdown from '@shared/SearchModeDropdown'
 import { useTypewriter } from './hooks/useTypewriter'
 import { profileUrl } from '@utils/formatters'
 import { explorerClusterParam } from '@core/config/solanaWallet'
-import { useConnection } from '@solana/wallet-adapter-react'
-import { PublicKey } from '@solana/web3.js'
 
 type TimeRange = 'ALL' | '24H' | '7D' | '30D'
 
@@ -58,8 +56,6 @@ const DashboardView = () => {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc')
   const [showModal, setShowModal] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
-  const { connection } = useConnection()
-  const [onChainAum, setOnChainAum] = useState<Record<string, string>>({})
 
   const allMints = useMemo(() => {
     const mints: string[] = []
@@ -71,68 +67,6 @@ const DashboardView = () => {
     return mints
   }, [firstCallers])
   const { metadata } = useTokenMetadata(allMints)
-
-  const JUPITER_PRICE_API = 'https://api.jup.ag/price/v2'
-  const USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v'
-  const [tokenPrices, setTokenPrices] = useState<Record<string, number>>({})
-
-  useEffect(() => {
-    const fetchPrices = async () => {
-      if (document.hidden || !firstCallers?.length) return
-      const mints = new Set<string>([USDC_MINT])
-      for (const t of firstCallers) {
-        mints.add(t.tokenIn)
-        mints.add(t.tokenOut)
-      }
-      const ids = [...mints].join(',')
-      try {
-        const res = await fetch(`${JUPITER_PRICE_API}?ids=${ids}`)
-        const data = await res.json()
-        if (data.data) {
-          const prices: Record<string, number> = {}
-          for (const key of Object.keys(data.data)) {
-            prices[key] = parseFloat(data.data[key].price)
-          }
-          setTokenPrices(prices)
-        }
-      } catch {
-        /* ignore */
-      }
-    }
-    fetchPrices()
-    const interval = setInterval(fetchPrices, 60000)
-    return () => clearInterval(interval)
-  }, [firstCallers])
-
-  const zeroAumVaults = useMemo(
-    () => leaders.filter(t => t.aum === '$0' && t.vaultAddress).map(t => t.vaultAddress!),
-    [leaders]
-  )
-
-  useEffect(() => {
-    if (zeroAumVaults.length === 0) return
-    const fetchOnChainAum = async () => {
-      try {
-        const pks = zeroAumVaults.map(v => new PublicKey(v))
-        const infos = await connection.getMultipleAccountsInfo(pks)
-        const map: Record<string, string> = {}
-        for (let i = 0; i < pks.length; i++) {
-          const balanceLamports = infos[i]?.lamports ?? 0
-          const aumUsd = (balanceLamports / 1e9) * (solPrice || 150)
-          if (aumUsd > 0) {
-            const fmt = aumUsd >= 1_000_000
-              ? `${(aumUsd / 1_000_000).toFixed(1)}M`
-              : aumUsd >= 1_000
-                ? `${(aumUsd / 1_000).toFixed(1)}K`
-                : aumUsd.toFixed(0)
-            map[zeroAumVaults[i]] = `$${fmt}`
-          }
-        }
-        if (Object.keys(map).length > 0) setOnChainAum(map)
-      } catch { /* ignore */ }
-    }
-    fetchOnChainAum()
-  }, [zeroAumVaults, connection, solPrice])
   // const getAvatarUrl = (url: string) =>
   //   url.replace('/svg?', '/png?').replace('seed=', 'size=128&seed=')
 
@@ -183,35 +117,19 @@ const DashboardView = () => {
           timeAgo < 1
             ? 'RECENT'
             : timeAgo < 24
-            ? `${timeAgo} HOURS`
-            : `${Math.floor(timeAgo / 24)} DAYS`
+            ? `${timeAgo}H`
+            : `${Math.floor(timeAgo / 24)}D`
 
         const tokenOutMeta = metadata[trade.tokenOut]
-        const symbol = tokenOutMeta?.symbol || trade.tokenOut.slice(0, 4).toUpperCase()
+        const symbol = tokenOutMeta?.symbol || trade.tokenOutSymbol || trade.tokenOut.slice(0, 4).toUpperCase()
         const tokenName = tokenOutMeta?.name || symbol
         const tokenImage = tokenOutMeta?.logoURI || '/images/solana.svg'
 
-        const amountIn = parseFloat(trade.amountInDecimal) || 0
-        const amountOut = parseFloat(trade.amountOutDecimal) || 0
+        const multiple = trade.multiple || 1
+        const gainPercent = trade.roi || 0
 
-        const priceIn = tokenPrices[trade.tokenIn] || 0
-        const priceOut = tokenPrices[trade.tokenOut] || 0
-        const entryPriceUsd = amountIn > 0 && amountOut > 0 && priceIn > 0
-          ? (amountIn / amountOut) * priceIn
-          : 0
-        const multiple = entryPriceUsd > 0 && priceOut > 0
-          ? priceOut / entryPriceUsd
-          : 0
-        const gainPercent = multiple > 0 ? (multiple - 1) * 100 : 0
-        
-        // Always show multiplier if possible, baseline at 1.00x for recent trades
-        const displayMultiple = multiple > 0 
-          ? `${multiple.toFixed(2)}x` 
-          : (timeText === 'RECENT' ? '1.00x' : '1.00x')
-        
-        const displayGain = gainPercent !== 0
-          ? `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}%`
-          : '0.0%'
+        const displayMultiple = `${multiple.toFixed(2)}x`
+        const displayGain = `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}%`
 
         return {
           name: tokenName,
@@ -224,9 +142,9 @@ const DashboardView = () => {
           fallbackURIs: tokenOutMeta?.fallbackURIs || ['/images/solana.svg'],
           text: symbol,
           time: timeText,
-          num: multiple > 0 ? multiple : 1.0,
+          num: multiple,
           multiple: displayMultiple,
-          multipleNum: multiple > 0 ? multiple : 1.0,
+          multipleNum: multiple,
           gainPercent: displayGain,
           isGreen: gainPercent >= 0,
           col: 'yel',
@@ -236,12 +154,10 @@ const DashboardView = () => {
                 4
               )}...${trade.masterExecutionVault.masterWallet.slice(-4)}`
             : 'N/A',
-          cap: 100,
-          peackCap: 150,
-          titer:
+          tier:
             trade.masterExecutionVault?.currentTier === 5
               ? 'Institutional'
-              : 'Verifieda',
+              : 'Verified',
           date: new Date(trade.executedAt).toLocaleDateString(),
           timestamp: new Date(trade.executedAt).toLocaleString(),
           signature: trade.signature,
@@ -249,7 +165,7 @@ const DashboardView = () => {
         }
       }) || []
     )
-  }, [firstCallers, now, metadata, tokenPrices])
+  }, [firstCallers, now, metadata])
 
   // const formatTimeAgo = (ms: number): string => {
   //   const minutes = Math.floor(ms / (60 * 1000))
@@ -546,7 +462,7 @@ const DashboardView = () => {
                               AUM
                             </p>
                             <p className='text-[10.5px] text-white font-[700]'>
-                              {onChainAum[item.vaultAddress || ''] || item.aum}
+                              {item.aum}
                             </p>
                           </div>
                           <button
@@ -630,7 +546,7 @@ const DashboardView = () => {
                         </p>
                         <div
                           className={`${
-                            item.titer === 'community'
+                            item.tier === 'community'
                               ? 'bg-verircom'
                               : 'bg-veriris'
                           } w-[16px] h-[16px] rounded-full p-1 flex justify-center items-center`}
@@ -639,11 +555,11 @@ const DashboardView = () => {
                             className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
                             style={{
                               backgroundImage: `url(${
-                                item.titer === 'community'
+                                item.tier === 'community'
                                   ? '/images/checkgreen.svg'
-                                  : item.titer === 'rising'
+                                  : item.tier === 'rising'
                                   ? '/images/rising.svg'
-                                  : item.titer === 'Verifieda'
+                                  : item.tier === 'Verifieda'
                                   ? '/images/Verifieda.svg'
                                   : ''
                               })`
@@ -899,7 +815,7 @@ const DashboardView = () => {
                               </p>
                               <div
                                 className={`${
-                                  item.titer === 'community'
+                                  item.tier === 'community'
                                     ? 'bg-verircom'
                                     : 'bg-veriris'
                                 } w-[16px] h-[16px] rounded-full p-1 flex justify-center items-center`}
@@ -908,11 +824,11 @@ const DashboardView = () => {
                                   className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
                                   style={{
                                     backgroundImage: `url(${
-                                      item.titer === 'community'
+                                      item.tier === 'community'
                                         ? '/images/checkgreen.svg'
-                                        : item.titer === 'rising'
+                                        : item.tier === 'rising'
                                         ? '/images/rising.svg'
-                                        : item.titer === 'Verifieda'
+                                        : item.tier === 'Verifieda'
                                         ? '/images/Verifieda.svg'
                                         : ''
                                     })`

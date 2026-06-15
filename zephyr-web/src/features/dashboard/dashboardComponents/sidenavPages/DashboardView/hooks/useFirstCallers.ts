@@ -7,8 +7,13 @@ export interface FirstCaller {
   signature: string;
   tokenIn: string;
   tokenOut: string;
+  tokenOutSymbol: string | null;
   amountInDecimal: string;
   amountOutDecimal: string;
+  entryPrice: number;
+  currentPrice: number | null;
+  multiple: number;
+  roi: number;
   executedAt: string;
   isFirstCaller: boolean;
   masterExecutionVault: {
@@ -27,12 +32,12 @@ interface FirstCallersResponse {
   data: FirstCaller[];
 }
 
-export function useFirstCallers(limit = 10) {
+export function useFirstCallers(limit = 10, days = 7) {
   return useQuery({
-    queryKey: ["first-callers", limit],
+    queryKey: ["first-callers", limit, days],
     queryFn: async () => {
       const response = await authFetch<FirstCallersResponse>(
-        `/api/trades/first-callers?limit=${limit}`,
+        `/api/trades/first-callers?limit=${limit}&days=${days}`,
       );
       if (!response.success) throw new Error("Failed to fetch first callers");
       return response.data ?? [];

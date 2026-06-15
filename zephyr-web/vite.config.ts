@@ -14,6 +14,11 @@ export default defineConfig({
       '@utils': fileURLToPath(new URL('./src/utils', import.meta.url)),
     },
   },
+  define: {
+    // Solana/Web3 libraries expect these globals
+    global: 'window',
+    'process.env': {},
+  },
   server: {
     allowedHosts: ['.ngrok-free.app'],
   },
