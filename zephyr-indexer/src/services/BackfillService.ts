@@ -40,14 +40,14 @@ class BackfillService {
 
     log.info("📡 Starting historical backfill scan...", {
       programId: this.programId.toString(),
-      limit
+      limit,
     });
 
     try {
       const signatures = await this.connection.getSignaturesForAddress(
         this.programId,
         { limit },
-        "confirmed"
+        "confirmed",
       );
 
       if (signatures.length === 0) {
@@ -55,16 +55,22 @@ class BackfillService {
         return;
       }
 
-      log.info(`🔍 Scanning ${signatures.length} historical transactions for gaps...`);
+      log.info(
+        `🔍 Scanning ${signatures.length} historical transactions for gaps...`,
+      );
 
       const missedSignatures = await this.filterMissingSignatures(signatures);
 
       if (missedSignatures.length === 0) {
-        log.info("✅ No gaps found. Database is in sync with blockchain history.");
+        log.info(
+          "✅ No gaps found. Database is in sync with blockchain history.",
+        );
         return;
       }
 
-      log.info(`🚀 Found ${missedSignatures.length} missed transactions. Processing...`);
+      log.info(
+        `🚀 Found ${missedSignatures.length} missed transactions. Processing...`,
+      );
 
       const sigs = missedSignatures.reverse().map((s) => s.signature);
       let processed = 0;
@@ -72,9 +78,14 @@ class BackfillService {
       try {
         for (let i = 0; i < sigs.length; i += BATCH_SIZE) {
           const batch = sigs.slice(i, i + BATCH_SIZE);
-          log.info(`Fetching batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(sigs.length / BATCH_SIZE)} (${batch.length} txs)...`);
+          log.info(
+            `Fetching batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(sigs.length / BATCH_SIZE)} (${batch.length} txs)...`,
+          );
 
-          const txs = await fetchBatchParsedTransactions(this.connection, batch);
+          const txs = await fetchBatchParsedTransactions(
+            this.connection,
+            batch,
+          );
           for (const tx of txs) {
             if (tx) {
               await indexer.processTransaction(tx);
@@ -89,9 +100,12 @@ class BackfillService {
         }
       } catch (err: any) {
         if (err instanceof BatchNotSupportedError) {
-          log.warn("RPC does not support batch requests. Falling back to individual fetches.", {
-            total: sigs.length,
-          });
+          log.warn(
+            "RPC does not support batch requests. Falling back to individual fetches.",
+            {
+              total: sigs.length,
+            },
+          );
           for (let i = 0; i < sigs.length; i++) {
             try {
               const tx = await fetchParsedTransaction(this.connection, sigs[i]);
@@ -105,7 +119,9 @@ class BackfillService {
               });
             }
             if ((i + 1) % 10 === 0) {
-              log.info(`Backfill progress: ${i + 1}/${sigs.length} (${processed} processed)`);
+              log.info(
+                `Backfill progress: ${i + 1}/${sigs.length} (${processed} processed)`,
+              );
             }
           }
         } else {
@@ -114,9 +130,13 @@ class BackfillService {
       }
 
       if (processed > 0) {
-        log.info(`✅ Successfully processed ${processed}/${missedSignatures.length} missed transactions.`);
+        log.info(
+          `✅ Successfully processed ${processed}/${missedSignatures.length} missed transactions.`,
+        );
       } else {
-        log.warn(`⚠️  Processed 0 of ${missedSignatures.length} missed transactions.`);
+        log.warn(
+          `⚠️  Processed 0 of ${missedSignatures.length} missed transactions.`,
+        );
       }
     } catch (error: any) {
       log.error("❌ Backfill scan failed", { error: error.message });
@@ -124,38 +144,44 @@ class BackfillService {
       this.isRunning = false;
     }
   }
-/**
- * Start a recurring background sync to catch events that might be dropped 
- * by the WebSocket even while the server is running.
- */
-public startPeriodicSync(intervalMs: number = 5 * 60 * 1000) {
-  log.info(`🕒 Periodic backfill safety net started (every ${intervalMs / 60000} minutes)`);
+  /**
+   * Start a recurring background sync to catch events that might be dropped
+   * by the WebSocket even while the server is running.
+   */
+  public startPeriodicSync(intervalMs: number = 5 * 60 * 1000) {
+    log.info(
+      `🕒 Periodic backfill safety net started (every ${intervalMs / 60000} minutes)`,
+    );
 
-  setInterval(async () => {
-    // For periodic sync, we only need to scan a small window (e.g., last 200 signatures)
-    await this.syncMissingHistory(200);
-  }, intervalMs);
-}
+    setInterval(async () => {
+      // For periodic sync, we only need to scan a small window (e.g., last 200 signatures)
+      await this.syncMissingHistory(200);
+    }, intervalMs);
+  }
 
-/**
+  /**
  * Compares a list of signatures from the blockchain against the database.
 ...
    * Returns only those that do not exist in the VaultEvent table.
    */
-  private async filterMissingSignatures(signatures: ConfirmedSignatureInfo[]): Promise<ConfirmedSignatureInfo[]> {
-    const sigStrings = signatures.map(s => s.signature);
+  private async filterMissingSignatures(
+    signatures: ConfirmedSignatureInfo[],
+  ): Promise<ConfirmedSignatureInfo[]> {
+    const sigStrings = signatures.map((s) => s.signature);
 
     // Batch check existence in DB to be efficient
     const existingEvents = await prisma.vaultEvent.findMany({
       where: {
-        signature: { in: sigStrings }
+        signature: { in: sigStrings },
       },
-      select: { signature: true }
+      select: { signature: true },
     });
 
-    const existingSet = new Set(existingEvents.map(e => e.signature).filter(Boolean));
-    
-    return signatures.filter(s => !existingSet.has(s.signature));
+    const existingSet = new Set(
+      existingEvents.map((e) => e.signature).filter(Boolean),
+    );
+
+    return signatures.filter((s) => !existingSet.has(s.signature));
   }
 }
 

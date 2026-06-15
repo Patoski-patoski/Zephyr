@@ -38,5 +38,7 @@ export async function handleDepositMasterEvent(
   };
 
   await eventListener.handleDeposit(vaultEvent);
-  log.info("Deposit Master Event Handled", { signature: tx.transaction.signatures[0] });
+  log.info("Deposit Master Event Handled", {
+    signature: tx.transaction.signatures[0],
+  });
 }

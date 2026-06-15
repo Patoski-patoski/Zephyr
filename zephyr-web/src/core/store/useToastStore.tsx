@@ -46,7 +46,7 @@ export const toast = {
 
 const getIcon = (type: ToastType) => {
   switch (type) {
-    case 'success': return <FiCheckCircle className="text-green-400" />
+    case 'success': return <FiCheckCircle className="text-[#14b8a6]" />
     case 'error': return <FiXCircle className="text-red-400" />
     case 'warning': return <FiAlertTriangle className="text-yellow-400" />
     case 'info': return <FiInfo className="text-blue-400" />
@@ -55,10 +55,10 @@ const getIcon = (type: ToastType) => {
 
 const getStyles = (type: ToastType) => {
   switch (type) {
-    case 'success': return 'bg-green-900/90 border-green-500'
-    case 'error': return 'bg-red-900/90 border-red-500'
-    case 'warning': return 'bg-yellow-900/90 border-yellow-500'
-    case 'info': return 'bg-blue-900/90 border-blue-500'
+    case 'success': return 'bg-[#102221] border-[#14b8a6]/30'
+    case 'error': return 'bg-[#1a1015] border-red-400/30'
+    case 'warning': return 'bg-[#1a1810] border-yellow-400/30'
+    case 'info': return 'bg-[#101a22] border-blue-400/30'
   }
 }
 

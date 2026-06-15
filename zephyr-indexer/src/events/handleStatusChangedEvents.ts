@@ -21,7 +21,9 @@ export async function handleStatusChangedEvent(
   const data = event.data as StatusChangedEventData;
 
   const isMaster = event.name === "VaultResumedEvent";
-  const vaultAddress = isMaster ? data.masterVault?.toBase58() : data.copierVault?.toBase58();
+  const vaultAddress = isMaster
+    ? data.masterVault?.toBase58()
+    : data.copierVault?.toBase58();
 
   if (!vaultAddress) {
     log.warn("StatusChanged event received with no vault address", {
@@ -42,5 +44,7 @@ export async function handleStatusChangedEvent(
       actionBy: data.actionBy.toBase58(),
     },
   });
-  log.info("Status Changed Event Handled", { signature: tx.transaction.signatures[0] });
+  log.info("Status Changed Event Handled", {
+    signature: tx.transaction.signatures[0],
+  });
 }

@@ -18,11 +18,11 @@ async function determineVaultType(vaultAddress: string): Promise<VaultType> {
   const masterVault = await prisma.masterExecutionVault.findUnique({
     where: { vaultPda: vaultAddress },
   });
-  
+
   if (masterVault) {
     return VaultType.MASTER;
   }
-  
+
   return VaultType.COPIER;
 }
 
@@ -33,7 +33,7 @@ export async function handleWithdrawalEvent(
   log: Logger,
 ): Promise<void> {
   const withdrawalEventData = event.data as WithdrawalEventData;
-  
+
   const vaultAddress = withdrawalEventData.vault.toBase58();
   const vaultType = await determineVaultType(vaultAddress);
 
@@ -58,5 +58,7 @@ export async function handleWithdrawalEvent(
   };
 
   await eventListener.handleWithdrawal(vaultEvent);
-  log.info("✅ Withdrawal event stored", { signature: tx.transaction.signatures[0] });
+  log.info("✅ Withdrawal event stored", {
+    signature: tx.transaction.signatures[0],
+  });
 }

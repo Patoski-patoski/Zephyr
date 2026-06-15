@@ -33,7 +33,11 @@ class OHLCService {
   }): Promise<void> {
     const { pair, price, volumeUsd, timestamp } = params;
 
-    log.debug("Recording trade for OHLC", { pair, price: price.toString(), volumeUsd: volumeUsd.toString() });
+    log.debug("Recording trade for OHLC", {
+      pair,
+      price: price.toString(),
+      volumeUsd: volumeUsd.toString(),
+    });
 
     for (const interval of this.INTERVALS) {
       await this.updateCandle(pair, interval, price, volumeUsd, timestamp);
@@ -86,14 +90,14 @@ class OHLCService {
     interval: CandleInterval,
     price: Decimal,
     volumeUsd: Decimal,
-    timestamp: Date
+    timestamp: Date,
   ): Promise<void> {
     const bucketStart = this.getBucketStart(timestamp, interval);
 
     try {
       // We use a transaction or fine-grained upsert logic.
       // Since Multiple trades can hit the same bucket in one block.
-      
+
       let finalCandle: Candle;
 
       const existing = await prisma.candle.findUnique({
@@ -133,11 +137,17 @@ class OHLCService {
           },
         });
       }
-      
+
       // Push update to backend via internal API for WebSocket broadcast
-      this.pushUpdate(finalCandle).catch(err => log.error("Push update failed", { err: err.message }));
+      this.pushUpdate(finalCandle).catch((err) =>
+        log.error("Push update failed", { err: err.message }),
+      );
     } catch (err: any) {
-      log.error("Failed to update candle", { pair, interval, err: err.message });
+      log.error("Failed to update candle", {
+        pair,
+        interval,
+        err: err.message,
+      });
     }
   }
 
@@ -167,7 +177,9 @@ class OHLCService {
       });
 
       if (!response.ok) {
-        log.warn("Failed to push candle update to backend", { status: response.status });
+        log.warn("Failed to push candle update to backend", {
+          status: response.status,
+        });
       }
     } catch (err: any) {
       log.error("Error pushing candle update", { err: err.message });

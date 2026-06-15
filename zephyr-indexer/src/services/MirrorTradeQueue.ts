@@ -34,13 +34,15 @@ export interface MirrorTradeJobData {
  * It parallelizes execution across multiple copiers and provides retries.
  */
 class MirrorTradeQueue {
-  private queue = QueueService.createQueue<MirrorTradeJobData>("mirror-trade-execution");
+  private queue = QueueService.createQueue<MirrorTradeJobData>(
+    "mirror-trade-execution",
+  );
   private worker = QueueService.createWorker<MirrorTradeJobData>(
     "mirror-trade-execution",
     async (job: Job<MirrorTradeJobData>) => {
       await this.processMirrorTrade(job);
     },
-    { concurrency: 50 } // Explicitly parallelize for high speed
+    { concurrency: 50 }, // Explicitly parallelize for high speed
   );
 
   constructor() {
@@ -63,9 +65,13 @@ class MirrorTradeQueue {
    * Add a mirror trade job to the queue.
    */
   public async addJob(data: MirrorTradeJobData) {
-    await this.queue.add(`mirror-${data.copier.vaultPda}-${data.originalSignature}`, data, {
-      priority: 1,
-    });
+    await this.queue.add(
+      `mirror-${data.copier.vaultPda}-${data.originalSignature}`,
+      data,
+      {
+        priority: 1,
+      },
+    );
   }
 
   /**
@@ -91,7 +97,7 @@ class MirrorTradeQueue {
       reconstructedEvent,
       copier,
       parseInt(job.id || "0"),
-      originalSignature
+      originalSignature,
     );
   }
 
