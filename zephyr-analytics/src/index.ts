@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import { analyticsAggregationService } from "./services/AnalyticsAggregationService";
+import { startHealthCheckServer } from "./health";
 import { logger } from "@zephyr/core";
 
 dotenv.config();
@@ -9,17 +10,18 @@ async function start() {
 
   analyticsAggregationService.start();
 
+  const healthServer = startHealthCheckServer(3002);
+
   logger.info("✅ Zephyr Analytics Service running");
 
-  process.on("SIGINT", () => {
+  const shutdown = () => {
     analyticsAggregationService.stop();
+    healthServer.close();
     process.exit(0);
-  });
+  };
 
-  process.on("SIGTERM", () => {
-    analyticsAggregationService.stop();
-    process.exit(0);
-  });
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
 }
 
 start().catch((err) => {

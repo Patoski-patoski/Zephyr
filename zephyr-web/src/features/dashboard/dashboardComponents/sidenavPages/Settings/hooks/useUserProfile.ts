@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "../../../../../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";
+import { useAuthStore } from "../../../../../../features/auth/auth.store";
 
 export interface UserProfile {
   id: string;
@@ -42,6 +43,7 @@ export function useUserProfile() {
   const { publicKey } = useWallet();
   const queryClient = useQueryClient();
   const walletAddress = publicKey?.toBase58();
+  const { user, accessToken, setAuth } = useAuthStore();
 
   const { data: profile, isLoading: isLoadingProfile } = useQuery({
     queryKey: ["user-profile", walletAddress],
@@ -75,6 +77,23 @@ export function useUserProfile() {
     },
     onSuccess: (data) => {
       queryClient.setQueryData(["user-profile", walletAddress], data);
+
+      // Patch auth store if displayName or avatar changed (affects navbar)
+      if (user && accessToken) {
+        setAuth(
+          {
+            ...user,
+            ...(data.displayName !== undefined && {
+              displayName: data.displayName ?? "",
+            }),
+            ...(data.avatar !== undefined && {
+              avatar: data.avatar ?? user.avatar,
+            }),
+          },
+          accessToken,
+        );
+        queryClient.invalidateQueries({ queryKey: ["auth-me"] });
+      }
     },
   });
 
@@ -85,14 +104,71 @@ export function useUserProfile() {
     [updateMutation],
   );
 
+  const uploadAvatarMutation = useMutation({
+    mutationFn: async (file: File) => {
+      if (!walletAddress) throw new Error("No wallet connected");
+      const formData = new FormData();
+      formData.append("avatar", file);
+
+      const res = await authFetch<UpdateUserResponse>(
+        `/api/users/${walletAddress}/avatar`,
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      if (!res.success) throw new Error("Failed to upload avatar");
+      return res.user;
+    },
+    onSuccess: (data) => {
+      // 1. Update the user-profile cache immediately
+      queryClient.setQueryData(["user-profile", walletAddress], data);
+
+      // 2. Patch Zustand auth store so navbar/portfolio update instantly
+      if (user && accessToken) {
+        setAuth({ ...user, avatar: data.avatar ?? user.avatar }, accessToken);
+      }
+
+      // 3. Invalidate all queries that carry avatar data (staggered)
+      const queryKeysToInvalidate = [
+        ["auth-me"],
+        ["user-profile", walletAddress],
+        ["leaderboard"],
+        ["social-feed"],
+        ["trades"],
+        ["top-trades"],
+        ["first-callers"],
+        ["master-vaults-by-pda"],
+        ["trader-profile"],
+      ];
+
+      queryKeysToInvalidate.forEach((key, i) => {
+        setTimeout(() => {
+          queryClient.invalidateQueries({ queryKey: key, exact: false });
+        }, i * 200);
+      });
+    },
+  });
+
+  const uploadAvatar = useCallback(
+    async (file: File) => {
+      return uploadAvatarMutation.mutateAsync(file);
+    },
+    [uploadAvatarMutation],
+  );
+
   return {
     profile,
     isLoading: isLoadingProfile,
-    isSaving: updateMutation.isPending,
+    isSaving: updateMutation.isPending || uploadAvatarMutation.isPending,
+    isUploading: uploadAvatarMutation.isPending,
     error:
       updateMutation.error instanceof Error
         ? updateMutation.error.message
-        : null,
+        : uploadAvatarMutation.error instanceof Error
+          ? uploadAvatarMutation.error.message
+          : null,
     updateProfile,
+    uploadAvatar,
   };
 }

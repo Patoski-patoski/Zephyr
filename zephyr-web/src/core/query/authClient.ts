@@ -53,15 +53,21 @@ export async function authFetch<T>(
   const { accessToken, logout } = useAuthStore.getState();
 
   const makeRequest = async (token: string | null) => {
+    const isFormData = options.body instanceof FormData;
+    const headers: Record<string, string> = {
+      "ngrok-skip-browser-warning": "true",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...((options.headers as Record<string, string>) || {}),
+    };
+
+    if (!isFormData && !headers["Content-Type"]) {
+      headers["Content-Type"] = "application/json";
+    }
+
     return fetch(`${API_BASE}${path}`, {
       ...options,
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        "ngrok-skip-browser-warning": "true",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...(options.headers || {}),
-      },
+      headers,
     });
   };
 

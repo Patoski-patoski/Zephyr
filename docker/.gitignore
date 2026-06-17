@@ -1,0 +1,19 @@
+# Environment files (contain secrets)
+.env
+.env.*
+!.env.example
+
+# SSL certificates
+nginx/ssl/*.pem
+nginx/ssl/*.key
+nginx/ssl/*.crt
+
+# Backups
+backups/
+*.sql
+*.sql.gz
+
+# Monitoring data
+monitoring/prometheus_data/
+monitoring/grafana_data/
+monitoring/loki_data/

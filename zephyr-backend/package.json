@@ -42,6 +42,7 @@
     "jsonwebtoken": "^9.0.3",
     "mocha": "^10.8.2",
     "morgan": "^1.10.1",
+    "multer": "^1.4.5-lts.1",
     "node-cron": "^4.2.1",
     "pg": "^8.16.3",
     "rate-limit-redis": "^4.3.1",
@@ -53,7 +54,9 @@
     "tweetnacl": "^1.0.3",
     "winston": "^3.19.0",
     "ws": "^8.19.0",
-    "zod": "^4.3.6"
+    "zod": "^4.3.6",
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@aws-sdk/lib-storage": "^3.600.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -64,6 +67,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
+    "@types/multer": "^1.4.11",
     "@types/node-cron": "^3.0.11",
     "@types/sanitize-html": "^2.16.1",
     "@types/swagger-jsdoc": "^6.0.4",

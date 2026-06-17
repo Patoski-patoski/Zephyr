@@ -1,14 +1,31 @@
 import express from "express";
+import multer from "multer";
 import { authenticate, requireOwnership } from "../middleware/auth";
 import { profileUpdateLimiter } from "../middleware/rateLimiter";
 import { prisma } from "@zephyr/db";
 import { NotFoundError } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
 import sanitizeHtml from "sanitize-html";
+import { storageService } from "../services/StorageService";
 
 import { userAddressSchema, updateUserBodySchema, usernameSchema } from "./schema";
 
 const router = express.Router();
+
+// Multer configuration for memory storage
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 2 * 1024 * 1024, // 2MB limit
+  },
+  fileFilter: (_req, file, cb) => {
+    if (["image/png", "image/jpeg", "image/gif"].includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid file type. Only PNG, JPEG, and GIF are allowed."));
+    }
+  },
+});
 
 /**
  * Helper to sanitize plain text fields (stripping all HTML)
@@ -20,6 +37,62 @@ const sanitizeInput = (text: string | undefined | null) => {
     allowedAttributes: {},
   });
 };
+
+/**
+ * POST /api/users/:address/avatar
+ * Upload user profile avatar to Cloudflare R2
+ * PROTECTED - Requires authentication and ownership
+ */
+router.post(
+  "/:address/avatar",
+  authenticate,
+  requireOwnership("address"),
+  upload.single("avatar"),
+  async (req, res, next) => {
+    try {
+      const address = req.params.address;
+      const file = req.file;
+
+      if (!file) {
+        return res.status(400).json({
+          success: false,
+          error: "No file uploaded",
+        });
+      }
+
+      // Upload to R2
+      const avatarUrl = await storageService.uploadAvatar(
+        {
+          buffer: file.buffer,
+          mimetype: file.mimetype,
+          originalname: file.originalname,
+        },
+        address,
+      );
+
+      // Update user in DB
+      const updatedUser = await prisma.user.update({
+        where: { walletAddress: address },
+        data: { avatar: avatarUrl },
+        select: {
+          id: true,
+          walletAddress: true,
+          avatar: true,
+        },
+      });
+
+      res.json({
+        success: true,
+        user: updatedUser,
+      });
+    } catch (error: any) {
+      if (error.message === "Invalid file type. Only PNG, JPEG, and GIF are allowed.") {
+        return res.status(400).json({ success: false, error: error.message });
+      }
+      next(error);
+    }
+  },
+);
 
 /**
  * GET /api/users/check-username/:username
