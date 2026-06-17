@@ -4,7 +4,7 @@ import { HiArrowUpTray } from 'react-icons/hi2'
 interface AvatarUploadProps {
   avatar?: string | null
   seed?: string
-  onUpload?: (file: File) => Promise<void>
+  onUpload?: (file: File) => Promise<unknown>
 }
 
 export default function AvatarUpload({ avatar, seed, onUpload }: AvatarUploadProps) {
