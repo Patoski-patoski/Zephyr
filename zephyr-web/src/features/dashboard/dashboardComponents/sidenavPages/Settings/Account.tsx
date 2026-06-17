@@ -10,7 +10,7 @@ const COOLDOWN_DAYS = 7
 
 export default function Account () {
   const { connected } = useWallet()
-  const { profile, isLoading, isSaving, error, updateProfile } =
+  const { profile, isLoading, isSaving, error, updateProfile, uploadAvatar } =
     useUserProfile()
 
   const [displayName, setDisplayName] = useState('')
@@ -223,7 +223,11 @@ export default function Account () {
         '
       >
         {/* Avatar Upload */}
-        <AvatarUpload avatar={profile?.avatar} seed={profile?.walletAddress} />
+        <AvatarUpload 
+          avatar={profile?.avatar} 
+          seed={profile?.walletAddress} 
+          onUpload={uploadAvatar}
+        />
 
         {/* Form */}
         <div className='space-y-5 mt-6'>

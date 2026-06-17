@@ -4,26 +4,24 @@ import { HiArrowUpTray } from 'react-icons/hi2'
 interface AvatarUploadProps {
   avatar?: string | null
   seed?: string
-  onAvatarChange?: (url: string) => void
+  onUpload?: (file: File) => Promise<void>
 }
 
-export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUploadProps) {
+export default function AvatarUpload({ avatar, seed, onUpload }: AvatarUploadProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [preview, setPreview] = useState<string | null>(avatar || null)
   const [error, setError] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (avatar) {
-        setPreview(avatar)
-      } else {
-        setPreview(null)
-      }
-    }, 0)
-    return () => clearTimeout(timer)
+    if (avatar) {
+      setPreview(avatar)
+    } else {
+      setPreview(null)
+    }
   }, [avatar])
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
 
     if (!file) return
@@ -38,12 +36,21 @@ export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUpl
       return
     }
 
-    const imageUrl = URL.createObjectURL(file)
-    setPreview(imageUrl)
     setError(null)
 
-    if (onAvatarChange) {
-      onAvatarChange(imageUrl)
+    if (onUpload) {
+      setIsUploading(true)
+      try {
+        await onUpload(file)
+      } catch (err: any) {
+        setError(err.message || 'Failed to upload')
+      } finally {
+        setIsUploading(false)
+      }
+    } else {
+      // Fallback for local preview if no upload handler
+      const imageUrl = URL.createObjectURL(file)
+      setPreview(imageUrl)
     }
   }
 
@@ -63,13 +70,25 @@ export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUpl
         font-semibold
         text-black
         overflow-hidden
+        relative
         '
       >
+        {isUploading && (
+          <div className='absolute inset-0 bg-black/50 flex items-center justify-center z-10'>
+            <div className='w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin' />
+          </div>
+        )}
         {preview ? (
           <img
             src={preview}
-            alt='avatar'
+            alt=''
             className='w-full h-full object-cover'
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              if (seed) {
+                e.currentTarget.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}`;
+              }
+            }}
           />
         ) : seed ? (
           <img
@@ -95,6 +114,7 @@ export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUpl
       <button
         type='button'
         onClick={openFilePicker}
+        disabled={isUploading}
         className='
         flex items-center gap-2
         text-xs
@@ -104,11 +124,14 @@ export default function AvatarUpload({ avatar, seed, onAvatarChange }: AvatarUpl
         cursor-pointer
         transition
         hover:bg-white/5
+        disabled:opacity-50 disabled:cursor-not-allowed
         '
       >
         <HiArrowUpTray size={14} />
 
-        <span className='font-medium tracking-wide'>UPLOAD PHOTO</span>
+        <span className='font-medium tracking-wide'>
+          {isUploading ? 'UPLOADING...' : 'UPLOAD PHOTO'}
+        </span>
       </button>
 
       <span className='text-[10px] text-textMuted'>

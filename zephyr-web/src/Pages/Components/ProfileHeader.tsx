@@ -12,6 +12,7 @@ import { TierBadge } from './TierBadge'
 import { fmtCompactCurrency } from '../../utils/currencyHelpers'
 import { FaXTwitter } from 'react-icons/fa6'
 import { FaTelegram } from 'react-icons/fa'
+import { useAuthStore } from '../../features/auth/auth.store'
 
 function getDefaultAvatar (walletAddress: string): string {
   return `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(
@@ -23,6 +24,7 @@ export default function ProfileHeader () {
   const { masterMode, toggleMasterMode } = useTradingModeStore()
   const { publicKey } = useWallet()
   const { masterVault, metrics } = useUserVaults()
+  const authUser = useAuthStore((s) => s.user)
   const {
     hasMaterVault,
     setMasterTraderOpen,
@@ -67,9 +69,13 @@ export default function ProfileHeader () {
           <div className='w-[96px] h-[96px] rounded-lg flex items-center justify-center  font-[900] text-[30px] leading-[36px] text-white bg-gradient-to-b from-[#009883] to-[#00A991]'>
             {publicKey ? (
               <img
-                src={userProfile?.avatar || getDefaultAvatar(walletAddress)}
-                alt='Avatar'
+                src={userProfile?.avatar || authUser?.avatar || getDefaultAvatar(walletAddress)}
+                alt=''
                 className='w-full h-full rounded-lg object-cover'
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = getDefaultAvatar(walletAddress);
+                }}
               />
             ) : (
               '??'

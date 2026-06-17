@@ -145,6 +145,10 @@ const LiveTrade = () => {
       ? trade.masterExecutionVault?.user?.displayName || formatWallet(trade.masterExecutionVault?.masterWallet || '')
       : trade.copierVault?.copier?.displayName || formatWallet(trade.copierVault?.copier?.walletAddress || '')
     
+    const avatar = isMaster
+      ? trade.masterExecutionVault?.user?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${trade.masterExecutionVault?.masterWallet}`
+      : trade.copierVault?.copier?.avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${trade.copierVault?.copier?.walletAddress}`
+    
     const tierLabel = getTierLabel(trade.masterExecutionVault?.currentTier)
     const pair = `${getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)}/${getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)}`
     
@@ -157,6 +161,7 @@ const LiveTrade = () => {
     
     return {
       name: trader,
+      avatar,
       tier: tierLabel,
       pair,
       action: action as 'BUY' | 'SELL' | 'PENDING',
@@ -509,13 +514,12 @@ const LiveTrade = () => {
                   >
                     {/* Trader */}
                     <div className='flex items-center gap-2'>
-                      <div className='rounded-lg bg-[#00000066] py-2 px-3'>
-                        <span
-                          className='bg-center bg-cover h-[20px] w-[20px] inline-block'
-                          style={{
-                            backgroundImage: `url("/images/liveperson.svg")`
-                          }}
-                        ></span>
+                      <div className='rounded-lg bg-[#00000066] py-2 px-3 overflow-hidden'>
+                        <img
+                          src={trader.avatar}
+                          alt=''
+                          className='h-[20px] w-[20px] rounded object-cover'
+                        />
                       </div>
 
                       <div className='flex flex-col gap-1'>

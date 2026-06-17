@@ -1,0 +1,44 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY packages/zephyr-core/package.json ./packages/zephyr-core/
+COPY packages/zephyr-db/package.json ./packages/zephyr-db/
+COPY packages/zephyr-program/package.json ./packages/zephyr-program/
+COPY zephyr-analytics/package.json ./zephyr-analytics/
+
+RUN npm ci --workspace=zephyr-analytics
+
+COPY packages/zephyr-core/ ./packages/zephyr-core/
+COPY packages/zephyr-db/ ./packages/zephyr-db/
+COPY packages/zephyr-program/ ./packages/zephyr-program/
+COPY zephyr-analytics/ ./zephyr-analytics/
+
+RUN npm run build --workspace=packages/zephyr-core
+RUN npm run build --workspace=packages/zephyr-db
+RUN npm run generate --workspace=packages/zephyr-db
+RUN npm run build --workspace=packages/zephyr-program
+RUN npm run build --workspace=zephyr-analytics
+
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY --from=builder /app/packages/zephyr-core/dist ./packages/zephyr-core/dist
+COPY --from=builder /app/packages/zephyr-core/package.json ./packages/zephyr-core/
+COPY --from=builder /app/packages/zephyr-db/dist ./packages/zephyr-db/dist
+COPY --from=builder /app/packages/zephyr-db/prisma ./packages/zephyr-db/prisma
+COPY --from=builder /app/packages/zephyr-db/package.json ./packages/zephyr-db/
+COPY --from=builder /app/packages/zephyr-program/dist ./packages/zephyr-program/dist
+COPY --from=builder /app/packages/zephyr-program/package.json ./packages/zephyr-program/
+COPY --from=builder /app/zephyr-analytics/dist ./zephyr-analytics/dist
+COPY --from=builder /app/zephyr-analytics/package.json ./zephyr-analytics/
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/package.json ./
+
+WORKDIR /app/zephyr-analytics
+
+EXPOSE 3002
+
+CMD ["node", "dist/index.js"]
