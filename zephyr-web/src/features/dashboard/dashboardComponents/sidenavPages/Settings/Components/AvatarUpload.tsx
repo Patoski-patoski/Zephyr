@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react'
+import { useRef, useState } from 'react'
 import { HiArrowUpTray } from 'react-icons/hi2'
 
 interface AvatarUploadProps {
@@ -9,17 +9,11 @@ interface AvatarUploadProps {
 
 export default function AvatarUpload({ avatar, seed, onUpload }: AvatarUploadProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const [preview, setPreview] = useState<string | null>(avatar || null)
+  const [localPreview, setLocalPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
 
-  useEffect(() => {
-    if (avatar) {
-      setPreview(avatar)
-    } else {
-      setPreview(null)
-    }
-  }, [avatar])
+  const displaySrc = localPreview || avatar
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -42,15 +36,16 @@ export default function AvatarUpload({ avatar, seed, onUpload }: AvatarUploadPro
       setIsUploading(true)
       try {
         await onUpload(file)
-      } catch (err: any) {
-        setError(err.message || 'Failed to upload')
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to upload'
+        setError(message)
       } finally {
         setIsUploading(false)
       }
     } else {
       // Fallback for local preview if no upload handler
       const imageUrl = URL.createObjectURL(file)
-      setPreview(imageUrl)
+      setLocalPreview(imageUrl)
     }
   }
 
@@ -78,9 +73,9 @@ export default function AvatarUpload({ avatar, seed, onUpload }: AvatarUploadPro
             <div className='w-5 h-5 border-2 border-accent border-t-transparent rounded-full animate-spin' />
           </div>
         )}
-        {preview ? (
+        {displaySrc ? (
           <img
-            src={preview}
+            src={displaySrc}
             alt=''
             className='w-full h-full object-cover'
             onError={(e) => {
