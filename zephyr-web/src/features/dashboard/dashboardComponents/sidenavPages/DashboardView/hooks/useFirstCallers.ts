@@ -12,8 +12,9 @@ export interface FirstCaller {
   amountOutDecimal: string;
   entryPrice: number;
   currentPrice: number | null;
-  multiple: number;
-  roi: number;
+  multiple: number | null;
+  roi: number | null;
+  priceAvailable: boolean;
   executedAt: string;
   isFirstCaller: boolean;
   masterExecutionVault: {

@@ -236,14 +236,22 @@ class TradeService {
       const uniqueMints = [...new Set(candidates.map((t) => t.tokenOut))];
       const priceMap = await this.fetchJupiterPrices(uniqueMints);
 
+      // Also fetch SOL price so we can convert SOL-denominated entry prices to USD
+      const solPriceMap = await this.fetchJupiterPrices(["So11111111111111111111111111111111111111112"]);
+      const solUsdPrice = solPriceMap.get("So11111111111111111111111111111111111111112") ?? null;
+
       const firstCallersWithROI = candidates.map((trade) => {
         const amountIn = trade.amountInDecimal.toNumber();
         const amountOut = trade.amountOutDecimal.toNumber();
-        const entryPrice = amountOut > 0 ? amountIn / amountOut : 0;
-        const currentPrice = priceMap.get(trade.tokenOut) ?? null;
+        const entryPriceSOL = amountOut > 0 ? amountIn / amountOut : 0;
+        const currentPriceUSD = priceMap.get(trade.tokenOut) ?? null;
 
-        const multiple = currentPrice !== null && entryPrice > 0 ? currentPrice / entryPrice : 1;
-        const roi = multiple !== 1 ? (multiple - 1) * 100 : 0;
+        // Convert SOL-denominated entry price to USD for comparison
+        const entryPriceUSD = solUsdPrice !== null ? entryPriceSOL * solUsdPrice : null;
+        const priceAvailable = currentPriceUSD !== null && entryPriceUSD !== null && entryPriceUSD > 0;
+
+        const multiple = priceAvailable ? currentPriceUSD / entryPriceUSD : null;
+        const roi = multiple !== null ? (multiple - 1) * 100 : null;
 
         return {
           id: trade.id,
@@ -254,10 +262,11 @@ class TradeService {
           tokenOutSymbol: trade.tokenOutSymbol,
           amountInDecimal: trade.amountInDecimal.toString(),
           amountOutDecimal: trade.amountOutDecimal.toString(),
-          entryPrice,
-          currentPrice,
+          entryPrice: entryPriceSOL,
+          currentPrice: currentPriceUSD,
           multiple,
           roi,
+          priceAvailable,
           executedAt: trade.executedAt,
           isFirstCaller: true,
           masterExecutionVault: {
@@ -272,7 +281,9 @@ class TradeService {
         };
       });
 
-      return firstCallersWithROI.sort((a, b) => b.roi - a.roi).slice(0, limit);
+      return firstCallersWithROI
+        .sort((a, b) => (b.roi ?? -Infinity) - (a.roi ?? -Infinity))
+        .slice(0, limit);
     } catch (error) {
       log.error("Error in getFirstCallers", { error: error.message, stack: error.stack });
       throw error;
@@ -283,25 +294,32 @@ class TradeService {
     const priceMap = new Map<string, number>();
     if (mints.length === 0) return priceMap;
 
-    try {
-      const ids = mints.join(",");
-      const res = await fetch(`https://api.jup.ag/price/v2?ids=${ids}`);
-      if (!res.ok) return priceMap;
-
-      const data = (await res.json()) as {
-        data?: Record<string, { price?: string }>;
-      };
-      if (!data.data) return priceMap;
-
-      for (const [mint, info] of Object.entries(data.data)) {
-        if (info.price) {
-          priceMap.set(mint, parseFloat(info.price));
+    // The old /price/v2 batch endpoint is deprecated (returns 404).
+    // Use the tokens search API which returns usdPrice per token.
+    const results = await Promise.allSettled(
+      mints.map(async (mint) => {
+        const res = await fetch(
+          `https://api.jup.ag/tokens/v2/search?query=${mint}&limit=1`,
+        );
+        if (!res.ok) return { mint, price: null };
+        const data = (await res.json()) as Array<{ id?: string; usdPrice?: number }>;
+        // Only use the result if the returned token matches the exact mint
+        if (data?.[0]?.id === mint && data[0].usdPrice) {
+          return { mint, price: data[0].usdPrice };
         }
+        return { mint, price: null };
+      }),
+    );
+
+    for (const result of results) {
+      if (result.status === "fulfilled" && result.value.price !== null) {
+        priceMap.set(result.value.mint, result.value.price);
       }
-    } catch (err) {
-      log.warn("Failed to fetch Jupiter prices for first callers", {
-        error: (err as Error).message,
-      });
+    }
+
+    const missingMints = mints.filter((m) => !priceMap.has(m));
+    if (missingMints.length > 0) {
+      log.warn("Could not fetch prices for mints", { missingMints });
     }
 
     return priceMap;
