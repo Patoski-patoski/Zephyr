@@ -28,7 +28,7 @@ const searchModes = [
     id: 'trader' as SearchMode,
     label: 'Trader',
     emoji: '👤',
-    placeholder: 'Enter trader name (e.g. PatricK_The_dev)'
+    placeholder: 'Enter trader name (e.g. patoski)'
   },
   {
     id: 'token' as SearchMode,

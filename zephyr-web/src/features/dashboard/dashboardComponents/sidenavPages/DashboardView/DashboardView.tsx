@@ -125,11 +125,11 @@ const DashboardView = () => {
         const tokenName = tokenOutMeta?.name || symbol
         const tokenImage = tokenOutMeta?.logoURI || '/images/solana.svg'
 
-        const multiple = trade.multiple || 1
-        const gainPercent = trade.roi || 0
+        const multiple = trade.multiple
+        const gainPercent = trade.roi
 
-        const displayMultiple = `${multiple.toFixed(2)}x`
-        const displayGain = `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}%`
+        const displayMultiple = multiple !== null ? `${multiple.toFixed(2)}x` : 'N/A'
+        const displayGain = gainPercent !== null ? `${gainPercent >= 0 ? '+' : ''}${gainPercent.toFixed(1)}%` : ''
 
         return {
           name: tokenName,
@@ -142,11 +142,11 @@ const DashboardView = () => {
           fallbackURIs: tokenOutMeta?.fallbackURIs || ['/images/solana.svg'],
           text: symbol,
           time: timeText,
-          num: multiple,
+          num: multiple ?? 1,
           multiple: displayMultiple,
-          multipleNum: multiple,
+          multipleNum: multiple ?? 1,
           gainPercent: displayGain,
-          isGreen: gainPercent >= 0,
+          isGreen: gainPercent !== null && gainPercent >= 0,
           col: 'yel',
           wallet: trade.masterExecutionVault?.masterWallet
             ? `${trade.masterExecutionVault.masterWallet.slice(
@@ -236,7 +236,7 @@ const DashboardView = () => {
       if (range === '30D') return true
       return true
     })
-    .sort((a, b) => (sortDir === 'desc' ? b.multipleNum - a.multipleNum : a.multipleNum - b.multipleNum))
+    .sort((a, b) => (sortDir === 'desc' ? (b.multipleNum ?? 0) - (a.multipleNum ?? 0) : (a.multipleNum ?? 0) - (b.multipleNum ?? 0)))
 
   return (
     <div className=' w-full flex flex-col lg:flex-row  justify-center p-5 gap-5 mb-28 lg:mb-0  '>
@@ -555,13 +555,9 @@ const DashboardView = () => {
                             className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
                             style={{
                               backgroundImage: `url(${
-                                item.tier === 'community'
+                                item.tier === 'Institutional'
                                   ? '/images/checkgreen.svg'
-                                  : item.tier === 'rising'
-                                  ? '/images/rising.svg'
-                                  : item.tier === 'Verifieda'
-                                  ? '/images/Verifieda.svg'
-                                  : ''
+                                  : '/images/checkgreen.svg'
                               })`
                             }}
                           ></span>
@@ -822,17 +818,13 @@ const DashboardView = () => {
                               >
                                 <span
                                   className={`inline-block  w-[12px] h-[12px]   bg-center bg-cover `}
-                                  style={{
-                                    backgroundImage: `url(${
-                                      item.tier === 'community'
-                                        ? '/images/checkgreen.svg'
-                                        : item.tier === 'rising'
-                                        ? '/images/rising.svg'
-                                        : item.tier === 'Verifieda'
-                                        ? '/images/Verifieda.svg'
-                                        : ''
-                                    })`
-                                  }}
+                                    style={{
+                                      backgroundImage: `url(${
+                                        item.tier === 'Institutional'
+                                          ? '/images/checkgreen.svg'
+                                          : '/images/checkgreen.svg'
+                                      })`
+                                    }}
                                 ></span>
                               </div>
                             </div>
