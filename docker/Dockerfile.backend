@@ -16,8 +16,8 @@ COPY packages/zephyr-program/ ./packages/zephyr-program/
 COPY zephyr-backend/ ./zephyr-backend/
 
 RUN npm run build --workspace=packages/zephyr-core
-RUN npm run build --workspace=packages/zephyr-db
 RUN npm run generate --workspace=packages/zephyr-db
+RUN npm run build --workspace=packages/zephyr-db
 RUN npm run build --workspace=packages/zephyr-program
 RUN npm run build --workspace=zephyr-backend
 
