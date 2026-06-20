@@ -6,6 +6,8 @@
       "dev": "SERVICE_NAME=zephyr-analytics nodemon --exec ts-node -r tsconfig-paths/register src/index.ts",
       "build": "tsc && tsc-alias",
       "start": "node dist/index.js",
+      "lint": "eslint 'src/**/*.ts'",
+      "format": "prettier --write 'src/**/*.ts'",
       "test": "jest",
       "test:unit": "jest",
       "test:integration": "dotenv -e .env.test -- mocha --config .mocharc.integration.json",

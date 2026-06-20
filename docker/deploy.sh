@@ -2,19 +2,14 @@
 
 set -e
 
+# Navigate to project root (one level up from docker/)
+cd "$(dirname "$0")/.."
+
+COMPOSE_FILE="docker-compose.prod.yml"
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
-NO_CACHE=""
 SERVICES=("backend" "indexer" "analytics")
-
-if [ "$1" = "--no-cache" ]; then
-    NO_CACHE="--no-cache"
-fi
-declare -A HEALTH_PORTS=(
-  [backend]=3001
-  [indexer]=3005
-  [analytics]=3002
-)
+declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002)
 
 echo "Zephyr Deployment Script"
 echo "========================"
@@ -33,20 +28,20 @@ for svc in "${SERVICES[@]}"; do
   docker inspect --format='{{.Config.Image}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-tag" || true
 done
 
-echo "Building Docker images..."
-docker compose build $NO_CACHE
+echo "Pulling images from GHCR..."
+docker compose -f "$COMPOSE_FILE" pull
 
 echo "Running database migrations..."
-if ! docker compose run --rm backend npx prisma migrate deploy; then
+if ! docker compose -f "$COMPOSE_FILE" run --rm backend npx prisma migrate deploy; then
     echo "Migration failed, rolling back..."
     for svc in "${SERVICES[@]}"; do
-      docker compose up -d --no-deps "$svc" 2>/dev/null || true
+      docker compose -f "$COMPOSE_FILE" up -d --no-deps "$svc" 2>/dev/null || true
     done
     exit 1
 fi
 
 echo "Starting services..."
-docker compose up -d --remove-orphans
+docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 
 # Health check each service
 echo ""
@@ -75,8 +70,8 @@ for svc in "${SERVICES[@]}"; do
     for s in "${SERVICES[@]}"; do
       prev_tag=$(cat "/tmp/zephyr-${s}-previous-tag" 2>/dev/null || echo "")
       if [ -n "$prev_tag" ]; then
-        echo "  Restoring ${s} from ${prev_tag}"
-        docker compose up -d --no-deps "$s"
+        echo "  Restoring ${s}"
+        docker compose -f "$COMPOSE_FILE" up -d --no-deps "$s"
       fi
     done
     rm -f /tmp/zephyr-*-previous-tag
@@ -100,5 +95,5 @@ echo "  - Prometheus: http://localhost:9090"
 echo "  - PostgreSQL: localhost:5432"
 echo "  - Redis:      localhost:6379"
 echo ""
-echo "View logs: docker compose logs -f"
-echo "Stop services: docker compose down"
+echo "View logs: docker compose -f $COMPOSE_FILE logs -f"
+echo "Stop services: docker compose -f $COMPOSE_FILE down"
