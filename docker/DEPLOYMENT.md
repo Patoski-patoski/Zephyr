@@ -1,10 +1,15 @@
-# Zephyr Deployment Guide (Hetzner CX31)
+# Zephyr Deployment Guide (Hetzner CPX11)
+
+## Server Specs
+
+- **Plan:** CPX11 (2 vCPU, 2GB RAM, 40GB SSD)
+- **OS:** Ubuntu 26.04
+- **Open Ports:** 22 (SSH), 80, 443, 3000 (Grafana)
 
 ## Prerequisites
 
 - Docker & Docker Compose installed on VPS
-- Domain name pointed to VPS IP
-- SSL certificates (Let's Encrypt or custom)
+- Git installed
 
 ## Quick Start
 
@@ -14,38 +19,22 @@
 git clone <your-repo> /opt/zephyr
 cd /opt/zephyr
 
-# Create environment file
 cp docker/.env.example docker/.env
 nano docker/.env  # Fill in your values
 ```
 
-### 2. Generate SSL certificates
+### 2. Deploy
 
 ```bash
-# Option A: Let's Encrypt (recommended)
-sudo apt install certbot
-sudo certbot certonly --standalone -d api.yourdomain.com
-
-# Copy certs to nginx directory
-sudo cp /etc/letsencrypt/live/api.yourdomain.com/fullchain.pem docker/nginx/ssl/cert.pem
-sudo cp /etc/letsencrypt/live/api.yourdomain.com/privkey.pem docker/nginx/ssl/key.pem
-
-# Option B: Self-signed (development only)
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout docker/nginx/ssl/key.pem \
-    -out docker/nginx/ssl/cert.pem
-```
-
-### 3. Deploy
-
-```bash
+chmod +x docker/deploy.sh
 ./docker/deploy.sh
 ```
 
-### 4. Run database migrations
+### 3. Verify
 
 ```bash
-docker compose exec backend npx prisma migrate deploy
+docker compose ps
+docker stats --no-stream
 ```
 
 ## Service Management
@@ -71,80 +60,48 @@ docker compose build
 docker compose up -d
 ```
 
-## Resource Allocation (CX31: 8GB RAM)
+## Resource Allocation (CPX11: 2GB RAM)
 
-| Service | Memory Limit |
-| ------- | ------------ |
-| PostgreSQL | 2GB |
-| Redis | 256MB |
-| Backend | 512MB |
-| Indexer | 256MB |
-| Analytics | 256MB |
-| nginx | 64MB |
-| **Total** | **~3.5GB** |
+| Service | Memory Limit | Port |
+| ------- | ------------ | ---- |
+| PostgreSQL | 256MB | 5432 (local) |
+| Redis | 64MB | 6379 (local) |
+| Backend | 512MB | 3001 (local) |
+| Indexer | 384MB | internal |
+| Analytics | 200MB | internal |
+| Grafana | 128MB | 3000 (public) |
+| Prometheus | 128MB | 9090 (local) |
+| **Total** | **~1.66GB** | |
 
 ## Monitoring
 
-```bash
-# Check container stats
-docker stats
+Grafana is accessible on port 3000. Default credentials:
+- Username: `admin`
+- Password: set in `docker/.env` as `GRAFANA_PASSWORD`
 
-# Check disk usage
-docker system df
-
-# Clean up unused images
-docker image prune -a
-```
-
-## Backup Strategy
-
-### PostgreSQL
-
-```bash
-# Manual backup
-docker compose exec postgres pg_dump -U zephyr zephyr > backup_$(date +%Y%m%d).sql
-
-# Automated daily backup (add to crontab)
-0 2 * * * docker compose exec -T postgres pg_dump -U zephyr zephyr | gzip > /backups/zephyr_$(date +\%Y\%m\%d).sql.gz
-```
-
-### Redis
-
-```bash
-# Redis persistence is enabled (appendonly yes)
-# Data is stored in docker volume: zephyr_redis_data
-```
+Prometheus is accessible on localhost:9090.
 
 ## Troubleshooting
 
 ### Service won't start
 
 ```bash
-# Check logs
 docker compose logs backend
-
-# Check environment variables
 docker compose exec backend env
-
-# Check database connection
-docker compose exec backend npx prisma studio
 ```
 
 ### Memory issues
 
 ```bash
-# Check memory usage
 docker stats --no-stream
 
-# If PostgreSQL is using too much memory, adjust shared_buffers in docker-compose.yml
+# If hitting memory limits, adjust deploy.resources.limits in docker-compose.yml
+# or upgrade to CX31 (4 vCPU, 8GB RAM)
 ```
 
-### SSL issues
+### Database issues
 
 ```bash
-# Test nginx configuration
-docker compose exec nginx nginx -t
-
-# Reload nginx
-docker compose exec nginx nginx -s reload
+docker compose exec postgres psql -U zephyr -d zephyr
+docker compose exec backend npx prisma migrate status
 ```

@@ -47,7 +47,7 @@ class Server {
 
   constructor() {
     this.app = express();
-    this.port = Number(process.env.PORT) || 3002;
+    this.port = Number(process.env.PORT) || 3001;
 
     this.initializeMiddleware();
     this.initializeHealthCheck();

@@ -39,6 +39,8 @@ COPY --from=builder /app/package.json ./
 
 WORKDIR /app/zephyr-backend
 
-EXPOSE 3000
+ENV NODE_OPTIONS=--max-old-space-size=384
+
+EXPOSE 3001
 
 CMD ["node", "dist/index.js"]
