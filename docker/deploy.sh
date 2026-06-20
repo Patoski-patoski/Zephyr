@@ -4,7 +4,12 @@ set -e
 
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
+NO_CACHE=""
 SERVICES=("backend" "indexer" "analytics")
+
+if [ "$1" = "--no-cache" ]; then
+    NO_CACHE="--no-cache"
+fi
 declare -A HEALTH_PORTS=(
   [backend]=3001
   [indexer]=3005
@@ -29,7 +34,7 @@ for svc in "${SERVICES[@]}"; do
 done
 
 echo "Building Docker images..."
-docker compose build
+docker compose build $NO_CACHE
 
 echo "Running database migrations..."
 if ! docker compose run --rm backend npx prisma migrate deploy; then
