@@ -237,7 +237,9 @@ class TradeService {
       const priceMap = await this.fetchJupiterPrices(uniqueMints);
 
       // Also fetch SOL price so we can convert SOL-denominated entry prices to USD
-      const solPriceMap = await this.fetchJupiterPrices(["So11111111111111111111111111111111111111112"]);
+      const solPriceMap = await this.fetchJupiterPrices([
+        "So11111111111111111111111111111111111111112",
+      ]);
       const solUsdPrice = solPriceMap.get("So11111111111111111111111111111111111111112") ?? null;
 
       const firstCallersWithROI = candidates.map((trade) => {
@@ -248,7 +250,8 @@ class TradeService {
 
         // Convert SOL-denominated entry price to USD for comparison
         const entryPriceUSD = solUsdPrice !== null ? entryPriceSOL * solUsdPrice : null;
-        const priceAvailable = currentPriceUSD !== null && entryPriceUSD !== null && entryPriceUSD > 0;
+        const priceAvailable =
+          currentPriceUSD !== null && entryPriceUSD !== null && entryPriceUSD > 0;
 
         const multiple = priceAvailable ? currentPriceUSD / entryPriceUSD : null;
         const roi = multiple !== null ? (multiple - 1) * 100 : null;
@@ -298,9 +301,7 @@ class TradeService {
     // Use the tokens search API which returns usdPrice per token.
     const results = await Promise.allSettled(
       mints.map(async (mint) => {
-        const res = await fetch(
-          `https://api.jup.ag/tokens/v2/search?query=${mint}&limit=1`,
-        );
+        const res = await fetch(`https://api.jup.ag/tokens/v2/search?query=${mint}&limit=1`);
         if (!res.ok) return { mint, price: null };
         const data = (await res.json()) as Array<{ id?: string; usdPrice?: number }>;
         // Only use the result if the returned token matches the exact mint
