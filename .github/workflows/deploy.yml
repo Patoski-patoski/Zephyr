@@ -35,6 +35,9 @@ jobs:
 
             echo "=== Deploying commit $SHORT_SHA ==="
 
+            # Login to GHCR (needed for private repos)
+            echo "${{ secrets.GHCR_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
             cd "$DEPLOY_DIR"
 
             # Save current running image tags for rollback
@@ -80,6 +83,7 @@ jobs:
                 docker compose -f docker-compose.prod.yml logs --tail=50
 
                 echo "=== ROLLING BACK ==="
+                # Restore previous image tags
                 if [ -n "$OLD_BACKEND" ]; then
                   sed -i "s|image: .*zephyr-backend:.*|image: $OLD_BACKEND|g" docker-compose.prod.yml
                 fi
