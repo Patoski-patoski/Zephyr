@@ -8,6 +8,10 @@ on:
     branches:
       - main
 
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository }}
+
 jobs:
   deploy:
     name: Deploy to VPS
@@ -15,6 +19,7 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     steps:
       - uses: actions/checkout@v4
+
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -22,9 +27,92 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
-            cd /opt/zephyr
-            git pull origin main
-            docker compose pull
-            docker compose up -d --remove-orphans
-            docker compose exec -T backend npx prisma migrate deploy
+            set -e
+
+            DEPLOY_DIR="/opt/zephyr"
+            COMMIT_SHA="${{ github.sha }}"
+            SHORT_SHA="${COMMIT_SHA:0:7}"
+
+            echo "=== Deploying commit $SHORT_SHA ==="
+
+            cd "$DEPLOY_DIR"
+
+            # Save current running image tags for rollback
+            OLD_BACKEND=$(docker inspect --format='{{.Config.Image}}' zephyr-backend 2>/dev/null || echo "")
+            OLD_INDEXER=$(docker inspect --format='{{.Config.Image}}' zephyr-indexer 2>/dev/null || echo "")
+            OLD_ANALYTICS=$(docker inspect --format='{{.Config.Image}}' zephyr-analytics 2>/dev/null || echo "")
+
+            echo "Previous: backend=$OLD_BACKEND indexer=$OLD_INDEXER analytics=$OLD_ANALYTICS"
+
+            # Pull latest code
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Create .env for production compose with image tags
+            cat > .env.prod << EOF
+            REGISTRY=${{ env.REGISTRY }}
+            IMAGE_PREFIX=${{ env.IMAGE_PREFIX }}
+            TAG=$SHORT_SHA
+            EOF
+
+            # Pull new images
+            docker compose -f docker-compose.prod.yml --env-file .env.prod pull
+
+            # Run migrations
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d postgres redis
+            sleep 5
+            docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm backend npx prisma migrate deploy || true
+
+            # Deploy all services
+            docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --remove-orphans
+
+            # Health check with timeout
+            echo "Waiting for services to become healthy..."
+            TIMEOUT=120
+            ELAPSED=0
+            while [ $ELAPSED -lt $TIMEOUT ]; do
+              HEALTHY=$(docker compose -f docker-compose.prod.yml ps --format json 2>/dev/null | grep -c '"healthy"' || true)
+              UNHEALTHY=$(docker compose -f docker-compose.prod.yml ps --format json 2>/dev/null | grep -c '"unhealthy"' || true)
+
+              if [ "$UNHEALTHY" -gt 0 ]; then
+                echo "ERROR: Service unhealthy!"
+                docker compose -f docker-compose.prod.yml ps
+                docker compose -f docker-compose.prod.yml logs --tail=50
+
+                echo "=== ROLLING BACK ==="
+                if [ -n "$OLD_BACKEND" ]; then
+                  sed -i "s|image: .*zephyr-backend:.*|image: $OLD_BACKEND|g" docker-compose.prod.yml
+                fi
+                if [ -n "$OLD_INDEXER" ]; then
+                  sed -i "s|image: .*zephyr-indexer:.*|image: $OLD_INDEXER|g" docker-compose.prod.yml
+                fi
+                if [ -n "$OLD_ANALYTICS" ]; then
+                  sed -i "s|image: .*zephyr-analytics:.*|image: $OLD_ANALYTICS|g" docker-compose.prod.yml
+                fi
+                docker compose -f docker-compose.prod.yml pull
+                docker compose -f docker-compose.prod.yml up -d --remove-orphans
+                echo "ROLLED BACK to previous version"
+                exit 1
+              fi
+
+              if [ "$HEALTHY" -ge 3 ]; then
+                echo "All $HEALTHY services healthy!"
+                break
+              fi
+
+              sleep 5
+              ELAPSED=$((ELAPSED + 5))
+              echo "Waiting... ($ELAPSED/$TIMEOUT s, $HEALTHY healthy)"
+            done
+
+            if [ $ELAPSED -ge $TIMEOUT ]; then
+              echo "ERROR: Health check timeout!"
+              docker compose -f docker-compose.prod.yml ps
+              exit 1
+            fi
+
+            # Cleanup
             docker image prune -f
+            rm -f .env.prod
+
+            echo "=== Deploy complete: $SHORT_SHA ==="
