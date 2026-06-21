@@ -31,7 +31,9 @@ for svc in "${SERVICES[@]}"; do
 done
 
 echo "Building Docker images..."
-docker compose build
+docker compose build backend
+docker compose build indexer
+docker compose build analytics
 
 echo "Starting postgres and redis..."
 docker compose up -d postgres redis
