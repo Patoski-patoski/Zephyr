@@ -29,6 +29,15 @@ fi
 # Docker Compose reads .env in project root for ${VAR} substitution in env_files
 cp docker/.env .env
 
+# Export env vars so docker compose run inherits them (safe parser)
+while IFS= read -r line; do
+  line="${line%"${line##*[![:space:]]}"}"  # trim trailing whitespace
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  key="${line%%=*}"
+  value="${line#*=}"
+  export "$key"="$value"
+done < .env
+
 echo "Building Docker images..."
 docker compose build $BUILD_FLAGS backend
 docker compose build $BUILD_FLAGS indexer
@@ -38,7 +47,8 @@ echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
+DB_URL="postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr}"
+if ! docker compose run --rm -e DATABASE_URL="$DB_URL" backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
     docker compose down
     exit 1
