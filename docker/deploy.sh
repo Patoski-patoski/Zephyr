@@ -36,12 +36,19 @@ docker compose build indexer
 docker compose build analytics
 
 echo "Starting postgres and redis..."
-docker compose up -d postgres redis
-echo "Waiting for infra to be healthy..."
-sleep 10
+docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
+# Source DATABASE_URL explicitly in case docker compose run doesn't inherit it
+DATABASE_URL=$(grep '^DATABASE_URL=' docker/.env | cut -d= -f2-)
+if [ -z "$DATABASE_URL" ]; then
+    echo "Error: DATABASE_URL is not set in docker/.env"
+    exit 1
+fi
+
+if ! docker compose run --rm \
+  -e DATABASE_URL="$DATABASE_URL" \
+  backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
     docker compose down
     exit 1
