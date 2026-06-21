@@ -65,9 +65,6 @@ services:
     restart: unless-stopped
     env_file:
       - ./docker/.env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr}
-      REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
@@ -94,9 +91,6 @@ services:
     restart: unless-stopped
     env_file:
       - ./docker/.env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr}
-      REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:3005:3005"
     depends_on:
@@ -123,9 +117,6 @@ services:
     restart: unless-stopped
     env_file:
       - ./docker/.env
-    environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr}
-      REDIS_URL: redis://redis:6379
     ports:
       - "127.0.0.1:3002:3002"
     depends_on:
