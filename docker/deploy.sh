@@ -38,7 +38,7 @@ echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-if ! docker compose run --rm backend npx prisma migrate deploy; then
+if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
     docker compose down
     exit 1
