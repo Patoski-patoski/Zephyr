@@ -22,7 +22,9 @@ fi
 
 # Export env vars so Docker Compose can resolve ${VAR} in env files
 set -a
-source docker/.env
+grep -v '^#' docker/.env | grep -v '^\s*$' | while IFS='=' read -r key value; do
+  export "$key=$value"
+done
 set +a
 
 # Save current image tags for rollback
