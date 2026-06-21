@@ -31,6 +31,7 @@ COPY --from=builder /app/packages/zephyr-core/dist ./packages/zephyr-core/dist
 COPY --from=builder /app/packages/zephyr-core/package.json ./packages/zephyr-core/
 COPY --from=builder /app/packages/zephyr-db/dist ./packages/zephyr-db/dist
 COPY --from=builder /app/packages/zephyr-db/prisma ./packages/zephyr-db/prisma
+COPY --from=builder /app/packages/zephyr-db/prisma.config.ts ./packages/zephyr-db/
 COPY --from=builder /app/packages/zephyr-db/package.json ./packages/zephyr-db/
 COPY --from=builder /app/packages/zephyr-program/dist ./packages/zephyr-program/dist
 COPY --from=builder /app/packages/zephyr-program/package.json ./packages/zephyr-program/
