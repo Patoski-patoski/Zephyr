@@ -5,7 +5,7 @@ set -e
 # Navigate to project root (one level up from docker/)
 cd "$(dirname "$0")/.."
 
-COMPOSE_FILE="docker-compose.prod.yml"
+COMPOSE_FILE="docker-compose.yml"
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
 SERVICES=("backend" "indexer" "analytics")
