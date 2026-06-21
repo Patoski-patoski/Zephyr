@@ -17,9 +17,12 @@ if [ ! -f docker/.env ]; then
     exit 1
 fi
 
-set -a
-source docker/.env
-set +a
+while IFS= read -r line; do
+  [[ -z "$line" || "$line" == \#* ]] && continue
+  key="${line%%=*}"
+  value="${line#*=}"
+  export "$key=$value"
+done < docker/.env
 
 # Save current image tags for rollback
 echo "Saving current image state for rollback..."
