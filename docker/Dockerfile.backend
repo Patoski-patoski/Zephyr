@@ -2,6 +2,8 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
+ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
+
 COPY package.json package-lock.json ./
 COPY packages/zephyr-core/package.json ./packages/zephyr-core/
 COPY packages/zephyr-db/package.json ./packages/zephyr-db/
