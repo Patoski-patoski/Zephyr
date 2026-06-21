@@ -4,6 +4,8 @@ set -e
 
 cd "$(dirname "$0")/.."
 
+COMPOSE_FILE="docker-compose.yml"
+ENV_FILE="docker/.env"
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
 SERVICES=("backend" "indexer" "analytics")
@@ -12,13 +14,11 @@ declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002)
 echo "Zephyr Deployment Script"
 echo "========================"
 
-if [ ! -f docker/.env ]; then
-    echo "Error: docker/.env not found"
+if [ ! -f "$ENV_FILE" ]; then
+    echo "Error: $ENV_FILE not found"
     echo "  Copy docker/.env.example to docker/.env and fill in the values"
     exit 1
 fi
-
-export $(cat docker/.env | grep -v '^#' | xargs)
 
 # Save current image tags for rollback
 echo "Saving current image state for rollback..."
@@ -27,28 +27,28 @@ for svc in "${SERVICES[@]}"; do
 done
 
 echo "Building Docker images..."
-docker compose build
+docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" build
 
 echo "Starting postgres and redis..."
-docker compose up -d postgres redis
+docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d postgres redis
 echo "Waiting for infra to be healthy..."
 sleep 10
 
 echo "Running database migrations..."
-if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
+if ! docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
-    docker compose down
+    docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" down
     for svc in "${SERVICES[@]}"; do
       prev_tag=$(cat "/tmp/zephyr-${svc}-previous-tag" 2>/dev/null || echo "")
       if [ -n "$prev_tag" ]; then
-        docker compose up -d --no-deps "$svc" 2>/dev/null || true
+        docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --no-deps "$svc" 2>/dev/null || true
       fi
     done
     exit 1
 fi
 
 echo "Starting all services..."
-docker compose up -d --remove-orphans
+docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --remove-orphans
 
 # Health check each service
 echo ""
@@ -78,7 +78,7 @@ for svc in "${SERVICES[@]}"; do
       prev_tag=$(cat "/tmp/zephyr-${s}-previous-tag" 2>/dev/null || echo "")
       if [ -n "$prev_tag" ]; then
         echo "  Restoring ${s}"
-        docker compose up -d --no-deps "$s"
+        docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" up -d --no-deps "$s"
       fi
     done
     rm -f /tmp/zephyr-*-previous-tag
