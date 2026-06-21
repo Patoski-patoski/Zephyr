@@ -8,6 +8,21 @@ HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
 SERVICES=("backend" "indexer" "analytics")
 declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002)
+BUILD_FLAGS=""
+
+# Parse arguments
+for arg in "$@"; do
+  case $arg in
+    --no-cache)
+      BUILD_FLAGS="--no-cache"
+      echo "[INFO] Building without cache"
+      ;;
+    *)
+      echo "Unknown argument: $arg"
+      exit 1
+      ;;
+  esac
+done
 
 echo "Zephyr Deployment Script"
 echo "========================"
@@ -31,9 +46,9 @@ for svc in "${SERVICES[@]}"; do
 done
 
 echo "Building Docker images..."
-docker compose build backend
-docker compose build indexer
-docker compose build analytics
+docker compose build $BUILD_FLAGS backend
+docker compose build $BUILD_FLAGS indexer
+docker compose build $BUILD_FLAGS analytics
 
 echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
