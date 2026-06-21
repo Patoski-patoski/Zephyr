@@ -2,10 +2,8 @@
 
 set -e
 
-# Navigate to project root
 cd "$(dirname "$0")/.."
 
-COMPOSE_FILE="docker-compose.prod.yml"
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
 SERVICES=("backend" "indexer" "analytics")
@@ -16,15 +14,11 @@ echo "========================"
 
 if [ ! -f docker/.env ]; then
     echo "Error: docker/.env not found"
-    echo "  Copy docker/.env.example to docker/.env and fill in the values"
     exit 1
 fi
 
-# Export env vars so Docker Compose can resolve ${VAR} in env files
 set -a
-grep -v '^#' docker/.env | grep -v '^\s*$' | while IFS='=' read -r key value; do
-  export "$key=$value"
-done
+source docker/.env
 set +a
 
 # Save current image tags for rollback
@@ -33,25 +27,23 @@ for svc in "${SERVICES[@]}"; do
   docker inspect --format='{{.Config.Image}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-tag" || true
 done
 
-echo "Pulling images from GHCR..."
-docker compose -f "$COMPOSE_FILE" pull
+echo "Building Docker images..."
+docker compose build
 
 echo "Starting postgres and redis..."
-docker compose -f "$COMPOSE_FILE" up -d postgres redis
+docker compose up -d postgres redis
 echo "Waiting for infra to be healthy..."
 sleep 10
 
 echo "Running database migrations..."
-if ! docker compose -f "$COMPOSE_FILE" run --rm backend npx prisma migrate deploy; then
+if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
-    for svc in "${SERVICES[@]}"; do
-      docker compose -f "$COMPOSE_FILE" up -d --no-deps "$svc" 2>/dev/null || true
-    done
+    docker compose down
     exit 1
 fi
 
 echo "Starting all services..."
-docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+docker compose up -d --remove-orphans
 
 # Health check each service
 echo ""
@@ -81,7 +73,7 @@ for svc in "${SERVICES[@]}"; do
       prev_tag=$(cat "/tmp/zephyr-${s}-previous-tag" 2>/dev/null || echo "")
       if [ -n "$prev_tag" ]; then
         echo "  Restoring ${s}"
-        docker compose -f "$COMPOSE_FILE" up -d --no-deps "$s"
+        docker compose up -d --no-deps "$s"
       fi
     done
     rm -f /tmp/zephyr-*-previous-tag
@@ -95,15 +87,3 @@ docker image prune -f
 
 echo ""
 echo "Deployment complete!"
-echo ""
-echo "Services:"
-echo "  - Backend:    http://localhost:3001"
-echo "  - Indexer:    http://localhost:3005"
-echo "  - Analytics:  http://localhost:3002"
-echo "  - Grafana:    http://localhost:3000"
-echo "  - Prometheus: http://localhost:9090"
-echo "  - PostgreSQL: localhost:5432"
-echo "  - Redis:      localhost:6379"
-echo ""
-echo "View logs: docker compose -f $COMPOSE_FILE logs -f"
-echo "Stop services: docker compose -f $COMPOSE_FILE down"
