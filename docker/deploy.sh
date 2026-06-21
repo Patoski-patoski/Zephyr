@@ -2,10 +2,8 @@
 
 set -e
 
-# Navigate to project root (one level up from docker/)
 cd "$(dirname "$0")/.."
 
-COMPOSE_FILE="docker-compose.yml"
 HEALTH_TIMEOUT=60
 HEALTH_INTERVAL=5
 SERVICES=("backend" "indexer" "analytics")
@@ -28,20 +26,29 @@ for svc in "${SERVICES[@]}"; do
   docker inspect --format='{{.Config.Image}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-tag" || true
 done
 
-echo "Pulling images from GHCR..."
-docker compose -f "$COMPOSE_FILE" pull
+echo "Building Docker images..."
+docker compose build
+
+echo "Starting postgres and redis..."
+docker compose up -d postgres redis
+echo "Waiting for infra to be healthy..."
+sleep 10
 
 echo "Running database migrations..."
-if ! docker compose -f "$COMPOSE_FILE" run --rm backend npx prisma migrate deploy; then
+if ! docker compose run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
     echo "Migration failed, rolling back..."
+    docker compose down
     for svc in "${SERVICES[@]}"; do
-      docker compose -f "$COMPOSE_FILE" up -d --no-deps "$svc" 2>/dev/null || true
+      prev_tag=$(cat "/tmp/zephyr-${svc}-previous-tag" 2>/dev/null || echo "")
+      if [ -n "$prev_tag" ]; then
+        docker compose up -d --no-deps "$svc" 2>/dev/null || true
+      fi
     done
     exit 1
 fi
 
-echo "Starting services..."
-docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
+echo "Starting all services..."
+docker compose up -d --remove-orphans
 
 # Health check each service
 echo ""
@@ -71,7 +78,7 @@ for svc in "${SERVICES[@]}"; do
       prev_tag=$(cat "/tmp/zephyr-${s}-previous-tag" 2>/dev/null || echo "")
       if [ -n "$prev_tag" ]; then
         echo "  Restoring ${s}"
-        docker compose -f "$COMPOSE_FILE" up -d --no-deps "$s"
+        docker compose up -d --no-deps "$s"
       fi
     done
     rm -f /tmp/zephyr-*-previous-tag
@@ -95,5 +102,5 @@ echo "  - Prometheus: http://localhost:9090"
 echo "  - PostgreSQL: localhost:5432"
 echo "  - Redis:      localhost:6379"
 echo ""
-echo "View logs: docker compose -f $COMPOSE_FILE logs -f"
-echo "Stop services: docker compose -f $COMPOSE_FILE down"
+echo "View logs: docker compose logs -f"
+echo "Stop services: docker compose down"
