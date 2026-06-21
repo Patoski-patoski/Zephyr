@@ -66,7 +66,7 @@ services:
     container_name: zephyr-backend
     restart: unless-stopped
     env_file:
-      - ./docker/.env
+      - ./docker/.env.backend
     ports:
       - "127.0.0.1:3001:3001"
     depends_on:
@@ -94,7 +94,7 @@ services:
     container_name: zephyr-indexer
     restart: unless-stopped
     env_file:
-      - ./docker/.env
+      - ./docker/.env.indexer
     ports:
       - "127.0.0.1:3005:3005"
     depends_on:
@@ -122,7 +122,7 @@ services:
     container_name: zephyr-analytics
     restart: unless-stopped
     env_file:
-      - ./docker/.env
+      - ./docker/.env.analytics
     ports:
       - "127.0.0.1:3002:3002"
     depends_on:

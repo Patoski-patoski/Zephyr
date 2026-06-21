@@ -10,16 +10,10 @@ SERVICES=("backend" "indexer" "analytics")
 declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002)
 BUILD_FLAGS=""
 
-# Parse arguments
 for arg in "$@"; do
   case $arg in
     --no-cache)
       BUILD_FLAGS="--no-cache"
-      echo "[INFO] Building without cache"
-      ;;
-    *)
-      echo "Unknown argument: $arg"
-      exit 1
       ;;
   esac
 done
@@ -32,18 +26,8 @@ if [ ! -f docker/.env ]; then
     exit 1
 fi
 
-while IFS= read -r line; do
-  [[ -z "$line" || "$line" == \#* ]] && continue
-  key="${line%%=*}"
-  value="${line#*=}"
-  export "$key=$value"
-done < docker/.env
-
-# Save current image tags for rollback
-echo "Saving current image state for rollback..."
-for svc in "${SERVICES[@]}"; do
-  docker inspect --format='{{.Config.Image}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-tag" || true
-done
+# Docker Compose reads .env in project root for ${VAR} substitution in env_files
+cp docker/.env .env
 
 echo "Building Docker images..."
 docker compose build $BUILD_FLAGS backend
@@ -54,16 +38,7 @@ echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-# Source DATABASE_URL explicitly in case docker compose run doesn't inherit it
-DATABASE_URL=$(grep '^DATABASE_URL=' docker/.env | cut -d= -f2-)
-if [ -z "$DATABASE_URL" ]; then
-    echo "Error: DATABASE_URL is not set in docker/.env"
-    exit 1
-fi
-
-if ! docker compose run --rm \
-  -e DATABASE_URL="$DATABASE_URL" \
-  backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
+if ! docker compose run --rm backend npx prisma migrate deploy; then
     echo "Migration failed, rolling back..."
     docker compose down
     exit 1
@@ -72,7 +47,6 @@ fi
 echo "Starting all services..."
 docker compose up -d --remove-orphans
 
-# Health check each service
 echo ""
 echo "Running health checks..."
 for svc in "${SERVICES[@]}"; do
@@ -108,9 +82,16 @@ for svc in "${SERVICES[@]}"; do
   fi
 done
 
-# Cleanup
 rm -f /tmp/zephyr-*-previous-tag
 docker image prune -f
 
 echo ""
 echo "Deployment complete!"
+echo ""
+echo "Services:"
+echo "  - Backend:    http://localhost:3001"
+echo "  - Indexer:    http://localhost:3005"
+echo "  - Analytics:  http://localhost:3002"
+echo "  - Grafana:    http://localhost:3000"
+echo "  - PostgreSQL: localhost:5432"
+echo "  - Redis:      localhost:6379"
