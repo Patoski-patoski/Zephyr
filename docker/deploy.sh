@@ -47,8 +47,10 @@ echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-DB_URL="postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr}"
-if ! docker compose run --rm -e DATABASE_URL="$DB_URL" backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma; then
+if ! docker compose run --rm \
+  --workdir /app/packages/zephyr-db \
+  -e DATABASE_URL="$DATABASE_URL" \
+  backend npx prisma migrate deploy; then
     echo "Migration failed, rolling back..."
     docker compose down
     exit 1
