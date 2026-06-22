@@ -2,9 +2,9 @@
 .env
 .env.*
 !.env.example
-!.env.backend
-!.env.indexer
-!.env.analytics
+!.env.backend.example
+!.env.indexer.example
+!.env.analytics.example
 
 # SSL certificates
 nginx/ssl/*.pem
