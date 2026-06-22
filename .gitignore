@@ -6,18 +6,19 @@
 node_modules/
 
 # Rust target build files
-target/*
-!target/idl/
-!target/types/
+target/
+programs/**/target/
 
 # Anchor build artifacts
-programs/**/target/*
-!programs/**/target/idl/
-!programs/**/target/types/
+programs/**/target/idl/
+programs/**/target/types/
+
+# Compiled Solana program
+zephyr_program/target/
+zephyr_program/zephyr.so
 
 # Anchor deployment artifacts
 deploy/
-
 
 # Local ledger / validator data
 test-ledger/
@@ -30,26 +31,34 @@ test-ledger/
 # Large video files
 *.webm
 
-# VSCode settings
-# .vscode/
-
-
 # Editor backups
 *~
 
+# Environment files
 .env
-zephy_tracker.md
-concepts.md
+.env.local
+
+# Docs / notes (not for repo)
+.mimocode/
+docs/
+notes/
+file_tree.md
+zephyr-wallet.md
 reports.md
-commit.md
 presentation.md
+commit.md
+concepts.md
+zephy_tracker.md
+
+# PDFs and images
 *.pdf
 *.png
 
-reports.md
-index.js
+# Build scripts
+scripts/
 
+# Misc
+index.js
 .gemini/
 gha-creds-*.json
-
 master-mainnet.json

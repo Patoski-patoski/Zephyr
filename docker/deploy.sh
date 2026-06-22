@@ -23,36 +23,28 @@ echo "========================"
 
 if [ ! -f docker/.env ]; then
     echo "Error: docker/.env not found"
+    echo "  Copy docker/.env.example to docker/.env and fill in the values"
     exit 1
 fi
 
-# Docker Compose reads .env in project root for ${VAR} substitution in env_files
-cp docker/.env .env
-
-# Export env vars so docker compose run inherits them (safe parser)
+# Export env vars so Docker Compose can resolve ${VAR} in env files
 while IFS= read -r line; do
-  line="${line%"${line##*[![:space:]]}"}"  # trim trailing whitespace
   [[ -z "$line" || "$line" == \#* ]] && continue
   key="${line%%=*}"
   value="${line#*=}"
   export "$key"="$value"
-done < .env
+done < docker/.env
 
 echo "Building Docker images..."
-docker compose build $BUILD_FLAGS backend
-docker compose build $BUILD_FLAGS indexer
-docker compose build $BUILD_FLAGS analytics
+docker compose build $BUILD_FLAGS
 
 echo "Starting postgres and redis..."
 docker compose up --wait postgres redis
 
 echo "Running database migrations..."
-if ! docker compose run --rm \
-  --workdir /app/packages/zephyr-db \
-  -e DATABASE_URL="$DATABASE_URL" \
-  backend npx prisma migrate deploy; then
-    echo "Migration failed, rolling back..."
-    docker compose down
+DB_URL="postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr_postgres}?sslmode=disable"
+if ! docker compose run --rm -e DATABASE_URL="$DB_URL" backend npx prisma migrate deploy; then
+    echo "Migration failed!"
     exit 1
 fi
 
@@ -80,21 +72,10 @@ for svc in "${SERVICES[@]}"; do
 
   if [ "$healthy" = false ]; then
     echo "FAILED after ${HEALTH_TIMEOUT}s"
-    echo ""
-    echo "Rolling back..."
-    for s in "${SERVICES[@]}"; do
-      prev_tag=$(cat "/tmp/zephyr-${s}-previous-tag" 2>/dev/null || echo "")
-      if [ -n "$prev_tag" ]; then
-        echo "  Restoring ${s}"
-        docker compose up -d --no-deps "$s"
-      fi
-    done
-    rm -f /tmp/zephyr-*-previous-tag
     exit 1
   fi
 done
 
-rm -f /tmp/zephyr-*-previous-tag
 docker image prune -f
 
 echo ""
@@ -107,3 +88,5 @@ echo "  - Analytics:  http://localhost:3002"
 echo "  - Grafana:    http://localhost:3000"
 echo "  - PostgreSQL: localhost:5432"
 echo "  - Redis:      localhost:6379"
+echo ""
+echo "  API: https://api.zephyrlabs.gg"
