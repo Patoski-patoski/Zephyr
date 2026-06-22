@@ -59,6 +59,22 @@ tags:
     description: Trader tier state, history, performance snapshots, and admin operations
   - name: Profit Take
     description: Automated and manual profit-taking / stop-loss monitoring
+  - name: Trades
+    description: Trade history, statistics, and analytics
+  - name: Leaderboard
+    description: Trader rankings, spotlight, and alpha signals
+  - name: Social
+    description: Social feed, follow/unfollow, and follower lists
+  - name: Search
+    description: Trader search and trending wallets
+  - name: Chart
+    description: OHLCV candle data and live prices
+  - name: Market
+    description: Jupiter quotes/swap, trending tokens, SOL price
+  - name: Admin
+    description: Protocol initialisation (governance, config, risk, tier)
+  - name: Internal
+    description: Internal service-to-service endpoints (requires x-internal-key)
 
 # ─── Security scheme
 
@@ -117,6 +133,11 @@ components:
           format: cuid
         walletAddress:
           $ref: '#/components/schemas/SolanaPublicKey'
+        username:
+          type: string
+          nullable: true
+          description: Unique username (3–30 chars, alphanumeric + underscores).
+          example: "zephyr_trader"
         displayName:
           type: string
           nullable: true
@@ -124,11 +145,27 @@ components:
         bio:
           type: string
           nullable: true
-          maxLength: 500
+          maxLength: 160
         avatar:
           type: string
           nullable: true
           format: uri
+        twitter:
+          type: string
+          nullable: true
+          maxLength: 100
+        discord:
+          type: string
+          nullable: true
+          maxLength: 100
+        telegram:
+          type: string
+          nullable: true
+          maxLength: 100
+        lastSocialsUpdate:
+          type: string
+          nullable: true
+          format: date-time
         isMaster:
           type: boolean
         isVerified:
@@ -1052,21 +1089,36 @@ paths:
             schema:
               type: object
               properties:
+                username:
+                  type: string
+                  minLength: 3
+                  maxLength: 30
+                  pattern: '^[a-zA-Z0-9_]+$'
+                  description: Unique username. Only letters, numbers, and underscores.
                 displayName:
                   type: string
                   minLength: 1
                   maxLength: 50
                 bio:
                   type: string
-                  minLength: 1
-                  maxLength: 500
+                  maxLength: 160
                 avatar:
                   type: string
                   format: uri
+                twitter:
+                  type: string
+                  maxLength: 100
+                discord:
+                  type: string
+                  maxLength: 100
+                telegram:
+                  type: string
+                  maxLength: 100
             example:
+              username: "zephyr_trader"
               displayName: "ZephyrTrader"
-              bio: "Systematic on-chain strategies since 2023."
-              avatar: "https://example.com/avatar.png"
+              bio: "Systematic on-chain strategies."
+              twitter: "@zephyr_trader"
       responses:
         '200':
           description: Profile updated
@@ -2291,3 +2343,2048 @@ paths:
                       profitTakesExecuted:
                         type: integer
                         description: Total confirmed profit-take trades.
+
+  # ── Root ─────────────────────────────────────────────────────────────────────
+
+  /:
+    get:
+      summary: Root status
+      description: Returns server status and version information.
+      tags: [System]
+      responses:
+        '200':
+          description: Server status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  version:
+                    type: string
+                  endpoints:
+                    type: object
+
+  /idl/zephyr.json:
+    get:
+      summary: Get Anchor IDL
+      description: Returns the Anchor IDL JSON for the Zephyr smart contract program.
+      tags: [System]
+      responses:
+        '200':
+          description: IDL JSON
+          content:
+            application/json:
+              schema:
+                type: object
+                description: Anchor IDL structure
+
+  # ── Users (additional) ───────────────────────────────────────────────────────
+
+  /api/users/check-username/{username}:
+    get:
+      summary: Check username availability
+      description: Returns whether a username is available for registration.
+      tags: [Users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 30
+            pattern: '^[a-zA-Z0-9_]+$'
+      responses:
+        '200':
+          description: Username availability
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  available:
+                    type: boolean
+
+  /api/users/by-username/{username}:
+    get:
+      summary: Get user by username
+      description: Returns a user's profile by their username.
+      tags: [Users]
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    $ref: '#/components/schemas/User'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/users/{address}/avatar:
+    post:
+      summary: Upload user avatar
+      description: |
+        Uploads an avatar image for the authenticated user. The `address` path
+        parameter must match the authenticated wallet.
+      tags: [Users]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [avatar]
+              properties:
+                avatar:
+                  type: string
+                  format: binary
+                  description: Image file (JPEG, PNG, WebP).
+      responses:
+        '200':
+          description: Avatar uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  user:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      walletAddress:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+                      avatar:
+                        type: string
+                        nullable: true
+        '400':
+          description: Invalid file type or size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Master Vaults (additional) ───────────────────────────────────────────────
+
+  /api/vaults/master/{masterWallet}/copiers:
+    get:
+      summary: List all copiers following a master vault
+      description: Returns all copier vaults that are following the given master trader.
+      tags: [Master Vaults]
+      parameters:
+        - name: masterWallet
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Copier vaults retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CopierVault'
+
+  # ── Copier Vaults (additional) ───────────────────────────────────────────────
+
+  /api/vaults/copier_vault/sync:
+    post:
+      summary: Sync copier vault from on-chain state
+      description: |
+        Syncs the copier vault's database record with the on-chain account state.
+        Updates balance, position, and risk parameters.
+      tags: [Copier Vaults]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [vaultPda, masterVault]
+              properties:
+                vaultPda:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                masterVault:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Vault synced
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CopierVault'
+        '403':
+          description: Caller does not own this vault
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Vault not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Vault activities & max-withdrawable ───────────────────────────────────────
+
+  /api/vaults/{vaultAddress}/max-withdrawable:
+    get:
+      summary: Get maximum withdrawable amount
+      description: |
+        Returns the maximum amount (in lamports) that can be withdrawn from the
+        vault without violating risk constraints.
+      tags: [Copier Vaults]
+      parameters:
+        - name: vaultAddress
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Max withdrawable amount
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  maxWithdrawable:
+                    type: number
+                    description: Maximum withdrawable amount in lamports.
+        '400':
+          description: Invalid vault address
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/vaults/{vaultAddress}/activities:
+    get:
+      summary: Get vault activity events
+      description: Returns recent activity events for a vault (deposits, withdrawals, trades).
+      tags: [Master Vaults, Copier Vaults]
+      parameters:
+        - name: vaultAddress
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 15
+            minimum: 1
+            maximum: 15
+      responses:
+        '200':
+          description: Activity events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        eventType:
+                          type: string
+                          enum: [DEPOSIT, WITHDRAWAL, TRADE, PROFIT_TAKE]
+                        amount:
+                          type: string
+                        tokenSymbol:
+                          type: string
+                        signature:
+                          type: string
+                          nullable: true
+                        createdAt:
+                          type: string
+                          format: date-time
+                  cached:
+                    type: boolean
+
+  # ── Tier (initialize) ────────────────────────────────────────────────────────
+
+  /api/tier/initialize:
+    post:
+      summary: Build TierConfig initialisation transaction
+      description: |
+        Builds an **unsigned** `initialize_tier_config` transaction with the
+        given admin wallet. Sign and broadcast to create the TierConfig PDA on-chain.
+      tags: [Tier]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [adminWallet]
+              properties:
+                adminWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                  description: Admin wallet that will manage tier upgrades/downgrades.
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  tierConfigPda:
+                    $ref: '#/components/schemas/SolanaPublicKey'
+        '400':
+          description: Invalid admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Trades ───────────────────────────────────────────────────────────────────
+
+  /api/trades/top-profitable:
+    get:
+      summary: Get top profitable trades
+      description: |
+        Returns the most profitable trades across the platform. Cached for 60 seconds.
+        Response includes `X-Cache: HIT | MISS` header.
+      tags: [Trades]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Top profitable trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/first-callers:
+    get:
+      summary: Get first-caller trades
+      description: |
+        Returns trades where the master was the first to call a swap on a token.
+        Cached for 60 seconds.
+      tags: [Trades]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 7
+            minimum: 1
+            maximum: 30
+            description: Lookback window in days.
+      responses:
+        '200':
+          description: First-caller trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/recent:
+    get:
+      summary: Get recent trades
+      description: Returns the most recent trades across the platform. Cached for 120 seconds.
+      tags: [Trades]
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Recent trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/signature/{signature}:
+    get:
+      summary: Get trade by transaction signature
+      description: Returns a single trade record by its Solana transaction signature.
+      tags: [Trades]
+      parameters:
+        - name: signature
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: Trade found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Trade'
+        '404':
+          description: Trade not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/trades/vault/{vaultPda}:
+    get:
+      summary: Get trades for a vault
+      description: Returns trades for a specific vault (master or copier) by PDA address.
+      tags: [Trades]
+      parameters:
+        - name: vaultPda
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Vault trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/vault/{vaultPda}/stats:
+    get:
+      summary: Get vault trade statistics
+      description: Returns aggregated trade statistics for a vault.
+      tags: [Trades]
+      parameters:
+        - name: vaultPda
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Trade stats
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      totalTrades:
+                        type: integer
+                      totalVolume:
+                        type: string
+                      winRate:
+                        type: number
+                      avgTradeSize:
+                        type: string
+
+  /api/trades/master/{masterWallet}:
+    get:
+      summary: Get trades for a master vault by wallet
+      description: Returns trades for the master vault associated with the given wallet address.
+      tags: [Trades]
+      parameters:
+        - name: masterWallet
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Master vault trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/copier/{copierWallet}:
+    get:
+      summary: Get trades for a copier vault by wallet
+      description: Returns trades for the copier vault associated with the given wallet address.
+      tags: [Trades]
+      parameters:
+        - name: copierWallet
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Copier vault trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/copier-vault/{copierVaultId}:
+    get:
+      summary: Get trades by copier vault ID
+      description: Returns trades for a specific copier vault by database ID.
+      tags: [Trades]
+      parameters:
+        - name: copierVaultId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: Copier vault trades
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/master/{signature}/copiers:
+    get:
+      summary: Get copiers that followed a specific trade
+      description: Returns the copier vaults that executed a copy of the trade with the given signature.
+      tags: [Trades]
+      parameters:
+        - name: signature
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Copiers that followed this trade
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Trade'
+
+  /api/trades/master/{masterWallet}/count:
+    get:
+      summary: Get trade count for a master vault
+      description: Returns the total number of trades for a master vault.
+      tags: [Trades]
+      parameters:
+        - name: masterWallet
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Trade count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+
+  # ── Leaderboard ──────────────────────────────────────────────────────────────
+
+  /api/leaderboard:
+    get:
+      summary: Get leaderboard rankings
+      description: |
+        Returns ranked trader leaderboard. Supports filtering by period, tier,
+        and sort order. Cached with SWR (600s). Response includes `X-Cache` header.
+      tags: [Leaderboard]
+      parameters:
+        - name: period
+          in: query
+          schema:
+            type: string
+            enum: ["7d", "30d", "90d", "all"]
+            default: "30d"
+        - name: tier
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 5
+          description: Filter by tier level (0 = Unranked, 1–5 = Community → Institutional).
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: ["pnl", "roi", "winRate", "maxDrawdown", "aum", "copiers", "volume"]
+            default: "pnl"
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Leaderboard data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      traders:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/MasterVaultSummary'
+                      total:
+                        type: integer
+                      page:
+                        type: integer
+                      limit:
+                        type: integer
+                  cached:
+                    type: boolean
+
+  /api/leaderboard/spotlight:
+    get:
+      summary: Get spotlight trader of the week
+      description: Returns the top-performing trader for the current week with highlight metrics.
+      tags: [Leaderboard]
+      responses:
+        '200':
+          description: Spotlight trader
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      trader:
+                        $ref: '#/components/schemas/MasterVaultSummary'
+                        nullable: true
+                      week:
+                        type: string
+                        description: "e.g. \"Mar 13 – Mar 20\""
+                      highlights:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            label:
+                              type: string
+                            value:
+                              type: string
+                            subLabel:
+                              type: string
+                  cached:
+                    type: boolean
+
+  /api/leaderboard/alpha-signals:
+    get:
+      summary: Get protocol alpha signals
+      description: "Returns aggregated protocol metrics: risk-adjusted ratio, hold times, equity, and volume."
+      tags: [Leaderboard]
+      responses:
+        '200':
+          description: Alpha signals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      riskAdjustedRatio:
+                        type: object
+                        properties:
+                          value:
+                            type: number
+                          label:
+                            type: string
+                          status:
+                            type: string
+                      avgTradeHoldHours:
+                        type: object
+                        properties:
+                          value:
+                            type: number
+                          label:
+                            type: string
+                          status:
+                            type: string
+                      totalCopierEquityUsd:
+                        type: object
+                        properties:
+                          value:
+                            type: number
+                          formatted:
+                            type: string
+                          status:
+                            type: string
+                      totalActiveMasters:
+                        type: integer
+                      totalActiveCopiers:
+                        type: integer
+                      protocolVolumeUsd30d:
+                        type: number
+                  cached:
+                    type: boolean
+
+  /api/leaderboard/trader/{vaultAddress}:
+    get:
+      summary: Get single trader leaderboard entry
+      description: Returns the leaderboard entry for a specific master vault.
+      tags: [Leaderboard]
+      parameters:
+        - name: vaultAddress
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Trader entry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/MasterVaultSummary'
+                  cached:
+                    type: boolean
+        '404':
+          description: Trader not found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  error:
+                    type: string
+
+  /api/leaderboard/traders/{address}/roi:
+    get:
+      summary: Get trader ROI intervals
+      description: Returns ROI data at 3, 7, 14, 22, and 30 day intervals for a master vault.
+      tags: [Leaderboard]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: ROI intervals
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      intervals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            day:
+                              type: integer
+                            roiPct:
+                              type: number
+                            volumeUsd:
+                              type: number
+                            winRatePct:
+                              type: number
+                            aumUsd:
+                              type: number
+                            cumulativeVolumeUsd:
+                              type: number
+                  cached:
+                    type: boolean
+
+  # ── Social ───────────────────────────────────────────────────────────────────
+
+  /api/social/feed:
+    get:
+      summary: Get social feed
+      description: |
+        Returns paginated social feed of recent posts. Page 1 is cached for 120 seconds.
+      tags: [Social]
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Social feed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Social post object
+                  cached:
+                    type: boolean
+
+    post:
+      summary: Create a post
+      description: Creates a new post in the social feed. Requires authentication.
+      tags: [Social]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+      responses:
+        '201':
+          description: Post created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    description: Created post object
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/social/masters/{address}/follow:
+    post:
+      summary: Follow a master trader
+      description: Follows the master vault at the given address. Requires authentication.
+      tags: [Social]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Now following
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      isFollowing:
+                        type: boolean
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      summary: Unfollow a master trader
+      description: Unfollows the master vault at the given address. Requires authentication.
+      tags: [Social]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Unfollowed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/social/masters/{address}/followers:
+    get:
+      summary: Get followers of a master vault
+      description: Returns paginated list of followers for a master vault. Page 1 is cached.
+      tags: [Social]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Followers list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Follower object
+                  cached:
+                    type: boolean
+
+  /api/social/me/following:
+    get:
+      summary: Get wallets I follow
+      description: Returns the list of master vaults the authenticated user is following.
+      tags: [Social]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 50
+      responses:
+        '200':
+          description: Following list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: Following entry object
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/social/masters/{address}/follow-status:
+    get:
+      summary: Check follow status
+      description: Returns whether the authenticated user is following the given master vault.
+      tags: [Social]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Follow status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      isFollowing:
+                        type: boolean
+        '401':
+          description: Not authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Search ───────────────────────────────────────────────────────────────────
+
+  /api/search/trader:
+    get:
+      summary: Search traders
+      description: |
+        Searches master vaults by wallet address, username, or display name.
+        Rate limited: 30 requests per 60 seconds.
+      tags: [Search]
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          description: Search term (sanitized of HTML).
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        vaultPda:
+                          $ref: '#/components/schemas/SolanaPublicKey'
+                        masterWallet:
+                          $ref: '#/components/schemas/SolanaPublicKey'
+                        displayName:
+                          type: string
+                          nullable: true
+                        username:
+                          type: string
+                          nullable: true
+                        avatar:
+                          type: string
+                          nullable: true
+                        totalVolume:
+                          type: string
+                        totalTrades:
+                          type: integer
+        '400':
+          description: Invalid search query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/search/trending:
+    get:
+      summary: Get trending wallets
+      description: |
+        Returns a list of trending wallet addresses based on recent activity.
+        Rate limited: 30 requests per 60 seconds.
+      tags: [Search]
+      responses:
+        '200':
+          description: Trending wallets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  trending:
+                    type: array
+                    items:
+                      type: string
+                      description: Base58 wallet addresses.
+
+  # ── Chart ────────────────────────────────────────────────────────────────────
+
+  /api/chart:
+    get:
+      summary: Get OHLCV candle data
+      description: Returns historical candle data for charting.
+      tags: [Chart]
+      parameters:
+        - name: pair
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Trading pair, e.g. \"SOL/USDC\"."
+        - name: interval
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Candle interval, e.g. \"M1\", \"H1\", \"D1\"."
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 500
+      responses:
+        '200':
+          description: Candle data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      description: OHLCV candle object
+        '400':
+          description: Pair and interval are required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/price:
+    get:
+      summary: Get live price
+      description: Returns the current price for a trading pair.
+      tags: [Chart]
+      parameters:
+        - name: pair
+          in: query
+          required: true
+          schema:
+            type: string
+          description: "Trading pair, e.g. \"SOL/USDC\"."
+      responses:
+        '200':
+          description: Price data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    description: Price object with pair, price, and timestamp.
+        '400':
+          description: Pair is required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Market ───────────────────────────────────────────────────────────────────
+
+  /api/market/jupiter/quote:
+    get:
+      summary: Get Jupiter swap quote
+      description: Proxies a quote request to the Jupiter API for token swaps.
+      tags: [Market]
+      parameters:
+        - name: inputMint
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Input token mint address.
+        - name: outputMint
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Output token mint address.
+        - name: amount
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Amount in smallest unit (lamports / base units).
+        - name: slippageBps
+          in: query
+          schema:
+            type: integer
+          description: Slippage tolerance in basis points.
+        - name: onlyDirectRoutes
+          in: query
+          schema:
+            type: string
+            enum: ["true", "false"]
+          description: Restrict to direct routes only.
+      responses:
+        '200':
+          description: Jupiter quote
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    description: Jupiter quote response object.
+        '400':
+          description: Missing required parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/market/jupiter/swap-instructions:
+    post:
+      summary: Get Jupiter swap instructions
+      description: Proxies a swap-instruction request to the Jupiter API.
+      tags: [Market]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quoteResponse, userPublicKey]
+              properties:
+                quoteResponse:
+                  type: object
+                  description: Jupiter quote response object from `/jupiter/quote`.
+                userPublicKey:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                wrapAndUnwrapSol:
+                  type: boolean
+                  description: Whether to wrap/unwrap SOL automatically.
+      responses:
+        '200':
+          description: Swap instructions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    description: Jupiter swap instructions object.
+        '400':
+          description: Missing required parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/market/trending:
+    get:
+      summary: Get trending tokens
+      description: |
+        Returns a list of trending tokens. Cached in Redis, refreshed every 600 seconds.
+      tags: [Market]
+      responses:
+        '200':
+          description: Trending tokens
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        mint:
+                          type: string
+                        symbol:
+                          type: string
+                        name:
+                          type: string
+                        price:
+                          type: number
+                        volume24h:
+                          type: number
+                        change24h:
+                          type: number
+
+  /api/market/price/sol:
+    get:
+      summary: Get SOL price
+      description: |
+        Returns the current SOL price in USD. Cached in Redis, refreshed every 60 seconds.
+      tags: [Market]
+      responses:
+        '200':
+          description: SOL price
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    type: object
+                    properties:
+                      price:
+                        type: number
+                      timestamp:
+                        type: string
+                        format: date-time
+
+  # ── Admin ────────────────────────────────────────────────────────────────────
+
+  /api/admin/init/governance:
+    post:
+      summary: "[Admin] Build GovernanceConfig init transaction"
+      description: |
+        Builds an **unsigned** `initialize_governance_config` transaction.
+        Requires authentication with the admin wallet.
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emergencyAdmin]
+              properties:
+                emergencyAdmin:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                timelockSeconds:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                upgradeAuthority:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  governanceConfigPda:
+                    $ref: '#/components/schemas/SolanaPublicKey'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/init/config:
+    post:
+      summary: "[Admin] Build Config init transaction"
+      description: |
+        Builds an **unsigned** `initialize_config` transaction.
+        Requires authentication with the admin wallet.
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feeWallet]
+              properties:
+                feeWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                platformFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                traderFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                maxSuccessFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                maxVolumeFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                atomicThreshold:
+                  type: integer
+                  minimum: 0
+                  default: 25
+                slotGraceWindow:
+                  type: integer
+                  minimum: 0
+                  default: 4
+                protocolVersion:
+                  type: integer
+                  minimum: 1
+                  default: 1
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  configPda:
+                    $ref: '#/components/schemas/SolanaPublicKey'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/init/risk:
+    post:
+      summary: "[Admin] Build RiskConfig init transaction"
+      description: |
+        Builds an **unsigned** `initialize_risk_config` transaction.
+        Requires authentication with the admin wallet.
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                maxDrawdownCapPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 80
+                maxTradeSizeCapPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 100
+                maxDailyLossBpsCap:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 1000
+                maxStopLossBpsCap:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 1000
+                minStopLossPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 10
+                minVaultDepositLamports:
+                  type: integer
+                  minimum: 0
+                  default: 100000000
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  riskConfigPda:
+                    $ref: '#/components/schemas/SolanaPublicKey'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/init/tier:
+    post:
+      summary: "[Admin] Build TierConfig init transaction"
+      description: |
+        Builds an **unsigned** `initialize_tier_config` transaction.
+        Requires authentication with the admin wallet.
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [adminWallet]
+              properties:
+                adminWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Unsigned transaction built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  tierConfigPda:
+                    $ref: '#/components/schemas/SolanaPublicKey'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/admin/init/all:
+    post:
+      summary: "[Admin] Build all init transactions"
+      description: |
+        Builds unsigned transactions for all four config PDAs in one call:
+        GovernanceConfig, Config, RiskConfig, and TierConfig.
+        Must be signed and broadcast in order.
+      tags: [Admin]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emergencyAdmin, feeWallet]
+              properties:
+                emergencyAdmin:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                feeWallet:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                timelockSeconds:
+                  type: integer
+                  minimum: 0
+                  default: 0
+                upgradeAuthority:
+                  $ref: '#/components/schemas/SolanaPublicKey'
+                platformFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                traderFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                maxSuccessFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                maxVolumeFeeBps:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 5000
+                atomicThreshold:
+                  type: integer
+                  minimum: 0
+                  default: 25
+                slotGraceWindow:
+                  type: integer
+                  minimum: 0
+                  default: 4
+                protocolVersion:
+                  type: integer
+                  minimum: 1
+                  default: 1
+                maxDrawdownCapPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 80
+                maxTradeSizeCapPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 100
+                maxDailyLossBpsCap:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 1000
+                maxStopLossBpsCap:
+                  type: integer
+                  minimum: 0
+                  maximum: 10000
+                  default: 1000
+                minStopLossPct:
+                  type: integer
+                  minimum: 0
+                  maximum: 100
+                  default: 10
+                minVaultDepositLamports:
+                  type: integer
+                  minimum: 0
+                  default: 100000000
+      responses:
+        '200':
+          description: All init transactions built
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+                  transaction:
+                    type: string
+                    format: byte
+                  lastValidBlockHeight:
+                    type: integer
+                  pdas:
+                    type: object
+                    properties:
+                      governanceConfig:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+                      config:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+                      riskConfig:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+                      tierConfig:
+                        $ref: '#/components/schemas/SolanaPublicKey'
+        '403':
+          description: Not an admin wallet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ── Internal ─────────────────────────────────────────────────────────────────
+
+  /internal/vaults/sync/{address}:
+    post:
+      summary: "[Internal] Sync vault from on-chain"
+      description: |
+        Triggers a vault sync from on-chain state. Requires `x-internal-key` header.
+        Broadcasts a `VAULT_SYNCED` WebSocket event on completion.
+      tags: [Internal]
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/SolanaPublicKey'
+      responses:
+        '200':
+          description: Vault synced
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          description: Missing or invalid internal key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+
+  /internal/chart/candle:
+    post:
+      summary: "[Internal] Broadcast candle update"
+      description: |
+        Broadcasts a candle update to connected WebSocket clients.
+        Requires `x-internal-key` header.
+      tags: [Internal]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Candle data object (broadcast as-is).
+      responses:
+        '200':
+          description: Candle broadcast
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          description: Missing or invalid internal key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+
+  /internal/cache/invalidate/trades:
+    post:
+      summary: "[Internal] Invalidate trades cache"
+      description: |
+        Invalidates the trades cache and broadcasts `TRADES_UPDATED` via WebSocket.
+        Also invalidates leaderboard and master cache patterns.
+        Requires `x-internal-key` header.
+      tags: [Internal]
+      responses:
+        '200':
+          description: Cache invalidated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          description: Missing or invalid internal key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+
+  /internal/cache/invalidate/leaderboard:
+    post:
+      summary: "[Internal] Invalidate leaderboard cache"
+      description: |
+        Invalidates the leaderboard cache. Requires `x-internal-key` header.
+      tags: [Internal]
+      responses:
+        '200':
+          description: Cache invalidated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+        '401':
+          description: Missing or invalid internal key
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string

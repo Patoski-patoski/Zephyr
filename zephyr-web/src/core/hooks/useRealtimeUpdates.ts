@@ -23,60 +23,13 @@ export function useRealtimeUpdates() {
   const { authenticated, user } = useAuthStore();
   const queryClient = useQueryClient();
   const userRef = useRef(user);
-  const prefsRef = useRef<Record<string, boolean> | null>(null);
 
   useEffect(() => {
     userRef.current = user;
   }, [user]);
 
-  const fetchPreferences = useCallback(async () => {
-    if (!userRef.current?.walletAddress) return;
-    try {
-      const res = await fetch(
-        `${API_BASE}/api/notifications/preferences?wallet=${userRef.current.walletAddress}`,
-        {
-          credentials: "include",
-        },
-      ).then((r) => r.json());
-      prefsRef.current = res.data ?? {
-        trade_execution: true,
-        vault_activity: true,
-        copy_trading: true,
-      };
-    } catch {
-      prefsRef.current = {
-        trade_execution: true,
-        vault_activity: true,
-        copy_trading: true,
-      };
-    }
-  }, []);
-
-  const shouldShowToast = useCallback((type: string) => {
-    const prefs = prefsRef.current;
-    if (!prefs) return true;
-
-    if (["TRADE_EXECUTED", "PROFIT_TAKE", "STOP_LOSS"].includes(type)) {
-      return prefs.trade_execution !== false;
-    }
-    if (
-      [
-        "DEPOSIT",
-        "WITHDRAWAL",
-        "TIER_UPGRADE",
-        "TIER_DOWNGRADE_STAGED",
-        "NEW_FOLLOWER",
-      ].includes(type)
-    ) {
-      return prefs.vault_activity !== false;
-    }
-    return prefs.copy_trading !== false;
-  }, []);
-
   useEffect(() => {
     if (!publicKey || !authenticated || !user) return;
-
-    fetchPreferences();
 
     let ws: WebSocket | null = null;
     let reconnectTimeout: ReturnType<typeof setTimeout>;
@@ -108,19 +61,14 @@ export function useRealtimeUpdates() {
             console.log("🔔 New notification received:", data?.type);
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
 
-            if (shouldShowToast(data?.type)) {
-              const toastType = TOAST_MAP[data?.type] || "info";
-              toast[toastType](`${data?.title}: ${data?.message}`);
-            }
+            const toastType = TOAST_MAP[data?.type] || "info";
+            toast[toastType](`${data?.title}: ${data?.message}`);
           }
 
           if (eventName === "NOTIFICATIONS_UPDATED") {
             console.log("🔔 Notifications updated:", data?.type);
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
-
-            if (shouldShowToast(data?.type)) {
-              toast.info("New copy trading update");
-            }
+            toast.info("New copy trading update");
           }
         } catch (err) {
           console.error("❌ Failed to parse WebSocket message:", err);
@@ -152,12 +100,5 @@ export function useRealtimeUpdates() {
         clearTimeout(reconnectTimeout);
       }
     };
-  }, [
-    publicKey,
-    authenticated,
-    user,
-    queryClient,
-    fetchPreferences,
-    shouldShowToast,
-  ]);
+  }, [publicKey, authenticated, user, queryClient]);
 }
