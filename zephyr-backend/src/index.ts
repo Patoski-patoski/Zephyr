@@ -73,6 +73,7 @@ class Server {
           "https://zephyr-web1-l09rhd0d6-lightneeings-projects.vercel.app",
           "https://zephyr-web1-git-main-lightneeings-projects.vercel.app",
           "https://app.zephyrlabs.gg",
+          "http://api.zephyrlabs.gg",
           "http://localhost:5173",
           "http://127.0.0.1:5173",
           "http://localhost:3000",

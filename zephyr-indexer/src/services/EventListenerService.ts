@@ -298,7 +298,7 @@ class EventListenerService {
       });
     } else {
       const copierWallet = event.data.copierWallet as string;
-      const masterVaultPda = event.data.masterVaultPda as string;
+      const masterVaultPda = (event.data.masterVaultPda ?? event.data.masterVault) as string;
       const masterVault = await prisma.masterExecutionVault.findUnique({
         where: { vaultPda: masterVaultPda },
         select: { id: true },
