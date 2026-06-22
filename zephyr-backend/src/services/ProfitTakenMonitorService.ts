@@ -41,34 +41,33 @@ const POLL_INTERVAL_MS = 15_000; // 15 seconds
 
 class ProfitTakeMonitorService {
   private connection: Connection;
-  private program: Program<Zephyr>;
-  private executorKeypair: Keypair;
-  private isRunning: boolean;
+  private program: Program<Zephyr> | null = null;
+  private executorKeypair: Keypair | null = null;
+  private isRunning: boolean = false;
   private poolTimer: ReturnType<typeof setInterval> | null = null;
+  public enabled: boolean = false;
 
   constructor() {
     const rpcUrl = process.env.SOLANA_RPC_URL ?? "https://api.devnet.solana.com";
     this.connection = new Connection(rpcUrl, "confirmed");
 
-    // Load the executor keypair from env (base58 private key)
-    // In production this should be a dedicated low-SOL keypair used only
-    // to pay transaction fees for automated instructions
     const rawKey = process.env.EXECUTOR_PRIVATE_KEY;
     if (!rawKey) {
-      throw new Error(
-        "EXECUTOR_PRIVATE_KEY is not set. " +
-          "Add a base58 private key to .env for the profit-take executor.",
+      log.warn(
+        "EXECUTOR_PRIVATE_KEY not set — ProfitTakeMonitorService disabled. " +
+          "Automated profit-taking will not run.",
       );
+      return;
     }
 
     this.executorKeypair = Keypair.fromSecretKey(bs58.default.decode(rawKey));
 
-    // Build Anchor program (read-write, use executor as fee payer)
     const wallet = new Wallet(this.executorKeypair);
     const provider = new AnchorProvider(this.connection, wallet, {
       commitment: "confirmed",
     });
     this.program = new Program<Zephyr>(IDL as any, provider);
+    this.enabled = true;
 
     log.info("ProfitTakeMonitorService initialized", {
       executor: this.executorKeypair.publicKey.toBase58(),
@@ -78,6 +77,10 @@ class ProfitTakeMonitorService {
   // ---------- Lifecycle -------------------
 
   public start(): void {
+    if (!this.enabled) {
+      log.warn("ProfitTakeMonitorService disabled — skipping start");
+      return;
+    }
     if (this.isRunning) {
       log.warn("ProfitTakeMonitorService already running");
       return;
