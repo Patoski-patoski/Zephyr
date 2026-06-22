@@ -437,6 +437,7 @@ model VaultEvent {
   @@index([timestamp])
   @@index([processed])
   @@unique([signature, vaultAddress, type])
+  @@map("vault_events")
 }
 
 // ============================================

@@ -1,7 +1,8 @@
 import { useAuthStore } from "../../features/auth/auth.store";
 
 export const API_BASE =
-  import.meta.env.VITE_API_BASE_URL || "https://zephyr-np09.onrender.com";
+  import.meta.env.VITE_API_BASE_URL || "https://api.zephyrlabs.gg";
+  
 
 // This promise acts as a "wait room" for concurrent 401s
 let refreshPromise: Promise<string | null> | null = null;
