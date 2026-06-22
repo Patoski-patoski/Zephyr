@@ -482,17 +482,14 @@ const Leaderboard: React.FC = () => {
                   <span className='text-[#19d3c5]'>● Cumulative ROI</span>
                 </div>
                 <div
-                  className='h-44 mt-6 min-h-[100px] relative'
+                  className='w-full h-44 mt-6 relative'
                   ref={chartContainerRef}
                 >
-                  {/* Check container has valid dimensions before rendering */}
                   {performanceData && performanceData.length > 0 ? (
                     <ResponsiveContainer
                       width='100%'
-                      height='100%'
+                      height={176}
                       minWidth={0}
-                      minHeight={100}
-                      debounce={1}
                     >
                       <AreaChart
                         data={performanceData}
