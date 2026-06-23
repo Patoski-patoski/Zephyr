@@ -37,7 +37,7 @@ export declare class SolanaService {
         createdAt: BN;
         bump: number;
         lastSyncedPositionId: BN;
-        currentPosition: any;
+        activePositions: any[];
         takeProfitTriggerBps: number;
         takeProfitSellBps: number;
         copyActive: boolean;
@@ -70,7 +70,7 @@ export declare class SolanaService {
         createdAt: BN;
         bump: number;
         positionCounter: BN;
-        currentPosition: any;
+        activePositions: any[];
         totalRealizedProfit: BN;
         takeProfitTriggerBps: number;
         takeProfitSellBps: number;
@@ -95,7 +95,7 @@ export declare class SolanaService {
         createdAt: BN;
         bump: number;
         lastSyncedPositionId: BN;
-        currentPosition: any;
+        activePositions: any[];
         takeProfitTriggerBps: number;
         takeProfitSellBps: number;
         copyActive: boolean;
