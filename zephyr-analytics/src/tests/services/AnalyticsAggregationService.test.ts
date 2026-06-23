@@ -80,6 +80,7 @@ function makeVaultRow(overrides: Record<string, any> = {}) {
     currentTier: 2,
     highWaterMark: BigInt(1_000_000_000),
     totalRealizedProfit: BigInt(50_000_000),
+    balance: BigInt(0),
     isPaused: false,
     ...overrides,
   };
