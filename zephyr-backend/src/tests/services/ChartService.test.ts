@@ -35,6 +35,14 @@ describe("ChartService", () => {
   const PAIR = "SOL/USDC";
   const INTERVAL = CandleInterval.M1;
 
+  beforeEach(() => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: jest.fn(),
+    });
+  });
+
   afterEach(() => {
     jest.clearAllMocks();
   });

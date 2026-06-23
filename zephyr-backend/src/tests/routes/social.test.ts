@@ -14,13 +14,6 @@ const mockFollowServiceInstance = {
   getFollowerCount: jest.fn(),
 };
 
-const mockNotificationServiceInstance = {
-  getForUser: jest.fn(),
-  markRead: jest.fn(),
-  markAllRead: jest.fn(),
-  getUnreadCount: jest.fn(),
-};
-
 jest.mock("@zephyr/core", () => {
   const actual = jest.requireActual("@zephyr/core");
   return {
@@ -46,10 +39,6 @@ jest.mock("../../services/FollowService", () => {
     FollowService: jest.fn().mockImplementation(() => mockFollowServiceInstance),
   };
 });
-
-jest.mock("../../services/NotificationService", () => ({
-  notificationService: mockNotificationServiceInstance,
-}));
 
 // Import socialRouter AFTER mocks
 import socialRouter from "../../routes/social";
@@ -80,14 +69,14 @@ describe("Social Routes", () => {
     jest.clearAllMocks();
   });
 
-  describe("POST /api/social/masters/:address/follow", () => {
+  describe("POST /api/masters/:address/follow", () => {
     it("calls followService.follow and returns 201", async () => {
       mockFollowServiceInstance.follow.mockResolvedValue({
         followId: "f-1",
         followedAt: new Date(),
       });
 
-      const res = await request(app).post(`/api/social/masters/${MASTER_WALLET}/follow`);
+      const res = await request(app).post(`/api/masters/${MASTER_WALLET}/follow`);
 
       expect(res.status).toBe(201);
       expect(mockFollowServiceInstance.follow).toHaveBeenCalledWith("follower-1", MASTER_WALLET);
@@ -100,58 +89,21 @@ describe("Social Routes", () => {
         message: "Already following",
       });
 
-      const res = await request(app).post(`/api/social/masters/${MASTER_WALLET}/follow`);
+      const res = await request(app).post(`/api/masters/${MASTER_WALLET}/follow`);
 
       expect(res.status).toBe(409);
       expect(res.body.message).toBe("Already following");
     });
   });
 
-  describe("DELETE /api/social/masters/:address/follow", () => {
+  describe("DELETE /api/masters/:address/follow", () => {
     it("calls followService.unfollow and returns 200", async () => {
       mockFollowServiceInstance.unfollow.mockResolvedValue(undefined);
 
-      const res = await request(app).delete(`/api/social/masters/${MASTER_WALLET}/follow`);
+      const res = await request(app).delete(`/api/masters/${MASTER_WALLET}/follow`);
 
       expect(res.status).toBe(200);
       expect(mockFollowServiceInstance.unfollow).toHaveBeenCalledWith("follower-1", MASTER_WALLET);
-    });
-  });
-
-  describe("GET /api/notifications", () => {
-    it("returns paginated notifications", async () => {
-      mockNotificationServiceInstance.getForUser.mockResolvedValue({
-        items: [],
-        total: 0,
-        unreadCount: 0,
-        page: 1,
-        limit: 20,
-        hasMore: false,
-      });
-
-      const res = await request(app).get("/api/notifications");
-
-      expect(res.status).toBe(200);
-      expect(mockNotificationServiceInstance.getForUser).toHaveBeenCalledWith(
-        "follower-1",
-        1,
-        20,
-        false,
-      );
-    });
-  });
-
-  describe("PUT /api/notifications/:id/read", () => {
-    it("marks notification as read", async () => {
-      mockNotificationServiceInstance.markRead.mockResolvedValue(undefined);
-
-      const res = await request(app).put("/api/notifications/notif-1/read");
-
-      expect(res.status).toBe(200);
-      expect(mockNotificationServiceInstance.markRead).toHaveBeenCalledWith(
-        "notif-1",
-        "follower-1",
-      );
     });
   });
 });

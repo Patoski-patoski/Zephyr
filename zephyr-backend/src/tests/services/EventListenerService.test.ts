@@ -145,6 +145,7 @@ describe("EventListenerService", () => {
           updatedAt: expect.any(Date),
           peakBalance: BigInt(1100),
         },
+        include: { copier: true },
       });
     });
   });

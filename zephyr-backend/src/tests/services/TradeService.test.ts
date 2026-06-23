@@ -6,6 +6,8 @@ import { prisma, TradeStatus, VaultType } from "@zephyr/db";
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
 jest.mock("@zephyr/db", () => ({
+  VaultType: { MASTER: "MASTER", COPIER: "COPIER" },
+  TradeStatus: { PENDING: "PENDING", CONFIRMED: "CONFIRMED", FAILED: "FAILED" },
   prisma: {
     trade: {
       findUnique: jest.fn(),
@@ -16,6 +18,11 @@ jest.mock("@zephyr/db", () => ({
     },
     copierVault: {
       count: jest.fn(),
+      findMany: jest.fn(),
+      findUnique: jest.fn(),
+    },
+    masterExecutionVault: {
+      findUnique: jest.fn(),
     },
   },
 }));
@@ -65,7 +72,16 @@ describe("TradeService", () => {
         where: { signature: MOCK_SIGNATURE },
         include: {
           masterExecutionVault: {
-            include: { user: { select: { displayName: true, avatar: true } } },
+            select: {
+              vaultPda: true,
+              masterWallet: true,
+              takeProfitTriggerBps: true,
+              takeProfitSellBps: true,
+              stopLossTriggerBps: true,
+              stopLossSellBps: true,
+              stopLossTriggered: true,
+              user: { select: { displayName: true, avatar: true } },
+            },
           },
           copierVault: {
             include: { copier: { select: { displayName: true, avatar: true } } },
@@ -102,7 +118,16 @@ describe("TradeService", () => {
         skip: 0,
         include: {
           masterExecutionVault: {
-            include: { user: { select: { displayName: true, avatar: true } } },
+            select: {
+              vaultPda: true,
+              masterWallet: true,
+              takeProfitTriggerBps: true,
+              takeProfitSellBps: true,
+              stopLossTriggerBps: true,
+              stopLossSellBps: true,
+              stopLossTriggered: true,
+              user: { select: { displayName: true, avatar: true } },
+            },
           },
           copierVault: {
             include: { copier: { select: { displayName: true, avatar: true } } },
