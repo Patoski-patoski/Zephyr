@@ -14,7 +14,7 @@
 // localnet state (master vault, copier vault PDAs).
 
 import { expect } from "chai";
-import { describe, before, after, afterEach, it } from "node:test";
+import { describe, before, after, it } from "node:test";
 import { LAMPORTS_PER_SOL } from "@solana/web3.js";
 import { BN } from "@coral-xyz/anchor";
 import {
