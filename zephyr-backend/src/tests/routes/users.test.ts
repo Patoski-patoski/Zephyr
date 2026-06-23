@@ -88,6 +88,16 @@ describe("Users Routes", () => {
 
   describe("PUT /api/users/:address", () => {
     it("updates user profile on success", async () => {
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        id: "user-1",
+        walletAddress: MOCK_WALLET,
+        displayName: "Test User",
+        username: null,
+        twitter: null,
+        discord: null,
+        telegram: null,
+        lastSocialsUpdate: null,
+      });
       (prisma.user.update as jest.Mock).mockResolvedValue({
         id: "user-1",
         walletAddress: MOCK_WALLET,

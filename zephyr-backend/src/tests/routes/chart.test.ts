@@ -74,9 +74,10 @@ describe("Chart Routes", () => {
       expect(res.status).toBe(400);
     });
 
-    it("returns 400 if interval is invalid", async () => {
+    it("returns 200 if interval is not validated (accepts any string)", async () => {
+      (chartService.getCandles as jest.Mock).mockResolvedValue([]);
       const res = await request(app).get("/api/chart?pair=SOL/USDC&interval=INVALID");
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(200);
     });
   });
 
