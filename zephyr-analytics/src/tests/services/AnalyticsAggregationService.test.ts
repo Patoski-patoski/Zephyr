@@ -20,7 +20,12 @@ jest.mock("@zephyr/core", () => {
   return {
     ...actual,
     logger: {
-      child: () => ({ info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() }),
+      child: () => ({
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+        debug: jest.fn(),
+      }),
       info: jest.fn(),
       warn: jest.fn(),
       error: jest.fn(),
@@ -115,7 +120,9 @@ describe("AnalyticsAggregationService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     // Default oracle mock: SOL at $150
-    (fetchPythPrice as jest.Mock).mockResolvedValue({ microUsd: BigInt(150_000_000) });
+    (fetchPythPrice as jest.Mock).mockResolvedValue({
+      microUsd: BigInt(150_000_000),
+    });
   });
 
   // ── lifecycle ───────────────────────────────────────────────────────────────
@@ -146,7 +153,9 @@ describe("AnalyticsAggregationService", () => {
 
   describe("fetchSolPrice()", () => {
     it("returns SOL price in USD from the oracle", async () => {
-      (fetchPythPrice as jest.Mock).mockResolvedValue({ microUsd: BigInt(150_000_000) });
+      (fetchPythPrice as jest.Mock).mockResolvedValue({
+        microUsd: BigInt(150_000_000),
+      });
 
       const price = await analyticsAggregationService.fetchSolPrice();
       // 150_000_000 micro-USD / 1_000_000 = $150.00
@@ -154,7 +163,9 @@ describe("AnalyticsAggregationService", () => {
     });
 
     it("returns the cached price (0 on first failure) when oracle throws", async () => {
-      (fetchPythPrice as jest.Mock).mockRejectedValue(new Error("Oracle offline"));
+      (fetchPythPrice as jest.Mock).mockRejectedValue(
+        new Error("Oracle offline"),
+      );
 
       const price = await analyticsAggregationService.fetchSolPrice();
       // Cache is 0 before any successful call; returns cached fallback
@@ -170,14 +181,16 @@ describe("AnalyticsAggregationService", () => {
         { rolling30dAumUsd: new Decimal("100000") },
       ]);
 
-      const result = await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
+      const result =
+        await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
       expect(result).toBe(0);
     });
 
     it("returns 0 when there are no snapshots", async () => {
       (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValue([]);
 
-      const result = await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
+      const result =
+        await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
       expect(result).toBe(0);
     });
 
@@ -190,7 +203,8 @@ describe("AnalyticsAggregationService", () => {
         { rolling30dAumUsd: new Decimal("95000") },
       ]);
 
-      const result = await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
+      const result =
+        await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
       expect(result).toBe(2000); // 20% in bps
     });
 
@@ -201,14 +215,18 @@ describe("AnalyticsAggregationService", () => {
         { rolling30dAumUsd: new Decimal("100000") },
       ]);
 
-      const result = await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
+      const result =
+        await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
       expect(result).toBe(0);
     });
 
     it("handles oracle errors gracefully by returning 0", async () => {
-      (prisma.performanceSnapshot.findMany as jest.Mock).mockRejectedValue(new Error("DB error"));
+      (prisma.performanceSnapshot.findMany as jest.Mock).mockRejectedValue(
+        new Error("DB error"),
+      );
 
-      const result = await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
+      const result =
+        await analyticsAggregationService.computeMaxDrawdown(MASTER_VAULT_ID);
       expect(result).toBe(0);
     });
   });
@@ -229,7 +247,9 @@ describe("AnalyticsAggregationService", () => {
     });
 
     it("returns zeroed counts on DB error (graceful degradation)", async () => {
-      (prisma.masterExecutionVault.count as jest.Mock).mockRejectedValue(new Error("DB offline"));
+      (prisma.masterExecutionVault.count as jest.Mock).mockRejectedValue(
+        new Error("DB offline"),
+      );
 
       const stats = await analyticsAggregationService.getStats();
 
@@ -242,7 +262,9 @@ describe("AnalyticsAggregationService", () => {
 
   describe("runForVault()", () => {
     it("does nothing when the vault ID is not found", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(null);
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
+        null,
+      );
 
       await analyticsAggregationService.runForVault("nonexistent-id");
 
@@ -250,26 +272,34 @@ describe("AnalyticsAggregationService", () => {
     });
 
     it("upserts a PerformanceSnapshot for the vault", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(makeVaultRow());
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
+        makeVaultRow(),
+      );
       seedMetricMocks();
 
       await analyticsAggregationService.runForVault(MASTER_VAULT_ID);
 
       expect(prisma.performanceSnapshot.upsert).toHaveBeenCalledTimes(1);
 
-      const upsertCall = (prisma.performanceSnapshot.upsert as jest.Mock).mock.calls[0][0];
-      expect(upsertCall.where.vault_snapshot_date.masterExecutionVaultId).toBe(MASTER_VAULT_ID);
+      const upsertCall = (prisma.performanceSnapshot.upsert as jest.Mock).mock
+        .calls[0][0];
+      expect(upsertCall.where.vault_snapshot_date.masterExecutionVaultId).toBe(
+        MASTER_VAULT_ID,
+      );
     });
 
     it("updates the six rolling metric columns on MasterExecutionVault", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(makeVaultRow());
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
+        makeVaultRow(),
+      );
       seedMetricMocks();
 
       await analyticsAggregationService.runForVault(MASTER_VAULT_ID);
 
       expect(prisma.masterExecutionVault.update).toHaveBeenCalledTimes(1);
 
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
+      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock
+        .calls[0][0];
       const data = updateCall.data;
 
       expect(data).toHaveProperty("daysActive");
@@ -289,12 +319,15 @@ describe("AnalyticsAggregationService", () => {
 
       await analyticsAggregationService.runForVault(MASTER_VAULT_ID);
 
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
+      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock
+        .calls[0][0];
       expect(updateCall.data.daysActive).toBe(10);
     });
 
     it("computes winRateBps from the raw SQL result", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(makeVaultRow());
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
+        makeVaultRow(),
+      );
 
       // Override win rate raw: 75 wins out of 100 = 7500 bps
       (prisma.$queryRaw as jest.Mock)
@@ -312,12 +345,15 @@ describe("AnalyticsAggregationService", () => {
 
       await analyticsAggregationService.runForVault(MASTER_VAULT_ID);
 
-      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock.calls[0][0];
+      const updateCall = (prisma.masterExecutionVault.update as jest.Mock).mock
+        .calls[0][0];
       expect(updateCall.data.winRateBps).toBe(7500);
     });
 
     it("computes AUM correctly from copier vault lamport balances", async () => {
-      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(makeVaultRow());
+      (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
+        makeVaultRow(),
+      );
 
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ winning: 0n, total: 0n }])
@@ -340,9 +376,12 @@ describe("AnalyticsAggregationService", () => {
 
       await analyticsAggregationService.runForVault(MASTER_VAULT_ID);
 
-      const upsertCall = (prisma.performanceSnapshot.upsert as jest.Mock).mock.calls[0][0];
+      const upsertCall = (prisma.performanceSnapshot.upsert as jest.Mock).mock
+        .calls[0][0];
       // rolling30dAumUsd should be $300.00
-      expect(parseFloat(upsertCall.create.rolling30dAumUsd.toString())).toBeCloseTo(300, 0);
+      expect(
+        parseFloat(upsertCall.create.rolling30dAumUsd.toString()),
+      ).toBeCloseTo(300, 0);
     });
   });
 
@@ -367,7 +406,9 @@ describe("AnalyticsAggregationService", () => {
         makeVaultRow({ id: "vault-2", vaultPda: "pda-2" }),
       ];
 
-      (prisma.masterExecutionVault.findMany as jest.Mock).mockResolvedValue(vaults);
+      (prisma.masterExecutionVault.findMany as jest.Mock).mockResolvedValue(
+        vaults,
+      );
 
       // Seed metric mocks for each vault call
       for (let i = 0; i < 2; i++) {
@@ -375,14 +416,20 @@ describe("AnalyticsAggregationService", () => {
           .mockResolvedValueOnce([{ winning: 0n, total: 0n }])
           .mockResolvedValueOnce([{ vol: "0" }]);
         (prisma.copierVault.findMany as jest.Mock).mockResolvedValueOnce([]);
-        (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce([]);
+        (
+          prisma.performanceSnapshot.findMany as jest.Mock
+        ).mockResolvedValueOnce([]);
         (prisma.copierVault.count as jest.Mock)
           .mockResolvedValueOnce(0)
           .mockResolvedValueOnce(0)
           .mockResolvedValueOnce(0);
         (prisma.trade.findMany as jest.Mock).mockResolvedValueOnce([]);
-        (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce({});
-        (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce({});
+        (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce(
+          {},
+        );
+        (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce(
+          {},
+        );
       }
 
       await analyticsAggregationService.runDailyAggregation();
@@ -396,28 +443,38 @@ describe("AnalyticsAggregationService", () => {
         makeVaultRow({ id: "vault-fail", vaultPda: "pda-fail" }),
         makeVaultRow({ id: "vault-ok-2", vaultPda: "pda-ok-2" }),
       ];
-      (prisma.masterExecutionVault.findMany as jest.Mock).mockResolvedValue(vaults);
+      (prisma.masterExecutionVault.findMany as jest.Mock).mockResolvedValue(
+        vaults,
+      );
 
       // Vault 1: OK
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ winning: 0n, total: 0n }])
         .mockResolvedValueOnce([{ vol: "0" }]);
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce([]);
+      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce(
+        [],
+      );
       (prisma.copierVault.count as jest.Mock)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0);
       (prisma.trade.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce({});
-      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce({});
+      (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce(
+        {},
+      );
+      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce(
+        {},
+      );
 
       // Vault 2: FAIL during upsert
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ winning: 0n, total: 0n }])
         .mockResolvedValueOnce([{ vol: "0" }]);
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce([]);
+      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce(
+        [],
+      );
       (prisma.copierVault.count as jest.Mock)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
@@ -428,23 +485,33 @@ describe("AnalyticsAggregationService", () => {
       );
       // update won't be called because upsert failed (Parallel.all) - wait, they are in Promise.all!
       // If one fails in Promise.all, it throws.
-      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce({});
+      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce(
+        {},
+      );
 
       // Vault 3: OK
       (prisma.$queryRaw as jest.Mock)
         .mockResolvedValueOnce([{ winning: 0n, total: 0n }])
         .mockResolvedValueOnce([{ vol: "0" }]);
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce([]);
+      (prisma.performanceSnapshot.findMany as jest.Mock).mockResolvedValueOnce(
+        [],
+      );
       (prisma.copierVault.count as jest.Mock)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0)
         .mockResolvedValueOnce(0);
       (prisma.trade.findMany as jest.Mock).mockResolvedValueOnce([]);
-      (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce({});
-      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce({});
+      (prisma.performanceSnapshot.upsert as jest.Mock).mockResolvedValueOnce(
+        {},
+      );
+      (prisma.masterExecutionVault.update as jest.Mock).mockResolvedValueOnce(
+        {},
+      );
 
-      await expect(analyticsAggregationService.runDailyAggregation()).resolves.not.toThrow();
+      await expect(
+        analyticsAggregationService.runDailyAggregation(),
+      ).resolves.not.toThrow();
 
       // Total upsert calls: 3 (even the failed one counts as a call)
       expect(prisma.performanceSnapshot.upsert).toHaveBeenCalledTimes(3);

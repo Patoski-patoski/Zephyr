@@ -135,7 +135,9 @@ class AnalyticsAggregationService {
       },
     });
 
-    log.info(`Found ${vaults.length} active master vault(s) to aggregate for ${snapshotDate.toISOString().split('T')[0]}`);
+    log.info(
+      `Found ${vaults.length} active master vault(s) to aggregate for ${snapshotDate.toISOString().split("T")[0]}`,
+    );
 
     let succeeded = 0;
     let failed = 0;
@@ -207,7 +209,7 @@ class AnalyticsAggregationService {
       totalTrades: number;
     },
     snapshotDate: Date,
-    endDate: Date
+    endDate: Date,
   ): Promise<void> {
     const rollingSince = this.daysAgoUtcMidnight(ROLLING_DAYS);
 
@@ -232,7 +234,12 @@ class AnalyticsAggregationService {
       this.computeMaxDrawdown(vault.id),
       this.computeCopierRetention(vault.id),
       this.countActiveCopiers(vault.id),
-      this.computeDailyTradeStats(vault.id, snapshotDate, endDate, this.cachedSolPriceUsd),
+      this.computeDailyTradeStats(
+        vault.id,
+        snapshotDate,
+        endDate,
+        this.cachedSolPriceUsd,
+      ),
     ]);
 
     const daysActive = this.computeDaysActive(vault.createdAt);
@@ -257,7 +264,9 @@ class AnalyticsAggregationService {
         metrics,
         dailyStats,
         tierAtSnapshot: vault.currentTier,
-        totalRealizedProfit: vault.totalRealizedProfit ? Number(vault.totalRealizedProfit) : 0,
+        totalRealizedProfit: vault.totalRealizedProfit
+          ? Number(vault.totalRealizedProfit)
+          : 0,
         totalTradesLifetime: vault.totalTrades,
       }),
       this.updateVaultMetrics(vault.id, metrics),
@@ -266,7 +275,7 @@ class AnalyticsAggregationService {
     log.info("✅ Vault aggregated", {
       vaultPda: vault.vaultPda,
       tier: vault.currentTier,
-      snapshotDate: snapshotDate.toISOString().split('T')[0],
+      snapshotDate: snapshotDate.toISOString().split("T")[0],
     });
   }
 
@@ -586,7 +595,9 @@ class AnalyticsAggregationService {
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
       copierRetentionBps: metrics.copierRetentionBps,
-      cumulativeRealizedProfitUsd: new Decimal((totalRealizedProfit / 1_000_000).toFixed(2)),
+      cumulativeRealizedProfitUsd: new Decimal(
+        (totalRealizedProfit / 1_000_000).toFixed(2),
+      ),
       tierAtSnapshot,
     };
 
