@@ -40,9 +40,9 @@ jobs:
       - run: npm run build --workspace=packages/zephyr-core
       - run: npm run generate --workspace=packages/zephyr-db
       - run: npm run build --workspace=packages/zephyr-db
-      - run: npx tsc --noEmit --workspace=zephyr-backend
-      - run: npx tsc --noEmit --workspace=zephyr-indexer
-      - run: npx tsc --noEmit --workspace=zephyr-analytics
+      - run: npm run typecheck --workspace=zephyr-backend
+      - run: npm run typecheck --workspace=zephyr-indexer
+      - run: npm run typecheck --workspace=zephyr-analytics
 
   test:
     name: Test

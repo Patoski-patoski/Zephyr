@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "SERVICE_NAME=zephyr-backend nodemon",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
     "start": "node dist/index.js",
     "lint": "eslint 'src/**/*.ts'",
     "format": "prettier --write 'src/**/*.ts'",
