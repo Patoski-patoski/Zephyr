@@ -10,6 +10,7 @@ import type { Server as HttpServer } from "http";
 jest.mock("ws", () => {
   const mWebSocketServer = jest.fn().mockImplementation(() => ({
     on: jest.fn(),
+    close: jest.fn(),
     clients: new Set(),
   }));
   const mWebSocket = { OPEN: 1, Server: mWebSocketServer };
@@ -36,6 +37,7 @@ describe("WebSocketService", () => {
   });
 
   afterEach(() => {
+    webSocketService.shutdown();
     jest.clearAllMocks();
   });
 
@@ -51,8 +53,8 @@ describe("WebSocketService", () => {
       webSocketService.initialize(mockHttpServer);
       const mockWss = (WebSocketServer as unknown as jest.Mock).mock.results[0].value;
 
-      const mockClient1 = { readyState: 1, send: jest.fn() }; // 1 = OPEN
-      const mockClient2 = { readyState: 0, send: jest.fn() }; // 0 = CONNECTING
+      const mockClient1 = { readyState: 1, send: jest.fn(), terminate: jest.fn(), ping: jest.fn() }; // 1 = OPEN
+      const mockClient2 = { readyState: 0, send: jest.fn(), terminate: jest.fn(), ping: jest.fn() }; // 0 = CONNECTING
 
       mockWss.clients.add(mockClient1);
       mockWss.clients.add(mockClient2);
