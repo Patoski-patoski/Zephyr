@@ -11,7 +11,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@zephyr/db";
 import pg from "pg";
-import { master, copier, masterVaultPda, copierVaultPda } from "../setup.integration.test";
+import {
+  master,
+  copier,
+  masterVaultPda,
+  copierVaultPda,
+} from "../setup.integration.test";
 
 // ─── Test database client ─────────────────────────────────────────────────────
 
@@ -27,7 +32,9 @@ if (!testConnectionString) {
 
 const testPool = new pg.Pool({
   connectionString: testConnectionString,
-  ssl: testConnectionString.includes("localhost") ? false : { rejectUnauthorized: false },
+  ssl: testConnectionString.includes("localhost")
+    ? false
+    : { rejectUnauthorized: false },
 });
 
 export const testPrisma = new PrismaClient({
@@ -73,7 +80,9 @@ export async function upsertTestMasterVault() {
     create: {
       vaultPda: masterVaultPda.toBase58(),
       masterWallet: master.publicKey.toBase58(),
-      programId: process.env.PROGRAM_ID ?? "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+      programId:
+        process.env.PROGRAM_ID ??
+        "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
       bump: 255, // placeholder — real bump from chain is asserted separately
     },
   });
@@ -91,7 +100,9 @@ export async function upsertTestCopierVault(masterVaultId: string) {
       copierWallet: copier.publicKey.toBase58(),
       masterExecutionVaultId: masterVaultId,
       masterExecutionVaultPda: masterVaultPda.toBase58(),
-      programId: process.env.PROGRAM_ID ?? "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+      programId:
+        process.env.PROGRAM_ID ??
+        "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
       bump: 255,
       maxLossPct: 80,
       maxTradeSizePct: 100,
@@ -136,7 +147,9 @@ export async function cleanupAllTestData(): Promise<void> {
   await cleanupPerformanceSnapshots();
 
   await testPrisma.trade.deleteMany({
-    where: { vaultPda: { in: [masterVaultPda.toBase58(), copierVaultPda.toBase58()] } },
+    where: {
+      vaultPda: { in: [masterVaultPda.toBase58(), copierVaultPda.toBase58()] },
+    },
   });
 
   await testPrisma.copierVault.deleteMany({

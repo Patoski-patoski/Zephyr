@@ -18,6 +18,10 @@ vi.mock('../../../../trades/useTrades', () => ({
   useCopierTrades: vi.fn(() => ({
     trades: [],
     refetch: vi.fn()
+  })),
+  useMasterTrades: vi.fn(() => ({
+    trades: [],
+    refetch: vi.fn()
   }))
 }))
 
@@ -32,6 +36,23 @@ vi.mock('../../../../../Context/GeneralContext', () => ({
   useGeneralContext: vi.fn(() => ({
     setWalletModal: vi.fn()
   }))
+}))
+
+vi.mock('../../../../../core/config/solanaWallet', () => ({
+  explorerClusterParam: vi.fn(() => ''),
+  SOLANA_NETWORK: 'mainnet-beta'
+}))
+
+vi.mock('../../../../../core/hooks/usePrice', () => ({
+  useSolPrice: vi.fn(() => ({ data: 150, isLoading: false }))
+}))
+
+vi.mock('../../../../master/useUserVaults', () => ({
+  useUserVaults: vi.fn(() => ({ data: [], isLoading: false }))
+}))
+
+vi.mock('../../../../../core/hooks/useTokenMetadata', () => ({
+  useTokenMetadata: vi.fn(() => ({ data: {}, isLoading: false }))
 }))
 
 describe('LiveTrade', () => {

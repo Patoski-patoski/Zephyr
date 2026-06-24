@@ -1,24 +1,98 @@
 // backend/tests/services/ObserverPatternIndexer.test.ts
 
-import { PublicKey, Keypair } from "@solana/web3.js";
+import {
+  PublicKey,
+  Keypair,
+} from "@solana/web3.js";
 import { BN, AnchorProvider } from "@coral-xyz/anchor";
 import { prisma } from "@zephyr/db";
 import bs58 from "bs58";
+// import { jest } from "@jest/globals";
 import { initializeObserverPatternIndexer } from "../../services/ObserverPatternIndexer";
+
+jest.mock("@solana/web3.js", () => {
+  const actual = jest.requireActual("@solana/web3.js");
+  return {
+    ...actual,
+    TransactionMessage: jest.fn().mockImplementation(() => ({
+      compileToLegacyMessage: jest.fn().mockReturnValue({
+        serializedMessage: Buffer.alloc(100),
+        signatures: [],
+      }),
+    })),
+    VersionedTransaction: jest.fn().mockImplementation(() => ({
+      sign: jest.fn(),
+      signatures: [Buffer.alloc(64)],
+      serialize: jest.fn().mockReturnValue(Buffer.alloc(200)),
+    })),
+  };
+});
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 
+const mockOnSlotChange = jest.fn();
+
 jest.mock("@zephyr/core", () => ({
-  ...jest.requireActual("@zephyr/core"),
   solanaService: {
-    getConnection: jest.fn().mockReturnValue({}),
+    getConnection: jest.fn().mockReturnValue({
+      onSlotChange: (...args: any[]) => mockOnSlotChange(...args),
+      getLatestBlockhash: jest.fn().mockResolvedValue({
+        blockhash: "mock-blockhash",
+        lastValidBlockHeight: 12345,
+      }),
+      sendRawTransaction: jest.fn().mockResolvedValue("mock-tx-sig"),
+    }),
     getProgramId: jest
       .fn()
       .mockReturnValue(
         new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"),
       ),
   },
+  logger: {
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+    debug: jest.fn(),
+    child: jest.fn().mockReturnThis(),
+  },
+  getTokenMetadata: jest.fn().mockResolvedValue({ decimals: 9, symbol: "SOL" }),
 }));
+
+jest.mock("@zephyr/db", () => ({
+  prisma: {
+    copierVault: {
+      count: jest.fn().mockResolvedValue(0),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
+    masterExecutionVault: {
+      count: jest.fn().mockResolvedValue(0),
+    },
+    trade: {
+      count: jest.fn().mockResolvedValue(0),
+      create: jest.fn().mockResolvedValue({}),
+      findFirst: jest.fn().mockResolvedValue(null),
+      upsert: jest.fn().mockResolvedValue({}),
+    },
+  },
+  VaultType: { MASTER: "MASTER", COPIER: "COPIER" },
+  TradeStatus: { CONFIRMED: "CONFIRMED", FAILED: "FAILED", PENDING: "PENDING" },
+}));
+
+jest.mock("../../services/JitoService", () => ({
+  jitoService: {
+    sendBundle: jest.fn().mockResolvedValue("mock-bundle-id"),
+    getRandomTipAccount: jest
+      .fn()
+      .mockReturnValue(
+        new (jest.requireActual("@solana/web3.js").PublicKey)(
+          "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+        ),
+      ),
+  },
+}));
+
+const { jitoService: mockJitoService } =
+  jest.requireMock("../../services/JitoService");
 
 // ─── Anchor mock ──────────────────────────────────────────────────────────────
 //
@@ -39,10 +113,26 @@ jest.mock("@coral-xyz/anchor", () => {
       ),
       addEventListener: mockAddEventListener,
       removeEventListener: mockRemoveEventListener,
+      account: {
+        config: {
+          fetch: jest.fn().mockResolvedValue({
+            feeWallet: new (jest.requireActual("@solana/web3.js").PublicKey)(
+              "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+            ),
+          }),
+        },
+      },
       methods: {
         mirrorTrade: jest.fn().mockReturnValue({
           accountsPartial: jest.fn().mockReturnThis(),
           signers: jest.fn().mockReturnThis(),
+          instruction: jest.fn().mockResolvedValue({
+            keys: [],
+            programId: new (jest.requireActual("@solana/web3.js").PublicKey)(
+              "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+            ),
+            data: Buffer.alloc(8),
+          }),
           rpc: mockMirrorTradeRpc,
         }),
       },
@@ -213,14 +303,14 @@ describe("ObserverPatternIndexer", () => {
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
       (prisma.trade.create as jest.Mock).mockResolvedValue({});
+      (prisma.trade.findFirst as jest.Mock).mockResolvedValue(null);
 
       await (indexer as any).handleTradeExecuted(
         mockEvent,
         12345,
         "original-sig",
       );
-
-      expect(mockMirrorTradeRpc).toHaveBeenCalledTimes(1);
+      expect(mockJitoService.sendBundle).toHaveBeenCalledTimes(1);
     });
 
     it("records the mirror trade in the database after on-chain execution", async () => {
@@ -241,6 +331,7 @@ describe("ObserverPatternIndexer", () => {
       ];
       (prisma.copierVault.findMany as jest.Mock).mockResolvedValue(copiers);
       (prisma.trade.create as jest.Mock).mockResolvedValue({});
+      (prisma.trade.findFirst as jest.Mock).mockResolvedValue(null);
 
       await (indexer as any).handleTradeExecuted(
         mockEvent,
@@ -248,12 +339,11 @@ describe("ObserverPatternIndexer", () => {
         "original-sig",
       );
 
-      expect(prisma.trade.create).toHaveBeenCalledWith(
+      expect(prisma.trade.upsert).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({
+          create: expect.objectContaining({
             vaultType: "COPIER",
             copierVaultId: "copier-1",
-            status: "CONFIRMED",
           }),
         }),
       );

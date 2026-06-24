@@ -49,7 +49,7 @@ describe("TierService (Analytics)", () => {
           changeType: TierChangeType.UPGRADE,
           confirmedSlot: SLOT,
         }),
-      })
+      }),
     );
     expect(prisma.masterExecutionVault.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -59,7 +59,7 @@ describe("TierService (Analytics)", () => {
           pendingDowngradeTier: 0,
           tierConfirmedSlot: SLOT,
         }),
-      })
+      }),
     );
   });
 
@@ -79,7 +79,7 @@ describe("TierService (Analytics)", () => {
           pendingDowngradeTier: 2,
           tierConfirmedSlot: SLOT,
         }),
-      })
+      }),
     );
     // currentTier should NOT be updated on staging
     expect(prisma.masterExecutionVault.update).not.toHaveBeenCalledWith(
@@ -87,7 +87,7 @@ describe("TierService (Analytics)", () => {
         data: expect.objectContaining({
           currentTier: 2,
         }),
-      })
+      }),
     );
   });
 });

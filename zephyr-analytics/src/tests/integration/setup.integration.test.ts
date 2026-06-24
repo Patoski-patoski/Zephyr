@@ -8,7 +8,13 @@
 //   - All PDA addresses derived with the same seeds as the smart contract
 //   - airdropIfNeeded() helper so individual tests don't have to manage SOL
 
-import { Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
+import {
+  Connection,
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  SystemProgram,
+} from "@solana/web3.js";
 import { AnchorProvider, Program, Wallet, BN } from "@coral-xyz/anchor";
 import { IDL, Zephyr } from "@zephyr/program";
 import { logger } from "@zephyr/core";
@@ -55,17 +61,26 @@ export const provider = makeProvider(authority);
 export const program = new Program<Zephyr>(IDL as any, makeProvider(authority));
 
 /** Program instance signed by `master` */
-export const programAsMaster = new Program<Zephyr>(IDL as any, makeProvider(master));
+export const programAsMaster = new Program<Zephyr>(
+  IDL as any,
+  makeProvider(master),
+);
 
 /** Program instance signed by `copier` */
-export const programAsCopier = new Program<Zephyr>(IDL as any, makeProvider(copier));
+export const programAsCopier = new Program<Zephyr>(
+  IDL as any,
+  makeProvider(copier),
+);
 
 // ─── PDA derivation ───────────────────────────────────────────────────────────
 //
 // Seeds must match exactly what initialize_tier_config.rs / initialize_master_vault.rs
 // etc. use. These are the same seeds used in the smart contract tests.
 
-export const [configPda] = PublicKey.findProgramAddressSync([Buffer.from("config")], PROGRAM_ID);
+export const [configPda] = PublicKey.findProgramAddressSync(
+  [Buffer.from("config")],
+  PROGRAM_ID,
+);
 export const [riskConfigPda] = PublicKey.findProgramAddressSync(
   [Buffer.from("risk_config")],
   PROGRAM_ID,
@@ -82,7 +97,11 @@ export const [masterVaultPda] = PublicKey.findProgramAddressSync(
 );
 
 export const [copierVaultPda] = PublicKey.findProgramAddressSync(
-  [Buffer.from("vault"), copier.publicKey.toBuffer(), masterVaultPda.toBuffer()],
+  [
+    Buffer.from("vault"),
+    copier.publicKey.toBuffer(),
+    masterVaultPda.toBuffer(),
+  ],
   PROGRAM_ID,
 );
 
@@ -98,7 +117,10 @@ export async function airdropIfNeeded(kp: Keypair): Promise<void> {
   const balance = await connection.getBalance(kp.publicKey);
   if (balance >= MIN_BALANCE) return;
 
-  const sig = await connection.requestAirdrop(kp.publicKey, 5 * LAMPORTS_PER_SOL);
+  const sig = await connection.requestAirdrop(
+    kp.publicKey,
+    5 * LAMPORTS_PER_SOL,
+  );
 
   // More robust confirmation for localnet
   const latestBlockhash = await connection.getLatestBlockhash();
@@ -116,7 +138,11 @@ export async function airdropIfNeeded(kp: Keypair): Promise<void> {
  * Airdrop to all test keypairs. Call once in the top-level before() hook.
  */
 export async function fundAllKeypairs(): Promise<void> {
-  await Promise.all([airdropIfNeeded(authority), airdropIfNeeded(master), airdropIfNeeded(copier)]);
+  await Promise.all([
+    airdropIfNeeded(authority),
+    airdropIfNeeded(master),
+    airdropIfNeeded(copier),
+  ]);
   await initializeGlobalState();
 }
 

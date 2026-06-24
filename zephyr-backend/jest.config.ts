@@ -30,9 +30,9 @@ const config: Config = {
 
   // ts-jest: use the project tsconfig, skip type-check on test files for speed
   transform: {
-    // '^.+\\.tsx?$' to process js/ts with `ts-jest`
-    // '^.+\\.m?[tj]sx?$' to process js/ts/mjs/mts with `ts-jest`
-    "^.+\\.m?[tj]sx?$": [
+    // '^.+\\.tsx?$' to process ts with `ts-jest`
+    // '^.+\\.m?tsx?$' to process ts/mts with `ts-jest`
+    "^.+\\.m?tsx?$": [
       "ts-jest",
       {
         useESM: true,

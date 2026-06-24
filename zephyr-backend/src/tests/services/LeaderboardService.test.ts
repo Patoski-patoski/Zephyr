@@ -16,6 +16,11 @@ jest.mock("@zephyr/core", () => {
 });
 
 jest.mock("@zephyr/db", () => ({
+  Prisma: {
+    join: (arr: any[]) => arr.join(","),
+  },
+  VaultType: { MASTER: "MASTER" },
+  TradeType: { SELL: "SELL", PARTIAL_SELL: "PARTIAL_SELL" },
   prisma: {
     masterExecutionVault: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -28,6 +33,7 @@ jest.mock("@zephyr/db", () => ({
     },
     trade: {
       findMany: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
     },
     copierVault: {
       findMany: jest.fn().mockResolvedValue([]),

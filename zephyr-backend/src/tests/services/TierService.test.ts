@@ -9,7 +9,7 @@ import { Keypair } from "@solana/web3.js";
 // import jest from "jest";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
-import { tierService, TIER_LABELS } from "../../services/TierService";
+import { tierService, TIER_SHORT_LABELS } from "../../services/TierService";
 import { prisma, Decimal } from "@zephyr/db";
 import { NotFoundError, BadRequestError } from "@zephyr/core";
 
@@ -124,7 +124,7 @@ describe("TierService", () => {
     });
 
     it("returns the correct tier label for each tier index", async () => {
-      for (const [idx, label] of Object.entries(TIER_LABELS)) {
+      for (const [idx, label] of Object.entries(TIER_SHORT_LABELS)) {
         (prisma.masterExecutionVault.findUnique as jest.Mock).mockResolvedValue(
           makeVault({ currentTier: Number(idx) }),
         );
@@ -171,7 +171,7 @@ describe("TierService", () => {
 
       expect(result.hasPendingDowngrade).toBe(true);
       expect(result.pendingDowngradeTier).toBe(2);
-      expect(result.pendingDowngradeTierLabel).toBe(TIER_LABELS[2]);
+      expect(result.pendingDowngradeTierLabel).toBe(TIER_SHORT_LABELS[2]);
     });
   });
 
