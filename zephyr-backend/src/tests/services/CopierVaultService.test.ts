@@ -28,25 +28,33 @@ jest.mock("@zephyr/core", () => {
       getProgramId: jest
         .fn()
         .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
-      getVaultPDA: jest
-        .fn()
-        .mockReturnValue([new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu"), 255]),
+      getVaultPDA: jest.fn(),
+      getCopierVaultAccount: jest.fn(),
     },
   };
 });
 
-jest.mock("@zephyr/db", () => ({
-  prisma: {
-    copierVault: {
-      upsert: jest.fn(),
-      create: jest.fn(),
+jest.mock("@zephyr/db", () => {
+  class MockDecimal {
+    value: number;
+    constructor(value: number) {
+      this.value = value;
+    }
+  }
+  return {
+    Decimal: MockDecimal,
+    prisma: {
+      copierVault: {
+        upsert: jest.fn(),
+        create: jest.fn(),
+      },
+      user: {
+        findUnique: jest.fn(),
+        create: jest.fn(),
+      },
     },
-    user: {
-      findUnique: jest.fn(),
-      create: jest.fn(),
-    },
-  },
-}));
+  };
+});
 
 jest.mock("../../services/repository/CopierVaultRepository", () => ({
   copierVaultRepository: {
@@ -64,17 +72,6 @@ jest.mock("../../services/MasterVaultService", () => ({
   },
 }));
 
-jest.mock("@zephyr/core", () => ({
-  ...jest.requireActual("@zephyr/core"),
-  solanaService: {
-    getCopierVaultAccount: jest.fn(),
-    getProgramId: jest
-      .fn()
-      .mockReturnValue(new PublicKey("54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu")),
-    getVaultPDA: jest.fn(),
-  },
-}));
-
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe("CopierVaultService", () => {
@@ -83,20 +80,20 @@ describe("CopierVaultService", () => {
   const MOCK_COPIER_WALLET = "mBKqcnGotbsSb5vNrdyhzZ5EhqZdids9QYiTRckvi7v";
 
   describe("syncCopierVaultFromChain", () => {
-    it("updates vault to isPaused: true if not found on-chain", async () => {
+    it("returns null if not found on-chain and not in DB", async () => {
       (solanaService.getCopierVaultAccount as jest.Mock).mockResolvedValue(null);
+      (copierVaultRepository.findCopierVaultByPda as jest.Mock).mockResolvedValue(null);
 
-      await copierVaultService.syncCopierVaultFromChain(MOCK_VAULT_PDA);
+      const result = await copierVaultService.syncCopierVaultFromChain(MOCK_VAULT_PDA);
 
-      expect(copierVaultRepository.updateCopierVault).toHaveBeenCalledWith(MOCK_VAULT_PDA, {
-        isPaused: true,
-      });
+      expect(result).toBeNull();
+      expect(copierVaultRepository.updateCopierVault).not.toHaveBeenCalled();
     });
 
     it("upserts vault data if found on-chain", async () => {
       const mockOnChainData = {
         copier: new PublicKey(MOCK_COPIER_WALLET),
-        masterVault: new PublicKey(MOCK_MASTER_WALLET), // Should be Master Vault PDA actually, but for simplicity...
+        masterVault: new PublicKey(MOCK_MASTER_WALLET),
         balance: new BN(1000),
         totalDeposited: new BN(1000),
         riskParams: { maxLossPct: 10, maxTradeSizePct: 20, maxDrawdownPct: 30 },
@@ -127,7 +124,7 @@ describe("CopierVaultService", () => {
       };
 
       (solanaService.getCopierVaultAccount as jest.Mock).mockResolvedValue(mockOnChainData);
-      (masterVaultService.getMasterVaultByWallet as jest.Mock).mockResolvedValue({
+      (masterVaultService.getMasterVaultByPDA as jest.Mock).mockResolvedValue({
         id: "master-id",
       });
 
@@ -167,7 +164,7 @@ describe("CopierVaultService", () => {
     it("creates a new copier vault and ensures user exists", async () => {
       (masterVaultService.getMasterVaultByWallet as jest.Mock).mockResolvedValue({
         id: "master-id",
-        vaultPda: "master-pda",
+        vaultPda: "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
         programId: "prog-id",
       });
       (solanaService.getVaultPDA as jest.Mock).mockReturnValue([

@@ -55,7 +55,7 @@ zephy_tracker.md
 *.png
 
 # Build scripts
-scripts/
+scripts/build-and-package.sh
 
 # Misc
 index.js

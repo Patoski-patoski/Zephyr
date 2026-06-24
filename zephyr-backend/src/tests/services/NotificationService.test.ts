@@ -30,6 +30,9 @@ jest.mock("@zephyr/db", () => {
       follow: {
         findMany: jest.fn(),
       },
+      user: {
+        findUnique: jest.fn(),
+      },
     },
     NotificationType: {
       NEW_FOLLOWER: "NEW_FOLLOWER",
@@ -52,6 +55,11 @@ describe("NotificationService", () => {
 
   describe("create", () => {
     it("successfully creates a single notification", async () => {
+      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+        notifyTradeExecution: true,
+        notifyVaultActivity: true,
+        notifyCopyTrading: true,
+      });
       (prisma.notification.create as jest.Mock).mockResolvedValue({ id: "notif-1" });
 
       const result = await notificationService.create(
@@ -82,7 +90,10 @@ describe("NotificationService", () => {
       );
 
       expect(prisma.follow.findMany).toHaveBeenCalledWith({
-        where: { masterWallet: "master-wallet" },
+        where: {
+          masterWallet: "master-wallet",
+          follower: { notifyCopyTrading: true },
+        },
         select: { followerId: true },
       });
       expect(prisma.notification.createMany).toHaveBeenCalled();
