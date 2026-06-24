@@ -35,7 +35,7 @@ const CONFIG_PARAMS = {
   slotGraceWindow: 4,
   protocolVersion: 1,
   // The executor we identified from your logs
-  trustedExecutor: new PublicKey("FQtMrhPXc6taxXPvMZGjqUDKuDwneBZZX4XdCFFtALWp"),
+  trustedExecutor: new PublicKey("GehbXpaTFNbRGNukRuww8ZBNgt7MctKpJ342VCHD1zg7"),
 };
 
 const RISK_PARAMS = {
