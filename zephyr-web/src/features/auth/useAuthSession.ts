@@ -17,7 +17,7 @@ export function useAuthSession() {
 
   const query = useQuery<AuthMeResponse>({
     queryKey: ["auth-me"],
-    queryFn: () => authFetch<AuthMeResponse>("/api/auth/me"),
+    queryFn: () => authFetch<AuthMeResponse>("/api/v1/auth/me"),
     enabled: hydrated && !!token,
     retry: false,
     staleTime: Infinity,

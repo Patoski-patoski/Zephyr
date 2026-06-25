@@ -661,7 +661,7 @@ export const useVaultOperations = () => {
         // 1. Fetch Tier Metrics from backend
         console.log("Fetching tier metrics for trade...");
         const tierRes = await authFetch<{ success: boolean; data: TierState }>(
-          `/api/tier/masters/${publicKey.toBase58()}/tier`,
+          `/api/v1/tier/masters/${publicKey.toBase58()}/tier`,
         );
 
         if (!tierRes.success) throw new Error("Failed to fetch tier metrics");
@@ -983,7 +983,7 @@ export const useVaultOperations = () => {
             resolvedTokenOut === "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
           const quoteUrl =
-            `/api/market/jupiter/quote` +
+            `/api/v1/market/jupiter/quote` +
             `?inputMint=${resolvedTokenIn}` +
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
@@ -1022,7 +1022,7 @@ export const useVaultOperations = () => {
             success: boolean;
             data: SwapInstructions;
             error?: string;
-          }>("/api/market/jupiter/swap-instructions", {
+          }>("/api/v1/market/jupiter/swap-instructions", {
             method: "POST",
             body: JSON.stringify({
               quoteResponse: quote._raw || quote,
@@ -1727,7 +1727,7 @@ export const useVaultOperations = () => {
 
         try {
           await authFetch(
-            `/api/vaults/copier/${copierVaultPda.toBase58()}/risk-params`,
+            `/api/v1/vaults/copier/${copierVaultPda.toBase58()}/risk-params`,
             {
               method: "PUT",
               headers: { "Content-Type": "application/json" },

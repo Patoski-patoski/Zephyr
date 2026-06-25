@@ -59,7 +59,7 @@ export const useCopierVault = () => {
             success: boolean;
             message?: string;
             data: { vaultPda: string };
-          }>("/api/vaults/copier_vault/sync", {
+          }>("/api/v1/vaults/copier_vault/sync", {
             method: "POST",
             body: JSON.stringify({
               vaultPda: copierVaultPda.toString(),
@@ -157,7 +157,7 @@ export const useCopierVault = () => {
           success: boolean;
           message?: string;
           data: { vaultPda: string };
-        }>("/api/vaults/copier_vault/sync", {
+        }>("/api/v1/vaults/copier_vault/sync", {
           method: "POST",
           body: JSON.stringify({
             vaultPda: copierVaultPda.toString(),

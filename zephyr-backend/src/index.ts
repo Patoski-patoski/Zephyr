@@ -160,21 +160,21 @@ class Server {
       res.json(IDL);
     });
 
-    // API routes
-    this.app.use("/api/auth", AuthRoutes);
-    this.app.use("/api/users", UserRoutes);
+    // API v1 routes
+    this.app.use("/api/v1/auth", AuthRoutes);
+    this.app.use("/api/v1/users", UserRoutes);
     this.app.use("/internal", internalRoutes);
-    this.app.use("/api/vaults", VaultRoutes);
-    this.app.use("/api/trades", tradeRoutes);
-    this.app.use("/api/risk", RiskRoutes);
-    this.app.use("/api/leaderboard", leaderboardRoutes);
-    this.app.use("/api/tier", TierRoutes);
-    this.app.use("/api/profit-take", profitTakeRoutes);
-    this.app.use("/api/social", socialRoutes);
-    this.app.use("/api/search", SearchRoutes);
-    this.app.use("/api", chartRoutes);
-    this.app.use("/api/market", MarketRoutes);
-    this.app.use("/api/admin", AdminRoutes);
+    this.app.use("/api/v1/vaults", VaultRoutes);
+    this.app.use("/api/v1/trades", tradeRoutes);
+    this.app.use("/api/v1/risk", RiskRoutes);
+    this.app.use("/api/v1/leaderboard", leaderboardRoutes);
+    this.app.use("/api/v1/tier", TierRoutes);
+    this.app.use("/api/v1/profit-take", profitTakeRoutes);
+    this.app.use("/api/v1/social", socialRoutes);
+    this.app.use("/api/v1/search", SearchRoutes);
+    this.app.use("/api/v1", chartRoutes);
+    this.app.use("/api/v1/market", MarketRoutes);
+    this.app.use("/api/v1/admin", AdminRoutes);
   }
 
   private initializeErrorHandling() {

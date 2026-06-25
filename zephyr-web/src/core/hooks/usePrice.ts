@@ -14,7 +14,7 @@ export function useSolPrice() {
       const response = await authFetch<{
         success: boolean;
         data: SolPriceData;
-      }>("/api/market/price/sol");
+      }>("/api/v1/market/price/sol");
       if (!response.success) throw new Error("Failed to fetch price");
       return response.data;
     },

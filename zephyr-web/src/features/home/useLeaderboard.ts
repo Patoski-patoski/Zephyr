@@ -64,7 +64,7 @@
 //       setLoading(true);
 
 //       const response = await authFetch<LeaderboardResponse>(
-//         "/api/leaderboard?period=30d&sort=pnl&limit=10",
+//         "/api/v1/leaderboard?period=30d&sort=pnl&limit=10",
 //       );
 
 //       if (response.success) {

@@ -42,7 +42,7 @@ export default function Notifications () {
   useEffect(() => {
     if (!connected || !publicKey) return
 
-    authFetch<{ success: boolean; data: Record<string, boolean> }>(`/api/social/notifications/preferences?wallet=${publicKey.toBase58()}`)
+    authFetch<{ success: boolean; data: Record<string, boolean> }>(`/api/v1/social/notifications/preferences?wallet=${publicKey.toBase58()}`)
       .then((res) => {
         const data = res.data
         setSettings(prev =>
@@ -61,7 +61,7 @@ export default function Notifications () {
       const payload = Object.fromEntries(updated.map(s => [s.key, s.enabled]))
       // payload = { trade_execution: true, vault_activity: false, copy_trading: true }
 
-      authFetch('/api/social/notifications/preferences', {
+      authFetch('/api/v1/social/notifications/preferences', {
         method: 'PUT',
         body: JSON.stringify({
           wallet: publicKey.toBase58(),

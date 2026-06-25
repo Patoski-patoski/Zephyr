@@ -24,7 +24,7 @@ export function useAuthRefresh() {
         );
         try {
           // This will trigger the refreshAccessToken logic in authFetch
-          await authFetch("/api/auth/me");
+          await authFetch("/api/v1/auth/me");
           console.log("✅ useAuthRefresh: Session restored successfully");
         } catch {
           console.log("ℹ️ useAuthRefresh: No valid session cookie found");
