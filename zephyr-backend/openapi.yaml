@@ -3715,7 +3715,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/price:
+  /api/v1/price:
     get:
       summary: Get live price
       description: Returns the current price for a trading pair.
