@@ -36,6 +36,7 @@ COPY --from=builder /app/packages/zephyr-db/package.json ./packages/zephyr-db/
 COPY --from=builder /app/packages/zephyr-program/dist ./packages/zephyr-program/dist
 COPY --from=builder /app/packages/zephyr-program/package.json ./packages/zephyr-program/
 COPY --from=builder /app/zephyr-backend/dist ./zephyr-backend/dist
+COPY --from=builder /app/zephyr-backend/openapi.yaml ./zephyr-backend/
 COPY --from=builder /app/zephyr-backend/package.json ./zephyr-backend/
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./
