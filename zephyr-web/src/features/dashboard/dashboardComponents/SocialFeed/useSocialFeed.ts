@@ -14,7 +14,7 @@ export function useSocialFeed() {
     queryFn: async () => {
       try {
         const res = await authFetch<{ success: boolean; data: SocialPost[] }>(
-          "/api/social/feed",
+          "/api/v1/social/feed",
         );
         return res.success ? res.data : [];
       } catch (err) {
@@ -28,7 +28,7 @@ export function useSocialFeed() {
   const postMutation = useMutation({
     mutationFn: async (content: string) => {
       const res = await authFetch<{ success: boolean; data: SocialPost }>(
-        "/api/social/feed",
+        "/api/v1/social/feed",
         {
           method: "POST",
           body: JSON.stringify({ content }),

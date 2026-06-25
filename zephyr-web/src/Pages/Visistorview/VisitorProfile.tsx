@@ -48,7 +48,7 @@ export default function VisitorProfile () {
     // It's a username - resolve to wallet
     let aborted = false
     
-    fetch(`${API_BASE}/api/users/by-username/${encodeURIComponent(address)}`)
+    fetch(`${API_BASE}/api/v1/users/by-username/${encodeURIComponent(address)}`)
       .then(res => res.json())
       .then(data => {
         if (!aborted) {

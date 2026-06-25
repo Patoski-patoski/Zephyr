@@ -173,7 +173,7 @@ export const useMasterVault = () => {
       // 3. Sync with Backend
       console.log("Syncing vault with backend...");
       const response: MasterVaultBackendResponse = await authFetch(
-        "/api/vaults/master_vault",
+        "/api/v1/vaults/master_vault",
         {
           method: "POST",
           body: JSON.stringify({ masterWallet: publicKey.toString() }),

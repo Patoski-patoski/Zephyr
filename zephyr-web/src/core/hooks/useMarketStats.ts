@@ -29,7 +29,7 @@ export function useAlphaSignals() {
       const response = await authFetch<{
         success: boolean;
         data: AlphaSignals;
-      }>("/api/leaderboard/alpha-signals");
+      }>("/api/v1/leaderboard/alpha-signals");
       return response.data;
     },
     staleTime: 0,
@@ -46,7 +46,7 @@ export function useTrendingTokens() {
       const response = await authFetch<{
         success: boolean;
         data: TrendingToken[];
-      }>("/api/market/trending");
+      }>("/api/v1/market/trending");
       return response.data;
     },
     staleTime: 0,

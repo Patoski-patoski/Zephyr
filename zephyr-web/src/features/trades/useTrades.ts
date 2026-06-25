@@ -94,7 +94,7 @@ export const useRecentTrades = (limit = 20) => {
     queryKey: ["trades", "recent", limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/recent?limit=${limit}`,
+        `/api/v1/trades/recent?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch recent trades");
       return res.data ?? [];
@@ -115,7 +115,7 @@ export const useVaultTrades = (vaultPda: string, limit = 50) => {
     queryKey: ["trades", "vault", vaultPda, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/vault/${vaultPda}?limit=${limit}`,
+        `/api/v1/trades/vault/${vaultPda}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch vault trades");
       return res.data ?? [];
@@ -137,7 +137,7 @@ export const useMasterTrades = (masterWallet: string, limit = 50) => {
     queryKey: ["trades", "master", masterWallet, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/master/${masterWallet}?limit=${limit}`,
+        `/api/v1/trades/master/${masterWallet}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch master trades");
       return res.data ?? [];
@@ -159,7 +159,7 @@ export const useCopierTrades = (copierWallet: string, limit = 50) => {
     queryKey: ["trades", "copier", copierWallet, limit],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/copier/${copierWallet}?limit=${limit}`,
+        `/api/v1/trades/copier/${copierWallet}?limit=${limit}`,
       );
       if (!res.success) throw new Error("Failed to fetch copier trades");
       return res.data ?? [];
@@ -181,7 +181,7 @@ export const useVaultStats = (vaultPda: string) => {
     queryKey: ["trades", "stats", vaultPda],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: TradeStats }>(
-        `/api/trades/vault/${vaultPda}/stats`,
+        `/api/v1/trades/vault/${vaultPda}/stats`,
       );
       if (!res.success) throw new Error("Failed to fetch vault stats");
       return res.data;
@@ -203,7 +203,7 @@ export const useCopiedTrades = (masterSignature: string) => {
     queryKey: ["trades", "copied", masterSignature],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: Trade[] }>(
-        `/api/trades/master/${masterSignature}/copiers`,
+        `/api/v1/trades/master/${masterSignature}/copiers`,
       );
       if (!res.success) throw new Error("Failed to fetch copied trades");
       return res.data ?? [];

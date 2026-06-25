@@ -42,7 +42,7 @@ export function useAuthLogin() {
       const { message: nonceMessage, nonce } = await authFetch<{
         message: string;
         nonce: string;
-      }>("/api/auth/nonce", {
+      }>("/api/v1/auth/nonce", {
         method: "POST",
         body: JSON.stringify({ walletAddress: publicKey }),
       });
@@ -58,7 +58,7 @@ export function useAuthLogin() {
         success: boolean;
         accessToken: string;
         user: AuthUser;
-      }>("/api/auth/verify", {
+      }>("/api/v1/auth/verify", {
         method: "POST",
         body: JSON.stringify({
           walletAddress: publicKey,
