@@ -64,3 +64,5 @@ index.js
 .gemini/
 gha-creds-*.json
 master-mainnet.json
+zephyr_deploy
+zephyr_deploy.pub

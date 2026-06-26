@@ -18,6 +18,8 @@
     "migrate:stop-loss": "dotenv -e .env -- npx tsx ../zephyr_program/scripts/configure-master-stop-loss.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@aws-sdk/lib-storage": "^3.600.0",
     "@coral-xyz/anchor": "^0.32.1",
     "@raydium-io/raydium-sdk-v2": "^0.2.41-alpha",
     "@solana/spl-token": "^0.4.14",
@@ -46,6 +48,7 @@
     "multer": "^1.4.5-lts.1",
     "node-cron": "^4.2.1",
     "pg": "^8.16.3",
+    "prom-client": "^15.1.3",
     "rate-limit-redis": "^4.3.1",
     "rate-limiter-flexible": "^11.0.1",
     "redis": "^5.10.0",
@@ -55,9 +58,7 @@
     "tweetnacl": "^1.0.3",
     "winston": "^3.19.0",
     "ws": "^8.19.0",
-    "zod": "^4.3.6",
-    "@aws-sdk/client-s3": "^3.600.0",
-    "@aws-sdk/lib-storage": "^3.600.0"
+    "zod": "^4.3.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
