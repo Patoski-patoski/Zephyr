@@ -34,7 +34,6 @@ jobs:
             set -e
 
             DEPLOY_DIR="$HOME/project/zephyr"
-            COMPOSE_FILE="docker-compose.prod.yml"
             HEALTH_TIMEOUT=60
             HEALTH_INTERVAL=5
             SERVICES=("backend" "indexer" "analytics")
@@ -44,10 +43,10 @@ jobs:
 
             cd "$DEPLOY_DIR"
 
-            # Save current image tags for rollback
-            echo "Saving current image state for rollback..."
+            # Save current image digests for rollback
+            echo "Saving current state for rollback..."
             for svc in "${SERVICES[@]}"; do
-              docker inspect --format='{{.Config.Image}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-tag" || true
+              docker inspect --format='{{.Id}}' "zephyr-${svc}" 2>/dev/null > "/tmp/zephyr-${svc}-previous-id" || true
             done
 
             # Pull latest code
@@ -55,29 +54,41 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
 
-            # Pull pre-built images from GHCR
-            echo "Pulling images from GHCR..."
-            docker compose -f "$COMPOSE_FILE" pull
+            # Export env vars for Docker Compose
+            while IFS= read -r line; do
+              [[ -z "$line" || "$line" == \#* ]] && continue
+              key="${line%%=*}"
+              value="${line#*=}"
+              export "$key"="$value"
+            done < docker/.env
+
+            # Build new images
+            echo "Building Docker images..."
+            docker compose build
+
+            # Start infra
+            echo "Starting postgres and redis..."
+            docker compose up --wait postgres redis
 
             # Run migrations
             echo "Running database migrations..."
-            docker compose -f "$COMPOSE_FILE" up -d postgres redis
-            sleep 5
-            docker compose -f "$COMPOSE_FILE" run --rm backend npx prisma migrate deploy --schema=../packages/zephyr-db/prisma/schema.prisma || {
+            DB_URL="postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr_postgres}?sslmode=disable"
+            if ! docker compose run --rm -e DATABASE_URL="$DB_URL" backend npx prisma migrate deploy; then
               echo "Migration failed! Rolling back..."
               for svc in "${SERVICES[@]}"; do
-                prev_tag=$(cat "/tmp/zephyr-${svc}-previous-tag" 2>/dev/null || echo "")
-                if [ -n "$prev_tag" ]; then
-                  docker compose -f "$COMPOSE_FILE" up -d --no-deps "$svc" 2>/dev/null || true
+                prev_id=$(cat "/tmp/zephyr-${svc}-previous-id" 2>/dev/null || echo "")
+                if [ -n "$prev_id" ]; then
+                  echo "Restoring ${svc}..."
+                  docker compose up -d --no-deps "$svc"
                 fi
               done
               exit 1
-            }
+            fi
 
-            # Rolling restart: one service at a time with health checks
+            # Rolling restart with health checks
             for svc in "${SERVICES[@]}"; do
               echo "Restarting ${svc}..."
-              docker compose -f "$COMPOSE_FILE" up -d --no-deps --remove-orphans "$svc"
+              docker compose up -d --no-deps "$svc"
 
               echo "Waiting for ${svc} health check..."
               elapsed=0
@@ -98,9 +109,9 @@ jobs:
               if [ "$healthy" = false ]; then
                 echo "ERROR: ${svc} failed health check after ${HEALTH_TIMEOUT}s"
                 echo "Rolling back..."
-                prev_tag=$(cat "/tmp/zephyr-${svc}-previous-tag" 2>/dev/null || echo "")
-                if [ -n "$prev_tag" ]; then
-                  docker compose -f "$COMPOSE_FILE" up -d --no-deps "$svc"
+                prev_id=$(cat "/tmp/zephyr-${svc}-previous-id" 2>/dev/null || echo "")
+                if [ -n "$prev_id" ]; then
+                  docker compose up -d --no-deps "$svc"
                 fi
                 exit 1
               fi
@@ -109,7 +120,7 @@ jobs:
             # Cleanup
             echo "Pruning old images..."
             docker image prune -f
-            rm -f /tmp/zephyr-*-previous-tag
+            rm -f /tmp/zephyr-*-previous-id
 
             echo ""
             echo "=== Deployment successful ==="
