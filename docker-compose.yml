@@ -153,6 +153,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./docker/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./docker/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     ports:
       - "0.0.0.0:3000:3000"
     depends_on:
