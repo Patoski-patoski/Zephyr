@@ -60,7 +60,7 @@ services:
       - zephyr-network
 
   backend:
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-lightneeings/zephyr}-backend:${TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-patoski-patoski/zephyr}-backend:${TAG:-latest}
     container_name: zephyr-backend
     restart: unless-stopped
     env_file:
@@ -86,7 +86,7 @@ services:
           memory: 512M
 
   indexer:
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-lightneeings/zephyr}-indexer:${TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-patoski-patoski/zephyr}-indexer:${TAG:-latest}
     container_name: zephyr-indexer
     restart: unless-stopped
     env_file:
@@ -112,7 +112,7 @@ services:
           memory: 384M
 
   analytics:
-    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-lightneeings/zephyr}-analytics:${TAG:-latest}
+    image: ${REGISTRY:-ghcr.io}/${IMAGE_PREFIX:-patoski-patoski/zephyr}-analytics:${TAG:-latest}
     container_name: zephyr-analytics
     restart: unless-stopped
     env_file:

@@ -92,13 +92,18 @@ const router = createBrowserRouter([
       {
         element: <AuthGuard />,
         children: [
-          { index: true, element: <DashboardView /> },
           { path: '/portfolio', element: <Portfolio /> },
           { path: '/livetrade', element: <LiveTrade /> },
           { path: '/settings', element: <SettingsPage /> },
           { path: '/profile', element: <Profile /> }
         ]
       }
+    ]
+  },
+  {
+    element: <App />,
+    children: [
+      { index: true, element: <DashboardView /> }
     ]
   }
 ])
