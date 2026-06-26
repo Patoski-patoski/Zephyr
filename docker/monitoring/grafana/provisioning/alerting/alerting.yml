@@ -1,0 +1,63 @@
+apiVersion: 1
+
+groups:
+  - name: zephyr-alerts
+    folder: Zephyr
+    interval: 1m
+    rules:
+      - uid: backend-down
+        title: Backend Service Down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: up{job="zephyr-backend"} == 0
+              instant: true
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Backend service is down"
+          description: "Backend health check has been failing for 2+ minutes."
+
+      - uid: indexer-down
+        title: Indexer Service Down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: up{job="zephyr-indexer"} == 0
+              instant: true
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Indexer service is down"
+          description: "Indexer health check has been failing for 2+ minutes."
+
+      - uid: analytics-down
+        title: Analytics Service Down
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: up{job="zephyr-analytics"} == 0
+              instant: true
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Analytics service is down"
+          description: "Analytics health check has been failing for 2+ minutes."
