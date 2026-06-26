@@ -73,7 +73,7 @@ jobs:
             # Run migrations
             echo "Running database migrations..."
             DB_URL="postgresql://${POSTGRES_USER:-zephyr}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zephyr_postgres}?sslmode=disable"
-            if ! docker compose run --rm -e DATABASE_URL="$DB_URL" backend npx prisma migrate deploy; then
+            if ! docker compose run --rm -e DATABASE_URL="$DB_URL" -w /app/packages/zephyr-db backend npx prisma migrate deploy; then
               echo "Migration failed! Rolling back..."
               for svc in "${SERVICES[@]}"; do
                 prev_id=$(cat "/tmp/zephyr-${svc}-previous-id" 2>/dev/null || echo "")
