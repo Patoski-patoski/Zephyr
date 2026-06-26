@@ -1,7 +1,6 @@
 // import { useWallet } from '@solana/wallet-adapter-react'
 import { useWalletStore } from './wallet.store'
 import { useWalletBalance } from './useWalletQuery'
-import Layout from '../../shared/Layout/Layout'
 
 const WalletPage = () => {
   // const { connected } = useWallet()
@@ -11,22 +10,20 @@ const WalletPage = () => {
 
   if (!connected) {
     return (
-      <Layout>
-        <h1>Wallet</h1>
-        <p>Please connect your wallet using the button in the navbar.</p>
-      </Layout>
+      <div className='flex flex-col items-center justify-center min-h-[60vh] gap-4'>
+        <h1 className='text-2xl font-bold text-white'>Wallet</h1>
+        <p className='text-[#5f7d84]'>Please connect your wallet using the button in the navbar.</p>
+      </div>
     )
   }
 
   return (
-    <Layout>
-      <h1>Your Wallet</h1>
-
-      <p>Address: {publicKey}</p>
-
-      {isLoading && <p>Loading balance...</p>}
-      {data && <p>Balance: {data.balance} SOL</p>}
-    </Layout>
+    <div className='flex flex-col items-center justify-center min-h-[60vh] gap-4'>
+      <h1 className='text-2xl font-bold text-white'>Your Wallet</h1>
+      <p className='text-[#5f7d84]'>Address: {publicKey}</p>
+      {isLoading && <p className='text-[#5f7d84]'>Loading balance...</p>}
+      {data && <p className='text-[#5f7d84]'>Balance: {data.balance} SOL</p>}
+    </div>
   )
 }
 
