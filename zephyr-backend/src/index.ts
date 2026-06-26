@@ -41,6 +41,9 @@ import { nonceCleanupService } from "./services/NonceCleanupService";
 import { tradeCleanupService } from "./services/TradeCleanupService";
 import { profitTakeMonitorService } from "./services/ProfitTakenMonitorService";
 
+import { metricsMiddleware } from "./middleware/metricsMiddleware";
+import { register } from "./middleware/metrics";
+
 class Server {
   private app: express.Application;
   private port: number;
@@ -62,6 +65,9 @@ class Server {
 
     // 1. Log every request first for debugging
     this.app.use(requestLogger);
+
+    // 1b. Prometheus metrics (before other middleware to capture all requests)
+    this.app.use(metricsMiddleware);
 
     // 2. CORS first - so OPTIONS preflight always gets headers
     this.app.use(
@@ -113,6 +119,15 @@ class Server {
       } catch (error) {
         logger.error("Health check failed:", error);
         next(new InternalServerError("Database connection failed"));
+      }
+    });
+
+    this.app.get("/metrics", async (_req, res) => {
+      try {
+        res.set("Content-Type", register.contentType);
+        res.end(await register.metrics());
+      } catch {
+        res.status(500).end();
       }
     });
   }
