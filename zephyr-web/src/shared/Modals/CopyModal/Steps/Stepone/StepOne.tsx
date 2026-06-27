@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { useMemo } from 'react'
 import { FaArrowRight } from 'react-icons/fa'
-import { FiAlertTriangle, FiInfo, FiCheckCircle, FiXCircle } from 'react-icons/fi'
+import { FiXCircle } from 'react-icons/fi'
 
 import FooterButtons from '../../Components/FooterButtons'
 import Input from '../../Components/Input'
@@ -19,65 +19,6 @@ export interface VaultFormData {
   [key: string]: string; 
 }
 
-type RiskLevel = 'safe' | 'warning' | 'blocked'
-
-interface RiskAnalysisResult {
-  level: RiskLevel
-  reasons: string[]
-}
-
-// Enhanced Risk Analysis Logic (from Trading.tsx/Settings)
-const analyzeRisk = (form: VaultFormData, masterVaultAddress?: string): RiskAnalysisResult => {
-  let maxTradeSize = parseFloat(form.maxTradeSize || '0') || 0
-  const maxDrawdown = parseFloat(form.maxVaultDrawdown || '0') || 0
-  let maxEntrySlippage = parseFloat(form.maxEntrySlippage || '0') || 0
-
-  const reasons: string[] = []
-  
-  // Validate inputs
-  const isInvalid = maxTradeSize === 0 && maxDrawdown === 0
-  
-  if (isInvalid) {
-    return { 
-      level: 'blocked', 
-      reasons: ['Invalid parameters - please enter values'] 
-    }
-  }
-
-  if (maxEntrySlippage > 10) {
-    reasons.push(`Slippage capped at 10% (you entered ${maxEntrySlippage}%)`)
-    maxEntrySlippage = 10
-  }
-
-  // Validate maxTradeSize as SOL amount
-  if (maxTradeSize < 0.01) {
-    reasons.push(`Max trade size (${maxTradeSize} SOL) is too low - may block trades`)
-  } else if (maxTradeSize > 50) {
-    reasons.push(`Max trade size capped at 50 SOL (you entered ${maxTradeSize} SOL)`)
-    maxTradeSize = 50
-  }
-
-  if (maxDrawdown < 2.0 && maxDrawdown > 0) {
-    reasons.push(`Max drawdown (${maxDrawdown} SOL) is tight - may pause during volatility`)
-  }
-
-  // Add master vault simulation if provided
-  if (masterVaultAddress) {
-    reasons.push(`Simulating with master: ${masterVaultAddress.slice(0, 6)}...${masterVaultAddress.slice(-4)}`)
-  }
-
-  // Determine risk level based on absolute SOL amounts
-  if (maxDrawdown >= 10) {
-    return { level: 'safe', reasons: reasons.length ? reasons : ['All limits are permissive'] }
-  }
-
-  if (maxDrawdown >= 5) {
-    return { level: 'warning', reasons: reasons.length ? reasons : ['Some limits are restrictive'] }
-  }
-
-  return { level: 'blocked', reasons: reasons.length ? reasons : ['Risk params too restrictive'] }
-}
-
 // 2. Define the Props with proper React types
 type StepOneProps = {
   onNext: () => void
@@ -90,9 +31,6 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
   const { connected, publicKey } = useWallet()
   const { maxDrawdownSol, maxTradeSizeSol, slippagePct } = useDefaultRiskStore()
 
-  // Get master vault address for risk simulation
-  const masterVaultAddress = selectedTrader?.vaultAddress
-
   // Check if user is attempting to copy themselves - check both possible wallet sources
   const isSelfCopy = useMemo(() => {
     if (!publicKey || !selectedTrader) return false
@@ -101,20 +39,6 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
     if (!traderWallet) return false
     return publicKey.toBase58() === traderWallet
   }, [publicKey, selectedTrader])
-
-  // Risk analysis
-  const riskAnalysis = useMemo(() => analyzeRisk(form, masterVaultAddress), [form, masterVaultAddress])
-
-  const getRiskBadge = (level: RiskLevel) => {
-    switch (level) {
-      case 'safe':
-        return <span className='flex items-center gap-1 text-green-400'><FiCheckCircle /> SAFE</span>
-      case 'warning':
-        return <span className='flex items-center gap-1 text-yellow-400'><FiAlertTriangle /> WARNING</span>
-      case 'blocked':
-        return <span className='flex items-center gap-1 text-red-400'><FiXCircle /> BLOCKED</span>
-    }
-  }
 
   // 3. Use the functional update pattern (prev => ...) to avoid stale state bugs
   const handleInputChange = (key: keyof VaultFormData | string, value: string) => {
@@ -213,38 +137,7 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
             info='Recommended: 0.5% for conservative risk profile.'
             onChange={(e) => handleInputChange('maxEntrySlippage', e.target.value)}
           />
-
-          <div className='flex items-center gap-2 rounded-md border border-[#EAB308] md:h-[41px] mt-0 md:mt-[1.2rem] bg-mod px-3 py-2 h-auto'>
-            <FiAlertTriangle className='text-[#EAB308] text-xs' />
-            <p className='text-[10px] font-[400] text-[#EAB308]'>
-              Setting slippage too low may cause missed trades on volatile pairs.
-            </p>
-          </div>
         </div>
-
-        {/* Risk Analysis Display */}
-        <div className='flex items-center justify-between p-3 bg-[#0d1f1f] border border-[#1c3535] rounded-lg'>
-          <div className='flex items-center gap-2 text-sm font-bold'>
-            <FiInfo className='text-[#7A9E9A]' />
-            <span className='text-white'>Risk Analysis</span>
-          </div>
-          <div className='text-xs font-bold uppercase'>
-            {getRiskBadge(riskAnalysis.level)}
-          </div>
-        </div>
-
-        {/* Risk Analysis Reasons */}
-        {riskAnalysis.reasons.length > 0 && (
-          <div className={`p-3 rounded-lg text-[10px] space-y-1 ${
-            riskAnalysis.level === 'safe' ? 'bg-green-900/20 border border-green-500/30 text-green-400' :
-            riskAnalysis.level === 'warning' ? 'bg-yellow-900/20 border border-yellow-500/30 text-yellow-400' :
-            'bg-red-900/20 border border-red-500/30 text-red-400'
-          }`}>
-            {riskAnalysis.reasons.map((reason, i) => (
-              <p key={i}>{reason}</p>
-            ))}
-          </div>
-        )}
 
         {/* Self-Copy Error Display */}
         {isSelfCopy && (
