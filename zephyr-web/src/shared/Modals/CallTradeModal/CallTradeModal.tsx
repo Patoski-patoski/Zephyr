@@ -431,24 +431,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </div>
             </div>
 
-            <div className='flex flex-col gap-2 mb-4 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
-              <p className='text-[11px] font-bold text-yellow-500 uppercase tracking-wider flex items-center gap-2'>
-                <FiAlertTriangle /> Protocol Admin Controls
-              </p>
-              <p className='text-[10px] text-yellow-200/60'>
-                If you see "TierConfig" errors, the protocol needs to be
-                initialized.
-              </p>
-              <button
-                onClick={() => setManualBootstrap(prev => !prev)}
-                className='text-[10px] bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-500 py-1 px-2 rounded border border-yellow-500/30 transition-colors w-fit'
-              >
-                {manualBootstrap
-                  ? 'Hide Initialization'
-                  : 'Show Initialization Buttons'}
-              </button>
-            </div>
-
             {/* CHART + TOGGLER */}
             <div className='bg-[#0A2B27] rounded-xl p-4 mb-4'>
               <div className='flex justify-between items-center mb-3'>
