@@ -387,43 +387,6 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
             )}
           </div>
 
-          <div className='mt-5 flex flex-col gap-2 p-3 bg-yellow-500/5 border border-yellow-500/20 rounded-xl'>
-            <p className='text-[11px] font-bold text-yellow-500 uppercase tracking-wider flex items-center gap-2'>
-              <FiAlertTriangle /> Protocol Admin Controls
-            </p>
-            <button
-              onClick={() => setManualBootstrap(prev => !prev)}
-              className='text-[10px] bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-500 py-1 px-2 rounded border border-yellow-500/30 transition-colors w-fit'
-            >
-              {manualBootstrap
-                ? 'Hide Initialization'
-                : 'Show Initialization Buttons'}
-            </button>
-
-            {manualBootstrap && (
-              <div className='flex flex-wrap gap-2 mt-1'>
-                <button
-                  onClick={() => handleBootstrap('RISK')}
-                  className='text-[9px] bg-teal-500/20 hover:bg-teal-500/40 text-teal-400 py-1 px-3 rounded border border-teal-500/30'
-                >
-                  INITIALIZE RISK CONFIG
-                </button>
-                <button
-                  onClick={() => handleBootstrap('UPDATE_RISK')}
-                  className='text-[9px] bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 py-1 px-3 rounded border border-blue-500/30'
-                >
-                  UPDATE RISK CAPS (50%)
-                </button>
-                <button
-                  onClick={() => handleBootstrap('TIERS')}
-                  className='text-[9px] bg-purple-500/20 hover:bg-purple-500/40 text-purple-400 py-1 px-3 rounded border border-purple-500/30'
-                >
-                  INITIALIZE TIER CONFIG
-                </button>
-              </div>
-            )}
-          </div>
-
           <FooterButtons
             onBack={onBack}
             onNext={handleConfirm}
