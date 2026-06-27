@@ -679,17 +679,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
               </AnimatePresence>
             </div>
 
-            {/* BOOTSTRAP BUTTON */}
-            {(isTierConfigError || isRiskConfigError) && (
-              <button
-                onClick={handleBootstrap}
-                className='mb-4 w-full bg-[#d4a800] text-black font-[900] py-3 rounded-xl shadow-[0_0_20px_rgba(212,168,0,0.35)] hover:brightness-110 transition-all text-[12px] tracking-[1px]'
-              >
-                BOOTSTRAP PROGRAM {isTierConfigError ? 'TIERS' : 'RISK'}{' '}
-                (ONE-TIME)
-              </button>
-            )}
-
             {/* BUTTON */}
             {(() => {
               const isTokenEmpty = tokenAddress.trim().length === 0

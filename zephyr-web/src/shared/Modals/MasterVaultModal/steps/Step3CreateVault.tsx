@@ -269,19 +269,6 @@ const Step3CreateVault: React.FC<Props> = ({
           </motion.div>
         ) : (
           <div className='flex flex-col gap-3 mt-7'>
-            {isConfigError && (
-              <motion.button
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                whileHover={{ scale: 1.02, filter: 'brightness(1.1)' }}
-                whileTap={{ scale: 0.97 }}
-                onClick={handleInitializeConfig}
-                className='w-full py-[13px] bg-[#d4a800] rounded-[10px] text-[#000] text-[14px] tracking-[0.5px] font-[900] leading-[21px] cursor-pointer border-none mb-2'
-              >
-                INITIALIZE PROGRAM CONFIG (ONE-TIME)
-              </motion.button>
-            )}
-
             <motion.div
               key='action-btns'
               initial={{ opacity: 0 }}
