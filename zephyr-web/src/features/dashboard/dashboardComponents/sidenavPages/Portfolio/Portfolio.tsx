@@ -309,7 +309,7 @@ export default function Portfolio () {
                 masterWallet: string
                 user: { displayName: string | null; avatar: string | null }
               }
-            }>(`/api/v1/leaderboard/trader/${pda}`)
+            }>(`/api/leaderboard/trader/${pda}`)
             if (res.success && res.data) {
               results[pda] = {
                 masterWallet: res.data.masterWallet,

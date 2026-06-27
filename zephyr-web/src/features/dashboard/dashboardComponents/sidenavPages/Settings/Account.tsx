@@ -38,7 +38,7 @@ export default function Account () {
     }
     setCheckingUsername(true)
     try {
-      const res = await fetch(`/api/v1/users/check-username/${encodeURIComponent(trimmed)}`)
+      const res = await fetch(`/api/users/check-username/${encodeURIComponent(trimmed)}`)
       const data = await res.json()
       setUsernameAvailable(data.available)
     } catch {

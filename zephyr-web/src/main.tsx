@@ -14,7 +14,7 @@ import { queryClient } from './core/query/reactQuery.ts'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 
 import { WalletProviders } from './features/wallet/WalletProviders.tsx'
-import AuthGuard from './features/auth/auth.guard.tsx'
+// import AuthGuard from './features/auth/auth.guard.tsx'
 import Loader from './shared/Loader.tsx'
 
 import VisitorProfile from './Pages/Visistorview/VisitorProfile.tsx'
@@ -81,29 +81,25 @@ const router = createBrowserRouter([
     element: <App />,
     path: '/',
     children: [
+      // { index: true, element: <HomePage /> },
       { path: 'wallet', element: <WalletPage /> },
+      { index: true, element: <DashboardView /> },
       { path: '/leaderboard', element: <Leaderboard /> },
-      { path: '/profile/:address', element: <VisitorProfile /> },
-      { path: '/how_it_works', element: <How /> },
+      { path: '/portfolio', element: <Portfolio /> },
+      { path: '/livetrade', element: <LiveTrade /> },
+      { path: '/settings', element: <SettingsPage /> },
       { path: '/support', element: <Support /> },
       { path: '/docs', element: <Docs /> },
+      { path: '/profile', element: <Profile /> },
+      { path: '/profile/:address', element: <VisitorProfile /> },
+      { path: '/how_it_works', element: <How /> }
+      // { index: true, element: <Dashboard /> },
 
       // 🔐 PROTECTED ROUTES
-      {
-        element: <AuthGuard />,
-        children: [
-          { path: '/portfolio', element: <Portfolio /> },
-          { path: '/livetrade', element: <LiveTrade /> },
-          { path: '/settings', element: <SettingsPage /> },
-          { path: '/profile', element: <Profile /> }
-        ]
-      }
-    ]
-  },
-  {
-    element: <App />,
-    children: [
-      { index: true, element: <DashboardView /> }
+      // {
+      //   element: <AuthGuard />,
+      //   children: [{ path: 'vaults/create', element: <VaultPage /> }]
+      // }
     ]
   }
 ])

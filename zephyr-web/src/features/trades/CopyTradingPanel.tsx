@@ -53,8 +53,8 @@ export const CopyTradingPanel = () => {
         const walletStr = publicKey.toString();
         
         const [copierRes, masterRes] = await Promise.all([
-          fetch(`${API_BASE_URL}/api/v1/vaults/copier/${walletStr}`),
-          fetch(`${API_BASE_URL}/api/v1/vaults/master/${walletStr}`),
+          fetch(`${API_BASE_URL}/api/vaults/copier/${walletStr}`),
+          fetch(`${API_BASE_URL}/api/vaults/master/${walletStr}`),
         ]);
 
         const copierData = await copierRes.json();

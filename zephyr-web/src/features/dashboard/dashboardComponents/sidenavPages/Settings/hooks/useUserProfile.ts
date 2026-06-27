@@ -51,7 +51,7 @@ export function useUserProfile() {
       if (!walletAddress) return null;
       try {
         const res = await authFetch<GetUserResponse>(
-          `/api/v1/users/${walletAddress}`,
+          `/api/users/${walletAddress}`,
         );
         if (res.success) return res.user;
         return null;
@@ -66,7 +66,7 @@ export function useUserProfile() {
     mutationFn: async (input: UpdateUserInput) => {
       if (!walletAddress) throw new Error("No wallet connected");
       const res = await authFetch<UpdateUserResponse>(
-        `/api/v1/users/${walletAddress}`,
+        `/api/users/${walletAddress}`,
         {
           method: "PUT",
           body: JSON.stringify(input),
@@ -111,7 +111,7 @@ export function useUserProfile() {
       formData.append("avatar", file);
 
       const res = await authFetch<UpdateUserResponse>(
-        `/api/v1/users/${walletAddress}/avatar`,
+        `/api/users/${walletAddress}/avatar`,
         {
           method: "POST",
           body: formData,

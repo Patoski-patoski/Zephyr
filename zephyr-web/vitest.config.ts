@@ -3,10 +3,6 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  define: {
-    global: 'window',
-    'process.env': {},
-  },
   test: {
     globals: true,
     environment: 'jsdom',

@@ -18,4 +18,6 @@ export const isMockNetwork: boolean =
 export const explorerClusterParam: string =
   network === WalletAdapterNetwork.Mainnet ? "" : `?cluster=${network}`;
 
-export const wallets = [new CoinbaseWalletAdapter()];
+export const wallets = [
+  new CoinbaseWalletAdapter(),
+];

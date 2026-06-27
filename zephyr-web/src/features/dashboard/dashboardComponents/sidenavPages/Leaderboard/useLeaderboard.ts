@@ -123,7 +123,7 @@ export function useLeaderboard(
   return useQuery({
     queryKey: ["leaderboard", period, sort, tier, page, limit],
     queryFn: async () => {
-      let url = `/api/v1/leaderboard?period=${period}&sort=${sort}&page=${page}&limit=${limit}`;
+      let url = `/api/leaderboard?period=${period}&sort=${sort}&page=${page}&limit=${limit}`;
       if (tier !== undefined) url += `&tier=${tier}`;
 
       const response = await authFetch<LeaderboardResponse>(url);
@@ -165,7 +165,7 @@ export function useTraderProfile(vaultAddress: string | undefined) {
       if (!vaultAddress) return null;
       try {
         const response = await authFetch<TraderProfileResponse>(
-          `/api/v1/leaderboard/trader/${vaultAddress}`,
+          `/api/leaderboard/trader/${vaultAddress}`,
         );
         if (!response?.success || !response.data) {
           throw new Error(response?.error || "Trader not found");

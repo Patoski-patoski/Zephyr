@@ -337,7 +337,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
       if (mode === 'trader') {
         try {
           const res = await fetch(
-            `${API_BASE}/api/v1/search/trader?query=${query.toLowerCase()}`
+            `${API_BASE}/api/search/trader?query=${query.toLowerCase()}`
           )
 
           if (res.status === 429) {
@@ -419,7 +419,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
 
           // 2. Check if it's a known User or Vault
           // We try to fetch the profile by address
-          const res = await fetch(`${API_BASE}/api/v1/users/${query}`, {
+          const res = await fetch(`${API_BASE}/api/users/${query}`, {
             headers: { 'ngrok-skip-browser-warning': 'true' }
           })
 
@@ -436,7 +436,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
           if (!res.ok) {
             // Check if it's a master vault address (even if user record is missing)
             const vaultRes = await fetch(
-              `${API_BASE}/api/v1/vaults/master/${query}`,
+              `${API_BASE}/api/vaults/master/${query}`,
               {
                 headers: { 'ngrok-skip-browser-warning': 'true' }
               }

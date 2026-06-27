@@ -125,7 +125,7 @@ export function AppContent () {
       setLoading(true)
       setError(null)
 
-      const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
+      const res = await fetch(`${API_BASE}/api/auth/me`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
