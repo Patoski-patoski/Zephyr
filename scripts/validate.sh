@@ -9,7 +9,7 @@ echo ""
 FAILED=0
 
 # 1. Lint
-echo "1/3 Linting..."
+echo "1/4 Linting..."
 for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
   echo -n "  $ws: "
   if npm run lint --workspace=$ws 2>/dev/null; then
@@ -21,8 +21,21 @@ for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
 done
 echo ""
 
-# 2. Build (must pass)
-echo "2/3 Building..."
+# 2. Format
+echo "2/4 Formatting..."
+for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
+  echo -n "  $ws: "
+  if npm run format --workspace=$ws 2>/dev/null; then
+    echo "✅"
+  else
+    echo "❌"
+    FAILED=1
+  fi
+done
+echo ""
+
+# 3. Build (must pass)
+echo "3/4 Building..."
 echo -n "  packages: "
 if npm run build --workspace=packages/zephyr-core && \
    npm run build --workspace=packages/zephyr-db && \
@@ -44,8 +57,8 @@ for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
 done
 echo ""
 
-# 3. Tests (report only, don't block — pre-existing failures from live API calls)
-echo "3/3 Testing (informational)..."
+# 4. Tests (report only, don't block — pre-existing failures from live API calls)
+echo "4/4 Testing (informational)..."
 for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
   echo -n "  $ws: "
   if npm run test:unit --workspace=$ws 2>/dev/null; then
@@ -57,10 +70,10 @@ done
 echo ""
 
 if [ $FAILED -eq 0 ]; then
-  echo "✅ Lint + Build passed. Ready to push."
+  echo "✅ Lint + Format + Build passed. Ready to push."
   echo "   (Test failures are pre-existing — tests call live APIs)"
   exit 0
 else
-  echo "❌ Lint or Build failed. Fix before pushing."
+  echo "❌ Lint, Format, or Build failed. Fix before pushing."
   exit 1
 fi
