@@ -34,7 +34,7 @@ export function useVaultActivities(vaultAddress: string | null, limit = 15) {
       if (!vaultAddress) return [];
       try {
         const res = await authFetch<VaultActivityResponse>(
-          `/api/v1/vaults/${vaultAddress}/activities?limit=${limit}`,
+          `/api/vaults/${vaultAddress}/activities?limit=${limit}`,
         );
         return res.success ? res.data : [];
       } catch {
@@ -66,7 +66,7 @@ export function useAllVaultActivities(vaultAddresses: string[], limit = 15) {
         await Promise.all(
           vaultAddresses.map(async (address) => {
             const res = await authFetch<VaultActivityResponse>(
-              `/api/v1/vaults/${address}/activities?limit=${limit}`,
+              `/api/vaults/${address}/activities?limit=${limit}`,
             );
             if (res.success && res.data) {
               allActivities.push(...res.data);

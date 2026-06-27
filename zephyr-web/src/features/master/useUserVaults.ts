@@ -83,7 +83,7 @@ export function useUserVaults() {
       if (!publicKey) return null;
       try {
         const res = await authFetch<{ success: boolean; data: MasterVault }>(
-          `/api/v1/vaults/master/${publicKey.toBase58()}`,
+          `/api/vaults/master/${publicKey.toBase58()}`,
         );
         if (res.success && res.data) {
           const vaultPubkey = new PublicKey(res.data.vaultPda);
@@ -144,7 +144,7 @@ export function useUserVaults() {
       if (!publicKey) return [];
       try {
         const res = await authFetch<{ success: boolean; data: CopierVault[] }>(
-          `/api/v1/vaults/copier/${publicKey.toBase58()}`,
+          `/api/vaults/copier/${publicKey.toBase58()}`,
         );
         if (res.success && res.data) {
           // Fetch balances for all copier vaults
@@ -174,7 +174,7 @@ export function useUserVaults() {
       if (!publicKey) return [];
       try {
         const res = await authFetch<{ success: boolean; data: CopierVault[] }>(
-          `/api/v1/vaults/master/${publicKey.toBase58()}/copiers`,
+          `/api/vaults/master/${publicKey.toBase58()}/copiers`,
         );
         if (res.success && res.data) {
           const enrichedVaults = await Promise.all(
