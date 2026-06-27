@@ -10,7 +10,6 @@ import FooterButtons from '../Components/FooterButtons'
 import { IoMdOptions } from 'react-icons/io'
 import { useGeneralContext } from '../../../../Context/GeneralContext'
 import { useCopierVault } from '../../../../features/master/useCopierVault'
-import { useVaultOperations } from '../../../../features/master/useVaultOperations'
 import Input from '../../EditRiskModal/Editcomponents/Input'
 import { useNotificationStore } from '../../Notification/useNotificationStore'
 

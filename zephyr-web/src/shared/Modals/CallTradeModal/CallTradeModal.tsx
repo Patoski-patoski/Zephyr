@@ -33,8 +33,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const [tokenDecimals, setTokenDecimals] = useState(9)
   const [tradeType, setTradeType] = useState<'Buy' | 'Sell'>('Buy')
 
-  const [manualBootstrap, setManualBootstrap] = useState(false)
-
   const [tokenAddress, setTokenAddress] = useState('')
   const [resolvedMint, setResolvedMint] = useState('')
   const [tokenSymbol, setTokenSymbol] = useState<string | null>(null)
@@ -50,8 +48,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
   const {
     callTrade,
-    initializeTierConfig,
-    initializeRiskConfig,
     error: opError,
     clearError,
     getMasterVaultBalances,
@@ -284,13 +280,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     // when setPrefilledTokenAddress(null) is called.
      
   }, [open])
-
-  const isTierConfigError =
-    manualBootstrap ||
-    (opError?.includes('tier_config') && opError?.includes('3012')) ||
-    opError?.includes('initialize_tier_config')
-  const isRiskConfigError =
-    opError?.includes('risk_config') && opError?.includes('3012')
 
   const currentPrice = tokenPrice ?? solPrice?.price ?? 150
 
