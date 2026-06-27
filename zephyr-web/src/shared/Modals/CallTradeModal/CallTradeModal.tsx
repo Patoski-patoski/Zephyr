@@ -297,24 +297,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
   const timeframes = ['1M', '5M', '15M', '1H', '4H']
   const slippageOptions = ['0.3%', '0.5%', '1%']
 
-  const handleBootstrap = async () => {
-    setStatus('loading')
-    setLocalError(null)
-    try {
-      if (isTierConfigError) {
-        await initializeTierConfig()
-      } else if (isRiskConfigError) {
-        await initializeRiskConfig()
-      }
-      setStatus('idle')
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Bootstrap failed'
-      setLocalError(errorMessage)
-      setStatus('error')
-    }
-  }
-
   const handleExecuteTrade = async () => {
     if (!masterVault) return
 

@@ -93,12 +93,10 @@ const Step3CreateVault: React.FC<Props> = ({
   onBack,
   setCreatedVaultAddress
 }) => {
-  const { createMasterVault, initializeProgramConfig, loading, error } =
+  const { createMasterVault, loading, error } =
     useMasterVault()
   const [internalLoading, setInternalLoading] = useState(false)
   const { showToast } = useGeneralContext()
-
-  const isConfigError = error?.includes('config') && error?.includes('3012')
 
   const handleCreateVault = async () => {
     setInternalLoading(true)
@@ -115,18 +113,6 @@ const Step3CreateVault: React.FC<Props> = ({
       onNext()
     } catch (err) {
       console.error('Failed to create vault:', err)
-    } finally {
-      setInternalLoading(false)
-    }
-  }
-
-  const handleInitializeConfig = async () => {
-    setInternalLoading(true)
-    try {
-      await initializeProgramConfig()
-      // Refresh by just resetting loading, user can then retry create
-    } catch (err) {
-      console.error('Failed to initialize config:', err)
     } finally {
       setInternalLoading(false)
     }

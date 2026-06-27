@@ -122,10 +122,7 @@ const analyzeRisk = (
 export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
   const { selectedTrader, showToast } = useGeneralContext()
   const { createCopierVault, loading } = useCopierVault()
-  const { initializeRiskConfig, initializeTierConfig, updateRiskConfig } =
-    useVaultOperations()
   const [, setLocalError] = useState<string | null>(null)
-  const [manualBootstrap, setManualBootstrap] = useState(false)
 
   // Get master vault address for risk simulation
   const masterVaultAddress = selectedTrader?.vaultAddress
@@ -163,20 +160,6 @@ export const StepTwo = ({ onBack, onNext, form, setForm }: StepTwoProps) => {
   const handleParamChange = (key: keyof StepTwoProps['form'], val: string) => {
     const numericVal = val.replace(/[^\d.]/g, '')
     setForm(prev => ({ ...prev, [key]: numericVal }))
-  }
-
-  const handleBootstrap = async (type: 'RISK' | 'TIERS' | 'UPDATE_RISK') => {
-    try {
-      setLocalError(null)
-      if (type === 'RISK') await initializeRiskConfig()
-      else if (type === 'TIERS') await initializeTierConfig()
-      else if (type === 'UPDATE_RISK') await updateRiskConfig()
-      alert(`${type} operation successful! Try creating your vault again.`)
-    } catch (err: unknown) {
-      setLocalError(
-        (err as Error).message || `Failed to perform ${type} operation`
-      )
-    }
   }
 
   const handleConfirm = async () => {
