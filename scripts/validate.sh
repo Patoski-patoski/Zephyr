@@ -10,7 +10,7 @@ FAILED=0
 
 # 1. Lint
 echo "1/4 Linting..."
-for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
+for ws in zephyr-backend zephyr-indexer zephyr-analytics zephyr-web; do
   echo -n "  $ws: "
   if npm run lint --workspace=$ws 2>/dev/null; then
     echo "✅"
@@ -23,7 +23,7 @@ echo ""
 
 # 2. Format
 echo "2/4 Formatting..."
-for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
+for ws in zephyr-backend zephyr-indexer zephyr-analytics zephyr-web; do
   echo -n "  $ws: "
   if npm run format --workspace=$ws 2>/dev/null; then
     echo "✅"
