@@ -83,7 +83,7 @@ export default function Integrations () {
   useEffect(() => {
     if (!connected || !publicKey) return
 
-    authFetch<Record<IntegrationName, boolean>>(`/api/integrations/status?wallet=${publicKey.toBase58()}`)
+    authFetch<Record<IntegrationName, boolean>>(`/api/v1/integrations/status?wallet=${publicKey.toBase58()}`)
       .then(data => setStatus(data)) // e.g. { Telegram: true, Discord: false, ... }
       .catch(console.error)
   }, [connected, publicKey])
@@ -107,7 +107,7 @@ export default function Integrations () {
   const handleDisconnect = async (name: IntegrationName) => {
     setLoading(name)
     try {
-      await authFetch(`/api/integrations/${name.toLowerCase()}/disconnect`, {
+      await authFetch(`/api/v1/integrations/${name.toLowerCase()}/disconnect`, {
         method: 'DELETE',
         body: JSON.stringify({ wallet: publicKey!.toBase58() })
       })

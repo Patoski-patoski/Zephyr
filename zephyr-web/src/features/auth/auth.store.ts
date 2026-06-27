@@ -42,7 +42,7 @@ export const useAuthStore = create<AuthState>()(
         });
 
         try {
-          await fetch(`${API_BASE}/api/auth/logout`, {
+          await fetch(`${API_BASE}/api/v1/auth/logout`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",

@@ -50,7 +50,7 @@ export default function Privacy () {
       publicProfile?: boolean
       portfolioValue?: boolean
       tradingHistory?: boolean
-    }>(`/api/privacy/settings?wallet=${publicKey.toBase58()}`)
+    }>(`/api/v1/privacy/settings?wallet=${publicKey.toBase58()}`)
       .then(data => {
         if (data.publicProfile !== undefined)
           setPublicProfile(data.publicProfile)
@@ -71,7 +71,7 @@ export default function Privacy () {
     if (!publicKey) return
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
-      authFetch('/api/privacy/settings', {
+      authFetch('/api/v1/privacy/settings', {
         method: 'PUT',
         body: JSON.stringify({ wallet: publicKey.toBase58(), ...updated })
       }).catch(console.error)

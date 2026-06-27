@@ -16,7 +16,7 @@ export function useUserProfile(walletAddress?: string) {
   return useQuery({
     queryKey: ["user-profile", walletAddress],
     queryFn: () =>
-      authFetch<UserProfileResponse>(`/api/users/${walletAddress}`),
+      authFetch<UserProfileResponse>(`/api/v1/users/${walletAddress}`),
     enabled: !!walletAddress, // only fetch if walletAddress exists
     select: (data) => data.user, // return only the user object
   });

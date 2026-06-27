@@ -11,7 +11,7 @@ export const useMaxWithdrawable = (vaultAddress?: string) => {
       const res = await authFetch<{
         success: boolean;
         maxWithdrawable: number;
-      }>(`/api/vaults/${vaultAddress}/max-withdrawable`);
+      }>(`/api/v1/vaults/${vaultAddress}/max-withdrawable`);
       if (!res.success) throw new Error("Failed to fetch max withdrawable");
       return res.maxWithdrawable;
     },

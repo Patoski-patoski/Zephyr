@@ -66,7 +66,7 @@ export function useMasterTierState(masterWallet?: string) {
     queryFn: async () => {
       if (!masterWallet) return null;
       const res = await authFetch<{ success: boolean; data: TierState }>(
-        `/api/tier/masters/${masterWallet}/tier`,
+        `/api/v1/tier/masters/${masterWallet}/tier`,
       );
       return res.success ? res.data : null;
     },
@@ -88,7 +88,7 @@ export function useMasterPerformanceSnapshots(
       const res = await authFetch<{
         success: boolean;
         data: PerformanceSnapshot[];
-      }>(`/api/tier/masters/${masterWallet}/performance?days=${days}`);
+      }>(`/api/v1/tier/masters/${masterWallet}/performance?days=${days}`);
       return res.success ? res.data : [];
     },
     enabled: !!masterWallet,
@@ -104,7 +104,7 @@ export function useMasterRoiChart(masterWallet?: string) {
       const res = await authFetch<{
         success: boolean;
         data: { intervals: RoiInterval[] };
-      }>(`/api/leaderboard/traders/${masterWallet}/roi`);
+      }>(`/api/v1/leaderboard/traders/${masterWallet}/roi`);
       return res.success ? res.data.intervals : [];
     },
     enabled: !!masterWallet,
@@ -137,7 +137,7 @@ export function useProtocolTierConfig() {
     queryKey: ["protocol-tier-config"],
     queryFn: async () => {
       const res = await authFetch<{ success: boolean; data: TierConfig }>(
-        `/api/tier/config`,
+        `/api/v1/tier/config`,
       );
       return res.success ? res.data : null;
     },
