@@ -99,7 +99,6 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     setStatus('idle')
     setLocalError(null)
     clearError()
-    setManualBootstrap(false)
     setAmount('')
     setTradeType('Buy')
     setTokenSymbol(null)

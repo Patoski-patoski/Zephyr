@@ -1,9 +1,6 @@
 // backend/tests/services/ObserverPatternIndexer.test.ts
 
-import {
-  PublicKey,
-  Keypair,
-} from "@solana/web3.js";
+import { PublicKey, Keypair } from "@solana/web3.js";
 import { BN, AnchorProvider } from "@coral-xyz/anchor";
 import { prisma } from "@zephyr/db";
 import bs58 from "bs58";
@@ -91,8 +88,9 @@ jest.mock("../../services/JitoService", () => ({
   },
 }));
 
-const { jitoService: mockJitoService } =
-  jest.requireMock("../../services/JitoService");
+const { jitoService: mockJitoService } = jest.requireMock(
+  "../../services/JitoService",
+);
 
 // ─── Anchor mock ──────────────────────────────────────────────────────────────
 //
