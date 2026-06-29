@@ -14,7 +14,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT COUNT(*) as value FROM master_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "rawSql": "SELECT COUNT(*) as value FROM master_execution_vaults WHERE created_at >= NOW() - INTERVAL '1 ${__interval_text}'",
           "format": "table"
         }
       ],
@@ -32,7 +32,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT COUNT(*) as value FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "rawSql": "SELECT COUNT(*) as value FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '1 ${__interval_text}'",
           "format": "table"
         }
       ],
@@ -50,7 +50,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT COUNT(*) as value FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "rawSql": "SELECT COUNT(*) as value FROM trades WHERE executed_at >= NOW() - INTERVAL '1 ${__interval_text}'",
           "format": "table"
         }
       ],
@@ -68,7 +68,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT COALESCE(SUM(amount), 0) as value FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "rawSql": "SELECT COALESCE(SUM(amount_in_decimal), 0) as value FROM trades WHERE executed_at >= NOW() - INTERVAL '1 ${__interval_text}'",
           "format": "table"
         }
       ],
@@ -87,7 +87,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT COUNT(DISTINCT copier_wallet) as value FROM copier_vaults WHERE status = 'ACTIVE'",
+          "rawSql": "SELECT COUNT(DISTINCT copier_wallet) as value FROM copier_vaults WHERE copy_active = true",
           "format": "table"
         }
       ],
@@ -105,7 +105,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Trades\" FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COUNT(*) as \"Trades\" FROM trades WHERE executed_at >= NOW() - INTERVAL '1 ${__interval_text}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
       ],
@@ -123,7 +123,7 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COALESCE(SUM(amount), 0) as \"Volume\" FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COALESCE(SUM(amount_in_decimal), 0) as \"Volume\" FROM trades WHERE executed_at >= NOW() - INTERVAL '1 ${__interval_text}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
       ],
@@ -142,12 +142,12 @@
       "datasource": { "type": "postgres", "uid": "postgres" },
       "targets": [
         {
-          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Master Vaults\" FROM master_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Master Vaults\" FROM master_execution_vaults WHERE created_at >= NOW() - INTERVAL '1 ${__interval_text}' GROUP BY 1 ORDER BY 1",
           "format": "time_series",
           "refId": "A"
         },
         {
-          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Copier Vaults\" FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Copier Vaults\" FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '1 ${__interval_text}' GROUP BY 1 ORDER BY 1",
           "format": "time_series",
           "refId": "B"
         }
@@ -166,17 +166,17 @@
   "templating": {
     "list": [
       {
-        "name": "__interval",
-        "type": "interval",
-        "query": "1d,7d,30d,90d,180d,365d",
-        "current": { "text": "30d", "value": "30d" },
+        "name": "__interval_text",
+        "type": "custom",
+        "query": "day,week,month,3 month,6 month,year",
+        "current": { "text": "month", "value": "month" },
         "options": [
-          { "text": "1d", "value": "1d" },
-          { "text": "7d", "value": "7d" },
-          { "text": "30d", "value": "30d" },
-          { "text": "90d", "value": "90d" },
-          { "text": "180d", "value": "180d" },
-          { "text": "365d", "value": "365d" }
+          { "text": "day", "value": "day", "selected": false },
+          { "text": "week", "value": "week", "selected": false },
+          { "text": "month", "value": "month", "selected": true },
+          { "text": "3 month", "value": "3 month", "selected": false },
+          { "text": "6 month", "value": "6 month", "selected": false },
+          { "text": "year", "value": "year", "selected": false }
         ]
       }
     ]
