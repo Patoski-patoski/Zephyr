@@ -15,7 +15,7 @@ interface Props {
 const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
   const { connected } = useWallet()
   const { masterMode, toggleMasterMode } = useTradingModeStore()
-  const { hasMaterVault, setMasterTraderOpen, setTierConfigInitOpen } =
+  const { hasMaterVault, setMasterTraderOpen } =
     useGeneralContext()
   const navs = [
     {
@@ -154,15 +154,6 @@ const MobileSideNav: FC<Props> = ({ isOpen, onClose }) => {
         </div>
         {/* FOOTER */}
         <div className='absolute bottom-5 left-0 w-full px-5 flex flex-col gap-2'>
-          <button
-            onClick={() => {
-              onClose()
-              setTierConfigInitOpen(true)
-            }}
-            className='w-full py-2 bg-[#009883]/20 border border-[#009883]/40 text-[#009883] rounded-lg text-[11px] font-semibold hover:bg-[#009883]/30 transition-colors'
-          >
-            Initialize Tiers (Admin)
-          </button>
           {/* 
           <div className='bg-[#0f2a27] border border-[#16423d] rounded-lg px-3 py-2 text-[11px] text-[#7FAAA2]'>
             <p className='flex items-center gap-2'>
