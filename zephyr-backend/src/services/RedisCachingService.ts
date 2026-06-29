@@ -28,6 +28,18 @@ class RedisCachingService {
   private lastRedisError = 0;
   private redisRetryInterval = 30000; // Retry Redis after 30s if down
 
+  // Thundering Herd: in-flight request locks
+  private inflight = new Map<string, Promise<any>>();
+
+  /**
+   * Add jitter to TTL to prevent thundering herd.
+   * Randomizes by ±20% so cache keys don't all expire simultaneously.
+   */
+  private addJitter(ttl: number): number {
+    const jitter = Math.floor(ttl * 0.2);
+    return ttl + Math.floor(Math.random() * jitter * 2) - jitter;
+  }
+
   private checkRedisHealth() {
     if (this.isRedisDown) {
       const now = Date.now();
@@ -115,18 +127,20 @@ class RedisCachingService {
   }
 
   public async set<T>(key: string, data: T, ttl: number = this.defaultTTL): Promise<boolean> {
-    // 1. Set L1
-    this.setL1(key, data, Math.min(ttl, this.l1TTL));
+    // 1. Set L1 with jittered TTL
+    const l1Ttl = this.addJitter(Math.min(ttl, this.l1TTL));
+    this.setL1(key, data, l1Ttl);
 
-    // 2. Set Redis if available
+    // 2. Set Redis with jittered TTL
     if (!this.checkRedisHealth() || redisClient.status !== "ready") {
       return false;
     }
 
     try {
       const serialized = JSON.stringify(data);
-      await redisClient.set(key, serialized, "EX", ttl);
-      logger.debug(`Cache L2 SET: ${key} (TTL: ${ttl}s)`);
+      const jitteredTtl = this.addJitter(ttl);
+      await redisClient.set(key, serialized, "EX", jitteredTtl);
+      logger.debug(`Cache L2 SET: ${key} (TTL: ${jitteredTtl}s, base: ${ttl}s)`);
       return true;
     } catch (error) {
       this.handleRedisError(error);
@@ -254,19 +268,43 @@ class RedisCachingService {
       return { data: cached.data, cached: true, key };
     }
 
-    // Cache miss, compute synchronously
-    logger.debug(`Cache MISS (Computing): ${key}`);
-    const data = await fetcher();
-    if (data) {
-      if (swr) {
-        const hardTtl = 86400; // 24 hours hard TTL
-        await this.set(key, { _swr: true, cachedAt: Date.now(), data }, hardTtl);
-      } else {
-        await this.set(key, data, ttl);
-      }
+    // Thundering Herd: Request coalescing
+    // If another request is already fetching this key, wait for it instead of hitting DB again
+    const existing = this.inflight.get(key);
+    if (existing) {
+      logger.debug(`Cache COALESCE: ${key} (waiting for in-flight request)`);
+      const data = await existing;
+      return { data, cached: false, key };
     }
 
-    return { data, cached: false, key };
+    // Cache miss, compute and store promise
+    logger.debug(`Cache MISS (Computing): ${key}`);
+    const promise = fetcher()
+      .then(async (data) => {
+        this.inflight.delete(key);
+        if (data) {
+          if (swr) {
+            const hardTtl = 86400;
+            await this.set(key, { _swr: true, cachedAt: Date.now(), data }, hardTtl);
+          } else {
+            await this.set(key, data, ttl);
+          }
+        }
+        return data;
+      })
+      .catch((err) => {
+        this.inflight.delete(key);
+        throw err;
+      });
+
+    this.inflight.set(key, promise);
+
+    try {
+      const data = await promise;
+      return { data, cached: false, key };
+    } catch (err) {
+      return { data: null, cached: false, key };
+    }
   }
 
   public async multiGet<T>(keys: string[]): Promise<(T | null)[]> {
