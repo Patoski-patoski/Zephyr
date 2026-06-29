@@ -1,0 +1,188 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Master Vaults",
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) as value FROM master_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [{ "color": "green", "value": null }] }
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Copier Vaults",
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) as value FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [{ "color": "blue", "value": null }] }
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Total Trades",
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(*) as value FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [{ "color": "purple", "value": null }] }
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Trade Volume (SOL)",
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT COALESCE(SUM(amount), 0) as value FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [{ "color": "orange", "value": null }] },
+          "unit": "sol"
+        }
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Active Copiers",
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT COUNT(DISTINCT copier_wallet) as value FROM copier_vaults WHERE status = 'ACTIVE'",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": { "steps": [{ "color": "cyan", "value": null }] }
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Trades Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Trades\" FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 20 }
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Volume Over Time (SOL)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COALESCE(SUM(amount), 0) as \"Volume\" FROM trades WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "bars", "fillOpacity": 50 },
+          "unit": "sol"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "New Vaults Created",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 12 },
+      "datasource": { "type": "postgres", "uid": "postgres" },
+      "targets": [
+        {
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Master Vaults\" FROM master_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "refId": "A"
+        },
+        {
+          "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Copier Vaults\" FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${__interval}' GROUP BY 1 ORDER BY 1",
+          "format": "time_series",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "drawStyle": "line", "fillOpacity": 15 }
+        }
+      }
+    }
+  ],
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["zephyr", "platform"],
+  "templating": {
+    "list": [
+      {
+        "name": "__interval",
+        "type": "interval",
+        "query": "1d,7d,30d,90d,180d,365d",
+        "current": { "text": "30d", "value": "30d" },
+        "options": [
+          { "text": "1d", "value": "1d" },
+          { "text": "7d", "value": "7d" },
+          { "text": "30d", "value": "30d" },
+          { "text": "90d", "value": "90d" },
+          { "text": "180d", "value": "180d" },
+          { "text": "365d", "value": "365d" }
+        ]
+      }
+    ]
+  },
+  "time": { "from": "now-30d", "to": "now" },
+  "title": "Zephyr Platform Overview",
+  "uid": "zephyr-platform",
+  "version": 1
+}
