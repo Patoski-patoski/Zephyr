@@ -302,7 +302,7 @@ class RedisCachingService {
     try {
       const data = await promise;
       return { data, cached: false, key };
-    } catch (err) {
+    } catch {
       return { data: null, cached: false, key };
     }
   }
