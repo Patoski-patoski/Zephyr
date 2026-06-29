@@ -35,7 +35,6 @@ import StopCopyModal from './shared/Modals/StopCopyModal/StopCopyModal'
 import CallTradeModal from './shared/Modals/CallTradeModal/CallTradeModal'
 import BecomeMasterTraderModal from './shared/Modals/MasterVaultModal/Becomemastertradermodal'
 import MasterTradingFlow from './shared/Modals/MasterVaultModal/Mastertradingflow'
-import { TierConfigInitModal } from './shared/Modals/TierConfigInitModal'
 import { ClaimFeesModal } from './shared/Modals/ClaimFeesModal/ClaimFeesModal'
 import { useUserVaults } from './features/master/useUserVaults'
 import Onboarding from './shared/Modals/OnboardingModal/Onboarding'
@@ -100,8 +99,6 @@ export function AppContent () {
     setVisible,
     openCallTrade,
     setOpenCallTrade,
-    tierConfigInitOpen,
-    setTierConfigInitOpen,
     claimFeesOpen,
     setClaimFeesOpen,
     toasts,
@@ -385,10 +382,6 @@ export function AppContent () {
         />
         <BecomeMasterTraderModal />
         <MasterTradingFlow />
-        <TierConfigInitModal
-          isOpen={tierConfigInitOpen}
-          onClose={() => setTierConfigInitOpen(false)}
-        />
         <ClaimFeesModal
           open={claimFeesOpen}
           onClose={() => setClaimFeesOpen(false)}
