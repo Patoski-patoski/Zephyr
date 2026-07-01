@@ -1,6 +1,6 @@
 {
-  "uid": "zephyr-platform",
-  "title": "Zephyr Platform Dashboard",
+  "uid": "zephyr-metrics",
+  "title": "Zephyr Metrics Dashboard",
   "tags": ["zephyr"],
   "timezone": "browser",
   "refresh": "30s",
