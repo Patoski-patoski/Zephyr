@@ -595,8 +595,11 @@ class AnalyticsAggregationService {
       maxDrawdownBps: metrics.maxDrawdownBps,
       copierCount: metrics.copierCount,
       copierRetentionBps: metrics.copierRetentionBps,
+      // totalRealizedProfit is stored in lamports (BigInt from on-chain).
+      // Divide by 1e9 to convert lamports → SOL.
+      // Column name kept as-is for schema compatibility; value is SOL, not USD.
       cumulativeRealizedProfitUsd: new Decimal(
-        (totalRealizedProfit / 1_000_000).toFixed(2),
+        (totalRealizedProfit / 1_000_000_000).toFixed(9),
       ),
       tierAtSnapshot,
     };

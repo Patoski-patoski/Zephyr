@@ -18,12 +18,14 @@
   },
   "panels": [
     {
+      "id": 1,
       "type": "row",
       "title": "Key Metrics",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
       "collapsed": false
     },
     {
+      "id": 2,
       "type": "stat",
       "title": "Master Vaults (Total)",
       "description": "All-time master vaults created",
@@ -31,18 +33,36 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COUNT(*) as value FROM master_execution_vaults WHERE created_at >= NOW() - INTERVAL '${period}'",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "green", "value": null }]
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 3,
       "type": "stat",
       "title": "Copier Vaults (Total)",
       "description": "All-time copier vaults created",
@@ -50,18 +70,36 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COUNT(*) as value FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${period}'",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "blue", "value": null }]
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 4,
       "type": "stat",
       "title": "Total Trades",
       "description": "Confirmed trades in period",
@@ -69,18 +107,36 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COUNT(*) as value FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}'",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "purple", "value": null }]
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "purple", "value": null }]
+          }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 5,
       "type": "stat",
       "title": "Volume (SOL)",
       "description": "Total SOL volume in period",
@@ -88,19 +144,38 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(SUM(amount_in_decimal), 0) as value FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}'",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "orange", "value": null }],
-          "unit": "sol"
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "orange", "value": null }]
+          },
+          "unit": "none",
+          "decimals": 4
+        },
+        "overrides": []
       }
     },
     {
+      "id": 6,
       "type": "stat",
       "title": "Volume (USD)",
       "description": "Total USD volume in period",
@@ -108,19 +183,37 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(SUM(volume_usd), 0) as value FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}'",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "yellow", "value": null }],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "yellow", "value": null }]
+          },
           "unit": "currencyUSD"
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 7,
       "type": "stat",
       "title": "Active Copiers",
       "description": "Currently active copier vaults",
@@ -128,30 +221,50 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COUNT(*) as value FROM copier_vaults WHERE copy_active = true",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "cyan", "value": null }]
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "cyan", "value": null }]
+          }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 8,
       "type": "row",
       "title": "Time Series",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 },
       "collapsed": false
     },
     {
+      "id": 9,
       "type": "timeseries",
       "title": "Trades Per Day",
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 6 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COUNT(*) as \"Trades\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
@@ -160,16 +273,19 @@
         "defaults": {
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "line", "fillOpacity": 20, "lineWidth": 2, "pointSize": 5, "showPoints": "auto" }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 10,
       "type": "timeseries",
       "title": "Volume Per Day (SOL)",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 6 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COALESCE(SUM(amount_in_decimal), 0) as \"Volume (SOL)\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
@@ -178,17 +294,21 @@
         "defaults": {
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "bars", "fillOpacity": 50 },
-          "unit": "sol"
-        }
+          "unit": "none",
+          "decimals": 4
+        },
+        "overrides": []
       }
     },
     {
+      "id": 11,
       "type": "timeseries",
       "title": "Volume Per Day (USD)",
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 6 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COALESCE(SUM(volume_usd), 0) as \"Volume (USD)\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
@@ -198,10 +318,12 @@
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "bars", "fillOpacity": 50 },
           "unit": "currencyUSD"
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 12,
       "type": "timeseries",
       "title": "New Vaults Created",
       "description": "Master vs Copier vaults created per day",
@@ -209,24 +331,26 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Master Vaults\" FROM master_execution_vaults WHERE created_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
-          "format": "time_series",
-          "refId": "A"
+          "format": "time_series"
         },
         {
+          "refId": "B",
           "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"Copier Vaults\" FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
-          "format": "time_series",
-          "refId": "B"
+          "format": "time_series"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "bars", "fillOpacity": 50, "stacking": { "mode": "normal" } }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 13,
       "type": "timeseries",
       "title": "Cumulative Volume (USD)",
       "description": "Running total of USD volume over time",
@@ -234,6 +358,7 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT time, SUM(\"Daily Volume\") OVER (ORDER BY time) as \"Cumulative Volume (USD)\" FROM (SELECT DATE_TRUNC('day', executed_at) as time, COALESCE(SUM(volume_usd), 0) as \"Daily Volume\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1) sub",
           "format": "time_series"
         }
@@ -243,22 +368,26 @@
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "area", "fillOpacity": 30, "lineWidth": 2 },
           "unit": "currencyUSD"
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 14,
       "type": "row",
       "title": "Distribution & Composition",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 },
       "collapsed": false
     },
     {
+      "id": 15,
       "type": "piechart",
       "title": "Trade Types (Buy vs Sell)",
       "gridPos": { "h": 8, "w": 8, "x": 0, "y": 23 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT trade_type as \"Type\", COUNT(*) as \"Count\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY trade_type",
           "format": "table"
         }
@@ -266,16 +395,19 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 16,
       "type": "piechart",
       "title": "Master vs Copier Trades",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 23 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT vault_type as \"Vault Type\", COUNT(*) as \"Count\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY vault_type",
           "format": "table"
         }
@@ -283,16 +415,19 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 17,
       "type": "piechart",
       "title": "Vault Status",
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 23 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT CASE WHEN is_paused THEN 'Paused' ELSE 'Active' END as \"Status\", COUNT(*) as \"Count\" FROM master_execution_vaults GROUP BY 1",
           "format": "table"
         }
@@ -300,16 +435,19 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 18,
       "type": "row",
       "title": "Performance & Revenue",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
       "collapsed": false
     },
     {
+      "id": 19,
       "type": "gauge",
       "title": "Average Win Rate",
       "description": "Average win rate across all master vaults (period)",
@@ -317,10 +455,21 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(AVG(win_rate_bps) / 100.0, 0) as value FROM master_execution_vaults WHERE total_trades > 0",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true
+      },
       "fieldConfig": {
         "defaults": {
           "min": 0,
@@ -334,10 +483,12 @@
               { "color": "green", "value": 60 }
             ]
           }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 20,
       "type": "stat",
       "title": "Total Fees Earned (SOL)",
       "description": "Protocol fees collected in period",
@@ -345,39 +496,83 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(SUM(total_fees_earned), 0) / 1000000000.0 as value FROM master_execution_vaults",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "green", "value": null }],
-          "unit": "sol"
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          },
+          "unit": "none",
+          "decimals": 4,
+          "displayName": "SOL"
+        },
+        "overrides": []
       }
     },
     {
+      "id": 21,
       "type": "stat",
       "title": "Total Realized Profit (SOL)",
-      "description": "Cumulative profit across all vaults",
+      "description": "Cumulative on-chain realized profit across all master vaults. total_realized_profit is stored in lamports (1 SOL = 1e9 lamports).",
       "gridPos": { "h": 8, "w": 6, "x": 12, "y": 32 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(SUM(total_realized_profit), 0) / 1000000000.0 as value FROM master_execution_vaults",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "green", "value": null }],
-          "unit": "sol"
-        }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0 },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "unit": "none",
+          "decimals": 4,
+          "displayName": "SOL"
+        },
+        "overrides": []
       }
     },
     {
+      "id": 22,
       "type": "stat",
       "title": "Total AUM (USD)",
       "description": "Assets under management across all vaults",
@@ -385,25 +580,44 @@
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT COALESCE(SUM(rolling_aum_usd), 0) as value FROM master_execution_vaults",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "auto",
+        "textMode": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center"
+      },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "thresholds" },
-          "thresholds": [{ "color": "green", "value": null }],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "green", "value": null }]
+          },
           "unit": "currencyUSD"
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 23,
       "type": "timeseries",
       "title": "Fees Earned Per Day (SOL)",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 40 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', executed_at) as time, COALESCE(SUM(fees_collected_decimal), 0) as \"Fees (SOL)\" FROM trades WHERE status = 'CONFIRMED' AND executed_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
@@ -412,17 +626,21 @@
         "defaults": {
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "bars", "fillOpacity": 50 },
-          "unit": "sol"
-        }
+          "unit": "none",
+          "decimals": 4
+        },
+        "overrides": []
       }
     },
     {
+      "id": 24,
       "type": "timeseries",
       "title": "Active Copiers Over Time",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 40 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
+          "refId": "A",
           "rawSql": "SELECT DATE_TRUNC('day', created_at) as time, COUNT(*) as \"New Copiers\" FROM copier_vaults WHERE created_at >= NOW() - INTERVAL '${period}' GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
@@ -431,23 +649,27 @@
         "defaults": {
           "color": { "mode": "palette-classic" },
           "custom": { "drawStyle": "line", "fillOpacity": 15, "lineWidth": 2 }
-        }
+        },
+        "overrides": []
       }
     },
     {
+      "id": 25,
       "type": "row",
       "title": "Top Traders",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 48 },
       "collapsed": false
     },
     {
+      "id": 26,
       "type": "table",
       "title": "Top Master Vaults by Volume",
       "gridPos": { "h": 8, "w": 24, "x": 0, "y": 49 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
-          "rawSql": "SELECT m.master_wallet as \"Master Wallet\", m.total_trades as \"Total Trades\", COALESCE(m.total_volume, 0) / 1000000000.0 as \"Total Volume (SOL)\", COALESCE(m.rolling_volume_usd, 0) as \"30d Volume (USD)\", COALESCE(m.rolling_aum_usd, 0) as \"AUM (USD)\", CASE WHEN m.total_trades > 0 THEN ROUND(m.win_rate_bps / 100.0, 1) || '%' ELSE 'N/A' END as \"Win Rate\", COALESCE(m.total_fees_earned, 0) / 1000000000.0 as \"Fees Earned (SOL)\", m.current_tier as \"Tier\" FROM master_execution_vaults m WHERE m.total_trades > 0 ORDER BY m.total_volume DESC LIMIT 10",
+          "refId": "A",
+          "rawSql": "SELECT m.master_wallet as \"Master Wallet\", m.total_trades as \"Total Trades\", COALESCE(m.total_volume, 0) / 1000000.0 as \"Total Volume (USD)\", COALESCE(m.rolling_volume_usd, 0) as \"30d Volume (USD)\", COALESCE(m.rolling_aum_usd, 0) as \"AUM (USD)\", CASE WHEN m.total_trades > 0 THEN ROUND(m.win_rate_bps / 100.0, 1) || '%' ELSE 'N/A' END as \"Win Rate\", COALESCE(m.total_fees_earned, 0) / 1000000000.0 as \"Fees Earned (SOL)\", m.current_tier as \"Tier\" FROM master_execution_vaults m WHERE m.total_trades > 0 ORDER BY m.total_volume DESC LIMIT 10",
           "format": "table"
         }
       ],
@@ -457,12 +679,12 @@
         },
         "overrides": [
           {
-            "matcher": { "id": "byName", "options": "Total Volume (SOL)" },
-            "properties": [{ "id": "unit", "value": "sol" }]
+            "matcher": { "id": "byName", "options": "Total Volume (USD)" },
+            "properties": [{ "id": "unit", "value": "currencyUSD" }]
           },
           {
             "matcher": { "id": "byName", "options": "Fees Earned (SOL)" },
-            "properties": [{ "id": "unit", "value": "sol" }]
+            "properties": [{ "id": "unit", "value": "none" }]
           }
         ]
       }
