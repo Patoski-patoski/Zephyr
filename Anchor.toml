@@ -5,8 +5,7 @@ resolution = true
 skip-lint = false
 
 [programs.mainnet]
-# zephyr = "9cNKpsYMLg2a7v6M8jVwZGuzdujKiWHXG6LVQWCtR4GU"
-zephyr= "ZEPHafbzipEd2vkoXTGerce6h6qfQLRB17apsZ7P5tk"
+zephyr = "ZEPHafbzipEd2vkoXTGerce6h6qfQLRB17apsZ7P5tk"
 
 [registry]
 url = "https://api.apr.dev"
