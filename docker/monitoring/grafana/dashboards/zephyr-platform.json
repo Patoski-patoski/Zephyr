@@ -530,14 +530,14 @@
     {
       "id": 21,
       "type": "stat",
-      "title": "Total Realized Profit (SOL)",
-      "description": "Cumulative on-chain realized profit across all master vaults. total_realized_profit is stored in lamports (1 SOL = 1e9 lamports).",
+      "title": "Total Realized Profit (USD)",
+      "description": "Cumulative realized profit in USD. After Rust fix, new trades store PnL in USD directly.",
       "gridPos": { "h": 8, "w": 6, "x": 12, "y": 32 },
       "datasource": { "type": "grafana-postgresql-datasource", "uid": "postgresql" },
       "targets": [
         {
           "refId": "A",
-          "rawSql": "SELECT COALESCE(SUM(total_realized_profit), 0) / 1000000000.0 as value FROM master_execution_vaults",
+          "rawSql": "SELECT COALESCE(SUM(total_realized_profit), 0) / 1000000.0 as value FROM master_execution_vaults",
           "format": "table"
         }
       ],
@@ -564,9 +564,9 @@
               { "color": "green", "value": 1 }
             ]
           },
-          "unit": "none",
-          "decimals": 4,
-          "displayName": "SOL"
+          "unit": "currencyUSD",
+          "decimals": 2,
+          "displayName": "Total Profit (USD)"
         },
         "overrides": []
       }

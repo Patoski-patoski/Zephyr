@@ -1056,7 +1056,8 @@ fn calculate_volume_fee(trade_amout: u64, volume_fee_bps: u16) -> Result<u64> {
 fn calculate_pnl(entry_price: u64, exit_price: u64, size: u64) -> i64 {
     let entry_value = (entry_price as i128) * (size as i128);
     let exit_value = (exit_price as i128) * (size as i128);
-    let pnl = exit_value - entry_value;
+    let raw_pnl = exit_value - entry_value;
+    let pnl = raw_pnl / 1_000_000i128; // Convert from micro-USD to USD
     pnl as i64
 }
 

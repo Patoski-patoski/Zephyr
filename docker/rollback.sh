@@ -2,7 +2,7 @@
 
 set -e
 
-COMPOSE_FILE="docker-compose.prod.yml"
+COMPOSE_FILE="docker-compose.yml"
 
 echo "Zephyr Rollback"
 echo "================"

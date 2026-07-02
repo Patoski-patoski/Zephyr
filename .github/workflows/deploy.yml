@@ -37,8 +37,8 @@ jobs:
             DEPLOY_DIR="$HOME/project/zephyr"
             HEALTH_TIMEOUT=60
             HEALTH_INTERVAL=5
-            SERVICES=("backend" "indexer" "analytics")
-            declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002)
+            SERVICES=("backend" "indexer" "analytics" "grafana")
+            declare -A HEALTH_PORTS=([backend]=3001 [indexer]=3005 [analytics]=3002 [grafana]=3000)
 
             echo "=== Zephyr Deployment $(date) ==="
 
@@ -99,7 +99,10 @@ jobs:
                 elapsed=$((elapsed + HEALTH_INTERVAL))
 
                 port=${HEALTH_PORTS[$svc]}
-                if wget -qO- "http://127.0.0.1:${port}/health" > /dev/null 2>&1; then
+                # Grafana uses /api/health; all others use /health
+                health_path="/health"
+                [ "$svc" = "grafana" ] && health_path="/api/health"
+                if wget -qO- "http://127.0.0.1:${port}${health_path}" > /dev/null 2>&1; then
                   echo "${svc} is healthy (${elapsed}s)"
                   healthy=true
                   break
@@ -117,6 +120,14 @@ jobs:
                 exit 1
               fi
             done
+
+            # Reload Grafana provisioning so updated dashboard JSON files
+            # are applied immediately without waiting for the poll interval.
+            echo "Reloading Grafana provisioned dashboards..."
+            GRAFANA_PASS=$(grep '^GRAFANA_PASSWORD=' docker/.env | cut -d= -f2)
+            GRAFANA_PASS=${GRAFANA_PASS:-admin}
+            curl -sf -X POST "http://admin:${GRAFANA_PASS}@127.0.0.1:3000/api/admin/provisioning/dashboards/reload" \
+              -H "Content-Type: application/json" || echo "Warning: Grafana provisioning reload request failed (non-fatal)"
 
             # Cleanup
             echo "Pruning old images..."
