@@ -20,10 +20,10 @@ datasources:
     uid: postgresql
     access: proxy
     url: postgres:5432
-    database: zephyr_postgres
+    database: zephyr
     user: zephyr
     secureJsonData:
-      password: ${POSTGRES_PASSWORD}
+      password: "${POSTGRES_PASSWORD}"
     jsonData:
       sslmode: disable
       maxOpenConns: 5
