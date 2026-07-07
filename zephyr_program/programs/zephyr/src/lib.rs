@@ -535,4 +535,18 @@ pub mod zephyr {
     ) -> Result<()> {
         instructions::emergency_pause_protocol::handler(ctx, enable)
     }
+
+    /// Migration: Reset total_realized_profit to 0 for a master vault.
+    /// Required because calculate_pnl was missing PRICE_PRECISION division,
+    /// producing values 1,000,000x too large. Resets high_water_mark as well.
+    pub fn reset_master_realized_profit(ctx: Context<ResetRealizedProfit>) -> Result<()> {
+        instructions::reset_realized_profit::handler_master(ctx)
+    }
+
+    /// Migration: Reset total_realized_profit to 0 for a copier vault.
+    /// Copier vaults used calculate_realized_pnl (correct), but resetting
+    /// keeps both vault types consistent after the master vault fix.
+    pub fn reset_copier_realized_profit(ctx: Context<ResetCopierRealizedProfit>) -> Result<()> {
+        instructions::reset_realized_profit::handler_copier(ctx)
+    }
 }
