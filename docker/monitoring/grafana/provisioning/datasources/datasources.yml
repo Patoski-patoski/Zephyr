@@ -20,7 +20,7 @@ datasources:
     uid: postgresql
     access: proxy
     url: postgres:5432
-    database: zephyr
+    database: zephyr_postgres
     user: zephyr
     secureJsonData:
       password: "${POSTGRES_PASSWORD}"
