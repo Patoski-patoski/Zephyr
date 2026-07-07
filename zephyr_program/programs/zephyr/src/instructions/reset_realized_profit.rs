@@ -48,7 +48,7 @@ pub struct ResetCopierRealizedProfit<'info> {
     #[account(
         mut,
         seeds = [
-            b"copier_vault",
+            b"vault",
             copier_vault.copier.as_ref(),
             copier_vault.master_vault.as_ref(),
         ],
@@ -69,6 +69,11 @@ pub struct RealizedProfitResetEvent {
 pub fn handler_master(ctx: Context<ResetRealizedProfit>) -> Result<()> {
     let vault = &mut ctx.accounts.master_vault;
     let clock = Clock::get()?;
+
+    require!(
+        vault.total_realized_profit != 0 || vault.high_water_mark != 0,
+        VaultError::InvalidVaultState
+    );
 
     let old_value = vault.total_realized_profit;
     vault.total_realized_profit = 0;
@@ -94,6 +99,11 @@ pub fn handler_master(ctx: Context<ResetRealizedProfit>) -> Result<()> {
 pub fn handler_copier(ctx: Context<ResetCopierRealizedProfit>) -> Result<()> {
     let vault = &mut ctx.accounts.copier_vault;
     let clock = Clock::get()?;
+
+    require!(
+        vault.total_realized_profit != 0 || vault.high_water_mark != 0,
+        VaultError::InvalidVaultState
+    );
 
     let old_value = vault.total_realized_profit;
     vault.total_realized_profit = 0;
