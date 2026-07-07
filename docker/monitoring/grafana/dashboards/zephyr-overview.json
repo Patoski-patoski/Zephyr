@@ -104,8 +104,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "rate(container_cpu_usage_seconds_total{name=~\"zephyr-.*\"}[5m]) * 100",
-          "legendFormat": "{{name}}",
+          "expr": "rate(container_cpu_usage_seconds_total{container_name=~\"zephyr-.*\"}[5m]) * 100",
+          "legendFormat": "{{container_name}}",
           "refId": "A"
         }
       ],
@@ -127,8 +127,8 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "container_memory_usage_bytes{name=~\"zephyr-.*\"} / 1024 / 1024",
-          "legendFormat": "{{name}}",
+          "expr": "container_memory_usage_bytes{container_name=~\"zephyr-.*\"} / 1024 / 1024",
+          "legendFormat": "{{container_name}}",
           "refId": "A"
         }
       ],
@@ -150,13 +150,13 @@
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
-          "expr": "rate(container_network_receive_bytes_total{name=~\"zephyr-.*\"}[5m])",
-          "legendFormat": "{{name}} RX",
+          "expr": "rate(container_network_receive_bytes_total{container_name=~\"zephyr-.*\"}[5m])",
+          "legendFormat": "{{container_name}} RX",
           "refId": "A"
         },
         {
-          "expr": "rate(container_network_transmit_bytes_total{name=~\"zephyr-.*\"}[5m])",
-          "legendFormat": "{{name}} TX",
+          "expr": "rate(container_network_transmit_bytes_total{container_name=~\"zephyr-.*\"}[5m])",
+          "legendFormat": "{{container_name}} TX",
           "refId": "B"
         }
       ],
