@@ -20,7 +20,7 @@ interface DexScreenerPair {
 
 // ✅ Use environment variables for deployment (Render/Vercel)
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.zephyrlabs.gg'
-const INDEXER_API = `${API_BASE_URL}/api`
+const INDEXER_API = `${API_BASE_URL}/api/v1`
 const INDEXER_WS = API_BASE_URL.replace('http', 'ws') + '/ws'
 const JUPITER_API = 'https://lite-api.jup.ag/tokens/v2'
 const DEXSCREENER_API = 'https://api.dexscreener.com/latest/dex'
