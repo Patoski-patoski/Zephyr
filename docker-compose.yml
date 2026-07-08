@@ -222,10 +222,6 @@ services:
     container_name: zephyr-cadvisor
     restart: unless-stopped
     privileged: true
-    command:
-      - "--docker_only=true"
-      - "--store_container_labels=true"
-      - "--whitelisted_container_labels=name,container_name"
     volumes:
       - /:/rootfs:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
