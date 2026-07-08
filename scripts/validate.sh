@@ -46,7 +46,7 @@ else
   FAILED=1
 fi
 
-for ws in zephyr-backend zephyr-indexer zephyr-analytics; do
+for ws in zephyr-backend zephyr-indexer zephyr-analytics zephyr-web; do
   echo -n "  $ws: "
   if npm run build --workspace=$ws 2>/dev/null; then
     echo "✅"
