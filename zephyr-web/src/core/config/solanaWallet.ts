@@ -1,13 +1,15 @@
 import { WalletAdapterNetwork } from "@solana/wallet-adapter-base";
-import { clusterApiUrl } from "@solana/web3.js";
 import { CoinbaseWalletAdapter } from "@solana/wallet-adapter-wallets";
 
 export const network: WalletAdapterNetwork =
   (import.meta.env.VITE_SOLANA_NETWORK as WalletAdapterNetwork) ||
   WalletAdapterNetwork.Mainnet;
 
-export const endpoint: string =
-  import.meta.env.VITE_SOLANA_RPC_URL || clusterApiUrl(network);
+const API_BASE =
+  import.meta.env.VITE_API_BASE_URL || "https://api.zephyrlabs.gg";
+
+// Use the backend as an RPC proxy so the Helius key never leaves the server.
+export const endpoint: string = `${API_BASE}/api/v1/rpc`;
 
 export const isMockNetwork: boolean =
   endpoint.includes("devnet") ||

@@ -27,6 +27,7 @@ import MarketRoutes from "./routes/market";
 import tradeRoutes from "./routes/trades";
 import SearchRoutes from "./routes/search";
 import AdminRoutes from "./routes/admin";
+import RpcRoutes from "./routes/rpc";
 
 import { logger } from "@zephyr/core";
 import { webSocketService } from "./services/WebSocketService";
@@ -190,6 +191,7 @@ class Server {
     this.app.use("/api/v1", chartRoutes);
     this.app.use("/api/v1/market", MarketRoutes);
     this.app.use("/api/v1/admin", AdminRoutes);
+    this.app.use("/api/v1/rpc", RpcRoutes);
   }
 
   private initializeErrorHandling() {
