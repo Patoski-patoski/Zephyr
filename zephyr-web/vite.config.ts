@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import removeConsole from 'vite-plugin-remove-console'
 import { fileURLToPath, URL } from 'node:url'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), removeConsole()],
+  plugins: [react()],
+  esbuild: {
+    drop: process.env.NODE_ENV === 'production' ? ['console'] : [],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
