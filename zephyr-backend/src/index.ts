@@ -88,7 +88,12 @@ class Server {
           "http://127.0.0.1:3002",
         ],
         methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization", "ngrok-skip-browser-warning"],
+        allowedHeaders: [
+          "Content-Type",
+          "Authorization",
+          "ngrok-skip-browser-warning",
+          "solana-client",
+        ],
         credentials: true,
       }),
     );
