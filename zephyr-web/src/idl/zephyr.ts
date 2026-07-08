@@ -1820,6 +1820,165 @@ export type Zephyr = {
       ];
     },
     {
+      name: "resetCopierRealizedProfit";
+      docs: [
+        "Migration: Reset total_realized_profit to 0 for a copier vault.",
+        "Copier vaults used calculate_realized_pnl (correct), but resetting",
+        "keeps both vault types consistent after the master vault fix.",
+      ];
+      discriminator: [141, 193, 49, 153, 205, 137, 7, 38];
+      accounts: [
+        {
+          name: "admin";
+          docs: ["Must be GovernanceConfig.primary_authority."];
+          signer: true;
+        },
+        {
+          name: "governanceConfig";
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103,
+                ];
+              },
+            ];
+          };
+        },
+        {
+          name: "copierVault";
+          docs: ["The CopierVault to reset."];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [
+                  99,
+                  111,
+                  112,
+                  105,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                ];
+              },
+              {
+                kind: "account";
+                path: "copier_vault.copier";
+                account: "copierVault";
+              },
+              {
+                kind: "account";
+                path: "copier_vault.master_vault";
+                account: "copierVault";
+              },
+            ];
+          };
+        },
+      ];
+      args: [];
+    },
+    {
+      name: "resetMasterRealizedProfit";
+      docs: [
+        "Migration: Reset total_realized_profit to 0 for a master vault.",
+        "Required because calculate_pnl was missing PRICE_PRECISION division,",
+        "producing values 1,000,000x too large. Resets high_water_mark as well.",
+      ];
+      discriminator: [116, 47, 120, 126, 169, 12, 49, 191];
+      accounts: [
+        {
+          name: "admin";
+          docs: ["Must be GovernanceConfig.primary_authority."];
+          signer: true;
+        },
+        {
+          name: "governanceConfig";
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [
+                  103,
+                  111,
+                  118,
+                  101,
+                  114,
+                  110,
+                  97,
+                  110,
+                  99,
+                  101,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103,
+                ];
+              },
+            ];
+          };
+        },
+        {
+          name: "masterVault";
+          docs: ["The MasterExecutionVault to reset."];
+          writable: true;
+          pda: {
+            seeds: [
+              {
+                kind: "const";
+                value: [
+                  109,
+                  97,
+                  115,
+                  116,
+                  101,
+                  114,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116,
+                ];
+              },
+              {
+                kind: "account";
+                path: "master_vault.master_wallet";
+                account: "masterExecutionVault";
+              },
+            ];
+          };
+        },
+      ];
+      args: [];
+    },
+    {
       name: "resumeCopierVault";
       discriminator: [2, 120, 4, 228, 81, 95, 80, 16];
       accounts: [
@@ -3149,6 +3308,10 @@ export type Zephyr = {
     {
       name: "protocolEmergencyPauseToggled";
       discriminator: [168, 89, 57, 108, 237, 250, 149, 29];
+    },
+    {
+      name: "realizedProfitResetEvent";
+      discriminator: [171, 189, 166, 202, 211, 17, 140, 253];
     },
     {
       name: "riskParamsUpdatedEvent";
@@ -4527,6 +4690,34 @@ export type Zephyr = {
             name: "enabled";
             docs: ["true = paused, false = resumed"];
             type: "bool";
+          },
+          {
+            name: "admin";
+            type: "pubkey";
+          },
+          {
+            name: "timestamp";
+            type: "i64";
+          },
+        ];
+      };
+    },
+    {
+      name: "realizedProfitResetEvent";
+      type: {
+        kind: "struct";
+        fields: [
+          {
+            name: "vault";
+            type: "pubkey";
+          },
+          {
+            name: "vaultType";
+            type: "string";
+          },
+          {
+            name: "oldValue";
+            type: "i64";
           },
           {
             name: "admin";
