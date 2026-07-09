@@ -86,12 +86,16 @@ export function useRealtimeUpdates() {
 
         retryCount++;
         if (retryCount > MAX_RETRIES) {
-          console.warn(`⚠️ WebSocket max retries (${MAX_RETRIES}) reached. Giving up.`);
+          console.warn(
+            `⚠️ WebSocket max retries (${MAX_RETRIES}) reached. Giving up.`,
+          );
           return;
         }
 
         const delay = Math.min(5000 * retryCount, 30_000);
-        console.log(`❌ WebSocket closed. Reconnecting in ${delay / 1000}s... (attempt ${retryCount}/${MAX_RETRIES})`);
+        console.log(
+          `❌ WebSocket closed. Reconnecting in ${delay / 1000}s... (attempt ${retryCount}/${MAX_RETRIES})`,
+        );
         reconnectTimeout = setTimeout(connect, delay);
       };
 
