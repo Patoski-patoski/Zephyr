@@ -2,7 +2,6 @@
   "name": "zephyr-backend",
   "version": "1.0.0",
   "description": "Zephyr Copy trading Platform Backend",
-  "type": "commonjs",
   "main": "dist/index.js",
   "scripts": {
     "dev": "SERVICE_NAME=zephyr-backend nodemon",

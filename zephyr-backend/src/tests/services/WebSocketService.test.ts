@@ -42,9 +42,9 @@ describe("WebSocketService", () => {
   });
 
   describe("initialize", () => {
-    it("creates a new WebSocketServer", () => {
+    it("creates a new WebSocketServer in noServer mode", () => {
       webSocketService.initialize(mockHttpServer);
-      expect(WebSocketServer).toHaveBeenCalledWith({ server: mockHttpServer });
+      expect(WebSocketServer).toHaveBeenCalledWith({ noServer: true });
     });
   });
 
