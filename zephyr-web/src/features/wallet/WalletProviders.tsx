@@ -3,7 +3,7 @@ import {
   ConnectionProvider,
   WalletProvider
 } from '@solana/wallet-adapter-react'
-import { endpoint, wallets } from '../../core/config/solanaWallet'
+import { endpoint, wsEndpoint, wallets } from '../../core/config/solanaWallet'
 import { ProgramProvider } from '../../core/solana/ProgramProvider'
 
 interface Props {
@@ -12,7 +12,7 @@ interface Props {
 
 export const WalletProviders: FC<Props> = ({ children }) => {
   return (
-    <ConnectionProvider endpoint={endpoint}>
+    <ConnectionProvider endpoint={endpoint} config={{ wsEndpoint }}>
       {/* autoConnect={false} — stops Phantom showing its native approval
           popup on every page load on mobile */}
       <WalletProvider wallets={wallets} autoConnect={false}>

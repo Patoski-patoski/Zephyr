@@ -13,8 +13,8 @@ class WebSocketService {
   private wss: InstanceType<typeof WebSocketServer> | null = null;
   private heartbeatInterval: NodeJS.Timeout | null = null;
 
-  initialize(server: HttpServer) {
-    this.wss = new WebSocketServer({ server });
+  initialize(_server: HttpServer) {
+    this.wss = new WebSocketServer({ noServer: true });
 
     this.wss.on("connection", (ws: WebSocket, request: any) => {
       log.info("Client connected via WebSocket");
@@ -80,6 +80,18 @@ class WebSocketService {
     }, 30000);
 
     log.info("WebSocket server initialized");
+  }
+
+  handleUpgrade(req: any, socket: any, head: Buffer, callback?: (ws: WebSocket) => void) {
+    if (!this.wss) return socket.destroy();
+    this.wss.handleUpgrade(req, socket, head, (ws) => {
+      if (callback) {
+        callback(ws);
+      } else {
+        // Default: emit connection event on the WSS
+        this.wss!.emit("connection", ws, req);
+      }
+    });
   }
 
   shutdown() {

@@ -11,6 +11,12 @@ const API_BASE =
 // Use the backend as an RPC proxy so the Helius key never leaves the server.
 export const endpoint: string = `${API_BASE}/api/v1/rpc`;
 
+// Explicitly derive the WS endpoint from the same port as HTTP.
+// @solana/web3.js has a known behaviour: when no wsEndpoint is provided,
+// it auto-derives one by adding +1 to the HTTP port (e.g. 3000 → 3001).
+// Passing wsEndpoint explicitly prevents that.
+export const wsEndpoint: string = endpoint.replace(/^http/, 'ws');
+
 export const isMockNetwork: boolean =
   endpoint.includes("devnet") ||
   endpoint.includes("testnet") ||

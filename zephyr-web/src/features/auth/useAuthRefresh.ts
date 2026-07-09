@@ -4,8 +4,6 @@ import { authFetch } from "../../core/query/authClient";
 
 export function useAuthRefresh() {
   const hydrated = useAuthStore((s) => s.hydrated);
-  const user = useAuthStore((s) => s.user);
-  const accessToken = useAuthStore((s) => s.accessToken);
 
   // 🛑 Prevents duplicate refresh attempts
   const attemptedRef = useRef(false);
@@ -16,6 +14,9 @@ export function useAuthRefresh() {
 
     const performRefresh = async () => {
       attemptedRef.current = true;
+
+      // Read current state at call time — not from deps to avoid stale closure loops
+      const { user, accessToken } = useAuthStore.getState();
 
       // If we have a user but no token, we need to try refreshing
       if (user && !accessToken) {
@@ -37,5 +38,5 @@ export function useAuthRefresh() {
     };
 
     performRefresh();
-  }, [hydrated, user, accessToken]);
+  }, [hydrated]); // ← only hydrated: run once after store rehydrates
 }

@@ -4,7 +4,7 @@ import { logger } from "@zephyr/core";
 const router = Router();
 
 const HELIUS_RPC_URL = process.env.SOLANA_RPC_URL;
-const HELIUS_WS_URL = process.env.SOLANA_WS_URL;
+export const HELIUS_WS_URL = process.env.SOLANA_WS_URL;
 
 const ALLOWED_METHODS = new Set([
   "getAccountInfo",

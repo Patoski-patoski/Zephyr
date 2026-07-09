@@ -27,9 +27,10 @@ import MarketRoutes from "./routes/market";
 import tradeRoutes from "./routes/trades";
 import SearchRoutes from "./routes/search";
 import AdminRoutes from "./routes/admin";
-import RpcRoutes from "./routes/rpc";
+import RpcRoutes, { HELIUS_WS_URL } from "./routes/rpc";
 
 import { logger } from "@zephyr/core";
+import WebSocket from "ws";
 import { webSocketService } from "./services/WebSocketService";
 import { requestLogger } from "./middleware/requestLogger";
 import { globalLimiter, initializeRateLimiters } from "./middleware/rateLimiter";
@@ -272,6 +273,76 @@ class Server {
     httpServer.setTimeout(60000);
 
     webSocketService.initialize(httpServer);
+
+    // Route WebSocket upgrades: /api/v1/rpc → Helius proxy, everything else → app WS
+    httpServer.on("upgrade", (req, socket, head) => {
+      const url = new URL(req.url || "/", `http://${req.headers.host}`);
+
+      if (url.pathname === "/api/v1/rpc" && HELIUS_WS_URL) {
+        // Proxy Solana RPC WebSocket to Helius
+        const heliusWs = new WebSocket(HELIUS_WS_URL);
+
+        // ws.close(code) requires a valid RFC-6455 code (1000–4999).
+        // Browser disconnects often send code=0 or undefined, which throws
+        // "First argument must be a valid error code number" and crashes the
+        // process. Normalise before forwarding.
+        const safeCode = (code: number): number => {
+          if (!Number.isInteger(code)) return 1000;
+          const valid =
+            code === 1000 ||
+            (code >= 3000 && code <= 4999) ||
+            [1001, 1002, 1003, 1007, 1008, 1009, 1010, 1011, 1012, 1013, 1014].includes(code);
+          return valid ? code : 1000;
+        };
+
+        heliusWs.on("open", () => {
+          // Accept the client upgrade and pipe messages bidirectionally
+          webSocketService.handleUpgrade(req, socket, head, (clientWs) => {
+            heliusWs.on("message", (data) => {
+              if (clientWs.readyState === WebSocket.OPEN) {
+                clientWs.send(data);
+              }
+            });
+            heliusWs.on("close", (code, reason) => {
+              if (
+                clientWs.readyState === WebSocket.OPEN ||
+                clientWs.readyState === WebSocket.CONNECTING
+              ) {
+                clientWs.close(safeCode(code), reason.toString());
+              }
+            });
+            heliusWs.on("error", (err) => {
+              logger.error("Helius WS proxy error:", err.message);
+              if (clientWs.readyState === WebSocket.OPEN) {
+                clientWs.close(1011, "Upstream error");
+              }
+            });
+
+            clientWs.on("message", (data) => {
+              if (heliusWs.readyState === WebSocket.OPEN) {
+                heliusWs.send(data);
+              }
+            });
+            clientWs.on("close", (code, reason) => {
+              if (
+                heliusWs.readyState === WebSocket.OPEN ||
+                heliusWs.readyState === WebSocket.CONNECTING
+              ) {
+                heliusWs.close(safeCode(code), reason.toString());
+              }
+            });
+          });
+        });
+
+        heliusWs.on("error", (err) => {
+          logger.error("Helius WS connection error:", err.message);
+          socket.destroy();
+        });
+      } else {
+        // All other WebSocket connections go to the app's event system
+        webSocketService.handleUpgrade(req, socket, head);
+      }
+    });
 
     // Global lifecycle and error management
     process.on("uncaughtException", (error) => {

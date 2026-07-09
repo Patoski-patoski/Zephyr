@@ -33,8 +33,13 @@ export function useRealtimeUpdates() {
 
     let ws: WebSocket | null = null;
     let reconnectTimeout: ReturnType<typeof setTimeout>;
+    let destroyed = false;
+    let retryCount = 0;
+    const MAX_RETRIES = 10;
 
     const connect = () => {
+      if (destroyed) return;
+
       const fullWsUrl = `${WS_URL}?userId=${user.id}`;
       console.log("🔌 Connecting to WebSocket...", fullWsUrl);
 
@@ -42,6 +47,7 @@ export function useRealtimeUpdates() {
 
       ws.onopen = () => {
         console.log("✅ WebSocket connected");
+        retryCount = 0; // reset on successful connection
       };
 
       ws.onmessage = (event) => {
@@ -76,10 +82,17 @@ export function useRealtimeUpdates() {
       };
 
       ws.onclose = () => {
-        if (!publicKey) return;
+        if (destroyed) return;
 
-        console.log("❌ WebSocket closed. Reconnecting in 5s...");
-        reconnectTimeout = setTimeout(connect, 5000);
+        retryCount++;
+        if (retryCount > MAX_RETRIES) {
+          console.warn(`⚠️ WebSocket max retries (${MAX_RETRIES}) reached. Giving up.`);
+          return;
+        }
+
+        const delay = Math.min(5000 * retryCount, 30_000);
+        console.log(`❌ WebSocket closed. Reconnecting in ${delay / 1000}s... (attempt ${retryCount}/${MAX_RETRIES})`);
+        reconnectTimeout = setTimeout(connect, delay);
       };
 
       ws.onerror = (err) => {
@@ -91,13 +104,15 @@ export function useRealtimeUpdates() {
     connect();
 
     return () => {
-      if (ws) {
-        ws.onclose = null;
-        ws.close();
-      }
+      destroyed = true;
 
       if (reconnectTimeout) {
         clearTimeout(reconnectTimeout);
+      }
+
+      if (ws) {
+        ws.onclose = null;
+        ws.close();
       }
     };
   }, [publicKey, authenticated, user, queryClient]);
