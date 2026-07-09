@@ -18,10 +18,11 @@ export const endpoint: string = `${API_BASE}/api/v1/rpc`;
 export const wsEndpoint: string = endpoint.replace(/^http/, 'ws');
 
 export const isMockNetwork: boolean =
-  endpoint.includes("devnet") ||
+  !import.meta.env.VITE_DISABLE_MOCK &&
+  (endpoint.includes("devnet") ||
   endpoint.includes("testnet") ||
   endpoint.includes("localhost") ||
-  endpoint.includes("127.0.0.1");
+  endpoint.includes("127.0.0.1"));
 
 export const explorerClusterParam: string =
   network === WalletAdapterNetwork.Mainnet ? "" : `?cluster=${network}`;
