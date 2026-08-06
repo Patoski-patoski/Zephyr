@@ -24,6 +24,7 @@ pub fn handler(
     trader_fee_bps: Option<u16>,
     max_success_fee_bps: Option<u16>,
     max_volume_fee_bps: Option<u16>,
+    min_volume_fee_bps: Option<u16>,
     fee_wallet: Option<Pubkey>,
     new_authority: Option<Pubkey>,
     admin: Option<Pubkey>,
@@ -57,6 +58,15 @@ pub fn handler(
     if let Some(value) = max_volume_fee_bps {
         config.max_volume_fee_bps = value;
     }
+    if let Some(value) = min_volume_fee_bps {
+        config.min_volume_fee_bps = value;
+    }
+
+    // Validate min <= max after updates
+    if config.min_volume_fee_bps > config.max_volume_fee_bps {
+        return Err(VaultError::InvalidFeeConfig.into());
+    }
+
     if let Some(value) = fee_wallet {
         config.fee_wallet = value;
     }

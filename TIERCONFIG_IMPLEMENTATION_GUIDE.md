@@ -17,14 +17,16 @@ You're seeing this error every time the backend tries to fetch tier configuratio
 
 I've created everything you need in `zephyr-web`:
 
-### Files Created:
+### Files Created
+
 1. **`src/features/admin/useInitializeTierConfig.ts`** - React hook that calls the Rust instruction
 2. **`src/shared/Modals/TierConfigInitModal/TierConfigInitModal.tsx`** - Pre-built UI modal
 3. **`TIERCONFIG_QUICKSTART.md`** - 5-minute guide
 4. **`TIERCONFIG_SETUP.md`** - Complete reference
 
-### How They Work Together:
-```
+### How They Work Together
+
+```markdown
 User clicks button in Dashboard
         ↓
 TierConfigInitModal opens
@@ -51,6 +53,7 @@ Success! Backend can now fetch tier config
 ### Step 1: Add the Modal to Your Dashboard
 
 Open one of these files (or where makes sense for your UI):
+
 - `src/features/dashboard/dashboardComponents/sidenavPages/Portfolio/Portfolio.tsx`
 - Or your main admin/settings page
 
@@ -112,6 +115,7 @@ curl http://localhost:3000/api/tier/config
 ```
 
 **Before initialization:**
+
 ```json
 {
   "statusCode": 400,
@@ -120,6 +124,7 @@ curl http://localhost:3000/api/tier/config
 ```
 
 **After initialization:**
+
 ```json
 {
   "success": true,
@@ -182,6 +187,7 @@ pub struct TierConfig {
 ```
 
 The five tiers range from:
+
 - **Tier 1**: Easy entry, 80% to trader
 - **Tier 5**: Institutional, 95% to trader
 
@@ -189,7 +195,7 @@ The five tiers range from:
 
 ## 📊 Architecture Flow
 
-```
+```markdown
 Zephyr Frontend (React)
     ↓
 [TierConfigInitModal]
@@ -231,18 +237,23 @@ Backend can now fetch it
 ## 🐛 Troubleshooting
 
 ### Problem: "Program or wallet not initialized"
+
 **Solution:** Make sure wallet is connected (Phantom/Solflare) before clicking
 
 ### Problem: "Cannot find module useInitializeTierConfig"
+
 **Solution:** Check paths are correct (relative imports, no @ aliases)
 
 ### Problem: Modal won't open
+
 **Solution:** Verify ProgramProvider is in component tree above your component
 
 ### Problem: "Account already exists" error
+
 **Solution:** TierConfig already initialized; check `curl http://localhost:3000/api/tier/config`
 
 ### Problem: Transaction timeout
+
 **Solution:** Devnet can be slow; wait 60+ seconds or retry
 
 ---
@@ -273,6 +284,7 @@ The tier system is now live! 🚀
 ## Questions?
 
 Check the detailed guides:
+
 - Starting from scratch? → Read `TIERCONFIG_QUICKSTART.md`
 - Need all options? → Read `TIERCONFIG_SETUP.md`
 - Want to understand deeper? → Check hook and modal source code

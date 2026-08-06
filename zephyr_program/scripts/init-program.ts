@@ -209,8 +209,12 @@ async function main() {
   const traderFeeBps = Number(getEnv("TRADER_FEE_BPS", "5000"));
   const maxSuccessFeeBps = Number(getEnv("MAX_SUCCESS_FEE_BPS", "5000"));
   const maxVolumeFeeBps = Number(getEnv("MAX_VOLUME_FEE_BPS", "5000"));
+  const minVolumeFeeBps = Number(getEnv("MIN_VOLUME_FEE_BPS", "50"));
   const atomicThreshold = Number(getEnv("ATOMIC_THRESHOLD", "25"));
   const slotGraceWindow = Number(getEnv("SLOT_GRACE_WINDOW", "4"));
+  const trustedExecutor = getEnv("TRUSTED_EXECUTOR")
+    ? new PublicKey(getEnv("TRUSTED_EXECUTOR")!)
+    : deployerKeypair.publicKey;
   const maxDrawdownPct = Number(getEnv("MAX_DRAWDOWN_PCT", "90"));
   const maxTradeSizePct = Number(getEnv("MAX_TRADE_SIZE_PCT", "100"));
   const maxDailyLossBps = Number(getEnv("MAX_DAILY_LOSS_BPS", "6000"));
@@ -310,11 +314,13 @@ async function main() {
         traderFeeBps,
         maxSuccessFeeBps,
         maxVolumeFeeBps,
+        minVolumeFeeBps,
         feeWallet,
         deployerKeypair.publicKey,
         atomicThreshold,
         slotGraceWindow,
-        1
+        1,
+        trustedExecutor
       )
       .accountsPartial({
         authority: deployerKeypair.publicKey,

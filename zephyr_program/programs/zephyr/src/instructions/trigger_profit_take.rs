@@ -2,6 +2,7 @@ use crate::errors::VaultError;
 use crate::state::master_trade::MasterTrade;
 use crate::state::master_vault::MasterExecutionVault;
 use crate::state::position_types::{find_position_slot, PositionState};
+use crate::state::tier_config::TierConfig;
 use crate::state::Config;
 use anchor_lang::prelude::*;
 
@@ -45,6 +46,23 @@ pub struct TriggerProfitTake<'info> {
 
     pub config: Account<'info, Config>,
 
+    /// Tier configuration PDA — used to look up the tier-based fee split
+    /// for success fee revenue sharing between master trader and platform.
+    #[account(
+        seeds = [TierConfig::SEED],
+        bump = tier_config.bump,
+    )]
+    pub tier_config: Account<'info, TierConfig>,
+
+    /// Platform fee wallet — receives Zephyr's share of the success fee.
+    #[account(
+        mut,
+        constraint = platform_fee_wallet.key() == config.fee_wallet
+        @ VaultError::UnauthorizedAccess,
+    )]
+    /// CHECK: Validated against config.fee_wallet
+    pub platform_fee_wallet: AccountInfo<'info>,
+
     pub system_program: Program<'info, System>,
 }
 
@@ -58,7 +76,8 @@ pub struct ProfitTakeTriggeredEvent {
     pub sell_quantity: u64,
     pub remaining_size: u64,
     pub realized_profit_usd: u64,
-    pub fees_earned_usd: u64, // ← NOW PROPERLY DEFINED
+    pub platform_fee_usd: u64,
+    pub trader_fee_usd: u64,
     pub timestamp: i64,
 }
 
@@ -92,16 +111,16 @@ pub fn handler(
     oracle_price: u64,   // micro-USD price from backend
 ) -> Result<()> {
     let vault_key = ctx.accounts.master_vault.key();
-    let vault = &mut ctx.accounts.master_vault;
     let _config = &ctx.accounts.config;
+    let tier_config = &ctx.accounts.tier_config;
     let clock = Clock::get()?;
 
     // ─────────────────────────────────────────────────────────────
     // 1. LOCATE: Find the slot for target_mint
     // ─────────────────────────────────────────────────────────────
-    let slot_idx = find_position_slot(&vault.active_positions, &target_mint)
+    let slot_idx = find_position_slot(&ctx.accounts.master_vault.active_positions, &target_mint)
         .ok_or(VaultError::PositionNotOpen)?;
-    let pos = &vault.active_positions[slot_idx];
+    let pos = &ctx.accounts.master_vault.active_positions[slot_idx];
 
     // ─────────────────────────────────────────────────────────────
     // 2. VALIDATE: Position must be open
@@ -129,9 +148,6 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     // 5. CALCULATE: Profit in basis points
     // ─────────────────────────────────────────────────────────────
-    // profit_bps = (oracle_price - entry_price) * 10_000 / entry_price
-    // Example: entry=$10 (10_000_000 µUSD), oracle=$11 (11_000_000 µUSD)
-    // profit_bps = (11_000_000 - 10_000_000) * 10_000 / 10_000_000 = 1000 bps = 10%
     let profit_bps: u64 = (oracle_price - entry_price)
         .checked_mul(10_000)
         .and_then(|v| v.checked_div(entry_price))
@@ -142,17 +158,15 @@ pub fn handler(
     // ─────────────────────────────────────────────────────────────
     require_gte!(
         profit_bps,
-        vault.take_profit_trigger_bps as u64,
+        ctx.accounts.master_vault.take_profit_trigger_bps as u64,
         VaultError::ProfitThresholdNotMet
     );
 
     // ─────────────────────────────────────────────────────────────
     // 7. CALCULATE: Sell quantity (what to sell on Jupiter)
     // ─────────────────────────────────────────────────────────────
-    // sell_quantity = position_size * take_profit_sell_bps / 10_000
-    // Example: size=1000 units, sell_bps=5000 (50%) → sell 500 units
     let sell_quantity: u64 = (position_size as u128)
-        .checked_mul(vault.take_profit_sell_bps as u128)
+        .checked_mul(ctx.accounts.master_vault.take_profit_sell_bps as u128)
         .and_then(|v| v.checked_div(10_000))
         .and_then(|v| u64::try_from(v).ok())
         .ok_or(VaultError::MathOverflow)?;
@@ -173,70 +187,117 @@ pub fn handler(
     let realized_pnl_micro_usd: i64 = (exit_value - entry_value) as i64;
 
     // ─────────────────────────────────────────────────────────────
-    // 9. UPDATE: Vault realized profit and HWM (moved up for fee calculation)
+    // 9. CALCULATE: Success fee split (before mutating vault)
     // ─────────────────────────────────────────────────────────────
-    vault.active_positions[slot_idx].realized_profit = vault.active_positions[slot_idx]
-        .realized_profit
+    let old_total_profit = ctx.accounts.master_vault.total_realized_profit;
+    let new_total_profit = old_total_profit
         .checked_add(realized_pnl_micro_usd)
         .ok_or(VaultError::MathOverflow)?;
 
-    let old_total_profit = vault.total_realized_profit;
-    vault.total_realized_profit = vault
-        .total_realized_profit
-        .checked_add(realized_pnl_micro_usd)
-        .ok_or(VaultError::MathOverflow)?;
+    let mut platform_fee_amount: u64 = 0;
+    let mut trader_fee_amount: u64 = 0;
+    let mut new_hwm = ctx.accounts.master_vault.high_water_mark;
 
-    // ─────────────────────────────────────────────────────────────
-    // 10. CALCULATE & COLLECT: Fees on NEW profit above High-Water Mark
-    // ─────────────────────────────────────────────────────────────
-    let mut fee_amount: u64 = 0;
-    if vault.total_realized_profit > (vault.high_water_mark as i64) {
-        // portion_above_hwm = total_profit - max(old_total_profit, hwm)
-        let previous_peak = (vault.high_water_mark as i64).max(old_total_profit);
-        let taxable_profit = (vault.total_realized_profit - previous_peak).max(0) as u64;
+    if new_total_profit > (ctx.accounts.master_vault.high_water_mark as i64) {
+        let previous_peak = (ctx.accounts.master_vault.high_water_mark as i64).max(old_total_profit);
+        let taxable_profit = (new_total_profit - previous_peak).max(0) as u64;
 
         if taxable_profit > 0 {
-            let success_fee_bps = vault.success_fee_percent as u128;
-            fee_amount = ((taxable_profit as u128) * success_fee_bps / 10000) as u64;
+            let success_fee_bps = ctx.accounts.master_vault.success_fee_percent as u128;
+            let total_success_fee = ((taxable_profit as u128) * success_fee_bps / 10000) as u64;
+
+            let tier = ctx.accounts.master_vault.current_tier;
+            let trader_fee_bps = tier_config.trader_fee_bps_for_tier(tier) as u128;
+            let platform_fee_bps = (10000u128).saturating_sub(trader_fee_bps);
+
+            platform_fee_amount = (total_success_fee as u128 * platform_fee_bps / 10000) as u64;
+            trader_fee_amount = (total_success_fee as u128 * trader_fee_bps / 10000) as u64;
         }
 
-        // Update HWM to the new peak
-        vault.high_water_mark = vault.total_realized_profit as u64;
+        new_hwm = new_total_profit as u64;
     }
 
-    // Update vault fee tracking
-    vault.total_fees_earned = vault
-        .total_fees_earned
-        .checked_add(fee_amount)
-        .ok_or(VaultError::MathOverflow)?;
+    // ─────────────────────────────────────────────────────────────
+    // 10. TRANSFER: Platform's share of success fee to fee_wallet
+    // ─────────────────────────────────────────────────────────────
+    if platform_fee_amount > 0 {
+        let vault_info = ctx.accounts.master_vault.to_account_info();
+        let fee_wallet_info = ctx.accounts.platform_fee_wallet.to_account_info();
 
-    // ─────────────────────────────────────────────────────────────
-    // 11. SET: profit_taken = true (re-entry guard)
-    // ─────────────────────────────────────────────────────────────
-    // This prevents double-triggering while the Jupiter swap settles.
-    // Will be reset after record_profit_take is called (Week 6 Part 2).
-    vault.active_positions[slot_idx].profit_taken = true;
+        let current_balance = vault_info.lamports();
+        let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
+        let spendable = current_balance.saturating_sub(rent_exempt);
 
-    // ─────────────────────────────────────────────────────────────
-    // 12. UPDATE: Position size and state after partial sell
-    // ─────────────────────────────────────────────────────────────
-    let remaining_size = position_size.saturating_sub(sell_quantity);
-    vault.active_positions[slot_idx].size = remaining_size;
+        if spendable >= platform_fee_amount {
+            **vault_info.try_borrow_mut_lamports()? = vault_info
+                .lamports()
+                .checked_sub(platform_fee_amount)
+                .ok_or(VaultError::MathOverflow)?;
 
-    if remaining_size == 0 {
-        vault.active_positions[slot_idx].state = PositionState::Closed;
-    } else {
-        vault.active_positions[slot_idx].state = PositionState::PartialClosed;
+            **fee_wallet_info.try_borrow_mut_lamports()? = fee_wallet_info
+                .lamports()
+                .checked_add(platform_fee_amount)
+                .ok_or(VaultError::MathOverflow)?;
+
+            msg!(
+                "Success fee split: {} lamports to platform, {} lamports to trader",
+                platform_fee_amount,
+                trader_fee_amount
+            );
+        }
     }
 
-    vault.active_positions[slot_idx].last_updated = clock.unix_timestamp;
+    // ─────────────────────────────────────────────────────────────
+    // 11. UPDATE VAULT STATE (all mutations after lamport transfer)
+    // ─────────────────────────────────────────────────────────────
+    {
+        let vault = &mut ctx.accounts.master_vault;
 
-    // 12.5. Week 7: Initialize MasterTrade for Slot-based execution
+        // Position realized profit
+        vault.active_positions[slot_idx].realized_profit = vault.active_positions[slot_idx]
+            .realized_profit
+            .checked_add(realized_pnl_micro_usd)
+            .ok_or(VaultError::MathOverflow)?;
+
+        // Total realized profit and HWM
+        vault.total_realized_profit = new_total_profit;
+        vault.high_water_mark = new_hwm;
+
+        // Trader's share of success fee
+        vault.total_fees_earned = vault
+            .total_fees_earned
+            .checked_add(trader_fee_amount)
+            .ok_or(VaultError::MathOverflow)?;
+
+        // NAV deduction for platform fee
+        vault.nav_lamports = vault
+            .nav_lamports
+            .checked_sub(platform_fee_amount)
+            .ok_or(VaultError::MathOverflow)?;
+
+        // profit_taken guard
+        vault.active_positions[slot_idx].profit_taken = true;
+
+        // Position size and state
+        let remaining_size = position_size.saturating_sub(sell_quantity);
+        vault.active_positions[slot_idx].size = remaining_size;
+
+        if remaining_size == 0 {
+            vault.active_positions[slot_idx].state = PositionState::Closed;
+        } else {
+            vault.active_positions[slot_idx].state = PositionState::PartialClosed;
+        }
+
+        vault.active_positions[slot_idx].last_updated = clock.unix_timestamp;
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // 12. MasterTrade for Slot-based execution
+    // ─────────────────────────────────────────────────────────────
     {
         let master_trade = &mut ctx.accounts.master_trade;
         master_trade.master_vault = vault_key;
         master_trade.position_id = position_id;
-        // In profit-taking, the asset being "mirrored" is the one being sold
         master_trade.asset_mint = asset_mint;
         master_trade.trade_type = 2; // PartialSell
         master_trade.master_amount = sell_quantity;
@@ -256,9 +317,10 @@ pub fn handler(
         entry_price,
         profit_bps,
         sell_quantity,
-        remaining_size,
+        remaining_size: position_size.saturating_sub(sell_quantity),
         realized_profit_usd: realized_pnl_micro_usd as u64,
-        fees_earned_usd: fee_amount,
+        platform_fee_usd: platform_fee_amount,
+        trader_fee_usd: trader_fee_amount,
         timestamp: clock.unix_timestamp,
     });
 
@@ -272,10 +334,11 @@ pub fn handler(
     msg!("  Oracle Price     : {} µUSD", oracle_price);
     msg!("  Profit           : {} bps", profit_bps);
     msg!("  Sell Quantity    : {} units", sell_quantity);
-    msg!("  Remaining Size   : {} units", remaining_size);
+    msg!("  Remaining Size   : {} units", position_size.saturating_sub(sell_quantity));
     msg!("  Realized PnL     : {} µUSD", realized_pnl_micro_usd);
-    msg!("  Fees Collected   : {} µUSD", fee_amount);
-    msg!("  New HWM          : {} µUSD", vault.high_water_mark);
+    msg!("  Platform Fee     : {} µUSD", platform_fee_amount);
+    msg!("  Trader Fee       : {} µUSD", trader_fee_amount);
+    msg!("  New HWM          : {} µUSD", ctx.accounts.master_vault.high_water_mark);
 
     Ok(())
 }

@@ -1302,6 +1302,10 @@
           "type": "u16"
         },
         {
+          "name": "min_volume_fee_bps",
+          "type": "u16"
+        },
+        {
           "name": "fee_wallet",
           "type": "pubkey"
         },
@@ -1887,6 +1891,61 @@
       ]
     },
     {
+      "name": "migrate_config",
+      "docs": [
+        "One-time migration: grow the Config PDA to fit new fields (e.g. min_volume_fee_bps).",
+        "Authority-only. Idempotent — no-op if already at target size."
+      ],
+      "discriminator": [
+        92,
+        131,
+        58,
+        105,
+        210,
+        154,
+        224,
+        193
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "The protocol authority who owns the Config PDA."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The Config PDA to migrate.",
+            "on-chain account may be too small for the current Config struct."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "migrate_master_vault",
       "docs": [
         "One-time migration: grow an existing master vault's `active_positions`",
@@ -2428,13 +2487,6 @@
               {
                 "kind": "const",
                 "value": [
-                  99,
-                  111,
-                  112,
-                  105,
-                  101,
-                  114,
-                  95,
                   118,
                   97,
                   117,
@@ -2939,6 +2991,40 @@
           "name": "config"
         },
         {
+          "name": "tier_config",
+          "docs": [
+            "Tier configuration PDA — used to look up the tier-based fee split",
+            "for success fee revenue sharing between master trader and platform."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  105,
+                  101,
+                  114,
+                  95,
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "platform_fee_wallet",
+          "docs": [
+            "Platform fee wallet — receives Zephyr's share of the success fee."
+          ],
+          "writable": true
+        },
+        {
           "name": "system_program",
           "address": "11111111111111111111111111111111"
         }
@@ -3218,6 +3304,12 @@
         },
         {
           "name": "max_volume_fee_bps",
+          "type": {
+            "option": "u16"
+          }
+        },
+        {
+          "name": "min_volume_fee_bps",
           "type": {
             "option": "u16"
           }
@@ -4201,6 +4293,19 @@
       ]
     },
     {
+      "name": "ConfigMigratedEvent",
+      "discriminator": [
+        254,
+        66,
+        240,
+        79,
+        195,
+        246,
+        86,
+        72
+      ]
+    },
+    {
       "name": "CopierVaultStatusEvent",
       "discriminator": [
         240,
@@ -4787,6 +4892,14 @@
             "type": "u16"
           },
           {
+            "name": "min_volume_fee_bps",
+            "docs": [
+              "Minimum volume fee a master can charge (basis points)",
+              "E.g., 50 = 0.50% min volume fee"
+            ],
+            "type": "u16"
+          },
+          {
             "name": "fee_wallet",
             "docs": [
               "Wallet address where platform fees are collected",
@@ -4840,6 +4953,34 @@
           {
             "name": "trusted_executor",
             "type": "pubkey"
+          }
+        ]
+      }
+    },
+    {
+      "name": "ConfigMigratedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "config",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "old_size",
+            "type": "u32"
+          },
+          {
+            "name": "new_size",
+            "type": "u32"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
           }
         ]
       }
@@ -6027,7 +6168,11 @@
             "type": "u64"
           },
           {
-            "name": "fees_earned_usd",
+            "name": "platform_fee_usd",
+            "type": "u64"
+          },
+          {
+            "name": "trader_fee_usd",
             "type": "u64"
           },
           {

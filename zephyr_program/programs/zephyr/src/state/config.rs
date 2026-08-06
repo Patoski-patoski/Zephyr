@@ -20,6 +20,10 @@ pub struct Config {
     /// E.g., 100 = 1% max volume fee
     pub max_volume_fee_bps: u16,
 
+    /// Minimum volume fee a master can charge (basis points)
+    /// E.g., 50 = 0.50% min volume fee
+    pub min_volume_fee_bps: u16,
+
     /// Wallet address where platform fees are collected
     /// Can be updated to migrate from simple wallet -> multisig -> DAO treasury
     pub fee_wallet: Pubkey,
@@ -94,6 +98,7 @@ mod tests {
             trader_fee_bps: 8000,   // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
+            min_volume_fee_bps: 50,
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,
@@ -114,6 +119,7 @@ mod tests {
             trader_fee_bps: 8000,   // 80%
             max_success_fee_bps: 5000,
             max_volume_fee_bps: 100,
+            min_volume_fee_bps: 50,
             fee_wallet: Pubkey::default(),
             authority: Pubkey::default(),
             bump: 0,

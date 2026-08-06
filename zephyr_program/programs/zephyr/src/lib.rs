@@ -67,6 +67,7 @@ pub mod zephyr {
         trader_fee_bps: u16,
         max_success_fee_bps: u16,
         max_volume_fee_bps: u16,
+        min_volume_fee_bps: u16,
         fee_wallet: Pubkey,
         admin: Pubkey,
         atomic_threshold: u16,
@@ -80,6 +81,7 @@ pub mod zephyr {
             trader_fee_bps,
             max_success_fee_bps,
             max_volume_fee_bps,
+            min_volume_fee_bps,
             fee_wallet,
             admin,
             atomic_threshold,
@@ -95,6 +97,7 @@ pub mod zephyr {
         trader_fee_bps: Option<u16>,
         max_success_fee_bps: Option<u16>,
         max_volume_fee_bps: Option<u16>,
+        min_volume_fee_bps: Option<u16>,
         fee_wallet: Option<Pubkey>,
         new_authority: Option<Pubkey>,
         admin: Option<Pubkey>,
@@ -109,6 +112,7 @@ pub mod zephyr {
             trader_fee_bps,
             max_success_fee_bps,
             max_volume_fee_bps,
+            min_volume_fee_bps,
             fee_wallet,
             new_authority,
             admin,
@@ -200,6 +204,12 @@ pub mod zephyr {
     /// Close Master Execution Vault and reclaim SOL (must have zero active copiers).
     pub fn close_master_vault(ctx: Context<CloseMasterVault>) -> Result<()> {
         instructions::close_master_vault::handler(ctx)
+    }
+
+    /// One-time migration: grow the Config PDA to fit new fields (e.g. min_volume_fee_bps).
+    /// Authority-only. Idempotent — no-op if already at target size.
+    pub fn migrate_config(ctx: Context<MigrateConfig>) -> Result<()> {
+        instructions::migrate_config::handler(ctx)
     }
 
     /// One-time migration: grow an existing master vault's `active_positions`

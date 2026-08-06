@@ -95,6 +95,13 @@ jest.mock("@coral-xyz/anchor", () => {
         copierVault: {
           fetch: jest.fn(),
         },
+        config: {
+          fetch: jest.fn().mockResolvedValue({
+            feeWallet: new (jest.requireActual("@solana/web3.js").PublicKey)(
+              "54FFNwwXRGRHK2mVCuYEUNVzdW2kkTPGWUafG9NbjWGu",
+            ),
+          }),
+        },
       },
       methods: {
         triggerProfitTake: jest.fn().mockReturnValue({

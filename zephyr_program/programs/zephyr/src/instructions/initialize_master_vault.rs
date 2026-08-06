@@ -57,6 +57,11 @@ pub fn handler(
     );
 
     require!(
+        volume_fee_percent >= config.min_volume_fee_bps,
+        VaultError::MasterFeeExceedsConfig
+    );
+
+    require!(
         volume_fee_percent <= config.max_volume_fee_bps,
         VaultError::MasterFeeExceedsConfig
     );
@@ -80,12 +85,7 @@ pub fn handler(
     master_vault.created_at = clock.unix_timestamp;
     master_vault.bump = ctx.bumps.master_vault;
     master_vault.success_fee_percent = success_fee_percent;
-    // Default to 51 bps (0.51%) if 0 is provided, or as a protocol standard
-    master_vault.volume_fee_percent = if volume_fee_percent == 0 {
-        51
-    } else {
-        volume_fee_percent
-    };
+    master_vault.volume_fee_percent = volume_fee_percent;
     master_vault.position_counter = 0;
     // active_positions is zero-initialized via Default — all slots inactive.
     master_vault.take_profit_trigger_bps = take_profit_trigger_bps;

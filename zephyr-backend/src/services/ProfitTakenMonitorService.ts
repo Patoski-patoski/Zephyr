@@ -201,8 +201,23 @@ class ProfitTakeMonitorService {
       if (isClosed || slot.profitTaken) continue;
 
       const assetMintStr = slot.assetMint.toString();
+
+      // Guard against old account layouts: deserializing a legacy vault with
+      // the current layout yields a garbage asset_mint that isn't a valid
+      // PublicKey. Skip the slot instead of crashing the whole poll.
+      let assetMintPubkey: PublicKey;
+      try {
+        assetMintPubkey = new PublicKey(assetMintStr);
+      } catch {
+        log.warn("Skipping slot with invalid asset mint (likely old account layout)", {
+          vaultPda: vault.vaultPda,
+          assetMint: assetMintStr,
+        });
+        continue;
+      }
+
       const entryPrice: bigint = BigInt(slot.entryPrice.toString());
-      const currentPrice = await this.getCurrentPrice(assetMintStr);
+      const currentPrice = await this.getCurrentPrice(assetMintPubkey.toBase58());
       if (!currentPrice || currentPrice <= entryPrice) continue;
 
       const profitBps = ((currentPrice - entryPrice) * 10_000n) / entryPrice;
@@ -210,10 +225,10 @@ class ProfitTakeMonitorService {
 
       log.info("🎯 Master Profit-take threshold crossed!", {
         vaultPda: vault.vaultPda,
-        assetMint: assetMintStr,
+        assetMint: assetMintPubkey.toBase58(),
         profitBps: profitBps.toString(),
       });
-      await this.submitMasterTrigger(vault.vaultPda, assetMintStr, currentPrice);
+      await this.submitMasterTrigger(vault.vaultPda, assetMintPubkey.toBase58(), currentPrice);
     }
   }
 
@@ -243,8 +258,21 @@ class ProfitTakeMonitorService {
       if (isClosed || slot.profitTaken) continue;
 
       const assetMintStr = slot.assetMint.toString();
+
+      // Guard against old account layouts (same as master path)
+      let assetMintPubkey: PublicKey;
+      try {
+        assetMintPubkey = new PublicKey(assetMintStr);
+      } catch {
+        log.warn("Skipping slot with invalid asset mint (likely old account layout)", {
+          vaultPda: vault.vaultPda,
+          assetMint: assetMintStr,
+        });
+        continue;
+      }
+
       const entryPrice: bigint = BigInt(slot.entryPrice.toString());
-      const currentPrice = await this.getCurrentPrice(assetMintStr);
+      const currentPrice = await this.getCurrentPrice(assetMintPubkey.toBase58());
       if (!currentPrice || currentPrice >= entryPrice) continue;
 
       const lossBps = ((entryPrice - currentPrice) * 10_000n) / entryPrice;
@@ -252,10 +280,10 @@ class ProfitTakeMonitorService {
 
       log.info("🛑 Copier Stop-loss threshold crossed!", {
         vaultPda: vault.vaultPda,
-        assetMint: assetMintStr,
+        assetMint: assetMintPubkey.toBase58(),
         lossBps: lossBps.toString(),
       });
-      await this.submitCopierTrigger(vault.vaultPda, assetMintStr, currentPrice);
+      await this.submitCopierTrigger(vault.vaultPda, assetMintPubkey.toBase58(), currentPrice);
     }
   }
 
@@ -298,12 +326,34 @@ class ProfitTakeMonitorService {
       const targetMintPubkey = new PublicKey(targetMint);
       const [configPda] = await solanaService.getConfigPDA();
 
+      // Derive tier_config PDA (seed: b"tier_config")
+      const [tierConfigPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("tier_config")],
+        this.program.programId,
+      );
+
+      // Fetch on-chain config to get fee_wallet
+      let feeWallet: PublicKey;
+      try {
+        const configAccount = await this.program.account.config.fetch(configPda);
+        const feeWalletRaw = (configAccount as any).feeWallet;
+        feeWallet = feeWalletRaw instanceof PublicKey ? feeWalletRaw : new PublicKey(feeWalletRaw);
+      } catch (err: any) {
+        log.error("Failed to fetch fee wallet from on-chain config", {
+          vaultPda,
+          err: err.message,
+        });
+        return;
+      }
+
       const signature = await this.program.methods
         .triggerProfitTake(targetMintPubkey, new BN(oraclePriceMicroUsd.toString()))
         .accountsPartial({
           executor: this.executorKeypair.publicKey,
           masterVault: masterVaultPubkey,
           config: configPda,
+          tierConfig: tierConfigPda,
+          platformFeeWallet: feeWallet,
           systemProgram: "11111111111111111111111111111111111111111",
         })
         .signers([this.executorKeypair])

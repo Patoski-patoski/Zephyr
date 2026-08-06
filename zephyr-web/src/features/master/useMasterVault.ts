@@ -47,6 +47,7 @@ export const useMasterVault = () => {
           9500, // trader_fee_bps (95%) - Sum must be 10000
           2000, // max_success_fee_bps (20%)
           100, // max_volume_fee_bps (1%)
+          50, // min_volume_fee_bps (0.50%)
           publicKey, // fee_wallet (set to self for now)
           publicKey, // admin (set to self for now)
           1000, // atomic_threshold
