@@ -35,14 +35,15 @@ const { Connection, PublicKey } = require('@solana/web3.js');
     //10: trader_fee_bps (u16)
     //12: max_success_fee_bps (u16)
     //14: max_volume_fee_bps (u16)
-    //16: fee_wallet (32)
-    //48: authority (32)
-    //80: bump (u8)
-    //81: admin (32)
-    //113: atomic_threshold (u16)
-    //115: slot_grace_window (u8)
-    //116: protocol_version (u8)
-    //117: trusted_executor (32)
+    //16: min_volume_fee_bps (u16)
+    //18: fee_wallet (32)
+    //50: authority (32)
+    //82: bump (u8)
+    //83: admin (32)
+    //115: atomic_threshold (u16)
+    //117: slot_grace_window (u8)
+    //118: protocol_version (u8)
+    //119: trusted_executor (32)
 
     function readU16LE(offset){ return data.readUInt16LE(offset); }
     function readU8(offset){ return data.readUInt8(offset); }
@@ -53,14 +54,15 @@ const { Connection, PublicKey } = require('@solana/web3.js');
       trader_fee_bps: readU16LE(10),
       max_success_fee_bps: readU16LE(12),
       max_volume_fee_bps: readU16LE(14),
-      fee_wallet: readPubkey(16),
-      authority: readPubkey(48),
-      bump: readU8(80),
-      admin: readPubkey(81),
-      atomic_threshold: readU16LE(113),
-      slot_grace_window: readU8(115),
-      protocol_version: readU8(116),
-      trusted_executor: readPubkey(117),
+      min_volume_fee_bps: readU16LE(16),
+      fee_wallet: readPubkey(18),
+      authority: readPubkey(50),
+      bump: readU8(82),
+      admin: readPubkey(83),
+      atomic_threshold: readU16LE(115),
+      slot_grace_window: readU8(117),
+      protocol_version: readU8(118),
+      trusted_executor: readPubkey(119),
       // raw account lamports and owner
       lamports: acct.lamports,
       owner: acct.owner.toBase58(),
