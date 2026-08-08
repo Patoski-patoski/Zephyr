@@ -93,21 +93,29 @@ export function useUserVaults() {
           );
 
           // Fetch all physical token balances (The Solscan Source of Truth)
-          const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
-            vaultPubkey,
-            {
-              programId: new PublicKey(
-                "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
-              ),
-            },
-          );
+          const [tokenAccounts, token2022Accounts] = await Promise.all([
+            connection.getParsedTokenAccountsByOwner(vaultPubkey, {
+              programId: new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"),
+            }),
+            connection.getParsedTokenAccountsByOwner(vaultPubkey, {
+              programId: new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"),
+            })
+          ]);
 
-          const physicalPositions = tokenAccounts.value
+          const allAccounts = [...tokenAccounts.value, ...token2022Accounts.value];
+
+          const physicalPositions = allAccounts
             .map((ta) => {
               const info = ta.account.data.parsed.info;
+              // Use uiAmount if available, otherwise compute from raw amount and decimals
+              const uiAmount = info.tokenAmount.uiAmount ?? (
+                info.tokenAmount.amount && info.tokenAmount.decimals
+                  ? Number(info.tokenAmount.amount) / Math.pow(10, info.tokenAmount.decimals)
+                  : 0
+              );
               return {
                 mint: info.mint,
-                amount: info.tokenAmount.uiAmount,
+                amount: uiAmount,
                 decimals: info.tokenAmount.decimals,
               };
             })

@@ -6,6 +6,7 @@ import { useWallet } from '@solana/wallet-adapter-react'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
 import { TierBadge } from '../../../../../Pages/Components/TierBadge'
 import { useRecentTrades, useCopierTrades, useMasterTrades, type Trade, getTierLabel } from '../../../../trades/useTrades'
+import { ActiveTradeSkeleton } from './LiveTradeSkeletons'
 import { useSolPrice } from '../../../../../core/hooks/usePrice'
 import { profileUrl } from '../../../../../utils/formatters'
 import { useUserVaults } from '../../../../master/useUserVaults'
@@ -73,7 +74,7 @@ const LiveTrade = () => {
     null
   )
 
-  const { trades: recentTrades, refetch: refetchRecent } = useRecentTrades(20)
+  const { trades: recentTrades, loading: tradesLoading, error: tradesError, refetch: refetchRecent } = useRecentTrades(20)
   const { trades: copierTrades, refetch: refetchCopier } = useCopierTrades(
     publicKey?.toBase58() || '',
     100
@@ -189,7 +190,9 @@ const LiveTrade = () => {
         const assetSymbol = getTokenSymbol(pos.assetMint)
         const entryPrice = pos.entryPrice / 1_000_000
         const physToken = masterVault?.physicalPositions?.find(
-          (p) => p.mint === pos.assetMint,
+          (p) => p.mint.toLowerCase() === pos.assetMint.toLowerCase()
+        ) || masterVault?.physicalPositions?.find(
+          (p) => p.mint.toLowerCase().includes(pos.assetMint.toLowerCase().slice(0, 8))
         );
         const decimals = metadata[pos.assetMint]?.decimals ?? 6;
         const size =
@@ -503,7 +506,42 @@ const LiveTrade = () => {
                 <span className='text-right'>EXPLORER</span>
               </div>
 
+              {/* Loading */}
+              {tradesLoading && (
+                <div className='space-y-4'>
+                  {[1, 2, 3].map(i => (
+                    <ActiveTradeSkeleton key={i} />
+                  ))}
+                </div>
+              )}
+
+              {/* Error */}
+              {!tradesLoading && tradesError && (
+                <div className='flex flex-col items-center justify-center py-16 gap-4'>
+                  <p className='text-red-400 text-sm'>Failed to load recent trades</p>
+                  <button
+                    onClick={() => refetchRecent()}
+                    className='px-4 py-2 text-sm bg-teal-500/20 text-teal-400 rounded-lg hover:bg-teal-500/30 transition'
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {/* Empty */}
+              {!tradesLoading && !tradesError && liveTraders.length === 0 && (
+                <div className='flex flex-col items-center justify-center py-16 gap-3'>
+                  <span
+                    className='bg-center bg-cover h-[40px] w-[40px] opacity-40'
+                    style={{ backgroundImage: `url("/images/all.svg")` }}
+                  ></span>
+                  <p className='text-gray-400 text-sm'>No recent trades found</p>
+                  <p className='text-gray-500 text-xs'>Trades from the last 7 days will appear here</p>
+                </div>
+              )}
+
               {/* Trades */}
+              {!tradesLoading && !tradesError && liveTraders.length > 0 && (
               <div className='space-y-4'>
                 {liveTraders.map((trader, index) => (
                   <div
@@ -606,6 +644,7 @@ const LiveTrade = () => {
                   </div>
                 ))}
               </div>
+              )}
             </div>
           </div>
         </div>

@@ -8,7 +8,8 @@ import SolanaChart from './components/SolanaChart'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useSolPrice } from '../../../core/hooks/usePrice'
-import { LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { LAMPORTS_PER_SOL, Connection, PublicKey } from '@solana/web3.js'
+import { endpoint } from '../../../core/config/solanaWallet'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
 import { useGeneralContext } from '../../../Context/GeneralContext'
@@ -132,13 +133,89 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     setPrevOpen(false)
   }
 
-  const currentAssetBalance = useMemo(() => {
-    if (!resolvedMint || !masterVault?.physicalPositions) return 0
-    const phys = masterVault.physicalPositions.find(
-      p => p.mint.toLowerCase() === resolvedMint.toLowerCase()
-    )
-    return phys?.amount || 0
-  }, [resolvedMint, masterVault])
+  const [currentAssetBalance, setCurrentAssetBalance] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchBalance = async () => {
+      if (!resolvedMint) {
+        if (!cancelled) setCurrentAssetBalance(0)
+        return
+      }
+
+      console.log('--- Debugging Balance Lookup ---')
+      console.log('resolvedMint:', resolvedMint)
+      console.log('masterVault?.physicalPositions:', masterVault?.physicalPositions)
+      console.log('vault PDA:', masterVault?.vaultPda || selectedVaultPda)
+
+      let matchAmount = 0
+      
+      if (masterVault?.physicalPositions) {
+        const phys = masterVault.physicalPositions.find(
+          p => p.mint.toLowerCase() === resolvedMint.toLowerCase()
+        )
+        if (phys) {
+          matchAmount = phys.amount
+        } else {
+          const short = resolvedMint.toLowerCase()
+          const match = masterVault.physicalPositions.find(
+            p => p.mint.toLowerCase().includes(short.slice(0, 8)) || short.includes(p.mint.toLowerCase().slice(0, 8))
+          )
+          if (match) matchAmount = match.amount
+        }
+      }
+
+      console.log('match result from physicalPositions:', matchAmount)
+
+      // Fallback if not found and tradeType is Sell
+      if (matchAmount === 0 && tradeType === 'Sell') {
+        try {
+          const vaultAddress = masterVault?.vaultPda || selectedVaultPda
+          if (vaultAddress) {
+            console.log('Fetching fallback balance for token:', resolvedMint)
+            const connection = new Connection(endpoint, 'confirmed')
+            const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
+              new PublicKey(vaultAddress),
+              {
+                mint: new PublicKey(resolvedMint)
+              }
+            )
+            
+            if (tokenAccounts.value.length > 0) {
+              const info = tokenAccounts.value[0].account.data.parsed.info
+              const uiAmount = info.tokenAmount.uiAmount ?? (
+                info.tokenAmount.amount && info.tokenAmount.decimals
+                  ? Number(info.tokenAmount.amount) / Math.pow(10, info.tokenAmount.decimals)
+                  : 0
+              );
+              console.log('Fallback uiAmount:', uiAmount)
+              matchAmount = uiAmount
+            } else {
+              console.log('No token account found in fallback')
+            }
+          }
+        } catch (err) {
+          console.error('Fallback balance fetch failed:', err)
+        }
+      }
+
+      if (!cancelled) {
+        setCurrentAssetBalance(matchAmount)
+        
+        // Auto-populate Trade Size (SOL) when selling
+        if (tradeType === 'Sell' && matchAmount > 0 && tokenPrice !== null) {
+           const solUsdPrice = solPrice?.price ?? 150;
+           const solEquivalent = matchAmount * (tokenPrice / solUsdPrice);
+           setAmount(solEquivalent.toFixed(6));
+        }
+      }
+    }
+
+    fetchBalance()
+
+    return () => { cancelled = true }
+  }, [resolvedMint, masterVault, tradeType, selectedVaultPda, tokenPrice, solPrice])
 
   const handleMax = () => {
     const platformFeeRate = (volumeFeeBps * 0.2) / 10000

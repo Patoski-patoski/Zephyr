@@ -19,6 +19,7 @@ use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::Instruction;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
+use anchor_spl::token::TokenAccount;
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -326,6 +327,20 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         }
     }
 
+    // ── 1b. SNAPSHOT OUTPUT ATA BALANCE ──────────────────────────────────
+    // Before the Jupiter CPI, snapshot the vault's output token ATA balance
+    // so we can compute the actual tokens received after the swap.
+    let master_vault_key: Pubkey = ctx.accounts.master_vault.key();
+    let output_ata_balance_before = if !trade_params.jupiter_instruction_data.is_empty() {
+        read_ata_balance(
+            ctx.remaining_accounts,
+            &trade_params.token_out,
+            &master_vault_key,
+        )
+    } else {
+        0
+    };
+
     // ── 2. JUPITER SWAP CPI ──────────────────────────────────────────────
     let jupiter_program_key = ctx.accounts.jupiter_program.key();
     let jupiter_account_count = trade_params.jupiter_account_count as usize;
@@ -342,7 +357,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             .saturating_sub(jupiter_account_count);
         let jupiter_accounts_slice = &ctx.remaining_accounts[start_idx..];
 
-        let master_vault_key = ctx.accounts.master_vault.key();
         let accounts: Vec<AccountMeta> = jupiter_accounts_slice
             .iter()
             .map(|acc| {
@@ -372,6 +386,20 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             signer_seeds,
         )?;
     }
+
+    // ── 2b. READ ACTUAL OUTPUT AMOUNT ────────────────────────────────────
+    // After the Jupiter CPI, read the output ATA balance again and compute
+    // the actual tokens received (delta from the pre-swap snapshot).
+    let actual_amount_out = if !trade_params.jupiter_instruction_data.is_empty() {
+        let balance_after = read_ata_balance(
+            ctx.remaining_accounts,
+            &trade_params.token_out,
+            &master_vault_key,
+        );
+        balance_after.saturating_sub(output_ata_balance_before)
+    } else {
+        trade_params.min_amount_out
+    };
 
     emit!(JupiterSwapEvent {
         master_vault: ctx.accounts.master_vault.key(),
@@ -412,7 +440,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
         // Snapshot keys from the Account wrapper (Key trait) before taking
         // a `&mut` borrow of the inner MasterExecutionVault.
-        let master_vault_key: Pubkey = ctx.accounts.master_vault.key();
         let master_wallet_key: Pubkey = ctx.accounts.master_vault.master_wallet;
 
         let master_vault: &mut MasterExecutionVault = &mut ctx.accounts.master_vault;
@@ -424,7 +451,7 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             TradeType::Buy => execute_buy(
                 master_vault,
                 trade_params.token_out,
-                trade_params.amount_in,
+                actual_amount_out,
                 trade_params.oracle_price,
                 clock.unix_timestamp,
             )?,
@@ -921,6 +948,28 @@ pub fn apply_mirror_to_copier_atomic(
         old_state,
         new_state,
     ))
+}
+
+/// Read the SPL token balance of an ATA from a list of AccountInfos.
+/// Searches for the account whose key matches `get_associated_token_address(owner, mint)`.
+fn read_ata_balance<'info>(
+    accounts: &[AccountInfo<'info>],
+    mint: &Pubkey,
+    owner: &Pubkey,
+) -> u64 {
+    let ata = anchor_spl::associated_token::get_associated_token_address(owner, mint);
+    for acc in accounts {
+        if acc.key == &ata {
+            if let Ok(data) = acc.try_borrow_data() {
+                if data.len() >= TokenAccount::LEN {
+                    if let Ok(ta) = TokenAccount::try_deserialize(&mut &data[..]) {
+                        return ta.amount;
+                    }
+                }
+            }
+        }
+    }
+    0
 }
 
 // Position management functions
