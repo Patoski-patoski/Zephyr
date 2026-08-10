@@ -74,9 +74,9 @@ function parseSolanaError(err: unknown): string {
         // Check for rent-related failures
         if (logsStr.includes("insufficient funds for rent")) {
           if (logsStr.includes("account (5)")) {
-            return "Trade failed: Jito tip wallet or copier account lacks sufficient SOL for rent. Try a larger trade amount or ensure your wallet has enough SOL.";
+            return "Trade failed: Jito tip wallet lacks sufficient SOL for rent. Ensure the vault holds enough SOL to cover the platform fee + tip.";
           }
-          return "One or more accounts lack sufficient SOL for rent. This usually happens with very small trades or empty fee wallets.";
+          return "Trade failed: a fee destination account (platform fee wallet or Jito tip wallet) lacks sufficient SOL for rent. This is a platform configuration issue, not a copier issue.";
         }
 
         if (logsStr.includes("AtomicCopierCountMismatch")) {
@@ -170,7 +170,7 @@ function parseSolanaError(err: unknown): string {
 
   // Check message for rent issues
   if (message.includes("insufficient funds for rent")) {
-    return "One or more copier accounts lack sufficient SOL for rent. This is a copier-side issue, not a master vault issue. Individual copier trades may fail silently—this is expected behavior.";
+    return "One or more transaction accounts lack sufficient SOL for rent (likely the platform fee wallet or Jito tip destination). This is a platform configuration issue, not a copier-side issue. Please contact the platform admin.";
   }
 
   if (message.includes("changed the balance of a read-only account")) {
@@ -674,7 +674,6 @@ export const useVaultOperations = () => {
         );
 
         const WSOL_MINT = "So11111111111111111111111111111111111111112";
-        const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
         const JITO_TIP_WALLET = new PublicKey(
           "96gWu3bPnuJuMvBasevM2XyyidQCZhJZ2z7M6T79K66",
         );
@@ -789,12 +788,12 @@ export const useVaultOperations = () => {
             )
             .filter((c) => {
               // Skip copiers whose vault would drop below rent-exempt minimum
-              // after spending SOL on a trade. Minimum = rent + buffer for tx fees.
-              const minRequired = copierRentMin + 10_000; // rent + ~0.00001 SOL buffer
+              // after spending SOL on a trade. Minimum = rent + buffer for ATA creation (0.003 SOL).
+              const minRequired = copierRentMin + 3_000_000; 
               if (c.lamports < minRequired) {
                 console.warn(
                   `Skipping copier ${c.publicKey.toBase58().slice(0, 8)}... ` +
-                    `insufficient lamports: ${c.lamports} < ${minRequired} (rent+buffer)`,
+                    `insufficient lamports: ${c.lamports} < ${minRequired} (rent+ATA buffer)`,
                 );
                 return false;
               }
@@ -936,7 +935,8 @@ export const useVaultOperations = () => {
             ? WSOL_MINT
             : params.tokenOut;
 
-        const slippagePct = parseFloat(params.slippage || "0.5%") / 100;
+        // Default slippage to 1% for slightly more tolerant routing (helps multi-hop failures)
+        const slippagePct = parseFloat(params.slippage || "1%") / 100;
         let quoteInAmount = params.amountIn.toString();
         let quoteOutAmount = "0";
 
@@ -951,6 +951,42 @@ export const useVaultOperations = () => {
         let lookupTableAccounts: import("@solana/web3.js").AddressLookupTableAccount[] =
           [];
 
+        // ── Bootstrap under-rent platform fee wallet ──────────────────────
+        // call_trade transfers the platform fee to config.fee_wallet at the end
+        // of the instruction. If that destination does not exist on-chain yet
+        // (or its balance is below the rent-exempt minimum), the Solana runtime
+        // rejects the ENTIRE transaction with "account (N) with insufficient
+        // funds for rent". We pre-fund the account from the connected wallet to
+        // rent-exempt so the fee transfer can land. Runs at most once per
+        // fee-wallet address (subsequent fees just add to the balance).
+        const feeWalletInfo = await connection.getAccountInfo(platformFeeWallet);
+        const feeWalletRentExempt =
+          await connection.getMinimumBalanceForRentExemption(0);
+        const feeWalletLamports = feeWalletInfo?.lamports ?? 0;
+        if (feeWalletLamports < feeWalletRentExempt) {
+          const topUpLamports =
+            feeWalletRentExempt + 100_000 - feeWalletLamports;
+          const payerBalance = await connection.getBalance(publicKey);
+          if (payerBalance < topUpLamports + 5_000) {
+            throw new Error(
+              `Platform fee wallet ${platformFeeWallet.toBase58().slice(0, 8)}… is not funded yet. ` +
+                `Your connected wallet needs an additional ${(topUpLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL to initialize it. ` +
+                `Please contact the platform admin to fund the fee wallet.`,
+            );
+          }
+          console.log(
+            `Pre-funding under-rent platform fee wallet ${platformFeeWallet.toBase58().slice(0, 8)}… ` +
+              `with ${(topUpLamports / LAMPORTS_PER_SOL).toFixed(6)} SOL to rent-exempt`,
+          );
+          setupInstructions.push(
+            SystemProgram.transfer({
+              fromPubkey: publicKey,
+              toPubkey: platformFeeWallet,
+              lamports: topUpLamports,
+            }),
+          );
+        }
+
         if (isMockNetwork) {
           console.log(
             "MOCK MODE: devnet/testnet detected — skipping real Jupiter swap",
@@ -961,26 +997,17 @@ export const useVaultOperations = () => {
         } else {
           console.log("Fetching Jupiter quote via Backend Proxy...");
 
-          // Prefer direct route for common pairs (fewer intermediate accounts / cheaper)
-          const isDirectPair =
-            (resolvedTokenIn === WSOL_MINT &&
-              resolvedTokenOut ===
-                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") ||
-            (resolvedTokenOut === WSOL_MINT &&
-              resolvedTokenIn ===
-                "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
+          // Always use single-leg ("direct") routes. The Zephyr program executes the
+          // swap with the master vault PDA as Jupiter's "user", so the vault's token
+          // ATAs must be the swap source/destination. Multi-step routes that step
+          // through a native-SOL pool inject a SystemProgram.transfer paid by the
+          // user; a PDA vault cannot be the `from` of a system transfer
+          // ("Transfer: `from` must not carry data"), so such routes always fail.
+          // Single-leg routes only ever move tokens between vault-owned ATAs.
 
           const slippageBps = Math.floor(
             parseFloat(params.slippage || "0.5%") * 100,
           );
-
-          // TRADEOFF: Always use direct routes for non-major tokens to keep tx size small
-          const isMajorToken =
-            resolvedTokenIn === USDC_MINT ||
-            resolvedTokenOut === USDC_MINT ||
-            resolvedTokenIn ===
-              "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB" || // USDT
-            resolvedTokenOut === "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB";
 
           const quoteUrl =
             `/api/v1/market/jupiter/quote` +
@@ -988,7 +1015,9 @@ export const useVaultOperations = () => {
             `&outputMint=${resolvedTokenOut}` +
             `&amount=${params.amountIn}` +
             `&slippageBps=${slippageBps}` +
-            `&onlyDirectRoutes=${!isMajorToken || isDirectPair}`;
+            // Restrict to direct (single-leg) routes; see "Always use single-leg"
+            // comment above (vault-PDA user cannot fund native-SOL intermediate legs).
+            `&onlyDirectRoutes=true`;
 
           console.log(`Jupiter quote URL: ${quoteUrl}`);
 
@@ -1026,9 +1055,16 @@ export const useVaultOperations = () => {
             method: "POST",
             body: JSON.stringify({
               quoteResponse: quote._raw || quote,
+              // Use the MASTER VAULT PDA as the swap "user" so Jupiter routes the trade
+              // through the vault's token ATAs (the only accounts call_trade funds and
+              // owns). Using the connected wallet makes Jupiter validate the swap against
+              // the wallet's (empty) ATAs, failing with Jupiter "InsufficientFunds"
+              // (0x1788). The setup instructions' vault-payer slot is rewritten to the
+              // connected wallet in deserializeJupiterIx below, so ATA creation is paid
+              // by the user while ownership stays on the vault.
               userPublicKey: masterVaultPda.toBase58(),
               wrapAndUnwrapSol: false,
-              feeAccount: publicKey.toBase58(), // CRITICAL FIX: Forces user wallet to pay tx fees
+              feeAccount: publicKey.toBase58(),
             }),
           });
 
@@ -1041,6 +1077,18 @@ export const useVaultOperations = () => {
           const swapIxResponse = swapRes.data;
           if (swapIxResponse.error)
             throw new Error(`Jupiter error: ${swapIxResponse.error}`);
+
+          // Diagnostic: log full swap response to help debug route failures (setupInstructions + swapInstruction.accounts)
+          try {
+            console.debug("Jupiter swap-instructions response:", {
+              setupCount: swapIxResponse.setupInstructions?.length || 0,
+              swapAccounts: swapIxResponse.swapInstruction?.accounts?.length || 0,
+              addressLookupTableAddresses:
+                swapIxResponse.addressLookupTableAddresses || [],
+            });
+          } catch (dErr) {
+            console.debug("Failed to stringify Jupiter swap response:", dErr);
+          }
 
           const { TransactionInstruction: JupTxIx } =
             await import("@solana/web3.js");
@@ -1186,6 +1234,21 @@ export const useVaultOperations = () => {
         // If we are spending SOL, run wrap_vault_sol instruction FIRST.
         // Only wrap the shortfall — existing wSOL in the vault ATA covers the rest.
         if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
+          // Ensure the wSOL ATA exists (it may have been closed by a previous unwrapVaultSol)
+          const ataInfo = await connection.getAccountInfo(vaultWsolAta);
+          if (!ataInfo) {
+            console.log("wSOL ATA does not exist, creating it...");
+            const { createAssociatedTokenAccountInstruction: createAtaIx } = await import("@solana/spl-token");
+            const createAta = createAtaIx(
+              publicKey!,       // payer
+              vaultWsolAta,     // ATA address
+              masterVaultPda,   // owner
+              new PublicKey(WSOL_MINT),
+            );
+            // Prepend ATA creation to setupInstructions so it runs first
+            setupInstructions.unshift(createAta);
+          }
+
           const tradeAmountLamports = Number(quoteInAmount);
           const existingWsolSpendable = wsolSpendableLamports;
           const wrapAmount = Math.max(
@@ -1258,7 +1321,7 @@ export const useVaultOperations = () => {
           JITO_TIP_WALLET.toBase58(),
         ]);
 
-        const allRemainingAccounts = [
+        let allRemainingAccounts = [
           ...remainingAccounts,
           ...jupiterSlice,
         ].map((a) => {
@@ -1268,10 +1331,22 @@ export const useVaultOperations = () => {
           return a;
         });
 
+        // If the final account list is too large for an atomic transaction,
+        // fall back to slot-based execution by clearing Jupiter-related
+        // accounts and lookup tables so we don't build an oversized
+        // VersionedTransaction that the wallet cannot sign.
+        let useSlotBasedExecution = false;
         if (allRemainingAccounts.length > 60) {
           console.log(
             `⚠️ Total accounts (${allRemainingAccounts.length}) too high for atomic path. Falling back to slot-based execution.`,
           );
+          useSlotBasedExecution = true;
+          // Remove Jupiter accounts and remainingAccounts from the call
+          // so the on-chain call_trade will record the master trade and
+          // let the backend executor mirror it (slot-based path).
+          allRemainingAccounts = [];
+          jupiterInstructionData = Buffer.alloc(0);
+          lookupTableAccounts = [];
         }
 
         const tradeParams = {
@@ -1282,7 +1357,7 @@ export const useVaultOperations = () => {
           oraclePrice: new BN(params.oraclePrice),
           tradeType: { [tradeTypeEnum[params.tradeType]]: {} },
           jupiterInstructionData: jupiterInstructionData,
-          jupiterAccountCount: isMockNetwork ? 0 : jupiterSlice.length,
+          jupiterAccountCount: useSlotBasedExecution ? 0 : isMockNetwork ? 0 : jupiterSlice.length,
           daysActive: metrics.daysActive || 0,
           winRateBps: metrics.winRateBps || 0,
           maxDrawdownBps: metrics.maxDrawdownBps || 0,
@@ -1341,16 +1416,15 @@ export const useVaultOperations = () => {
         //     })
         //     .instruction();
         //   }
-        const isSellTrade =
-          params.tradeType === "Sell" || params.tradeType === "PartialSell";
-        const shouldUnwrapAfterSell =
-          isSellTrade && resolvedTokenOut === WSOL_MINT && !isMockNetwork;
+        // wSOL unwrap is now handled atomically inside call_trade for SELL trades.
+        // No separate UnwrapVaultSol instruction needed (avoids cross-instruction rent conflicts).
+        const shouldUnwrapAfterSell = false;
 
         let closeWsolAtaIx: TransactionInstruction | null = null;
         if (shouldUnwrapAfterSell) {
           closeWsolAtaIx =
             await // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (program.methods.closeVaultWsolAta() as any)
+            (program.methods.unwrapVaultSol() as any)
               .accounts({
                 master: publicKey,
                 masterVault: masterVaultPda,
@@ -1447,10 +1521,35 @@ export const useVaultOperations = () => {
       } catch (err: unknown) {
         console.error("Trade failed with raw error:", err);
 
-        if (err instanceof SendTransactionError && err.logs) {
-          console.group("🚀 RAW TRANSACTION LOGS");
-          err.logs.forEach((log, i) => console.log(`[${i}] ${log}`));
-          console.groupEnd();
+        if (err instanceof SendTransactionError) {
+          try {
+            // Prefer to fetch full logs via getLogs() if available on the error.
+            // Some providers populate err.logs; others expose an async getLogs() method.
+            if (typeof (err as any).getLogs === "function") {
+              const fullLogs: string[] = await (err as any).getLogs();
+              console.group("🚀 RAW TRANSACTION LOGS (fetched via getLogs)");
+              fullLogs.forEach((log, i) => console.log(`[${i}] ${log}`));
+              console.groupEnd();
+            } else if ((err as any).logs) {
+              console.group("🚀 RAW TRANSACTION LOGS");
+              ((err as any).logs || []).forEach((log: string, i: number) =>
+                console.log(`[${i}] ${log}`),
+              );
+              console.groupEnd();
+            }
+          } catch (logErr) {
+            console.warn(
+              "Failed to fetch full logs from SendTransactionError.getLogs():",
+              logErr,
+            );
+            if ((err as any).logs) {
+              console.group("🚀 RAW TRANSACTION LOGS (partial)");
+              ((err as any).logs || []).forEach((log: string, i: number) =>
+                console.log(`[${i}] ${log}`),
+              );
+              console.groupEnd();
+            }
+          }
         }
 
         const friendlyError = parseSolanaError(err);

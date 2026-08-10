@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type FC } from 'react'
+import { useState, useEffect, type FC } from 'react'
 import { BsChevronDown } from 'react-icons/bs'
 import { HiLightningBolt, HiOutlineLightningBolt } from 'react-icons/hi'
 import { HiOutlineUsers } from 'react-icons/hi2'
@@ -203,11 +203,9 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       if (!cancelled) {
         setCurrentAssetBalance(matchAmount)
         
-        // Auto-populate Trade Size (SOL) when selling
-        if (tradeType === 'Sell' && matchAmount > 0 && tokenPrice !== null) {
-           const solUsdPrice = solPrice?.price ?? 150;
-           const solEquivalent = matchAmount * (tokenPrice / solUsdPrice);
-           setAmount(solEquivalent.toFixed(6));
+        // Auto-populate Trade Size when selling
+        if (tradeType === 'Sell' && matchAmount > 0) {
+           setAmount(matchAmount.toFixed(6));
         }
       }
     }
@@ -564,7 +562,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
             <div className='mb-4 flex flex-col gap-2'>
               <div className='w-full flex justify-between items-end px-1'>
                 <span className='font-[900] text-[11px] text-[#50706c] uppercase tracking-wider'>
-                  Trade Size (SOL)
+                  Trade Size ({tradeType === 'Buy' ? 'SOL' : (tokenSymbol || 'TOKEN')})
                 </span>
                 <div className='flex flex-col items-end gap-0.5'>
                   <span className='text-[10px] text-[#607572] font-[700]'>
@@ -624,11 +622,16 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                   placeholder='Custom'
                   value={slippageOptions.includes(slippage) ? '' : slippage.replace('%', '')}
                   onChange={(e) => {
-                    const val = e.target.value
-                    if (val === '') {
+                    const raw = e.target.value
+                    // Strip everything except digits and one decimal point
+                    const filtered = raw.replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1')
+                    if (filtered === '') {
                       setSlippage('0.5%')
                     } else {
-                      setSlippage(val.endsWith('%') ? val : val + '%')
+                      const num = parseFloat(filtered)
+                      if (!isNaN(num) && num <= 100) {
+                        setSlippage(filtered + '%')
+                      }
                     }
                   }}
                   className='bg-[#0a1414] border border-[#123F3A] px-3 py-4 rounded-2xl text-[11px] w-[40%] outline-none'
