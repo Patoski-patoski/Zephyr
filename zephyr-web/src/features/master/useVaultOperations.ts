@@ -62,6 +62,38 @@ type SwapInstructions = {
   error?: string;
 };
 
+export const MAX_ATOMIC_ACCOUNT_COUNT = 60;
+
+export function getUniqueAccountCount(
+  remainingAccounts: Array<{ pubkey: PublicKey }>,
+  setupInstructions: ApiInstruction[] | null,
+  swapInstruction: ApiInstruction,
+  extraPubkeys: PublicKey[] = [],
+) {
+  const uniqueKeys = new Set<string>();
+  for (const acct of remainingAccounts) {
+    uniqueKeys.add(acct.pubkey.toBase58());
+  }
+
+  if (setupInstructions) {
+    for (const ix of setupInstructions) {
+      for (const acct of ix.accounts) {
+        uniqueKeys.add(acct.pubkey);
+      }
+    }
+  }
+
+  for (const acct of swapInstruction.accounts) {
+    uniqueKeys.add(acct.pubkey);
+  }
+
+  for (const pubkey of extraPubkeys) {
+    uniqueKeys.add(pubkey.toBase58());
+  }
+
+  return uniqueKeys.size;
+}
+
 function parseSolanaError(err: unknown): string {
   const error = err as Error & { logs?: string[] };
 
@@ -950,6 +982,7 @@ export const useVaultOperations = () => {
           [];
         let lookupTableAccounts: import("@solana/web3.js").AddressLookupTableAccount[] =
           [];
+        let useSlotBasedExecution = false;
 
         // ── Bootstrap under-rent platform fee wallet ──────────────────────
         // call_trade transfers the platform fee to config.fee_wallet at the end
@@ -1203,7 +1236,35 @@ export const useVaultOperations = () => {
             // when it appears in remainingAccounts
           }
 
-          if (swapIxResponse.addressLookupTableAddresses?.length) {
+          const estimatedAtomicAccountCount = getUniqueAccountCount(
+            remainingAccounts,
+            swapIxResponse.setupInstructions || [],
+            swapIxResponse.swapInstruction,
+            resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT
+              ? [vaultWsolAta]
+              : [],
+          );
+
+          console.log(
+            `Atomic execution estimate: ${estimatedAtomicAccountCount} unique accounts (threshold: ${MAX_ATOMIC_ACCOUNT_COUNT})`,
+          );
+
+          let useSlotBasedExecution = false;
+          if (estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT) {
+            console.log(
+              `⚠️ Estimated atomic account count (${estimatedAtomicAccountCount}) too high. Falling back to slot-based execution before address lookup table fetch.`,
+            );
+            useSlotBasedExecution = true;
+            jupiterInstructionData = Buffer.alloc(0);
+            lookupTableAccounts = [];
+            jupiterSwapAccounts = [];
+            setupInstructions.length = 0;
+          }
+
+          if (
+            !useSlotBasedExecution &&
+            swapIxResponse.addressLookupTableAddresses?.length
+          ) {
             const connection = program.provider.connection;
             const results = await Promise.all(
               swapIxResponse.addressLookupTableAddresses.map((addr: string) =>
@@ -1335,7 +1396,6 @@ export const useVaultOperations = () => {
         // fall back to slot-based execution by clearing Jupiter-related
         // accounts and lookup tables so we don't build an oversized
         // VersionedTransaction that the wallet cannot sign.
-        let useSlotBasedExecution = false;
         if (allRemainingAccounts.length > 60) {
           console.log(
             `⚠️ Total accounts (${allRemainingAccounts.length}) too high for atomic path. Falling back to slot-based execution.`,
