@@ -7,21 +7,23 @@ import { useVaultOperations } from '../../../../master/useVaultOperations'
 import { useUserVaults } from '../../../../master/useUserVaults'
 import { useDefaultRiskStore } from './stores/defaultRiskStore'
 import { toast } from '../../../../../core/store/useToastStore'
+import { analyzeRisk, clampPct } from '../../../../../shared/Modals/CopyModal/utils/analyzeRisk'
+import type { RiskLevel } from '../../../../../shared/Modals/CopyModal/utils/analyzeRisk'
 
-type RiskLevel = 'safe' | 'warning' | 'blocked'
-
-interface RiskAnalysis {
-  level: RiskLevel
-  reasons: string[]
+type RiskParams = {
+  maxTradeSizePct: string
+  maxLossPct: string
+  maxDrawdownPct: string
+  takeProfitPct: string
 }
 
 const Trading: React.FC = () => {
   const [riskParams, setRiskParams] = useState(() => {
     const saved = useDefaultRiskStore.getState()
     return {
-      maxTradeSizeSol: saved.maxTradeSizeSol,
-      maxLossSol: saved.maxLossSol,
-      maxDrawdownSol: saved.maxDrawdownSol,
+      maxTradeSizePct: saved.maxTradeSizePct,
+      maxLossPct: saved.maxLossPct,
+      maxDrawdownPct: saved.maxDrawdownPct,
       takeProfitPct: saved.takeProfitPct,
     }
   })
@@ -34,57 +36,28 @@ const Trading: React.FC = () => {
   const [saving, setSaving] = useState(false)
   const [masterVaultForCheck, setMasterVaultForCheck] = useState('')
 
-  const analyzeRisk = (params: typeof riskParams, masterVault?: string): RiskAnalysis => {
-    const reasons: string[] = []
-    const maxTradeSize = parseFloat(params.maxTradeSizeSol) || 0
-    const maxLoss = parseFloat(params.maxLossSol) || 0
-    const maxDrawdown = parseFloat(params.maxDrawdownSol) || 0
-
-    const isInvalid = maxTradeSize === 0 && maxLoss === 0 && maxDrawdown === 0
-    
-    if (isInvalid) {
-      return { 
-        level: 'blocked', 
-        reasons: ['Invalid parameters - please enter values'] 
-      }
-    }
-
-    if (maxTradeSize < 0.01) {
-      reasons.push(`Max trade size (${maxTradeSize} SOL) is too low`)
-    } else if (maxTradeSize > 50) {
-      reasons.push(`Max trade size capped at 50 SOL`)
-    }
-
-    if (maxLoss < 1.0 && maxLoss > 0) {
-      reasons.push(`Max loss (${maxLoss} SOL) is aggressive - may stop prematurely`)
-    }
-
-    if (maxDrawdown < 2.0 && maxDrawdown > 0) {
-      reasons.push(`Max drawdown (${maxDrawdown} SOL) is tight - may pause during volatility`)
-    }
-
-    if (maxDrawdown < maxLoss && maxDrawdown > 0) {
-      reasons.push(`Max drawdown (${maxDrawdown} SOL) < max loss (${maxLoss} SOL) - illogical`)
-    }
+  const analyzeRiskWithMaster = (
+    params: RiskParams,
+    masterVault?: string
+  ) => {
+    const result = analyzeRisk({
+      maxTradeSizePct: params.maxTradeSizePct,
+      maxLossPct: params.maxLossPct,
+      maxDrawdownPct: params.maxDrawdownPct,
+    })
 
     if (masterVault) {
-      reasons.push(`Watching master vault: ${masterVault.slice(0, 8)}...${masterVault.slice(-4)}`)
+      result.reasons.push(
+        `Watching master vault: ${masterVault.slice(0, 8)}...${masterVault.slice(-4)}`
+      )
     }
 
-    if (maxDrawdown >= 10 && maxLoss >= 5) {
-      return { level: 'safe', reasons: ['All limits are permissive'] }
-    }
-
-    if (maxDrawdown >= 5) {
-      return { level: 'warning', reasons: reasons.length ? reasons : ['Some limits are restrictive'] }
-    }
-
-    return { level: 'blocked', reasons: reasons.length ? reasons : ['Risk params too restrictive'] }
+    return result
   }
 
   const riskAnalysis = useMemo(() => 
-    analyzeRisk(riskParams, masterVaultForCheck || undefined), 
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    analyzeRiskWithMaster(riskParams, masterVaultForCheck || undefined), 
+     
     [riskParams, masterVaultForCheck]
   )
 
@@ -201,22 +174,22 @@ const Trading: React.FC = () => {
 
               <div className='grid md:grid-cols-2 gap-4'>
                 <Input 
-                  label='MAX TRADE SIZE (SOL)' 
-                  value={riskParams.maxTradeSizeSol} 
-                  onChange={(v) => handleParamChange('maxTradeSizeSol', v)} 
-                  unit='SOL'
+                  label='MAX TRADE SIZE (% OF VAULT)' 
+                  value={riskParams.maxTradeSizePct} 
+                  onChange={(v) => handleParamChange('maxTradeSizePct', v)}
+                  unit='%'
                 />
                 <Input 
-                  label='MAX LOSS (SOL)' 
-                  value={riskParams.maxLossSol} 
-                  onChange={(v) => handleParamChange('maxLossSol', v)} 
-                  unit='SOL'
+                  label='MAX LOSS (% OF VAULT)' 
+                  value={riskParams.maxLossPct} 
+                  onChange={(v) => handleParamChange('maxLossPct', v)} 
+                  unit='%'
                 />
                 <Input 
-                  label='MAX DRAWDOWN (SOL)' 
-                  value={riskParams.maxDrawdownSol} 
-                  onChange={(v) => handleParamChange('maxDrawdownSol', v)} 
-                  unit='SOL'
+                  label='MAX DRAWDOWN (% OF VAULT)' 
+                  value={riskParams.maxDrawdownPct} 
+                  onChange={(v) => handleParamChange('maxDrawdownPct', v)} 
+                  unit='%'
                 />
                 <Input 
                   label='TAKE-PROFIT %' 
@@ -236,31 +209,9 @@ const Trading: React.FC = () => {
                     }
                     setSaving(true)
                     try {
-                      const maxTradeSizeSol = parseFloat(riskParams.maxTradeSizeSol) || 0.5
-                      const maxLossSol = parseFloat(riskParams.maxLossSol) || 1.0
-                      const maxDrawdownSol = parseFloat(riskParams.maxDrawdownSol) || 2.0
-                      
-                      // Convert SOL to percentage based on vault balance
-                      let maxTradeSizePct = 5 
-                      let maxLossPct = 10
-                      let maxDrawdownPct = 15
-
-                      if (copierVaults && copierVaults.length > 0) {
-                        const copierVault = copierVaults.find(v => v.masterExecutionVaultPda === masterVaultAddress)
-                        if (copierVault) {
-                          const balance = parseFloat(copierVault.actualBalance?.toString() || copierVault.balance) / 1e9
-                          if (balance > 0) {
-                            maxTradeSizePct = Math.round((maxTradeSizeSol / balance) * 100)
-                            maxTradeSizePct = Math.max(1, Math.min(100, maxTradeSizePct))
-
-                            maxLossPct = Math.round((maxLossSol / balance) * 100)
-                            maxLossPct = Math.max(1, Math.min(100, maxLossPct))
-
-                            maxDrawdownPct = Math.round((maxDrawdownSol / balance) * 100)
-                            maxDrawdownPct = Math.max(1, Math.min(100, maxDrawdownPct))
-                          }
-                        }
-                      }
+                      const maxTradeSizePct = clampPct(parseFloat(riskParams.maxTradeSizePct) || 5)
+                      const maxLossPct = clampPct(parseFloat(riskParams.maxLossPct) || 10)
+                      const maxDrawdownPct = clampPct(parseFloat(riskParams.maxDrawdownPct) || 20)
                       
                       await updateCopierRiskParams(masterVaultAddress, {
                         maxLossPct,
@@ -269,9 +220,9 @@ const Trading: React.FC = () => {
                       })
                       
                       setFromSettings({
-                        maxTradeSizeSol: riskParams.maxTradeSizeSol,
-                        maxLossSol: riskParams.maxLossSol,
-                        maxDrawdownSol: riskParams.maxDrawdownSol,
+                        maxTradeSizePct: String(maxTradeSizePct),
+                        maxLossPct: String(maxLossPct),
+                        maxDrawdownPct: String(maxDrawdownPct),
                         takeProfitPct: riskParams.takeProfitPct,
                         slippagePct: slippage,
                       })

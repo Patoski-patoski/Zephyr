@@ -92,7 +92,7 @@ export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
                   STOP LOSS
                 </p>
                 <p className='text-[#ef4444] font-semibold text-[14px]'>
-                  {form.maxVaultDrawdown} SOL
+                  {form.maxVaultDrawdown}% of vault
                 </p>
               </div>
 
@@ -101,7 +101,7 @@ export const StepFour = ({ onClose, onGoPortfolio, form }: StepFourProps) => {
                   POSITION SIZE
                 </p>
                 <p className='text-white font-semibold text-[14px]'>
-                  {form.maxTradeSize} SOL Max
+                  {form.maxTradeSize}% of vault
                 </p>
               </div>
 

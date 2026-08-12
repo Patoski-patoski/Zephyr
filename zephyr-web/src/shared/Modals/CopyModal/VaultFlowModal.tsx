@@ -23,14 +23,14 @@ const VaultFlowModal = () => {
     useGeneralContext()
   const navigate = useNavigate()
 
-  const { maxDrawdownSol, maxTradeSizeSol, slippagePct, takeProfitPct, maxLossSol } = useDefaultRiskStore()
+  const { maxDrawdownPct, maxTradeSizePct, slippagePct, takeProfitPct, maxLossPct } = useDefaultRiskStore()
 
   const [form, setForm] = useState({
-    maxVaultDrawdown: maxDrawdownSol || '20',
-    maxTradeSize: maxTradeSizeSol || '0.5',
+    maxVaultDrawdown: maxDrawdownPct || '20',
+    maxTradeSize: maxTradeSizePct || '5',
     maxEntrySlippage: (slippagePct || '0.5').replace('%', ''),
     takeProfitTriggerBps: takeProfitPct || '',
-    stopLossTriggerBps: maxLossSol || '',
+    stopLossTriggerBps: maxLossPct || '10',
     depositAmount: '',
     vaultPda: ''
   })

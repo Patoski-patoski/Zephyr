@@ -29,7 +29,7 @@ type StepOneProps = {
 export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
   const { selectedTrader, closeVaultFlow, setWalletModal } = useGeneralContext()
   const { connected, publicKey } = useWallet()
-  const { maxDrawdownSol, maxTradeSizeSol, slippagePct } = useDefaultRiskStore()
+  const { maxDrawdownPct, maxTradeSizePct, slippagePct } = useDefaultRiskStore()
 
   // Check if user is attempting to copy themselves - check both possible wallet sources
   const isSelfCopy = useMemo(() => {
@@ -115,26 +115,27 @@ export const StepOne = ({ onNext, form, setForm }: StepOneProps) => {
           </p>
         </div>
 
-        {/* Form Inputs Section */}
+{/* Form Inputs Section */}
         <div className='grid grid-col-1 md:grid-cols-2 gap-6 mt-2'>
           <Input
-            label='Max Vault Drawdown (SOL)'
-            placeholder={maxDrawdownSol}
-            info='Hard stop if your vault equity drops by this amount of SOL.'
-          
+            label='Max Vault Drawdown (% of vault)'
+            placeholder={maxDrawdownPct}
+            info='Hard stop when your vault equity drops by this % from its high.'
+            value={form.maxVaultDrawdown}
             onChange={(e) => handleInputChange('maxVaultDrawdown', e.target.value)}
           />
           <Input
-            label='Max Trade Size (SOL)'
-            placeholder={maxTradeSizeSol}
-            info='Maximum SOL per single copied trade.'
-       
+            label='Max Trade Size (% of vault)'
+            placeholder={maxTradeSizePct}
+            info='Maximum % of your vault equity per single copied trade.'
+            value={form.maxTradeSize}
             onChange={(e) => handleInputChange('maxTradeSize', e.target.value)}
           />
           <Input 
-            label='Max Entry Slippage' 
+            label='Max Entry Slippage (%)' 
             placeholder={slippagePct}
             info='Recommended: 0.5% for conservative risk profile.'
+            value={form.maxEntrySlippage}
             onChange={(e) => handleInputChange('maxEntrySlippage', e.target.value)}
           />
         </div>

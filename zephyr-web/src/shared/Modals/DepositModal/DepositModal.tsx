@@ -9,6 +9,8 @@ import { useWalletBalance } from '../../../features/wallet/useWalletQuery'
 import { useFeeEstimation } from '../../../features/wallet/useFeeEstimation'
 import { useSolPrice } from '../../../core/hooks/usePrice'
 import { useNotificationStore } from '../Notification/useNotificationStore'
+import { explorerClusterParam } from '../../../core/config/solanaWallet'
+import { VaultOperationError } from '../../../features/master/useVaultOperations'
 
 type Props = {
   open: boolean
@@ -50,7 +52,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
   const [localError, setLocalError] = useState<string | null>(null)
+  const [localErrorSignature, setLocalErrorSignature] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [processingNote, setProcessingNote] = useState<string>('')
+  const processingRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isProcessing = useRef(false)
 
   useEffect(() => {
@@ -59,7 +64,13 @@ export const DepositModal = ({ open, onClose }: Props) => {
         setAmount('')
         setStatus('idle')
         setLocalError(null)
+        setLocalErrorSignature(null)
         setSuccessMessage(null)
+        setProcessingNote('')
+        if (processingRefreshRef.current) {
+          clearTimeout(processingRefreshRef.current)
+          processingRefreshRef.current = null
+        }
         inputRef.current?.focus()
       }, 0)
       return () => clearTimeout(timer)
@@ -129,6 +140,10 @@ export const DepositModal = ({ open, onClose }: Props) => {
     setStatus('loading')
     setLocalError(null)
     setSuccessMessage(null)
+    setProcessingNote('Waiting for your wallet signature…')
+    processingRefreshRef.current = setTimeout(() => {
+      setProcessingNote('Confirming on Solana… this can take up to 60 seconds.')
+    }, 15000)
 
     try {
       // Check if it's a copier vault
@@ -140,6 +155,12 @@ export const DepositModal = ({ open, onClose }: Props) => {
         // Use the proper depositMaster instruction now
         await depositToMasterVault(parseFloat(amount))
       }
+
+      if (processingRefreshRef.current) {
+        clearTimeout(processingRefreshRef.current)
+        processingRefreshRef.current = null
+      }
+      setProcessingNote('')
 
       setStatus('success')
 
@@ -161,7 +182,15 @@ export const DepositModal = ({ open, onClose }: Props) => {
       }, 2000)
     } catch (err: unknown) {
       isProcessing.current = false
+      if (processingRefreshRef.current) {
+        clearTimeout(processingRefreshRef.current)
+        processingRefreshRef.current = null
+      }
+      setProcessingNote('')
       const errorMsg = err instanceof Error ? err.message : 'Transaction failed'
+      const errorSignature =
+        err instanceof VaultOperationError ? err.signature ?? null : null
+      setLocalErrorSignature(errorSignature)
 
       // If the error indicates the transaction already landed, treat as success
       if (
@@ -366,14 +395,26 @@ export const DepositModal = ({ open, onClose }: Props) => {
 
               {/* ERROR MESSAGE */}
               {(localError || opError) && !successMessage && (
-                <div className='bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2'>
+                <div className='bg-red-900/20 border border-red-500/50 p-3 rounded-lg flex items-start gap-2 max-h-[140px] overflow-y-auto'>
                   <FiAlertTriangle
                     className='text-red-500 shrink-0 mt-0.5'
                     size={14}
                   />
-                  <p className='text-[11px] text-red-200 leading-tight'>
-                    {localError || opError}
-                  </p>
+                  <div className='min-w-0 flex flex-col gap-1.5'>
+                    <p className='text-[11px] text-red-200 leading-tight break-words whitespace-pre-wrap'>
+                      {localError || opError}
+                    </p>
+                    {localErrorSignature && (
+                      <a
+                        href={`https://explorer.solana.com/tx/${localErrorSignature}${explorerClusterParam}`}
+                        target='_blank'
+                        rel='noreferrer'
+                        className='text-[10px] text-red-300/90 underline break-all'
+                      >
+                        View transaction on explorer
+                      </a>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -459,6 +500,13 @@ export const DepositModal = ({ open, onClose }: Props) => {
                   ? 'Success!'
                   : 'CONFIRM DEPOSIT →'}
               </button>
+
+              {/* PROCESSING NOTE */}
+              {status === 'loading' && processingNote && (
+                <p className='text-[10px] text-[#8fb3ae] text-center leading-tight'>
+                  {processingNote}
+                </p>
+              )}
 
               {/* FOOTER TEXT */}
               <p className='text-[9px] leading-[3.5px]  uppercase text-center text-[#B0E4DD1A]'>

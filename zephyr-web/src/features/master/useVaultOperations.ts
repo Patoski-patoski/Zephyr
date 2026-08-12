@@ -11,6 +11,7 @@ import {
   LAMPORTS_PER_SOL,
   TransactionInstruction,
   SendTransactionError,
+  TransactionExpiredTimeoutError,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -94,7 +95,54 @@ export function getUniqueAccountCount(
   return uniqueKeys.size;
 }
 
-function parseSolanaError(err: unknown): string {
+/**
+ * Outcome of reconciling a transaction that was submitted but whose
+ * confirmation timed out on the client.
+ */
+export type TxOutcome = "succeeded" | "failed" | "unknown";
+
+/**
+ * Classifies an on-chain signature status into a simple outcome. A null
+ * status (or one without a confirmationStatus) means the RPC has no record
+ * of the transaction yet — we cannot tell whether it will eventually land.
+ */
+export function getTransactionOutcome(
+  status: { confirmationStatus?: string | null; err?: unknown } | null,
+): TxOutcome {
+  if (!status || !status.confirmationStatus) return "unknown";
+  if (status.err) return "failed";
+  return "succeeded";
+}
+
+/**
+ * Error thrown when an operation's transaction confirmed on-chain but the
+ * client lost track of it (confirmation timeout). Carries the signature so
+ * the UI can link to the Solana explorer instead of dumping raw log text.
+ */
+export class VaultOperationError extends Error {
+  readonly signature?: string;
+  readonly unknownOutcome?: boolean;
+
+  constructor(
+    message: string,
+    opts?: { signature?: string; unknownOutcome?: boolean },
+  ) {
+    super(message);
+    this.name = "VaultOperationError";
+    this.signature = opts?.signature;
+    this.unknownOutcome = opts?.unknownOutcome;
+  }
+}
+
+/** Pulls the tx signature out of a confirmation-timeout error. */
+export function extractSignature(err: unknown): string | null {
+  if (err instanceof TransactionExpiredTimeoutError) return err.signature;
+  const msg = err instanceof Error ? err.message : String(err);
+  const match = msg.match(/Check signature ([1-9A-HJ-NP-Za-km-z]{32,})/);
+  return match?.[1] ?? null;
+}
+
+export function parseSolanaError(err: unknown): string {
   const error = err as Error & { logs?: string[] };
 
   if (error instanceof SendTransactionError) {
@@ -242,6 +290,18 @@ function parseSolanaError(err: unknown): string {
     return "Transaction expired because you took too long to approve it in your wallet. Please try again and approve promptly.";
   }
 
+  // Confirmation timeout — the raw web3.js message ("Transaction was not
+  // confirmed in 60.00 seconds... Check signature <sig>...") is long and leaks
+  // the raw signature into the UI. Reconcile on-chain where possible; here we
+  // just present a friendly message.
+  if (
+    error instanceof TransactionExpiredTimeoutError ||
+    message.includes("was not confirmed in") ||
+    message.includes("It is unknown if it succeeded or failed")
+  ) {
+    return "We couldn't confirm your transaction within 60 seconds. It may still be processing or may have already succeeded — check your dashboard before retrying.";
+  }
+
   if (message.includes("timeout") || message.includes("timed out")) {
     return "Transaction timed out. The transaction might still succeed on-chain. Please check your dashboard in a moment.";
   }
@@ -261,6 +321,53 @@ export const useVaultOperations = () => {
   const { publicKey, signTransaction } = useWallet();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * After a confirmation timeout, ask the RPC whether the transaction actually
+   * landed so we can surface the truth instead of a scary raw timeout message.
+   * Returns a friendly message plus an outcome the caller can act on.
+   */
+  const reconcileSignature = useCallback(
+    async (
+      signature: string,
+      operationLabel: string,
+    ): Promise<{ outcome: TxOutcome; message: string }> => {
+      if (!program) {
+        return {
+          outcome: "unknown",
+          message: `We couldn't confirm your ${operationLabel}. It may have succeeded — check your dashboard before retrying.`,
+        };
+      }
+      try {
+        const statuses =
+          await program.provider.connection.getSignatureStatuses([
+            signature,
+          ]);
+        const outcome = getTransactionOutcome(
+          statuses.value?.[0] ?? null,
+        );
+        if (outcome === "succeeded") {
+          return { outcome, message: `${operationLabel} confirmed on-chain.` };
+        }
+        if (outcome === "failed") {
+          return {
+            outcome,
+            message: `Your ${operationLabel} was submitted but failed on-chain. Your funds are safe and nothing was moved.`,
+          };
+        }
+        return {
+          outcome,
+          message: `We couldn't confirm your ${operationLabel} within 60 seconds. It may still be processing or may have already succeeded — check your dashboard before retrying.`,
+        };
+      } catch {
+        return {
+          outcome: "unknown",
+          message: `We couldn't confirm your ${operationLabel}. It may have succeeded — check your dashboard before retrying.`,
+        };
+      }
+    },
+    [program],
+  );
 
   const depositToCopierVault = useCallback(
     async (vaultPda: string, amountSol: number) => {
@@ -321,6 +428,22 @@ export const useVaultOperations = () => {
         return tx;
       } catch (err: unknown) {
         console.error("Deposit failed:", err);
+        const signature = extractSignature(err);
+        if (signature) {
+          const resolved = await reconcileSignature(signature, "deposit");
+          if (resolved.outcome === "succeeded") {
+            console.info(
+              `Deposit landed on-chain despite confirmation timeout (${signature})`,
+            );
+            return signature;
+          }
+          const opError = new VaultOperationError(resolved.message, {
+            signature,
+            unknownOutcome: resolved.outcome === "unknown",
+          });
+          setError(opError.message);
+          throw opError;
+        }
         const friendlyError = parseSolanaError(err);
         setError(friendlyError);
         throw new Error(friendlyError);
@@ -328,7 +451,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey],
+    [program, publicKey, reconcileSignature],
   );
 
   // For Master Vault, since there's no 'deposit' instruction, we can do a simple transfer
@@ -445,6 +568,22 @@ export const useVaultOperations = () => {
         return tx;
       } catch (err: unknown) {
         console.error("Master deposit failed:", err);
+        const signature = extractSignature(err);
+        if (signature) {
+          const resolved = await reconcileSignature(signature, "deposit");
+          if (resolved.outcome === "succeeded") {
+            console.info(
+              `Deposit landed on-chain despite confirmation timeout (${signature})`,
+            );
+            return signature;
+          }
+          const opError = new VaultOperationError(resolved.message, {
+            signature,
+            unknownOutcome: resolved.outcome === "unknown",
+          });
+          setError(opError.message);
+          throw opError;
+        }
         const friendlyError = parseSolanaError(err);
         setError(friendlyError);
         throw new Error(friendlyError);
@@ -452,7 +591,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey],
+    [program, publicKey, reconcileSignature],
   );
 
   const withdrawFromMasterVault = useCallback(

@@ -51,11 +51,11 @@ export default function OptionalProfitParameters ({
           />
 
           <Input
-            label='Stop Loss Override (SOL)'
-            placeholder='1.0'
+            label='Stop Loss Override (% of vault)'
+            placeholder='10'
             value={stopLossOverridePct}
             onChange={setStopLossOverridePct}
-            info="Override trader's stop loss with your own fixed SOL limit."
+            info="Override trader's stop loss with your own % of vault equity."
           />
 
           <Input

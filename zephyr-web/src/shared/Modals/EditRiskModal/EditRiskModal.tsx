@@ -8,13 +8,8 @@ import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { toast } from '../../../core/store/useToastStore'
 import { useDefaultRiskStore } from '../../../features/dashboard/dashboardComponents/sidenavPages/Settings/stores/defaultRiskStore'
-
-type RiskLevel = 'safe' | 'warning' | 'blocked'
-
-interface RiskAnalysis {
-  level: RiskLevel
-  reasons: string[]
-}
+import { analyzeRisk, clampPct } from '../CopyModal/utils/analyzeRisk'
+import type { RiskLevel } from '../CopyModal/utils/analyzeRisk'
 
 const PrimaryButton = ({
   onClick,
@@ -59,9 +54,9 @@ export default function EditRiskModal () {
   const [riskParams, setRiskParams] = useState(() => {
     const saved = useDefaultRiskStore.getState()
     return {
-      maxTradeSizePct: saved.maxTradeSizeSol,
-      maxLossPct: saved.maxLossSol,
-      maxDrawdownPct: saved.maxDrawdownSol,
+      maxTradeSizePct: saved.maxTradeSizePct,
+      maxLossPct: saved.maxLossPct,
+      maxDrawdownPct: saved.maxDrawdownPct,
       takeProfitPct: saved.takeProfitPct,
       maxEntrySlippage: saved.slippagePct.replace('%', ''),
     }
@@ -73,56 +68,16 @@ export default function EditRiskModal () {
     // For now, we stick with current defaults or simple logic.
   }, [currentVault])
 
-  // Same logic from Trading.tsx
-  const analyzeRisk = (params: typeof riskParams): RiskAnalysis => {
-    const reasons: string[] = []
-    let maxTradeSize = parseFloat(params.maxTradeSizePct.replace(/[^\d.]/g, '')) || 0
-    const maxLoss = parseFloat(params.maxLossPct.replace(/[^\d.]/g, '')) || 0
-    const maxDrawdown = parseFloat(params.maxDrawdownPct.replace(/[^\d.]/g, '')) || 0
-
-    const isInvalid = maxTradeSize === 0 && maxLoss === 0 && maxDrawdown === 0
-    
-    if (isInvalid) {
-      return { 
-        level: 'blocked', 
-        reasons: ['Invalid parameters - please enter values'] 
-      }
-    }
-
-    // Validate maxTradeSize as SOL amount
-    if (maxTradeSize < 0.01) {
-      reasons.push(`Max trade size (${maxTradeSize} SOL) is too low`)
-    } else if (maxTradeSize > 50) {
-      reasons.push(`Max trade size capped at 50 SOL`)
-      maxTradeSize = 50
-    }
-
-    if (maxLoss < 1.0 && maxLoss > 0) {
-      reasons.push(`Max loss (${maxLoss} SOL) is aggressive - may stop prematurely`)
-    }
-
-    if (maxDrawdown < 2.0 && maxDrawdown > 0) {
-      reasons.push(`Max drawdown (${maxDrawdown} SOL) is tight - may pause during volatility`)
-    }
-
-    if (maxDrawdown < maxLoss && maxDrawdown > 0) {
-      reasons.push(`Max drawdown (${maxDrawdown} SOL) < max loss (${maxLoss} SOL) - illogical`)
-    }
-
-    // Risk level based on absolute SOL amounts
-    if (maxDrawdown >= 10 && maxLoss >= 5) {
-      return { level: 'safe', reasons: ['All limits are permissive'] }
-    }
-
-    if (maxDrawdown >= 5) {
-      return { level: 'warning', reasons: reasons.length ? reasons : ['Some limits are restrictive'] }
-    }
-
-    return { level: 'blocked', reasons: reasons.length ? reasons : ['Risk params too restrictive'] }
-  }
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const riskAnalysis = useMemo(() => analyzeRisk(riskParams), [riskParams])
+   
+  const riskAnalysis = useMemo(
+    () =>
+      analyzeRisk({
+        maxTradeSizePct: riskParams.maxTradeSizePct,
+        maxLossPct: riskParams.maxLossPct,
+        maxDrawdownPct: riskParams.maxDrawdownPct,
+      }),
+    [riskParams]
+  )
 
   const getRiskBadge = (level: RiskLevel) => {
     switch (level) {
@@ -148,32 +103,11 @@ export default function EditRiskModal () {
 
     setLoading(true)
     try {
-      const maxTradeSizeSol = parseFloat(riskParams.maxTradeSizePct) || 0.5
-      const maxLossSol = parseFloat(riskParams.maxLossPct) || 1.0
-      const maxDrawdownSol = parseFloat(riskParams.maxDrawdownPct) || 2.0
-      
-      // Default percentages if we can't find balance
-      let maxTradeSizePct = 10
-      let maxLossPct = 5
-      let maxDrawdownPct = 15
+      const maxTradeSizePct = clampPct(parseFloat(riskParams.maxTradeSizePct) || 5)
+      const maxLossPct = clampPct(parseFloat(riskParams.maxLossPct) || 10)
+      const maxDrawdownPct =
+        clampPct(parseFloat(riskParams.maxDrawdownPct) || 20)
 
-      // Get copier vault balance to convert SOL to percentage
-      const copierVault = copierVaults?.find(v => v.masterExecutionVaultPda === selectedVaultPda) || currentVault
-      
-      if (copierVault) {
-        const balance = parseFloat(copierVault.actualBalance?.toString() || copierVault.balance) / 1e9
-        if (balance > 0) {
-          maxTradeSizePct = Math.round((maxTradeSizeSol / balance) * 100)
-          maxTradeSizePct = Math.max(1, Math.min(100, maxTradeSizePct))
-
-          maxLossPct = Math.round((maxLossSol / balance) * 100)
-          maxLossPct = Math.max(1, Math.min(100, maxLossPct))
-
-          maxDrawdownPct = Math.round((maxDrawdownSol / balance) * 100)
-          maxDrawdownPct = Math.max(1, Math.min(100, maxDrawdownPct))
-        }
-      }
-      
       await updateCopierRiskParams(selectedVaultPda, {
         maxLossPct,
         maxTradeSizePct,
@@ -182,9 +116,9 @@ export default function EditRiskModal () {
       
       // Update global default placeholders
       setFromSettings({
-        maxTradeSizeSol: riskParams.maxTradeSizePct,
-        maxLossSol: riskParams.maxLossPct,
-        maxDrawdownSol: riskParams.maxDrawdownPct,
+        maxTradeSizePct: String(maxTradeSizePct),
+        maxLossPct: String(maxLossPct),
+        maxDrawdownPct: String(maxDrawdownPct),
         takeProfitPct: riskParams.takeProfitPct,
         slippagePct: riskParams.maxEntrySlippage,
       })
@@ -269,28 +203,28 @@ export default function EditRiskModal () {
                   {/* Primary Inputs */}
                   <div className='grid grid-cols-1 md:grid-cols-2 gap-6'>
                     <Input 
-                      label='Max Vault Drawdown (SOL)' 
+                      label='Max Vault Drawdown (% of vault)' 
                       value={riskParams.maxDrawdownPct}
                       onChange={(v) => handleParamChange('maxDrawdownPct', v)}
-                      info='Hard stop if your vault equity drops by this amount of SOL.'
+                      info='Hard stop when your vault equity drops by this % from its high.'
                     />
                     <Input 
-                      label='Max Trade Size (SOL)' 
+                      label='Max Trade Size (% of vault)' 
                       value={riskParams.maxTradeSizePct}
                       onChange={(v) => handleParamChange('maxTradeSizePct', v)}
-                      info='Maximum SOL per single copied trade.'
+                      info='Maximum % of vault equity per single copied trade.'
                     />
                     <Input 
-                      label='Max Entry Slippage' 
+                      label='Max Entry Slippage (%)' 
                       value={riskParams.maxEntrySlippage}
                       onChange={(v) => handleParamChange('maxEntrySlippage', v)}
                       info='Maximum price slippage allowed for trade entry.'
                     />
                     <Input 
-                      label='Max Loss Per Trade (SOL)' 
+                      label='Max Loss Per Trade (% of vault)' 
                       value={riskParams.maxLossPct}
                       onChange={(v) => handleParamChange('maxLossPct', v)}
-                      info='Auto-close single trade if it hits this loss amount in SOL.'
+                      info='Auto-close a trade if it loses this % of vault equity.'
                     />
                   </div>
 
