@@ -10,12 +10,14 @@
 //
 // The shared global LUT (created by zephyr_program/scripts/create-global-lookup-table.ts)
 // holds those constant accounts so they resolve to cheap table lookups instead
-// of 32-byte static keys.
+// of 32-byte static keys. The address can be overridden via
+// VITE_GLOBAL_LOOKUP_TABLE_ADDRESS when a new LUT is deployed.
 
 import { AddressLookupTableAccount, Connection, PublicKey } from "@solana/web3.js";
 
 export const GLOBAL_LOOKUP_TABLE_ADDRESS: string =
-  import.meta.env.VITE_GLOBAL_LOOKUP_TABLE_ADDRESS || "";
+  import.meta.env.VITE_GLOBAL_LOOKUP_TABLE_ADDRESS ||
+  "5mK2jRUKNCy19uDK6QsjYZv9GpcJwUQS68KrgeQLmmZT";
 
 /**
  * Loads the shared global lookup table account, returning null when it is not

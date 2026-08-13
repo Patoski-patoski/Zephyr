@@ -79,15 +79,18 @@ describe("getGlobalLookupTableAccount", () => {
     vi.unstubAllEnvs();
   });
 
-  it("returns null without contacting the connection when not configured", async () => {
+  it("falls back to the built-in LUT address when no env var is set", async () => {
+    const table = makeLookupTable([Keypair.generate().publicKey]);
     vi.stubEnv("VITE_GLOBAL_LOOKUP_TABLE_ADDRESS", "");
     const { getGlobalLookupTableAccount } = await import("./lookupTables");
     const connection = {
-      getAddressLookupTable: vi.fn().mockRejectedValue(new Error("must not be called")),
+      getAddressLookupTable: vi.fn().mockResolvedValue({ value: table }),
     };
     const result = await getGlobalLookupTableAccount(connection as never);
-    expect(result).toBeNull();
-    expect(connection.getAddressLookupTable).not.toHaveBeenCalled();
+    expect(result).toBe(table);
+    expect(connection.getAddressLookupTable).toHaveBeenCalledWith(
+      expect.any(PublicKey),
+    );
   });
 
   it("returns the lookup table when configured", async () => {
