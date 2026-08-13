@@ -226,52 +226,117 @@ class JupiterService {
       const url = `${baseUrl}/swap-instructions`;
       log.debug("Fetching jupiter swap instructions", { url });
 
-      try {
-        const response = await fetch(url, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body,
-          signal: AbortSignal.timeout(15_000),
-        });
+      // Retry strategy for 429/5xx: respect Retry-After header when present,
+      // exponential backoff with jitter otherwise.
+      const maxRetries = Number(process.env.JUPITER_SWAP_INSTRUCTIONS_RETRIES ?? 4);
+      const baseDelayMs = Number(process.env.JUPITER_SWAP_INSTRUCTIONS_BASE_DELAY_MS ?? 500);
 
-        if (!response.ok) {
+      const attemptFetch = async (attempt: number): Promise<any> => {
+        try {
+          const response = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+            },
+            body,
+            signal: AbortSignal.timeout(15_000),
+          });
+
+          if (response.ok) return await response.json();
+
           const bodyText = await response.text();
-          // If Jupiter returns 400, it's a client error
+
+          // Bad request (client error) - don't retry
           if (response.status === 400) {
             throw new BadRequestError(`Jupiter API error: ${bodyText}`);
           }
-          // If Jupiter returns 5xx, it's a server error
-          if (response.status >= 500) {
-            throw new InternalServerError(`Jupiter API error: ${response.status}`);
-          }
-          throw new Error(`Jupiter swap-instructions API error: ${response.status}: ${bodyText}`);
-        }
 
-        return await response.json();
-      } catch (err: any) {
-        log.error("Jupiter swap-instructions fetch failed", {
-          url,
-          error: err.message,
-          stack: err.stack,
-        });
-        // If it's already a BadRequestError or InternalServerError, re-throw as-is
-        if (err instanceof BadRequestError || err instanceof InternalServerError) {
-          throw err;
+          // Rate limited - Retry-After may be provided
+          if (response.status === 429) {
+            const retryAfter = response.headers.get("retry-after");
+            let waitMs = baseDelayMs * Math.pow(2, attempt - 1);
+            // If Retry-After is seconds, use it; if date, compute difference
+            if (retryAfter) {
+              const parsed = Number(retryAfter);
+              if (!Number.isNaN(parsed)) {
+                waitMs = parsed * 1000;
+              } else {
+                const date = Date.parse(retryAfter);
+                if (!Number.isNaN(date)) {
+                  waitMs = Math.max(0, date - Date.now());
+                }
+              }
+            }
+            // Add jitter
+            waitMs = waitMs + Math.floor(Math.random() * Math.min(500, waitMs));
+            log.warn("Jupiter swap-instructions rate limited (429), backing off", {
+              attempt,
+              waitMs,
+              url,
+              userPublicKey,
+            });
+
+            if (attempt >= maxRetries) {
+              throw new InternalServerError(
+                `Jupiter swap-instructions API rate limited after ${attempt} attempts`,
+              );
+            }
+
+            await this.sleep(waitMs);
+            return attemptFetch(attempt + 1);
+          }
+
+          // Server errors may be transient - retry a few times
+          if (response.status >= 500 && attempt < maxRetries) {
+            const waitMs = baseDelayMs * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 300);
+            log.warn("Jupiter swap-instructions server error, retrying", {
+              attempt,
+              status: response.status,
+              url,
+            });
+            await this.sleep(waitMs);
+            return attemptFetch(attempt + 1);
+          }
+
+          // Other non-OK statuses: surface the message
+          throw new Error(`Jupiter swap-instructions API error: ${response.status}: ${bodyText}`);
+        } catch (err: any) {
+          log.error("Jupiter swap-instructions fetch failed", {
+            url,
+            error: err?.message,
+            stack: err?.stack,
+          });
+
+          // Re-throw known error types
+          if (err instanceof BadRequestError || err instanceof InternalServerError) throw err;
+
+          // Timeout
+          if (err?.name === "AbortError" || err?.message?.includes("timeout")) {
+            if (attempt >= maxRetries) {
+              throw new InternalServerError(
+                "Jupiter API request timeout - service may be slow or unavailable",
+              );
+            }
+            const waitMs = baseDelayMs * Math.pow(2, attempt - 1);
+            await this.sleep(waitMs);
+            return attemptFetch(attempt + 1);
+          }
+
+          // Other network errors: retry until max
+          if (attempt >= maxRetries) {
+            throw new InternalServerError(
+              `Failed to fetch swap instructions from Jupiter after ${attempt} attempts: ${err?.message}`,
+            );
+          }
+
+          const waitMs = baseDelayMs * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 300);
+          await this.sleep(waitMs);
+          return attemptFetch(attempt + 1);
         }
-        // Handle timeout errors
-        if (err.name === "AbortError" || err.message.includes("timeout")) {
-          throw new InternalServerError(
-            "Jupiter API request timeout - service may be slow or unavailable",
-          );
-        }
-        // For other network errors, wrap them
-        throw new InternalServerError(
-          `Failed to fetch swap instructions from Jupiter: ${err.message}`,
-        );
-      }
+      };
+
+      return attemptFetch(1);
     };
 
     return await fetchInstructions(JUPITER_QUOTE_API_URL);
