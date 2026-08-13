@@ -1,0 +1,126 @@
+// @vitest-environment node
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import {
+  Keypair,
+  PublicKey,
+  TransactionInstruction,
+  TransactionMessage,
+  SystemProgram,
+  ComputeBudgetProgram,
+  AddressLookupTableAccount,
+} from "@solana/web3.js";
+import {
+  getV0MessageSerializedLength,
+  PACKET_DATA_SIZE,
+} from "./lookupTables";
+
+function makeLookupTable(addresses: PublicKey[]): AddressLookupTableAccount {
+  return new AddressLookupTableAccount({
+    key: Keypair.generate().publicKey,
+    state: {
+      deactivationSlot: 0n,
+      lastExtendedSlot: 0,
+      lastExtendedSlotStartIndex: 0,
+      authority: PublicKey.default,
+      addresses,
+    },
+  });
+}
+
+describe("getV0MessageSerializedLength", () => {
+  it("matches web3.js MessageV0.serialize() byte count (static keys only)", () => {
+    const payer = Keypair.generate().publicKey;
+    const ix = new TransactionInstruction({
+      programId: ComputeBudgetProgram.programId,
+      keys: [{ pubkey: payer, isSigner: true, isWritable: true }],
+      data: Buffer.from([1, 2, 3, 4]),
+    });
+
+    const message = new TransactionMessage({
+      payerKey: payer,
+      recentBlockhash: "11111111111111111111111111111111",
+      instructions: [ix],
+    }).compileToV0Message([]);
+
+    expect(getV0MessageSerializedLength(message)).toBe(message.serialize().length);
+    expect(getV0MessageSerializedLength(message)).toBeLessThan(PACKET_DATA_SIZE);
+  });
+
+  it("matches web3.js byte count with lookup table accounts", () => {
+    const payer = Keypair.generate().publicKey;
+    const inTable = Keypair.generate().publicKey;
+    const table = makeLookupTable([inTable]);
+    const ix = new TransactionInstruction({
+      programId: SystemProgram.programId,
+      keys: [
+        { pubkey: payer, isSigner: true, isWritable: true },
+        { pubkey: inTable, isSigner: false, isWritable: true },
+      ],
+      data: Buffer.from([9, 8, 7]),
+    });
+
+    const message = new TransactionMessage({
+      payerKey: payer,
+      recentBlockhash: "11111111111111111111111111111111",
+      instructions: [ix],
+    }).compileToV0Message([table]);
+
+    expect(message.addressTableLookups.length).toBeGreaterThan(0);
+    expect(getV0MessageSerializedLength(message)).toBe(message.serialize().length);
+  });
+});
+
+describe("getGlobalLookupTableAccount", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("returns null without contacting the connection when not configured", async () => {
+    vi.stubEnv("VITE_GLOBAL_LOOKUP_TABLE_ADDRESS", "");
+    const { getGlobalLookupTableAccount } = await import("./lookupTables");
+    const connection = {
+      getAddressLookupTable: vi.fn().mockRejectedValue(new Error("must not be called")),
+    };
+    const result = await getGlobalLookupTableAccount(connection as never);
+    expect(result).toBeNull();
+    expect(connection.getAddressLookupTable).not.toHaveBeenCalled();
+  });
+
+  it("returns the lookup table when configured", async () => {
+    const table = makeLookupTable([Keypair.generate().publicKey]);
+    vi.stubEnv("VITE_GLOBAL_LOOKUP_TABLE_ADDRESS", table.key.toBase58());
+    const { getGlobalLookupTableAccount } = await import("./lookupTables");
+    const connection = {
+      getAddressLookupTable: vi.fn().mockResolvedValue({ value: table }),
+    };
+    const result = await getGlobalLookupTableAccount(connection as never);
+    expect(result).toBe(table);
+    expect(connection.getAddressLookupTable).toHaveBeenCalledWith(
+      expect.any(PublicKey),
+    );
+  });
+
+  it("returns null (does not throw) when the lookup table does not exist on-chain", async () => {
+    vi.stubEnv("VITE_GLOBAL_LOOKUP_TABLE_ADDRESS", Keypair.generate().publicKey.toBase58());
+    const { getGlobalLookupTableAccount } = await import("./lookupTables");
+    const connection = {
+      getAddressLookupTable: vi.fn().mockResolvedValue({ value: null }),
+    };
+    const result = await getGlobalLookupTableAccount(connection as never);
+    expect(result).toBeNull();
+  });
+
+  it("swallows connection errors and returns null", async () => {
+    vi.stubEnv("VITE_GLOBAL_LOOKUP_TABLE_ADDRESS", Keypair.generate().publicKey.toBase58());
+    const { getGlobalLookupTableAccount } = await import("./lookupTables");
+    const connection = {
+      getAddressLookupTable: vi.fn().mockRejectedValue(new Error("rpc down")),
+    };
+    const result = await getGlobalLookupTableAccount(connection as never);
+    expect(result).toBeNull();
+  });
+});

@@ -17,6 +17,11 @@ import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { BN } from "@coral-xyz/anchor";
 import { authFetch } from "../../core/query/authClient";
+import {
+  getGlobalLookupTableAccount,
+  getV0MessageSerializedLength,
+  PACKET_DATA_SIZE,
+} from "../../core/solana/lookupTables";
 import type { TierState } from "./useMasterTier";
 
 type ApiInstruction = {
@@ -891,6 +896,16 @@ export const useVaultOperations = () => {
         const onChainActiveCopierCount =
           Number(masterVaultAccount.activeCopierCount) || 0;
 
+        // Slot-based execution is only valid when the on-chain program expects
+        // ZERO copier accounts: active_copier_count > atomic_threshold or no
+        // copiers at all. When active_copier_count is within the threshold, the
+        // program mandates atomic mode and rejects a copier-less call, so we
+        // must keep the atomic path even if unique accounts exceed the soft
+        // limit.
+        const slotBasedExecutionIsValid =
+          onChainActiveCopierCount > atomicThreshold ||
+          onChainActiveCopierCount === 0;
+
         const connection = program.provider.connection;
 
         let remainingAccounts: {
@@ -1391,8 +1406,17 @@ export const useVaultOperations = () => {
             `Atomic execution estimate: ${estimatedAtomicAccountCount} unique accounts (threshold: ${MAX_ATOMIC_ACCOUNT_COUNT})`,
           );
 
+          // Slot-based execution is only valid when the on-chain program expects
+          // ZERO copier accounts: active_copier_count > atomic_threshold or no
+          // copiers at all. When active_copier_count is within the threshold,
+          // the program mandates atomic mode and rejects a copier-less call, so
+          // we must keep the atomic path even if unique accounts exceed the
+          // soft limit.
           let useSlotBasedExecution = false;
-          if (estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT) {
+          if (
+            estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT &&
+            slotBasedExecutionIsValid
+          ) {
             console.log(
               `⚠️ Estimated atomic account count (${estimatedAtomicAccountCount}) too high. Falling back to slot-based execution before address lookup table fetch.`,
             );
@@ -1401,6 +1425,16 @@ export const useVaultOperations = () => {
             lookupTableAccounts = [];
             jupiterSwapAccounts = [];
             setupInstructions.length = 0;
+          } else if (
+            estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT &&
+            !slotBasedExecutionIsValid
+          ) {
+            console.warn(
+              `⚠️ Estimated atomic account count (${estimatedAtomicAccountCount}) is above the soft limit ` +
+                `${MAX_ATOMIC_ACCOUNT_COUNT} but active_copier_count (${onChainActiveCopierCount}) ` +
+                `is within atomic_threshold (${atomicThreshold}), so slot-based fallback is not ` +
+                `allowed. Proceeding with atomic execution anyway.`,
+            );
           }
 
           if (
@@ -1419,6 +1453,25 @@ export const useVaultOperations = () => {
                 (v): v is import("@solana/web3.js").AddressLookupTableAccount =>
                   v !== null,
               );
+          }
+
+          // Load the shared global LUT (constant accounts: program IDs,
+          // system/rent programs, config/tier PDAs, fee wallets) so those keys
+          // resolve to cheap lookups instead of 32-byte static keys. This keeps
+          // the atomic multi-leg message under Solana's 1232-byte packet limit
+          // (which otherwise surfaces as "encoding overruns Uint8Array" when
+          // the wallet signs).
+          if (!useSlotBasedExecution) {
+            const globalLookupTable = await getGlobalLookupTableAccount(
+              program.provider.connection,
+            );
+            if (globalLookupTable) {
+              lookupTableAccounts.push(globalLookupTable);
+              console.log(
+                "Loaded global lookup table:",
+                globalLookupTable.key.toBase58(),
+              );
+            }
           }
         }
 
@@ -1538,9 +1591,29 @@ export const useVaultOperations = () => {
         // fall back to slot-based execution by clearing Jupiter-related
         // accounts and lookup tables so we don't build an oversized
         // VersionedTransaction that the wallet cannot sign.
-        if (allRemainingAccounts.length > 60) {
+        //
+        // NOTE: measure UNIQUE accounts, not the raw count. Jupiter multi-leg
+        // routes reference the same accounts repeatedly across legs, so the raw
+        // list is far larger than the compiled v0 message (which dedupes keys).
+        // Raw-counting here triggered a spurious fallback that dropped the copier
+        // accounts while the program still required atomic mode, failing with
+        // AtomicCopierCountMismatch (0x178e / 6030).
+        //
+        // Slot-based execution is only valid when the on-chain program expects
+        // ZERO copier accounts: active_copier_count > atomic_threshold or no
+        // copiers at all. When active_copier_count is within the threshold, the
+        // program mandates atomic mode and rejects a copier-less call, so we must
+        // keep the atomic path even if unique accounts exceed the soft limit.
+        const uniqueAccountKeys = new Set(
+          allRemainingAccounts.map((a) => a.pubkey.toBase58()),
+        ).size;
+
+        if (
+          uniqueAccountKeys > MAX_ATOMIC_ACCOUNT_COUNT &&
+          slotBasedExecutionIsValid
+        ) {
           console.log(
-            `⚠️ Total accounts (${allRemainingAccounts.length}) too high for atomic path. Falling back to slot-based execution.`,
+            `⚠️ Unique accounts (${uniqueAccountKeys}) too high for atomic path. Falling back to slot-based execution.`,
           );
           useSlotBasedExecution = true;
           // Remove Jupiter accounts and remainingAccounts from the call
@@ -1549,6 +1622,16 @@ export const useVaultOperations = () => {
           allRemainingAccounts = [];
           jupiterInstructionData = Buffer.alloc(0);
           lookupTableAccounts = [];
+        } else if (
+          uniqueAccountKeys > MAX_ATOMIC_ACCOUNT_COUNT &&
+          !slotBasedExecutionIsValid
+        ) {
+          console.warn(
+            `⚠️ Atomic path has ${uniqueAccountKeys} unique accounts (above soft limit ` +
+              `${MAX_ATOMIC_ACCOUNT_COUNT}) but active_copier_count (${onChainActiveCopierCount}) ` +
+              `is within atomic_threshold (${atomicThreshold}), so slot-based fallback is not ` +
+              `allowed. Proceeding with atomic execution anyway.`,
+          );
         }
 
         const tradeParams = {
@@ -1702,6 +1785,25 @@ export const useVaultOperations = () => {
           recentBlockhash: blockhash,
           instructions: allInstructions,
         }).compileToV0Message(lookupTableAccounts);
+
+        // Preflight the compiled message size. web3.js's MessageV0.serialize()
+        // throws `RangeError: encoding overruns Uint8Array` (signalled to the
+        // user as WalletSignTransactionError) when the message exceeds Solana's
+        // hard 1232-byte packet limit, so measure it ourselves and give a clear
+        // error instead. The global + Jupiter LUTs normally keep this well
+        // under budget.
+        const messageSize = getV0MessageSerializedLength(message);
+        if (messageSize > PACKET_DATA_SIZE) {
+          throw new Error(
+            `Trade transaction is too large to send on-chain: ${messageSize} bytes ` +
+              `exceeds the ${PACKET_DATA_SIZE}-byte Solana packet limit. Jupiter returned ` +
+              `a multi-leg route too large to execute atomically — please retry (routes ` +
+              `change each request) or try a smaller amount.`,
+          );
+        }
+        console.log(
+          `Compiled atomic v0 message: ${messageSize} bytes (limit ${PACKET_DATA_SIZE})`,
+        );
 
         const transaction = new VersionedTransaction(message);
 

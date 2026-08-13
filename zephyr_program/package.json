@@ -9,6 +9,7 @@
     "test:watch": "anchor test --skip-local-validator -- --watch",
     "init": "tsx scripts/init-program.ts",
     "migrate:stop-loss": "tsx scripts/configure-master-stop-loss.ts",
+    "create:global-lut": "tsx scripts/create-global-lookup-table.ts",
     "format:rust": "cargo fmt",
     "lint:rust": "cargo clippy"
 
