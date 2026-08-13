@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useGeneralContext } from '../../../../../Context/GeneralContext'
-import { fmtSol } from '../../../../../utils/currencyHelpers'
+import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import { profileUrl } from '../../../../../utils/formatters'
 import type { Strategy } from './portfolio.types'
 import EditRiskModal from '../../../../../shared/Modals/EditRiskModal/EditRiskModal'
@@ -195,6 +195,9 @@ export const MirroringVaults = ({
                       </span>
                       <span className='md:text-[16px] text-[10px] font-[900] text-white tracking-wide'>
                         {fmtSol(strategy.balanceSol)} SOL
+                      </span>
+                      <span className='text-[10px] text-[#546462] font-bold'>
+                        {fmt(strategy.balanceUsd)}
                       </span>
                     </div>
                     <div className='flex flex-col gap-0.5'>

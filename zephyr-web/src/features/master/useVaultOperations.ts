@@ -1176,6 +1176,9 @@ export const useVaultOperations = () => {
           // user; a PDA vault cannot be the `from` of a system transfer
           // ("Transfer: `from` must not carry data"), so such routes always fail.
           // Single-leg routes only ever move tokens between vault-owned ATAs.
+          // NOTE: if the pair has no direct route, the backend proxy transparently
+          // falls back to multi-leg routing (see JupiterService.getQuote), which
+          // still works when the intermediate hops are token ATAs the vault owns.
 
           const slippageBps = Math.floor(
             parseFloat(params.slippage || "0.5%") * 100,

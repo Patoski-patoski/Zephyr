@@ -10,7 +10,7 @@ import {
   PublicKey,
   TransactionConfirmationStrategy,
 } from "@solana/web3.js";
-import { logger } from "@zephyr/core";
+import { logger, BadRequestError, InternalServerError } from "@zephyr/core";
 
 const log = logger.child({ module: "JupiterService" });
 
@@ -96,16 +96,16 @@ class JupiterService {
     slippageBps: number = DEFAULT_SLIPPAGE_BPS,
     onlyDirectRoutes: boolean = false,
   ): Promise<SwapQuote> {
-    const params =
+    const buildParams = (direct: boolean) =>
       `?inputMint=${inputMint}` +
       `&outputMint=${outputMint}` +
       `&amount=${amount.toString()}` +
       `&slippageBps=${slippageBps}` +
-      `&onlyDirectRoutes=${onlyDirectRoutes}` +
+      `&onlyDirectRoutes=${direct}` +
       `&asLegacyTransaction=false`;
 
-    const fetchQuote = async (baseUrl: string) => {
-      const url = `${baseUrl}/quote${params}`;
+    const fetchQuote = async (baseUrl: string, direct: boolean) => {
+      const url = `${baseUrl}/quote${buildParams(direct)}`;
       log.debug("Fetching jupiter quote", { url });
 
       try {
@@ -116,6 +116,14 @@ class JupiterService {
 
         if (!response.ok) {
           const body = await response.text();
+          // If Jupiter returns 400, it's a client error (no routes, invalid params, etc.)
+          if (response.status === 400) {
+            throw new BadRequestError(`Jupiter API error: ${body}`);
+          }
+          // If Jupiter returns 5xx, it's a server error
+          if (response.status >= 500) {
+            throw new InternalServerError(`Jupiter API error: ${response.status}`);
+          }
           throw new Error(`Jupiter quote API error: ${response.status}: ${body}`);
         }
 
@@ -132,12 +140,54 @@ class JupiterService {
           error: err.message,
           stack: err.stack,
         });
-        throw err;
+        // If it's already a BadRequestError or InternalServerError, re-throw as-is
+        if (err instanceof BadRequestError || err instanceof InternalServerError) {
+          throw err;
+        }
+        // Handle timeout errors
+        if (err.name === "AbortError" || err.message.includes("timeout")) {
+          throw new InternalServerError(
+            "Jupiter API request timeout - service may be slow or unavailable",
+          );
+        }
+        // For other network errors, wrap them
+        throw new InternalServerError(`Failed to fetch quote from Jupiter: ${err.message}`);
       }
     };
 
-    const raw = await fetchQuote(JUPITER_QUOTE_API_URL);
-    return this.mapQuoteResponse(raw);
+    // When the caller restricts to direct (single-leg) routes but the pair has no
+    // such route, Jupiter returns 400 "No routes found". Tokens listed only on
+    // thin pools (e.g. low-liquidity longtails) often have no direct SOL pair and
+    // require multi-leg routing. Transparently fall back to multi-leg so those
+    // trades can execute. Multi-leg routes that step through native-SOL pools
+    // still fail later at swap-instruction time for vault-PDA users; the direct
+    // preference above keeps the common case cheap and safe.
+    try {
+      const raw = await fetchQuote(JUPITER_QUOTE_API_URL, onlyDirectRoutes);
+      return this.mapQuoteResponse(raw);
+    } catch (err: any) {
+      // Only fall back if it's specifically a 400 "No routes" error
+      const isNoRoutes =
+        onlyDirectRoutes &&
+        (err instanceof BadRequestError || err?.statusCode === 400) &&
+        err?.message?.includes("No routes");
+      if (!isNoRoutes) throw err;
+
+      log.warn("No direct route found; falling back to multi-leg quote", { inputMint, outputMint });
+      try {
+        const raw = await fetchQuote(JUPITER_QUOTE_API_URL, false);
+        return this.mapQuoteResponse(raw);
+      } catch (fallbackErr: any) {
+        // Jupiter returns NO_ROUTES_FOUND for both attempts; report the real
+        // reason instead of a generic 500 so clients can message it clearly.
+        if (fallbackErr instanceof BadRequestError || fallbackErr instanceof InternalServerError) {
+          throw fallbackErr;
+        }
+        throw new BadRequestError(
+          `No swap route found for ${inputMint} -> ${outputMint}: ${fallbackErr.message}`,
+        );
+      }
+    }
   }
 
   /**
@@ -176,22 +226,52 @@ class JupiterService {
       const url = `${baseUrl}/swap-instructions`;
       log.debug("Fetching jupiter swap instructions", { url });
 
-      const response = await fetch(url, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body,
-        signal: AbortSignal.timeout(15_000),
-      });
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body,
+          signal: AbortSignal.timeout(15_000),
+        });
 
-      if (!response.ok) {
-        const bodyText = await response.text();
-        throw new Error(`Jupiter swap-instructions API error: ${response.status}: ${bodyText}`);
+        if (!response.ok) {
+          const bodyText = await response.text();
+          // If Jupiter returns 400, it's a client error
+          if (response.status === 400) {
+            throw new BadRequestError(`Jupiter API error: ${bodyText}`);
+          }
+          // If Jupiter returns 5xx, it's a server error
+          if (response.status >= 500) {
+            throw new InternalServerError(`Jupiter API error: ${response.status}`);
+          }
+          throw new Error(`Jupiter swap-instructions API error: ${response.status}: ${bodyText}`);
+        }
+
+        return await response.json();
+      } catch (err: any) {
+        log.error("Jupiter swap-instructions fetch failed", {
+          url,
+          error: err.message,
+          stack: err.stack,
+        });
+        // If it's already a BadRequestError or InternalServerError, re-throw as-is
+        if (err instanceof BadRequestError || err instanceof InternalServerError) {
+          throw err;
+        }
+        // Handle timeout errors
+        if (err.name === "AbortError" || err.message.includes("timeout")) {
+          throw new InternalServerError(
+            "Jupiter API request timeout - service may be slow or unavailable",
+          );
+        }
+        // For other network errors, wrap them
+        throw new InternalServerError(
+          `Failed to fetch swap instructions from Jupiter: ${err.message}`,
+        );
       }
-
-      return await response.json();
     };
 
     return await fetchInstructions(JUPITER_QUOTE_API_URL);

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { marketDataService } from "../services/MarketDataService";
 import { jupiterService } from "../services/JupiterService";
-import { logger } from "@zephyr/core";
+import { logger, BadRequestError, InternalServerError } from "@zephyr/core";
 
 const router = Router();
 
@@ -15,7 +15,14 @@ router.get("/jupiter/quote", async (req, res, next) => {
     const { inputMint, outputMint, amount, slippageBps } = req.query;
 
     if (!inputMint || !outputMint || !amount) {
-      return res.status(400).json({ success: false, error: "Missing required parameters" });
+      return next(
+        new BadRequestError("Missing required parameters: inputMint, outputMint, amount"),
+      );
+    }
+
+    // Validate amount is a valid number
+    if (isNaN(Number(amount))) {
+      return next(new BadRequestError("Invalid amount parameter - must be a valid number"));
     }
 
     const onlyDirectRoutes = (req.query.onlyDirectRoutes as string) === "true";
@@ -32,9 +39,26 @@ router.get("/jupiter/quote", async (req, res, next) => {
       success: true,
       data: quote,
     });
-  } catch (error) {
-    logger.error("Jupiter quote proxy failed", error);
-    next(error);
+  } catch (error: any) {
+    logger.error("Jupiter quote proxy failed", {
+      error: error?.message,
+      stack: error?.stack,
+      inputMint: req.query.inputMint,
+      outputMint: req.query.outputMint,
+    });
+
+    // If it's a known error message about "No routes found", return BadRequest
+    if (error?.message?.includes("No swap route found")) {
+      return next(new BadRequestError(error.message));
+    }
+
+    // If it's already a BadRequestError, pass it through
+    if (error?.statusCode === 400) {
+      return next(error);
+    }
+
+    // Otherwise, it's an unexpected error (network timeout, Jupiter API down, etc.)
+    next(new InternalServerError("Failed to fetch quote from Jupiter API"));
   }
 });
 
@@ -48,7 +72,7 @@ router.post("/jupiter/swap-instructions", async (req, res, next) => {
     const { quoteResponse, userPublicKey, wrapAndUnwrapSol } = req.body;
 
     if (!quoteResponse || !userPublicKey) {
-      return res.status(400).json({ success: false, error: "Missing required parameters" });
+      return next(new BadRequestError("Missing required parameters: quoteResponse, userPublicKey"));
     }
 
     const instructions = await jupiterService.getSwapInstructions(
@@ -61,9 +85,20 @@ router.post("/jupiter/swap-instructions", async (req, res, next) => {
       success: true,
       data: instructions,
     });
-  } catch (error) {
-    logger.error("Jupiter swap-instructions proxy failed", error);
-    next(error);
+  } catch (error: any) {
+    logger.error("Jupiter swap-instructions proxy failed", {
+      error: error?.message,
+      stack: error?.stack,
+      userPublicKey: req.body.userPublicKey,
+    });
+
+    // If it's a BadRequestError, pass it through
+    if (error?.statusCode === 400) {
+      return next(error);
+    }
+
+    // Otherwise, it's an unexpected error
+    next(new InternalServerError("Failed to fetch swap instructions from Jupiter API"));
   }
 });
 

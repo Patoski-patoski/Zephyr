@@ -225,7 +225,7 @@ export const StepThree = ({ onNext, form, setForm }: StepThreeProps) => {
     '
               >
                 <span className='w-2 h-2 bg-green-500 rounded-full animate-pulse'></span>
-                <p className='text-[8px] md:text-[14px]'> Solana Devnet</p>
+                <p className='text-[8px] md:text-[14px]'> Solana Mainnet Beta</p>
               </div>
             </div>
           </div>
