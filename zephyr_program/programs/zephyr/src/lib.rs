@@ -248,6 +248,13 @@ pub mod zephyr {
         instructions::force_close_master_vault::handler(ctx)
     }
 
+    /// Force-close a copier vault when its on-chain data cannot be deserialized
+    /// by Anchor (migration/layout mismatch). Owner-only. Reclaims lamports and
+    /// leaves the PDA zero-sized and system-owned so the copier can recreate it.
+    pub fn force_close_copier_vault(ctx: Context<ForceCloseCopierVault>) -> Result<()> {
+        instructions::force_close_copier_vault::handler(ctx)
+    }
+
     /// Week 7: Initialize RiskConfig PDA (protocol-level risk caps).
     pub fn initialize_risk_config(
         ctx: Context<InitializeRiskConfig>,
