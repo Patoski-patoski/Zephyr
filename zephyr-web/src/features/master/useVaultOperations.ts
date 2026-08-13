@@ -1727,16 +1727,15 @@ export const useVaultOperations = () => {
           try {
             // Prefer to fetch full logs via getLogs() if available on the error.
             // Some providers populate err.logs; others expose an async getLogs() method.
-            if (typeof (err as any).getLogs === "function") {
-              const fullLogs: string[] = await (err as any).getLogs();
-              console.group("🚀 RAW TRANSACTION LOGS (fetched via getLogs)");
-              fullLogs.forEach((log, i) => console.log(`[${i}] ${log}`));
-              console.groupEnd();
-            } else if ((err as any).logs) {
+            let fullLogs: string[] | undefined;
+            try {
+              fullLogs = await err.getLogs(program.provider.connection);
+            } catch {
+              fullLogs = err.logs;
+            }
+            if (fullLogs?.length) {
               console.group("🚀 RAW TRANSACTION LOGS");
-              ((err as any).logs || []).forEach((log: string, i: number) =>
-                console.log(`[${i}] ${log}`),
-              );
+              fullLogs.forEach((log, i) => console.log(`[${i}] ${log}`));
               console.groupEnd();
             }
           } catch (logErr) {
@@ -1744,11 +1743,9 @@ export const useVaultOperations = () => {
               "Failed to fetch full logs from SendTransactionError.getLogs():",
               logErr,
             );
-            if ((err as any).logs) {
+            if (err.logs?.length) {
               console.group("🚀 RAW TRANSACTION LOGS (partial)");
-              ((err as any).logs || []).forEach((log: string, i: number) =>
-                console.log(`[${i}] ${log}`),
-              );
+              err.logs.forEach((log, i) => console.log(`[${i}] ${log}`));
               console.groupEnd();
             }
           }
