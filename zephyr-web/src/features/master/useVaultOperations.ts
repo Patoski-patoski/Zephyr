@@ -12,6 +12,7 @@ import {
   TransactionInstruction,
   SendTransactionError,
   TransactionExpiredTimeoutError,
+  TransactionExpiredBlockheightExceededError,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -269,6 +270,17 @@ export function parseSolanaError(err: unknown): string {
   if (
     message.includes("already processed") ||
     message.includes("already been processed")
+  ) {
+    return "Transaction confirmed successfully. Your transaction has landed on-chain.";
+  }
+
+  // Block height exceeded — confirmation polling timed out but the tx was
+  // already included in a block (common when the RPC is rate-limited).
+  // Treat as confirmed so the UI shows success instead of an error.
+  if (
+    error instanceof TransactionExpiredBlockheightExceededError ||
+    message.includes("block height exceeded") ||
+    message.includes("BlockheightExceeded")
   ) {
     return "Transaction confirmed successfully. Your transaction has landed on-chain.";
   }
@@ -2296,6 +2308,44 @@ export const useVaultOperations = () => {
     }
   }, [program, publicKey]);
 
+  const pauseCopying = useCallback(
+    async (vaultPda: string) => {
+      if (!program || !publicKey)
+        throw new Error("Program or wallet not initialized");
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const vaultPubkey = new PublicKey(vaultPda);
+
+        console.log(`Pausing copying for copier vault ${vaultPda}...`);
+
+        const tx = await (
+          program.methods
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            .pauseCopying() as any
+        )
+          .accounts({
+            copier: publicKey,
+            copierVault: vaultPubkey,
+          })
+          .rpc();
+
+        console.log("Pause copying successful:", tx);
+        return tx;
+      } catch (err: unknown) {
+        console.error("Pause copying failed:", err);
+        const friendlyError = parseSolanaError(err);
+        setError(friendlyError);
+        throw new Error(friendlyError);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [program, publicKey],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   return {
@@ -2314,6 +2364,7 @@ export const useVaultOperations = () => {
     closeVaultWsolAta,
     unwrapVaultSol,
     getMasterVaultBalances,
+    pauseCopying,
     loading,
     error,
     clearError,

@@ -22,7 +22,9 @@ export const MirroringVaults = ({
     setDepositOpen,
     setWithdrawOpen,
     setOpenStopModal,
+    setStopCopyVault,
     stopCopyConfirm,
+    setStopCopyConfirm,
     setSelectedVaultPda,
     setEditRiskvisible
   } = useGeneralContext()
@@ -38,8 +40,10 @@ export const MirroringVaults = ({
   useEffect(() => {
     if (stopCopyConfirm) {
       removeStrategy(id)
+      setStopCopyConfirm(false)
+      setStopCopyVault(null)
     }
-  }, [stopCopyConfirm, id, removeStrategy])
+  }, [stopCopyConfirm, id, removeStrategy, setStopCopyConfirm, setStopCopyVault])
 
   const handleOpenDeposit = (vaultPda: string) => {
     setSelectedVaultPda(vaultPda)
@@ -254,6 +258,14 @@ export const MirroringVaults = ({
                       onClick={e => {
                         e.stopPropagation()
                         setId(strategy.id)
+                        setStopCopyConfirm(false)
+                        setStopCopyVault({
+                          id: strategy.id,
+                          name: strategy.name,
+                          balanceSol: strategy.balanceSol,
+                          balanceUsd: strategy.balanceUsd,
+                          vaultAddress: strategy.fullAddress
+                        })
                         setOpenStopModal(true)
                       }}
                       className='border bg-pad border-padborder rounded-lg px-2 py-[5px] cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5 tracking-[0.1em]'

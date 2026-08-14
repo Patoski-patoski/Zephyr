@@ -2,6 +2,9 @@ import type { FC } from 'react'
 import { FiAlertTriangle } from 'react-icons/fi'
 import { BsCheckCircleFill } from 'react-icons/bs'
 import { useGeneralContext } from '../../../Context/GeneralContext'
+import { fmt, fmtSol } from '../../../utils/currencyHelpers'
+import { useVaultOperations } from '../../../features/master/useVaultOperations'
+import { useState } from 'react'
 
 type StopCopyModalProps = {
   open: boolean
@@ -14,7 +17,9 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
   onClose,
   onConfirm
 }) => {
-  const { setStopCopyConfirm } = useGeneralContext()
+  const { setStopCopyConfirm, stopCopyVault, showToast } = useGeneralContext()
+  const { pauseCopying } = useVaultOperations()
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   if (!open) return null
 
@@ -48,7 +53,9 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
             </h3>
             <p className='text-[12px] text-[#7daaa4] mt-1'>
               You are about to stop copying{' '}
-              <span className='text-white font-medium'>AlphaSeeker</span>
+              <span className='text-white font-medium'>
+                {stopCopyVault?.name || 'this trader'}
+              </span>
             </p>
           </div>
         </div>
@@ -61,10 +68,14 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
               <p className='text-[11px] text-[#7daaa4]'>
                 CURRENT VAULT BALANCE
               </p>
-              <p className='text-[10px] text-[#7daaa4] mt-1'>≈ $2,023.50 USD</p>
+              <p className='text-[10px] text-[#7daaa4] mt-1'>
+                ≈ {stopCopyVault ? fmt(stopCopyVault.balanceUsd) : '—'} USD
+              </p>
             </div>
 
-            <p className='text-[16px] font-semibold'>14.20 SOL</p>
+            <p className='text-[16px] font-semibold'>
+              {stopCopyVault ? `${fmtSol(stopCopyVault.balanceSol)} SOL` : '—'}
+            </p>
           </div>
 
           {/* Benefits */}
@@ -72,11 +83,11 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
             <div className='flex gap-3'>
               <BsCheckCircleFill className='text-[#00c896] mt-[2px]' />
               <p>
-                All open positions will be{' '}
+                No new trades will be copied. Existing positions will{' '}
                 <span className='text-white font-medium'>
-                  immediately closed
+                  remain open
                 </span>{' '}
-                at market price
+                until closed by the master trader.
               </p>
             </div>
 
@@ -99,10 +110,9 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
 
             <p className='text-[12px] text-[#f5b7a1] leading-relaxed'>
               <span className='font-semibold text-[#FA6938]'>
-                Market Impact:
+                Note:
               </span>{' '}
-              Closing positions immediately may result in slippage or
-              unfavorable execution prices depending on market conditions.
+              You will need to manually monitor and close your open positions using the DEX directly if you do not want to wait for the master trader to close them.
             </p>
           </div>
         </div>
@@ -128,9 +138,21 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
           </button>
 
           <button
-            onClick={() => {
-              setStopCopyConfirm(true)
-              onConfirm()
+            disabled={isSubmitting}
+            onClick={async () => {
+              if (!stopCopyVault) return
+              setIsSubmitting(true)
+              try {
+                await pauseCopying(stopCopyVault.vaultAddress)
+                showToast('Vault paused successfully')
+                setStopCopyConfirm(true)
+                onConfirm()
+              } catch (error: any) {
+                console.error(error)
+                showToast('Failed to pause vault', error.message, 'error')
+              } finally {
+                setIsSubmitting(false)
+              }
             }}
             className='
               flex-1 
@@ -143,9 +165,10 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
               font-semibold
               hover:bg-[#35241c]
               transition
+              disabled:opacity-50 disabled:cursor-not-allowed
             '
           >
-            STOP COPY
+            {isSubmitting ? 'PAUSING...' : 'STOP COPY'}
           </button>
         </div>
       </div>

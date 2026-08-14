@@ -1048,11 +1048,15 @@ class EventListenerService {
           where: {
             signature: event.signature,
             vaultAddress: { not: event.vaultAddress },
+            // Only treat it as a conflict when the *same type* already exists
+            // on a different vault. Cross-type events in the same tx (e.g.
+            // TRADE_EXECUTED on the master + TRADE_MIRRORED on the copier)
+            // share a signature legitimately and should each keep it.
+            type: event.type,
           },
           select: { id: true },
         });
         if (sigConflict) {
-          // Only set to null if it's a different vault (real conflict)
           signatureToStore = null;
         }
       }
@@ -1117,28 +1121,176 @@ class EventListenerService {
             vaultAddress: event.vaultAddress,
             signature: event.signature,
           });
+
+          // Persist the vault activity row (what the Portfolio page reads).
           await this.storeEvent(event);
-          // Create notification for copier
-          const copierVault = await prisma.copierVault.findUnique({
-            where: { vaultPda: event.vaultAddress },
+
+          // ── Full mirror-trade DB work ────────────────────────────────────
+          // Reconstruct the fields from VaultEvent.data (serialised by
+          // IndexerService from the Anchor-decoded TradeMirroredEvent).
+          const d = event.data as Record<string, unknown>;
+          const copierVaultPda = event.vaultAddress;
+          const masterVaultPda =
+            (d.masterVault as string) ??
+            (d.master_vault as string) ??
+            "";
+          const assetMint =
+            (d.assetMint as string) ??
+            (d.asset_mint as string) ??
+            "";
+          const tradeType = coerceTradeTypeDb(d.tradeType ?? d.trade_type);
+          const isBuy = tradeType === TradeTypeDb.BUY;
+          const tokenIn  = isBuy ? SOL_MINT : assetMint;
+          const tokenOut = isBuy ? assetMint : SOL_MINT;
+
+          const amountInRawStr =
+            (d.copierAmount as string) ??
+            (d.copier_amount as string) ??
+            "0";
+          const amountOutRawStr =
+            (d.filledAmount as string) ??
+            (d.filled_amount as string) ??
+            "0";
+          const amountInRaw  = BigInt(amountInRawStr);
+          const amountOutRaw = BigInt(amountOutRawStr);
+          const amountInDecimal  = new Decimal(amountInRawStr).div(1_000_000_000);
+          const amountOutDecimal = new Decimal(amountOutRawStr).div(1_000_000_000);
+          const slippage = new Decimal(
+            (d.slippageBps as number | string) ?? 0
+          ).div(10_000);
+          const fullyExecuted = !!(d.fullyExecuted ?? d.fully_executed);
+          const positionIdStr =
+            (d.masterPositionId as string) ??
+            (d.master_position_id as string) ??
+            "0";
+
+          // Find the correlated master trade row.
+          const masterTrade = await prisma.trade.findFirst({
+            where: {
+              vaultPda: masterVaultPda,
+              vaultType: VaultType.MASTER,
+              assetMint,
+              positionId: BigInt(positionIdStr),
+            },
+            orderBy: { executedAt: "desc" },
+            select: { id: true, masterExecutionVaultId: true },
+          });
+
+          // Upsert the copier Trade row (idempotent on signature).
+          if (event.signature) {
+            const copierVaultRow = await prisma.copierVault.findUnique({
+              where: { vaultPda: copierVaultPda },
+              select: { id: true, masterExecutionVaultId: true },
+            });
+
+            await prisma.trade.upsert({
+              where: { signature: event.signature },
+              create: {
+                signature: event.signature,
+                vaultPda: copierVaultPda,
+                vaultType: VaultType.COPIER,
+                tokenIn,
+                tokenOut,
+                tradeType,
+                assetMint,
+                amountInRaw,
+                amountOutRaw,
+                amountInDecimal,
+                amountOutDecimal,
+                slippage,
+                status: fullyExecuted ? TradeStatus.CONFIRMED : TradeStatus.PENDING,
+                masterTradeId: masterTrade?.id,
+                masterExecutionVaultId:
+                  masterTrade?.masterExecutionVaultId ??
+                  copierVaultRow?.masterExecutionVaultId,
+                copierVaultId: copierVaultRow?.id,
+              },
+              update: {
+                amountInRaw,
+                amountOutRaw,
+                amountInDecimal,
+                amountOutDecimal,
+                slippage,
+                status: fullyExecuted ? TradeStatus.CONFIRMED : TradeStatus.PENDING,
+                masterTradeId: masterTrade?.id,
+                masterExecutionVaultId:
+                  masterTrade?.masterExecutionVaultId ??
+                  copierVaultRow?.masterExecutionVaultId,
+                copierVaultId: copierVaultRow?.id,
+              },
+            });
+
+            // Upsert Position row for the copier.
+            if (copierVaultRow?.id && assetMint) {
+              await prisma.position.upsert({
+                where: {
+                  vaultPda_vaultType_assetMint: {
+                    vaultPda: copierVaultPda,
+                    vaultType: VaultType.COPIER,
+                    assetMint,
+                  },
+                },
+                create: {
+                  vaultPda: copierVaultPda,
+                  vaultType: VaultType.COPIER,
+                  assetMint,
+                  positionId: BigInt(positionIdStr),
+                  state: isBuy ? "OPEN" : "CLOSED",
+                  copierVaultId: copierVaultRow.id,
+                },
+                update: {
+                  positionId: BigInt(positionIdStr),
+                  state: isBuy ? "OPEN" : "CLOSED",
+                },
+              });
+            }
+
+            // Refresh the copier vault's on-chain SOL balance.
+            try {
+              const balance = await this.connection.getBalance(
+                new PublicKey(copierVaultPda),
+              );
+              if (copierVaultRow?.id) {
+                await prisma.copierVault.update({
+                  where: { id: copierVaultRow.id },
+                  data: { balance: BigInt(balance), updatedAt: new Date() },
+                });
+              }
+            } catch (balErr: unknown) {
+              log.warn("⚠️ Failed to refresh copier balance after mirror", {
+                copierVault: copierVaultPda,
+                error: balErr instanceof Error ? balErr.message : String(balErr),
+              });
+            }
+          }
+
+          // ── Notification ────────────────────────────────────────────────
+          const copierVaultForNotif = await prisma.copierVault.findUnique({
+            where: { vaultPda: copierVaultPda },
             select: {
               copier: { select: { id: true } },
               masterExecutionVaultPda: true,
             },
           });
-          if (copierVault) {
+          if (copierVaultForNotif) {
             await createNotification({
-              userId: copierVault.copier.id,
+              userId: copierVaultForNotif.copier.id,
               type: NotificationType.TRADE_MIRRORED,
               title: "Trade Mirrored",
-              message: `A trade from ${copierVault.masterExecutionVaultPda.slice(0, 8)}... was mirrored to your vault.`,
+              message: `A trade from ${copierVaultForNotif.masterExecutionVaultPda.slice(0, 8)}... was mirrored to your vault.`,
               data: {
-                vaultAddress: event.vaultAddress,
+                vaultAddress: copierVaultPda,
                 signature: event.signature,
                 ...event.data,
               },
             });
           }
+
+          log.info("✅ Mirror trade fully processed", {
+            copierVault: copierVaultPda,
+            masterVault: masterVaultPda,
+            signature: event.signature,
+          });
           break;
         }
         case VaultEventType.FEE_COLLECTED: {

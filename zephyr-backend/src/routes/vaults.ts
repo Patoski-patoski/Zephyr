@@ -359,7 +359,7 @@ router.get("/:vaultAddress/activities", async (req, res, next) => {
       take: limit,
     });
 
-    await cachingService.set(cacheKey, activities, CACHE_TTL.VAULT_ACTIVITIES || 60);
+    await cachingService.set(cacheKey, activities, CACHE_TTL.VAULT_ACTIVITIES || 15);
     res.setHeader("X-Cache", "MISS");
     res.json({
       success: true,

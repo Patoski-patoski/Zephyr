@@ -68,6 +68,14 @@ export interface ToastItem {
   centered?: boolean
 }
 
+export interface StopCopyVaultInfo {
+  id: string
+  name: string
+  balanceSol: number
+  balanceUsd: number
+  vaultAddress: string
+}
+
 type VaultStep = 1 | 2 | 3 | 4
 
 type Category =
@@ -140,6 +148,10 @@ type GeneralContextType = {
   // Stop Copy Confirm
   stopCopyConfirm: boolean
   setStopCopyConfirm: (val: boolean) => void
+
+  // Stop Copy Vault data (dynamic modal content)
+  stopCopyVault: StopCopyVaultInfo | null
+  setStopCopyVault: (val: StopCopyVaultInfo | null) => void
 
   // Visible
   visible: boolean
@@ -279,6 +291,7 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
   const [editRiskvisible, setEditRiskvisible] = useState(false)
   const [showRiskModal, setShowRiskModal] = useState(false)
   const [stopCopyConfirm, setStopCopyConfirm] = useState(false)
+  const [stopCopyVault, setStopCopyVault] = useState<StopCopyVaultInfo | null>(null)
   const [markedAsRead, setMarkedAsRead] = useState(false)
   const [callTradeToast, setCallTradeToast] = useState(false)
 
@@ -501,6 +514,8 @@ export const GeneralProvider = ({ children }: { children: ReactNode }) => {
         setOpenStopModal,
         stopCopyConfirm,
         setStopCopyConfirm,
+        stopCopyVault,
+        setStopCopyVault,
         visible,
         setVisible,
         openCallTrade,
