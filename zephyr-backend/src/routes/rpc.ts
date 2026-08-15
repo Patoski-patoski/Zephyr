@@ -81,6 +81,17 @@ router.post("/", async (req: Request, res: Response) => {
       }),
     });
 
+    if (!rpcResponse.ok) {
+      const text = await rpcResponse.text();
+      let errorData;
+      try {
+        errorData = JSON.parse(text);
+      } catch (e) {
+        errorData = { error: text || rpcResponse.statusText };
+      }
+      return res.status(rpcResponse.status).json(errorData);
+    }
+
     const data = await rpcResponse.json();
     res.json(data);
   } catch (error) {

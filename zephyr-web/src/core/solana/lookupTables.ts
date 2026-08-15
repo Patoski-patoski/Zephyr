@@ -98,5 +98,29 @@ export function getV0MessageSerializedLength(message: {
   );
 }
 
-/** Solana's maximum serialized message size (PACKET_DATA_SIZE). */
+/** Solana's maximum serialized message size (PACKET_DATA_SIZE) for legacy and v0 transactions. */
 export const PACKET_DATA_SIZE = 1280 - 40 - 8;
+
+/**
+ * Transaction v1 (SIMD-0296 + SIMD-0385) packet cap. Roughly 3.3x the v0
+ * limit, but it applies ONLY to the new transaction v1 format — legacy and v0
+ * messages stay capped at PACKET_DATA_SIZE.
+ */
+export const V1_PACKET_DATA_SIZE = 4096;
+
+export type TransactionFormat = "v0" | "v1";
+
+/** Returns the maximum serialized message size for a given transaction format. */
+export function getMaxMessageSize(format: TransactionFormat): number {
+  return format === "v1" ? V1_PACKET_DATA_SIZE : PACKET_DATA_SIZE;
+}
+
+/**
+ * Whether the transaction v1 (SIMD-0385) wire format is enabled for this
+ * build. Opt-in via VITE_TRANSACTION_V1=1|true; the flag is a single flip
+ * once the installed web3 library ships a v1 message compiler.
+ */
+export function isTransactionV1Enabled(): boolean {
+  const value = import.meta.env.VITE_TRANSACTION_V1;
+  return value === "1" || value === "true";
+}

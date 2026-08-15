@@ -17,7 +17,20 @@ const IDL_JSON = IDL;
 const log = logger.child({ module: "ObserverPatternIndexer" });
 
 const SLOT_GRACE_WINDOW = 50;
-const SLOTS_PER_SECOND = 2.5;
+
+/**
+ * Blocks per second used to translate wall-clock time into slots.
+ *
+ * Solana's slot time is staged down from 400ms to 200ms (SIMD-0525, one ~50ms
+ * step per feature gate): 400ms→2.5, 350ms→~2.857, 300ms→~3.333,
+ * 250ms→4, 200ms→5. The value must track the network's current stage or the
+ * grace-window estimate drifts (a 50-slot window is ~20s at 400ms but only
+ * ~10s at 200ms). Override via SLOTS_PER_SECOND when a gate activates.
+ */
+const SLOTS_PER_SECOND = (() => {
+  const raw = Number(process.env.SLOTS_PER_SECOND);
+  return Number.isFinite(raw) && raw > 0 ? raw : 2.5;
+})();
 const MAX_JITTER_MS = 20;
 const BATCH_SIZE = 5;
 const BATCH_DELAY_MS = 50;
@@ -394,7 +407,7 @@ class ObserverPatternIndexer {
     eventReceivedAt: number,
   ) {
     const msElapsed = Date.now() - eventReceivedAt;
-    const copierChunks = this.chunk(copiers, 5);
+    const copierChunks = this.chunk(copiers, BATCH_SIZE);
 
     log.info("⏱️ Dispatching mirror trades via Jito bundles", {
       count: copiers.length,

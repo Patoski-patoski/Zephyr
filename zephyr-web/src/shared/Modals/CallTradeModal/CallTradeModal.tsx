@@ -5,11 +5,13 @@ import { HiOutlineUsers } from 'react-icons/hi2'
 import { AnimatePresence, motion } from 'framer-motion'
 import { FiAlertTriangle } from 'react-icons/fi'
 import SolanaChart from './components/SolanaChart'
-import { useVaultOperations } from '../../../features/master/useVaultOperations'
+import { useVaultOperations, VaultOperationError } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useSolPrice } from '../../../core/hooks/usePrice'
 import { LAMPORTS_PER_SOL, Connection, PublicKey } from '@solana/web3.js'
 import { endpoint } from '../../../core/config/solanaWallet'
+import { explorerClusterParam } from '../../../core/config/solanaWallet'
+import { toast } from '../../../core/store/useToastStore'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
 import { useGeneralContext } from '../../../Context/GeneralContext'
@@ -44,6 +46,10 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     'idle' | 'loading' | 'success' | 'error'
   >('idle')
   const [localError, setLocalError] = useState<string | null>(null)
+  const [lastTxErrorDetails, setLastTxErrorDetails] = useState<{
+    signature?: string
+    unknownOutcome?: boolean
+  } | null>(null)
 
   
 
@@ -99,6 +105,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
     setPrevOpen(true)
     setStatus('idle')
     setLocalError(null)
+    setLastTxErrorDetails(null)
     clearError()
     setAmount('')
     setTradeType('Buy')
@@ -365,6 +372,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
 
     setStatus('loading')
     setLocalError(null)
+    setLastTxErrorDetails(null)
 
     try {
       const isCustomToken = resolvedMint && resolvedMint.length > 0 && tokenSymbol !== null
@@ -406,6 +414,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       await callTrade(params)
 
       setStatus('success')
+      toast.success('Trade executed successfully! Your position has been updated.')
 
       // Immediate refresh for on-chain state
       refetchAll()
@@ -428,6 +437,23 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
       const errorMessage =
         err instanceof Error ? err.message : 'Trade execution failed'
       setLocalError(errorMessage)
+
+      if (err instanceof VaultOperationError) {
+        setLastTxErrorDetails({
+          signature: err.signature,
+          unknownOutcome: err.unknownOutcome
+        })
+        if (err.unknownOutcome) {
+          toast.info(
+            `Trade submitted — confirmation pending. ${errorMessage} Check your position before retrying.`,
+            10000
+          )
+        } else {
+          toast.error(errorMessage, 8000)
+        }
+      } else {
+        toast.error(errorMessage)
+      }
     }
   }
 
@@ -657,6 +683,20 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
                     </>
                   ) : (
                     <p>{localError || opError}</p>
+                  )}
+                  {lastTxErrorDetails?.signature && (
+                    <p className='pt-1'>
+                      <a
+                        href={`https://solscan.io/tx/${lastTxErrorDetails.signature}${explorerClusterParam}`}
+                        target='_blank'
+                        rel='noreferrer'
+                        className='inline-block font-bold text-[#00C896] underline underline-offset-2 hover:text-[#6ef3d6]'
+                      >
+                        {lastTxErrorDetails.unknownOutcome
+                          ? 'View transaction status on Solscan'
+                          : 'View on Solscan'}
+                      </a>
+                    </p>
                   )}
                 </div>
               </div>

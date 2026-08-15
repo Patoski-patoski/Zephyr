@@ -31,7 +31,7 @@ const CONFIG_PARAMS = {
   traderFeeBps: 9500,       // 95%
   maxSuccessFeeBps: 5000,   // 50%
   maxVolumeFeeBps: 100,     // 1%
-  atomicThreshold: 5,       // REDUCED to 5 to avoid "Transaction too large" errors
+  atomicThreshold: 25,       // single-signature atomic fan-out (CU-bounded; ~28 fits in 1.4M CU)
   slotGraceWindow: 4,
   protocolVersion: 1,
   // The executor we identified from your logs

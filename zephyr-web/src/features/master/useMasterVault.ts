@@ -50,7 +50,7 @@ export const useMasterVault = () => {
           50, // min_volume_fee_bps (0.50%)
           publicKey, // fee_wallet (set to self for now)
           publicKey, // admin (set to self for now)
-          1000, // atomic_threshold
+          25, // atomic_threshold (single-signature fan-out; keep <= CU-estimated capacity)
           50, // slot_grace_window (20 seconds)
           1, // protocol_version
           publicKey, // trusted_executor (set to self for now)

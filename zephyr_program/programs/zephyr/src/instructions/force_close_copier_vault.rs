@@ -42,14 +42,14 @@ pub fn handler(ctx: Context<ForceCloseCopierVault>) -> Result<()> {
 
     require!(
         copier_vault_info.key() == expected_pda,
-        error!(ForceCloseError::InvalidVaultPda)
+        ForceCloseError::InvalidVaultPda
     );
 
     // 2. Verify `copier` field at known offset (8..40) matches the signer
     let data = copier_vault_info.try_borrow_data()?;
-    require!(data.len() >= 8 + 32, error!(ForceCloseError::VaultDataTooSmall));
+    require!(data.len() >= 8 + 32, ForceCloseError::VaultDataTooSmall);
     let stored_copier = Pubkey::try_from(&data[8..40]).map_err(|_| error!(ForceCloseError::InvalidCopier))?;
-    require!(stored_copier == copier_key, error!(ForceCloseError::UnauthorizedCopier));
+    require!(stored_copier == copier_key, ForceCloseError::UnauthorizedCopier);
 
     // 3. Realloc data to 0 and reclaim lamports to the copier signer
     let data_len_before = copier_vault_info.data_len();

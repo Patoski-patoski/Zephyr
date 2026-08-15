@@ -13,6 +13,7 @@ import {
   SendTransactionError,
   TransactionExpiredTimeoutError,
   TransactionExpiredBlockheightExceededError,
+  type Connection,
 } from "@solana/web3.js";
 import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
@@ -21,8 +22,15 @@ import { authFetch } from "../../core/query/authClient";
 import {
   getGlobalLookupTableAccount,
   getV0MessageSerializedLength,
-  PACKET_DATA_SIZE,
+  getMaxMessageSize,
+  isTransactionV1Enabled,
 } from "../../core/solana/lookupTables";
+import {
+  estimateMaxAtomicCopiers,
+  perCopierCU,
+  baseRouteCU,
+  MAX_COMPUTE_UNITS_PER_TX,
+} from "./atomicBudget";
 import type { TierState } from "./useMasterTier";
 
 type ApiInstruction = {
@@ -71,6 +79,12 @@ type SwapInstructions = {
 
 export const MAX_ATOMIC_ACCOUNT_COUNT = 60;
 
+/**
+ * Unique-account soft cap once the transaction v1 format (4096 bytes) is
+ * enabled. Legacy/v0 messages keep MAX_ATOMIC_ACCOUNT_COUNT.
+ */
+export const V1_MAX_ATOMIC_ACCOUNT_COUNT = 256;
+
 export function getUniqueAccountCount(
   remainingAccounts: Array<{ pubkey: PublicKey }>,
   setupInstructions: ApiInstruction[] | null,
@@ -99,6 +113,71 @@ export function getUniqueAccountCount(
   }
 
   return uniqueKeys.size;
+}
+
+export type AtomicRemainingAccount = {
+  pubkey: PublicKey;
+  isWritable: boolean;
+  isSigner: boolean;
+};
+
+/**
+ * A copier vault fetched via getProgramAccounts for the atomic fan-out.
+ * `decodedOk=false` means the account no longer deserializes (stale layout or
+ * a half-created vault) — the on-chain loop skips these without failing.
+ * `isPaused` is only meaningful when `decodedOk` is true.
+ */
+export type ClassifiedCopierAccount = {
+  pubkey: PublicKey;
+  decodedOk: boolean;
+  isPaused: boolean;
+};
+
+/**
+ * Builds the writable `remaining_accounts` for the atomic copier fan-out.
+ *
+ * Atomic mode is all-or-nothing: the on-chain loop requires at least
+ * `expectedCopierCount` accounts and tolerates individual bad ones (stale
+ * layout, paused, or a mirror that fails) by skipping them internally.
+ * Dropping accounts here (e.g. because they fail client-side deserialization)
+ * causes AtomicCopierCountMismatch (0x178e), so every fetched copier vault is
+ * passed through. Throws when the RPC returned fewer vaults than the master
+ * vault's on-chain active_copier_count.
+ *
+ * Paused vaults are the one exception: live programs hard-fail with
+ * CopierVaultPaused (0x1777) on a paused vault, so when the healthy
+ * (decoded + not paused) and stale accounts already satisfy the count the
+ * paused ones are dropped. They are only included as a last resort, when
+ * excluding them would violate the all-or-nothing count requirement.
+ */
+export function buildAtomicRemainingAccounts(
+  copierAccounts: ClassifiedCopierAccount[],
+  expectedCopierCount: number,
+): AtomicRemainingAccount[] {
+  const healthy = copierAccounts.filter((a) => a.decodedOk && !a.isPaused);
+  const stale = copierAccounts.filter((a) => !a.decodedOk);
+  const paused = copierAccounts.filter((a) => a.decodedOk && a.isPaused);
+
+  const toAccount = (a: ClassifiedCopierAccount): AtomicRemainingAccount => ({
+    pubkey: a.pubkey,
+    isWritable: true,
+    isSigner: false,
+  });
+
+  const alternativeAccounts = [...healthy, ...stale];
+  const remaining =
+    alternativeAccounts.length >= expectedCopierCount
+      ? [...healthy, ...stale]
+      : [...healthy, ...stale, ...paused];
+
+  if (remaining.length < expectedCopierCount) {
+    throw new VaultOperationError(
+      `Cannot execute this trade: ${expectedCopierCount} copier vault(s) are tracked ` +
+        `on-chain but only ${remaining.length} could be fetched for the atomic ` +
+        `fan-out. A copier vault may be stale and needs re-creating. No funds left your vault.`,
+    );
+  }
+  return remaining.map(toAccount);
 }
 
 /**
@@ -143,9 +222,76 @@ export class VaultOperationError extends Error {
 /** Pulls the tx signature out of a confirmation-timeout error. */
 export function extractSignature(err: unknown): string | null {
   if (err instanceof TransactionExpiredTimeoutError) return err.signature;
+  // Block-height-exceeded can surface even when the transaction already landed
+  // on a slow/rate-limited RPC, so pull the signature and reconcile against the
+  // cluster to learn whether the trade actually executed.
+  if (err instanceof TransactionExpiredBlockheightExceededError)
+    return err.signature;
   const msg = err instanceof Error ? err.message : String(err);
-  const match = msg.match(/Check signature ([1-9A-HJ-NP-Za-km-z]{32,})/);
+  const match = msg.match(
+    /(?:Check signature|Signature)\s+([1-9A-HJ-NP-Za-km-z]{32,})/,
+  );
   return match?.[1] ?? null;
+}
+
+export type TradeConfirmOutcome = "succeeded" | "failed" | "unknown";
+
+const TRADE_CONFIRM_POLL_INTERVAL_MS = 1250;
+const TRADE_CONFIRM_HARD_CAP_MS = 60_000;
+
+/**
+ * Confirms a submitted trade by polling `getSignatureStatuses` inside the
+ * blockhash validity window.
+ *
+ * `connection.confirmTransaction()` uses a blockheight-exceedance strategy
+ * that throws `TransactionExpiredBlockheightExceededError` on slow or
+ * rate-limited RPCs — even when the transaction already landed — which left
+ * the trade UI stuck on "EXECUTING TRADE..." with no feedback. Polling the
+ * signature status directly returns as soon as the network records the
+ * transaction, classifies failures, and only reports "unknown" once the
+ * blockhash window has closed with no record of the transaction.
+ */
+export async function confirmTradeByPolling(
+  connection: Connection,
+  signature: string,
+  lastValidBlockHeight: number,
+): Promise<TradeConfirmOutcome> {
+  const pollUntil = Date.now() + TRADE_CONFIRM_HARD_CAP_MS;
+
+  for (;;) {
+    const outcome = await getSignatureOutcome(connection, signature);
+    if (outcome) return outcome;
+
+    // Past lastValidBlockHeight the blockhash can no longer be accepted by the
+    // cluster, but give a short grace period so a just-landed tx is still seen.
+    const blockHeight = await connection.getBlockHeight("confirmed");
+    if (blockHeight > lastValidBlockHeight + 5) {
+      return (await getSignatureOutcome(connection, signature)) ?? "unknown";
+    }
+
+    if (Date.now() > pollUntil) return "unknown";
+    await new Promise((resolve) =>
+      setTimeout(resolve, TRADE_CONFIRM_POLL_INTERVAL_MS),
+    );
+  }
+}
+
+async function getSignatureOutcome(
+  connection: Connection,
+  signature: string,
+): Promise<TradeConfirmOutcome | null> {
+  try {
+    const { value } = await connection.getSignatureStatuses([signature]);
+    const status = value?.[0];
+    if (!status) return null;
+    // Any non-null confirmationStatus (processed/confirmed/finalized) means the
+    // transaction was included in a block. Call trades are atomic, so the tx
+    // either fully executed or fully reverted — this is the terminal signal.
+    if (status.confirmationStatus) return status.err ? "failed" : "succeeded";
+    return null;
+  } catch {
+    return null; // RPC hiccup — keep polling
+  }
 }
 
 export function parseSolanaError(err: unknown): string {
@@ -169,6 +315,13 @@ export function parseSolanaError(err: unknown): string {
           return (
             "Trade failed: a linked copier vault has an outdated account layout. " +
             "The copier must re-create their vault. Your funds are safe."
+          );
+        }
+
+        if (logsStr.includes("CopierVaultPaused")) {
+          return (
+            "Trade failed: a linked copier vault is paused. Ask the copier to " +
+            "resume copying or unpause their vault, then retry. Your funds are safe."
           );
         }
 
@@ -265,6 +418,10 @@ export function parseSolanaError(err: unknown): string {
       "was marked read-only by the Jupiter route. This is a transaction assembly issue — " +
       "please try again. If it persists, contact support."
     );
+  }
+
+  if (message.includes("CopierVaultPaused") || message.includes("Error Number: 6007") || message.includes("currently paused")) {
+    return "This vault is already paused.";
   }
 
   if (
@@ -926,13 +1083,32 @@ export const useVaultOperations = () => {
           isSigner: boolean;
         }[] = [];
 
-        const MAX_SAFE_ATOMIC_COPIERS = 10;
+        const transactionV1Enabled = isTransactionV1Enabled();
+
+        // Unique-account soft cap for the atomic size fallback. v1 messages
+        // (4096 bytes) can carry far more keys than v0's 1232-byte packet.
+        const maxAtomicAccountCount = transactionV1Enabled
+          ? V1_MAX_ATOMIC_ACCOUNT_COUNT
+          : MAX_ATOMIC_ACCOUNT_COUNT;
+
+        // CU-aware atomic capacity. Compute is the binding constraint for the
+        // single-signature fan-out, not message size. The on-chain
+        // atomic_threshold must stay within this for a trade to fit.
+        const estimatedMaxAtomicCopiers = estimateMaxAtomicCopiers();
 
         if (
           onChainActiveCopierCount > 0 &&
-          onChainActiveCopierCount <= atomicThreshold &&
-          onChainActiveCopierCount <= MAX_SAFE_ATOMIC_COPIERS
+          onChainActiveCopierCount <= atomicThreshold
         ) {
+          if (onChainActiveCopierCount > estimatedMaxAtomicCopiers) {
+            console.warn(
+              `⚠️ ${onChainActiveCopierCount} copiers exceeds the CU-estimated atomic capacity ` +
+                `(${estimatedMaxAtomicCopiers}) for base route ${baseRouteCU()} CU + ` +
+                `${perCopierCU()} CU/copier. The atomic call_trade may exceed the ` +
+                `${MAX_COMPUTE_UNITS_PER_TX}-unit compute budget and fail. Calibrate ` +
+                `VITE_ATOMIC_BASE_ROUTE_CU / VITE_ATOMIC_PER_COPIER_CU or lower atomic_threshold.`,
+            );
+          }
           console.log(
             `Fetching ${onChainActiveCopierCount} copiers for atomic fan-out via RPC...`,
           );
@@ -952,77 +1128,37 @@ export const useVaultOperations = () => {
             },
           );
 
-          // Pre-flight: filter out copiers with insufficient lamports for rent.
-          // After a trade, the copier vault must still have >= rent-exempt minimum.
-          const copierDataLen = rawAccounts[0]?.account.data.length ?? 0;
-          const copierRentMin = copierDataLen
-            ? await connection.getMinimumBalanceForRentExemption(copierDataLen)
-            : 0;
-
-          const activeCopiers = rawAccounts
-            .map(({ pubkey, account }) => {
+          // The on-chain atomic loop REQUIRES at least active_copier_count
+          // copier vault accounts (all-or-nothing). It tolerates individual
+          // bad accounts: stale-layout vaults and paused vaults are skipped
+          // inside the loop (older deployed programs hard-fail on paused, so
+          // the client drops them when the healthy/stale set still satisfies
+          // the count), and mirrors that fail (e.g. a SELL without an open
+          // position) are skipped. Dropping accounts here for stale layout /
+          // rent only therefore causes AtomicCopierCountMismatch (0x178e),
+          // so every fetched copier vault must be accounted for.
+          remainingAccounts = buildAtomicRemainingAccounts(
+            rawAccounts.map(({ pubkey, account }) => {
+              let decodedOk = false;
+              let isPaused = false;
               try {
                 const decoded = program.coder.accounts.decode(
                   "copierVault",
                   account.data,
                 );
-                return {
-                  publicKey: pubkey,
-                  account: decoded,
-                  lamports: account.lamports,
-                };
+                decodedOk = true;
+                isPaused = Boolean(decoded.isPaused);
               } catch {
-                // Account is undersized (old layout) — skip silently.
-                // These copiers will be caught by the slot-based executor instead.
-                console.warn(
-                  `Skipping stale copier vault ${pubkey.toBase58()} (deserialization failed — likely old account layout)`,
-                );
-                return null;
+                // Stale layout (or a half-created vault) — the on-chain loop
+                // skips these without failing, so pass the pubkey through.
               }
-            })
-            .filter(
-              (c): c is NonNullable<typeof c> =>
-                c !== null && !c.account.isPaused,
-            )
-            .filter((c) => {
-              // Skip copiers whose vault would drop below rent-exempt minimum
-              // after spending SOL on a trade. Minimum = rent + buffer for ATA creation (0.003 SOL).
-              const minRequired = copierRentMin + 3_000_000; 
-              if (c.lamports < minRequired) {
-                console.warn(
-                  `Skipping copier ${c.publicKey.toBase58().slice(0, 8)}... ` +
-                    `insufficient lamports: ${c.lamports} < ${minRequired} (rent+ATA buffer)`,
-                );
-                return false;
-              }
-              return true;
-            });
-
-          // After the rawAccounts.map() + filter steps:
-          const skippedCount = rawAccounts.length - activeCopiers.length;
-
-          if (
-            skippedCount > 0 &&
-            activeCopiers.length < onChainActiveCopierCount
-          ) {
-            // Not all copiers could be included — proceed without throwing.
-            // Some copiers will be caught by the slot-based executor instead.
-            console.warn(
-              `Warning: ${skippedCount} of ${onChainActiveCopierCount} copier vault(s) ` +
-                `skipped (stale layout or insufficient rent balance). ` +
-                `Proceeding with ${activeCopiers.length} copier(s) in atomic fan-out.`,
-            );
-          }
-
-          remainingAccounts = activeCopiers.map((c) => ({
-            pubkey: c.publicKey,
-            isWritable: true,
-            isSigner: false,
-          }));
+              return { pubkey, decodedOk, isPaused };
+            }),
+            onChainActiveCopierCount,
+          );
 
           console.log(
-            `Prepared ${remainingAccounts.length} copier accounts for atomic fan-out ` +
-              `(${rawAccounts.length - activeCopiers.length} skipped as stale)`,
+            `Prepared ${remainingAccounts.length} copier accounts for atomic fan-out`,
           );
         } else {
           console.log(
@@ -1415,7 +1551,7 @@ export const useVaultOperations = () => {
           );
 
           console.log(
-            `Atomic execution estimate: ${estimatedAtomicAccountCount} unique accounts (threshold: ${MAX_ATOMIC_ACCOUNT_COUNT})`,
+            `Atomic execution estimate: ${estimatedAtomicAccountCount} unique accounts (threshold: ${maxAtomicAccountCount})`,
           );
 
           // Slot-based execution is only valid when the on-chain program expects
@@ -1426,7 +1562,7 @@ export const useVaultOperations = () => {
           // soft limit.
           let useSlotBasedExecution = false;
           if (
-            estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT &&
+            estimatedAtomicAccountCount > maxAtomicAccountCount &&
             slotBasedExecutionIsValid
           ) {
             console.log(
@@ -1438,12 +1574,12 @@ export const useVaultOperations = () => {
             jupiterSwapAccounts = [];
             setupInstructions.length = 0;
           } else if (
-            estimatedAtomicAccountCount > MAX_ATOMIC_ACCOUNT_COUNT &&
+            estimatedAtomicAccountCount > maxAtomicAccountCount &&
             !slotBasedExecutionIsValid
           ) {
             console.warn(
               `⚠️ Estimated atomic account count (${estimatedAtomicAccountCount}) is above the soft limit ` +
-                `${MAX_ATOMIC_ACCOUNT_COUNT} but active_copier_count (${onChainActiveCopierCount}) ` +
+                `${maxAtomicAccountCount} but active_copier_count (${onChainActiveCopierCount}) ` +
                 `is within atomic_threshold (${atomicThreshold}), so slot-based fallback is not ` +
                 `allowed. Proceeding with atomic execution anyway.`,
             );
@@ -1621,7 +1757,7 @@ export const useVaultOperations = () => {
         ).size;
 
         if (
-          uniqueAccountKeys > MAX_ATOMIC_ACCOUNT_COUNT &&
+          uniqueAccountKeys > maxAtomicAccountCount &&
           slotBasedExecutionIsValid
         ) {
           console.log(
@@ -1635,12 +1771,12 @@ export const useVaultOperations = () => {
           jupiterInstructionData = Buffer.alloc(0);
           lookupTableAccounts = [];
         } else if (
-          uniqueAccountKeys > MAX_ATOMIC_ACCOUNT_COUNT &&
+          uniqueAccountKeys > maxAtomicAccountCount &&
           !slotBasedExecutionIsValid
         ) {
           console.warn(
             `⚠️ Atomic path has ${uniqueAccountKeys} unique accounts (above soft limit ` +
-              `${MAX_ATOMIC_ACCOUNT_COUNT}) but active_copier_count (${onChainActiveCopierCount}) ` +
+              `${maxAtomicAccountCount}) but active_copier_count (${onChainActiveCopierCount}) ` +
               `is within atomic_threshold (${atomicThreshold}), so slot-based fallback is not ` +
               `allowed. Proceeding with atomic execution anyway.`,
           );
@@ -1799,22 +1935,29 @@ export const useVaultOperations = () => {
         }).compileToV0Message(lookupTableAccounts);
 
         // Preflight the compiled message size. web3.js's MessageV0.serialize()
-        // throws `RangeError: encoding overruns Uint8Array` (signalled to the
-        // user as WalletSignTransactionError) when the message exceeds Solana's
-        // hard 1232-byte packet limit, so measure it ourselves and give a clear
+        // throws `RangeError: encoding overruns Uint8Array` when the message
+        // exceeds the packet cap, so measure it ourselves and give a clear
         // error instead. The global + Jupiter LUTs normally keep this well
         // under budget.
+        //
+        // The message below is still compiled in the v0 format (the installed
+        // web3.js build has no transaction-v1 compiler yet), so the cap stays
+        // at the v0 PACKET_DATA_SIZE even when VITE_TRANSACTION_V1 is on. The
+        // limit lifts to V1_PACKET_DATA_SIZE the moment a v1 message builder
+        // is wired in below.
+        const txFormat: "v0" | "v1" = "v0";
+        const maxMessageSize = getMaxMessageSize(txFormat);
         const messageSize = getV0MessageSerializedLength(message);
-        if (messageSize > PACKET_DATA_SIZE) {
+        if (messageSize > maxMessageSize) {
           throw new Error(
             `Trade transaction is too large to send on-chain: ${messageSize} bytes ` +
-              `exceeds the ${PACKET_DATA_SIZE}-byte Solana packet limit. Jupiter returned ` +
+              `exceeds the ${maxMessageSize}-byte Solana packet limit. Jupiter returned ` +
               `a multi-leg route too large to execute atomically — please retry (routes ` +
               `change each request) or try a smaller amount.`,
           );
         }
         console.log(
-          `Compiled atomic v0 message: ${messageSize} bytes (limit ${PACKET_DATA_SIZE})`,
+          `Compiled atomic v0 message: ${messageSize} bytes (limit ${maxMessageSize})`,
         );
 
         const transaction = new VersionedTransaction(message);
@@ -1827,15 +1970,43 @@ export const useVaultOperations = () => {
           preflightCommitment: "confirmed",
         });
 
-        await connection.confirmTransaction(
-          { signature, blockhash, lastValidBlockHeight },
-          "confirmed",
+        // Confirm by polling the on-chain signature status instead of the
+        // single-shot connection.confirmTransaction() call, which throws
+        // TransactionExpiredBlockheightExceededError on slow/rate-limited RPCs
+        // even when the trade already landed (see confirmTradeByPolling).
+        const tradeOutcome = await confirmTradeByPolling(
+          connection,
+          signature,
+          lastValidBlockHeight,
         );
+
+        if (tradeOutcome === "failed") {
+          throw new VaultOperationError(
+            "Your trade was submitted but failed on-chain. Your funds are safe and nothing was moved.",
+            { signature },
+          );
+        }
+
+        if (tradeOutcome === "unknown") {
+          throw new VaultOperationError(
+            "Your trade was submitted but couldn't be confirmed within the blockhash window. " +
+              "It may still land — check your position before retrying.",
+            { signature, unknownOutcome: true },
+          );
+        }
 
         console.log("Trade execution successful:", signature);
         return signature;
       } catch (err: unknown) {
         console.error("Trade failed with raw error:", err);
+
+        // Preserve typed errors raised above (failed / unconfirmed trade with an
+        // attached signature) so the UI can surface an explorer link and the
+        // correct messaging instead of rewrapping them as generic failures.
+        if (err instanceof VaultOperationError) {
+          setError(err.message);
+          throw err;
+        }
 
         if (err instanceof SendTransactionError) {
           try {
@@ -1865,6 +2036,26 @@ export const useVaultOperations = () => {
           }
         }
 
+        // Confirmation failures (block height exceeded / timeout) are ambiguous —
+        // the trade may already have landed. Reconcile against the RPC so the UI
+        // reports the truth instead of a raw error or a forced-success heuristic.
+        const signature = extractSignature(err);
+        if (signature) {
+          const resolved = await reconcileSignature(signature, "trade");
+          if (resolved.outcome === "succeeded") {
+            console.info(
+              `Trade landed on-chain despite confirmation issue (${signature})`,
+            );
+            return signature;
+          }
+          const opError = new VaultOperationError(resolved.message, {
+            signature,
+            unknownOutcome: resolved.outcome === "unknown",
+          });
+          setError(opError.message);
+          throw opError;
+        }
+
         const friendlyError = parseSolanaError(err);
         if (friendlyError.includes("Transaction confirmed successfully")) {
           return;
@@ -1876,7 +2067,13 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey, signTransaction, initMasterTradeIfNeeded],
+    [
+      program,
+      publicKey,
+      signTransaction,
+      initMasterTradeIfNeeded,
+      reconcileSignature,
+    ],
   );
 
   const initializeTierConfig = useCallback(async () => {

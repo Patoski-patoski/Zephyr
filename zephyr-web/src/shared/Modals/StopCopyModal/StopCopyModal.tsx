@@ -3,7 +3,7 @@ import { FiAlertTriangle } from 'react-icons/fi'
 import { BsCheckCircleFill } from 'react-icons/bs'
 import { useGeneralContext } from '../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../utils/currencyHelpers'
-import { useVaultOperations, parseSolanaError } from '../../../features/master/useVaultOperations'
+import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useState } from 'react'
 
 type StopCopyModalProps = {
@@ -149,7 +149,14 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
                 onConfirm()
               } catch (error) {
                 console.error(error)
-                showToast('Failed to pause vault', parseSolanaError(error), 'error')
+                const message = error instanceof Error ? error.message : String(error)
+                if (message.includes('already paused')) {
+                  showToast('Vault was already paused', 'Success', 'success')
+                  setStopCopyConfirm(true)
+                  onConfirm()
+                } else {
+                  showToast('Failed to pause vault', message, 'error')
+                }
               } finally {
                 setIsSubmitting(false)
               }

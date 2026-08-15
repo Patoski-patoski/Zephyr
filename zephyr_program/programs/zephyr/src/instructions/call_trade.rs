@@ -683,7 +683,18 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 copier_vault.master_vault == master_vault_key,
                 VaultError::CopierVaultMasterMismatch
             );
-            require!(!copier_vault.is_paused, VaultError::CopierVaultPaused);
+
+            // Paused copiers are skipped (not a failure) so a master with any
+            // paused copier can still execute atomic fan-out over the rest.
+            // active_copier_count includes paused vaults, so hard-failing here
+            // would deadlock every master that has a paused copier.
+            if copier_vault.is_paused {
+                msg!(
+                    "Skipping paused copier vault {} (atomic fan-out)",
+                    copier_vault_pubkey
+                );
+                continue;
+            }
 
             let copier_capital = if copier_vault.balance > 0 {
                 copier_vault.balance

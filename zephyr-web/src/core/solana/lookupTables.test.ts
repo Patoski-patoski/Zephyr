@@ -12,7 +12,41 @@ import {
 import {
   getV0MessageSerializedLength,
   PACKET_DATA_SIZE,
+  V1_PACKET_DATA_SIZE,
+  getMaxMessageSize,
+  isTransactionV1Enabled,
 } from "./lookupTables";
+
+describe("transaction format message caps", () => {
+  it("keeps legacy/v0 at the 1232-byte packet cap", () => {
+    expect(PACKET_DATA_SIZE).toBe(1280 - 40 - 8);
+    expect(getMaxMessageSize("v0")).toBe(PACKET_DATA_SIZE);
+  });
+
+  it("lifts the cap to 4096 bytes for the v1 format", () => {
+    expect(V1_PACKET_DATA_SIZE).toBe(4096);
+    expect(getMaxMessageSize("v1")).toBe(V1_PACKET_DATA_SIZE);
+    expect(V1_PACKET_DATA_SIZE).toBeGreaterThan(PACKET_DATA_SIZE * 3);
+  });
+});
+
+describe("isTransactionV1Enabled", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("is disabled unless the env flag is truthy", () => {
+    vi.stubEnv("VITE_TRANSACTION_V1", undefined);
+    expect(isTransactionV1Enabled()).toBe(false);
+  });
+
+  it("enables on '1' and 'true'", () => {
+    vi.stubEnv("VITE_TRANSACTION_V1", "1");
+    expect(isTransactionV1Enabled()).toBe(true);
+    vi.stubEnv("VITE_TRANSACTION_V1", "true");
+    expect(isTransactionV1Enabled()).toBe(true);
+  });
+});
 
 function makeLookupTable(addresses: PublicKey[]): AddressLookupTableAccount {
   return new AddressLookupTableAccount({
