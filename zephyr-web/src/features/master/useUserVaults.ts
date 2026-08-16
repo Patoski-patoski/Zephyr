@@ -2,11 +2,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useState, useCallback, useEffect, useMemo } from "react";
-import { Connection, PublicKey } from "@solana/web3.js";
-import { endpoint } from "../../core/config/solanaWallet";
+import { PublicKey } from "@solana/web3.js";
 import { useGeneralContext } from "../../Context/GeneralContext";
 import { useSolPrice } from "../../core/hooks/usePrice";
 import { getVaultTotalSolBalance } from "./vaultBalance";
+import { getSharedConnection } from "../../core/solana/sharedConnection";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
 const USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -73,7 +73,7 @@ export function useUserVaults() {
   const { publicKey } = useWallet();
   const { setHasMatervalt } = useGeneralContext();
   const queryClient = useQueryClient();
-  const [connection] = useState(() => new Connection(endpoint, "confirmed"));
+  const [connection] = useState(() => getSharedConnection());
   const { data: solPrice } = useSolPrice();
   const currentPrice = solPrice?.price ?? 150;
 

@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "../../core/query/queryKeys";
-import { useConnection } from "@solana/wallet-adapter-react";
 import { PublicKey } from "@solana/web3.js";
 import { getVaultTotalSolBalance } from "../master/vaultBalance";
+import { getSharedConnection } from "../../core/solana/sharedConnection";
 
 export const useVaultBalance = (address?: string) => {
-  const { connection } = useConnection();
+  const connection = getSharedConnection();
 
   return useQuery({
     queryKey: address
@@ -17,6 +17,6 @@ export const useVaultBalance = (address?: string) => {
       return await getVaultTotalSolBalance(connection, publicKey);
     },
     enabled: !!address,
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 };

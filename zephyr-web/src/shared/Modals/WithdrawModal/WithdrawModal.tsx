@@ -8,7 +8,7 @@ import {
   FiUser
 } from 'react-icons/fi';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { Connection, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { useGeneralContext } from '@/Context/GeneralContext'
 import { useVaultOperations } from '@/features/master/useVaultOperations'
 import { useUserVaults } from '@/features/master/useUserVaults'
@@ -17,8 +17,8 @@ import { useMaxWithdrawable } from '@/features/vault/useMaxWithdrawable'
 import { useSolPrice } from '@/core/hooks/usePrice'
 import { useAuthStore } from '@/features/auth/auth.store'
 import { useAuthLogin } from '@/features/auth/useAuthLogin'
+import { getSharedConnection } from '@/core/solana/sharedConnection'
 
-import { endpoint } from '@/core/config/solanaWallet'
 import { useNotificationStore } from '../Notification/useNotificationStore'
 
 type Props = {
@@ -51,7 +51,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   const { accessToken, hydrated } = useAuthStore()
   const { publicKey, signMessage } = useWallet()
   const loginMutation = useAuthLogin()
-  const [connection] = useState(() => new Connection(endpoint, 'confirmed'))
+  const [connection] = useState(() => getSharedConnection())
 
   const inputRef = useRef<HTMLInputElement>(null)
   const [amount, setAmount] = useState('')

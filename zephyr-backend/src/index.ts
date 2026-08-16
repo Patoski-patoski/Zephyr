@@ -102,9 +102,17 @@ class Server {
     this.app.use(express.json());
     this.app.use(cookieParser());
 
-    // Apply global rate limiting to all requests (skip in development to save Redis quota)
+    // Apply global rate limiting to all requests (skip in development to save Redis quota).
+    // ⚠️ Excluding /api/v1/rpc: the Solana RPC proxy is the workhorse behind the wallet's
+    // Connection objects and fans out many reads. Lumping it into the same 100 req/min
+    // budget as REST calls is what hammered users with RATE_LIMIT_EXCEEDED 429s. The RPC
+    // route now has its own tuned limiter + read caching + upstream coalescing/concurrency
+    // cap, so it protects Helius without starving the app.
     if (process.env.NODE_ENV !== "development") {
-      this.app.use(globalLimiter);
+      this.app.use((req, res, next) => {
+        if (req.path.startsWith("/api/v1/rpc")) return next();
+        return globalLimiter(req, res, next);
+      });
     }
 
     const stream = {

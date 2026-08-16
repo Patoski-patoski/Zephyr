@@ -1,12 +1,12 @@
-import { useConnection } from "@solana/wallet-adapter-react";
 import { useQuery } from "@tanstack/react-query";
 import { LAMPORTS_PER_SOL, PublicKey, SystemProgram } from "@solana/web3.js";
+import { getSharedConnection } from "../../core/solana/sharedConnection";
 
 /**
  * Hook to estimate the network fee for a standard SOL transfer.
  */
 export function useFeeEstimation() {
-  const { connection } = useConnection();
+  const connection = getSharedConnection();
 
   return useQuery({
     queryKey: ["network-fee"],
@@ -52,7 +52,8 @@ export function useFeeEstimation() {
         return 0.000005;
       }
     },
-    // Refresh every minute
-    refetchInterval: 60000,
+    // Refresh every 5 minutes — network fees barely move, and backend caching
+    // (getFeeForMessage 6s TTL) already absorbs repeat calls.
+    refetchInterval: 300000,
   });
 }

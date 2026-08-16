@@ -8,9 +8,9 @@ import SolanaChart from './components/SolanaChart'
 import { useVaultOperations, VaultOperationError } from '../../../features/master/useVaultOperations'
 import { useUserVaults } from '../../../features/master/useUserVaults'
 import { useSolPrice } from '../../../core/hooks/usePrice'
-import { LAMPORTS_PER_SOL, Connection, PublicKey } from '@solana/web3.js'
-import { endpoint } from '../../../core/config/solanaWallet'
+import { LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js'
 import { explorerClusterParam } from '../../../core/config/solanaWallet'
+import { getSharedConnection } from '../../../core/solana/sharedConnection'
 import { toast } from '../../../core/store/useToastStore'
 import { Link } from 'react-router-dom'
 import { formatPrice } from '../../../utils/formatters'
@@ -181,7 +181,7 @@ const CallTradeModal: FC<Props> = ({ open, onClose }) => {
           const vaultAddress = masterVault?.vaultPda || selectedVaultPda
           if (vaultAddress) {
             console.log('Fetching fallback balance for token:', resolvedMint)
-            const connection = new Connection(endpoint, 'confirmed')
+            const connection = getSharedConnection()
             const tokenAccounts = await connection.getParsedTokenAccountsByOwner(
               new PublicKey(vaultAddress),
               {

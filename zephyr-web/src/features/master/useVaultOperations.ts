@@ -15,9 +15,13 @@ import {
   TransactionExpiredBlockheightExceededError,
   type Connection,
 } from "@solana/web3.js";
-import { ASSOCIATED_TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddress,
+} from "@solana/spl-token";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { BN } from "@coral-xyz/anchor";
+import { useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "../../core/query/authClient";
 import {
   getGlobalLookupTableAccount,
@@ -493,6 +497,7 @@ export function parseSolanaError(err: unknown): string {
 export const useVaultOperations = () => {
   const { program } = useProgram();
   const { publicKey, signTransaction } = useWallet();
+  const queryClient = useQueryClient();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -668,6 +673,7 @@ export const useVaultOperations = () => {
     async (vaultPda: string, amountSol: number) => {
       if (!program || !publicKey)
         throw new Error("Program or wallet not initialized");
+      if (!signTransaction) throw new Error("Wallet does not support signing");
 
       setLoading(true);
       setError(null);
@@ -680,6 +686,10 @@ export const useVaultOperations = () => {
           `Withdrawing ${amountSol} SOL from copier vault ${vaultPda}...`,
         );
 
+        const connection = program.provider.connection;
+        const { blockhash, lastValidBlockHeight } =
+          await connection.getLatestBlockhash("confirmed");
+
         const tx = await (
           program.methods
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -690,12 +700,72 @@ export const useVaultOperations = () => {
             vault: vaultPubkey,
             systemProgram: SystemProgram.programId,
           })
-          .rpc();
+          .transaction();
 
-        console.log("Withdrawal successful:", tx);
-        return tx;
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = publicKey;
+
+        const signedTx = await signTransaction(tx);
+        const rawTx = signedTx.serialize();
+
+        const signature = await connection.sendRawTransaction(rawTx, {
+          skipPreflight: false,
+          preflightCommitment: "confirmed",
+        });
+
+        // Confirm by polling instead of the single-shot confirmTransaction(),
+        // which can throw TransactionExpiredBlockheightExceededError on slow or
+        // rate-limited RPCs even when the withdrawal already landed (see
+        // confirmTradeByPolling). This keeps the UI from sticking on
+        // "Processing..." and lets us surface a reliable success/error state.
+        const outcome = await confirmTradeByPolling(
+          connection,
+          signature,
+          lastValidBlockHeight ?? 0,
+        );
+
+        if (outcome === "failed") {
+          throw new VaultOperationError(
+            "Your withdrawal was submitted but failed on-chain. Your funds are safe and nothing was moved.",
+            { signature },
+          );
+        }
+        if (outcome === "unknown") {
+          throw new VaultOperationError(
+            "Your withdrawal was submitted but couldn't be confirmed within the blockhash window. It may still land — check your wallet before retrying.",
+            { signature, unknownOutcome: true },
+          );
+        }
+
+        queryClient.invalidateQueries({ queryKey: ["wallet", "balance"] });
+        console.log("Withdrawal successful:", signature);
+        return signature;
       } catch (err: unknown) {
         console.error("Withdrawal failed:", err);
+
+        if (err instanceof VaultOperationError) {
+          setError(err.message);
+          throw err;
+        }
+
+        const signature = extractSignature(err);
+        if (signature) {
+          const resolved = await reconcileSignature(signature, "withdrawal");
+          if (resolved.outcome === "succeeded") {
+            console.info(
+              `Withdrawal landed on-chain despite confirmation issue (${signature})`,
+            );
+            queryClient.invalidateQueries({ queryKey: ["wallet", "balance"] });
+            return signature;
+          }
+          const opError = new VaultOperationError(resolved.message, {
+            signature,
+            unknownOutcome: resolved.outcome === "unknown",
+          });
+          setError(opError.message);
+          throw opError;
+        }
+
         const friendlyError = parseSolanaError(err);
         setError(friendlyError);
         throw new Error(friendlyError);
@@ -703,7 +773,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey],
+    [program, publicKey, signTransaction, reconcileSignature, queryClient],
   );
 
   const depositToMasterVault = useCallback(
@@ -772,6 +842,7 @@ export const useVaultOperations = () => {
     async (amountSol: number) => {
       if (!program || !publicKey)
         throw new Error("Program or wallet not initialized");
+      if (!signTransaction) throw new Error("Wallet does not support signing");
 
       setLoading(true);
       setError(null);
@@ -788,6 +859,10 @@ export const useVaultOperations = () => {
           `Withdrawing ${amountSol} SOL from master vault capital ${masterVaultPda.toBase58()}...`,
         );
 
+        const connection = program.provider.connection;
+        const { blockhash, lastValidBlockHeight } =
+          await connection.getLatestBlockhash("confirmed");
+
         const tx = await (
           program.methods
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -798,12 +873,72 @@ export const useVaultOperations = () => {
             masterVault: masterVaultPda,
             systemProgram: SystemProgram.programId,
           })
-          .rpc();
+          .transaction();
 
-        console.log("Master withdrawal successful:", tx);
-        return tx;
+        tx.recentBlockhash = blockhash;
+        tx.feePayer = publicKey;
+
+        const signedTx = await signTransaction(tx);
+        const rawTx = signedTx.serialize();
+
+        const signature = await connection.sendRawTransaction(rawTx, {
+          skipPreflight: false,
+          preflightCommitment: "confirmed",
+        });
+
+        // Confirm by polling instead of the single-shot confirmTransaction(),
+        // which can throw TransactionExpiredBlockheightExceededError on slow or
+        // rate-limited RPCs even when the withdrawal already landed (see
+        // confirmTradeByPolling). This keeps the UI from sticking on
+        // "Processing..." and lets us surface a reliable success state.
+        const outcome = await confirmTradeByPolling(
+          connection,
+          signature,
+          lastValidBlockHeight,
+        );
+
+        if (outcome === "failed") {
+          throw new VaultOperationError(
+            "Your withdrawal was submitted but failed on-chain. Your funds are safe and nothing was moved.",
+            { signature },
+          );
+        }
+        if (outcome === "unknown") {
+          throw new VaultOperationError(
+            "Your withdrawal was submitted but couldn't be confirmed within the blockhash window. It may still land — check your wallet before retrying.",
+            { signature, unknownOutcome: true },
+          );
+        }
+
+        queryClient.invalidateQueries({ queryKey: ["wallet", "balance"] });
+        console.log("Master withdrawal successful:", signature);
+        return signature;
       } catch (err: unknown) {
         console.error("Master withdrawal failed:", err);
+
+        if (err instanceof VaultOperationError) {
+          setError(err.message);
+          throw err;
+        }
+
+        const signature = extractSignature(err);
+        if (signature) {
+          const resolved = await reconcileSignature(signature, "withdrawal");
+          if (resolved.outcome === "succeeded") {
+            console.info(
+              `Master withdrawal landed on-chain despite confirmation issue (${signature})`,
+            );
+            queryClient.invalidateQueries({ queryKey: ["wallet", "balance"] });
+            return signature;
+          }
+          const opError = new VaultOperationError(resolved.message, {
+            signature,
+            unknownOutcome: resolved.outcome === "unknown",
+          });
+          setError(opError.message);
+          throw opError;
+        }
+
         const friendlyError = parseSolanaError(err);
         setError(friendlyError);
         throw new Error(friendlyError);
@@ -811,7 +946,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey],
+    [program, publicKey, signTransaction, reconcileSignature, queryClient],
   );
 
   const claimPerformanceFees = useCallback(
@@ -1817,6 +1952,14 @@ export const useVaultOperations = () => {
             ),
             vaultWsolAta: vaultWsolAta,
             jitoTipWallet: JITO_TIP_WALLET,
+            // SELL trading fees are settled as wSOL to the platform fee wallet's
+            // wSOL ATA (auto-created on-chain by call_trade if it doesn't exist).
+            wsolMint: new PublicKey(WSOL_MINT),
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            feeWalletWsolAta: await getAssociatedTokenAddress(
+              platformFeeWallet,
+              new PublicKey(WSOL_MINT),
+            ),
           })
           .remainingAccounts(allRemainingAccounts)
           .instruction();
