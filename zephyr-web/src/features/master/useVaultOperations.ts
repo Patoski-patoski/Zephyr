@@ -683,9 +683,28 @@ export const useVaultOperations = () => {
       setError(null);
 
       try {
-        const amountLamports = new BN(Math.round(amountSol * LAMPORTS_PER_SOL));
+        const requestedLamports = Math.round(amountSol * LAMPORTS_PER_SOL);
         const vaultPubkey = new PublicKey(vaultPda);
 
+        // Fetch fresh on-chain vault.balance right before building the tx.
+        // The cached maxWithdrawable (30s TTL) may be stale if trades or fees
+        // reduced vault.balance since the last API call.
+        let clampedLamports = requestedLamports;
+        try {
+          const freshVault = await program.account.copierVault.fetch(vaultPubkey);
+          const freshBalance = freshVault.balance.toNumber();
+          if (requestedLamports > freshBalance) {
+            console.warn(
+              `Clamping withdrawal from ${requestedLamports} to fresh vault.balance=${freshBalance} lamports`,
+            );
+            clampedLamports = freshBalance;
+          }
+        } catch (fetchErr) {
+          // Non-fatal: proceed with original amount; simulation will catch any issue
+          console.warn("Could not prefetch vault balance for clamp:", fetchErr);
+        }
+
+        const amountLamports = new BN(clampedLamports);
         console.log(
           `Withdrawing ${amountSol} SOL from copier vault ${vaultPda}...`,
         );
