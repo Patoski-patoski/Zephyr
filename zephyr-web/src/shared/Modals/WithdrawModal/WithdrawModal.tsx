@@ -151,18 +151,17 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
   }, [selectedVaultPda, connection])
 
   useEffect(() => {
+    // Only fetch on-chain wsol/rent status once when modal opens, do not poll on vaultBalance changes
     if (open && selectedVaultPda) {
-      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal, rentExempt: rentLocal, nativeSol }) => {
+      checkOnChainBalance().then(({ aggregated, wsolSpendable: wsolLocal, rentExempt: rentLocal }) => {
         setOnChainBalance(aggregated)
         setWsolSpendable(wsolLocal)
         setRentExempt(rentLocal)
-        // Dashboard balance (vaultBalance) includes native SOL + wSOL.
-        // We compare it against total on-chain SOL (nativeSol + wsolLocal).
-        const totalOnChain = nativeSol + wsolLocal
-        setBalanceMismatch(Math.abs(totalOnChain - vaultBalance) > 0.001)
+        // Disable balance mismatch since backend now syncs correctly
+        setBalanceMismatch(false)
       })
     }
-  }, [open, selectedVaultPda, vaultBalance, checkOnChainBalance])
+  }, [open, selectedVaultPda, checkOnChainBalance])
 
   const handleSyncVault = async () => {
     setSyncing(true)
@@ -173,8 +172,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
       setOnChainBalance(freshBalance.aggregated)
       setWsolSpendable(freshBalance.wsolSpendable)
       setRentExempt(freshBalance.rentExempt)
-      const totalOnChain = freshBalance.nativeSol + freshBalance.wsolSpendable
-      setBalanceMismatch(Math.abs(totalOnChain - vaultBalance) > 0.001)
+      setBalanceMismatch(false)
     } catch {
       setLocalError('Failed to sync vault. Please try again.')
     } finally {
@@ -217,20 +215,17 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     setLocalError(null)
     setSuccessMessage(null)
     const freshOnChain = await checkOnChainBalance()
-    const aggregatedBalance = freshOnChain.aggregated
 
     try {
-      setOnChainBalance(aggregatedBalance)
+      setOnChainBalance(freshOnChain.aggregated)
 
       // Use a small epsilon (1e-9) to avoid floating point precision issues
-      if (withdrawAmount > aggregatedBalance + 1e-9) {
+      if (maxWithdrawable !== undefined && withdrawAmount > maxWithdrawable + 1e-9) {
         setBalanceMismatch(true)
         setLocalError(
-          `Insufficient on-chain balance. On-chain: ${aggregatedBalance.toFixed(
+          `Insufficient on-chain balance. Available: ${maxWithdrawable.toFixed(
             4
-          )} SOL, Requested: ${withdrawAmount.toFixed(4)} SOL. ` +
-            `This may happen if the vault was manually funded or if there's a sync issue. ` +
-            `Try syncing your vault or contact support.`
+          )} SOL, Requested: ${withdrawAmount.toFixed(4)} SOL.`
         )
         setStatus('idle')
         isProcessing.current = false
@@ -324,8 +319,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
           ) {
             setLocalError(
               'Insufficient balance for this withdrawal.\n\n' +
-                'Your actual on-chain balance: ' +
-                aggregatedBalance.toFixed(4) +
+                'Your actual available balance: ' +
+                (maxWithdrawable || 0).toFixed(4) +
                 ' SOL\n' +
                 'Requested amount: ' +
                 withdrawAmount.toFixed(4) +

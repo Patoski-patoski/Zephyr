@@ -2,7 +2,6 @@ import express from "express";
 import { authenticate } from "../middleware/auth";
 import { masterVaultService } from "../services/MasterVaultService";
 import { copierVaultService } from "../services/CopierVaultService";
-import { getVaultTotalSolBalance } from "../services/VaultBalanceHelper";
 import { PublicKey } from "@solana/web3.js";
 import { ForbiddenError, NotFoundError, solanaService } from "@zephyr/core";
 import { handleZodError } from "../utils/errors/zodError";
@@ -310,20 +309,44 @@ router.get("/:vaultAddress/max-withdrawable", async (req, res, next) => {
   try {
     const { vaultAddress } = vaultAddressSchema.parse(req.params);
     const vaultPubkey = new PublicKey(vaultAddress);
-    const connection = solanaService.getConnection();
 
-    // 1. Get raw account info to calculate rent exemption
-    const accountInfo = await connection.getAccountInfo(vaultPubkey);
-    const rentExempt = accountInfo
-      ? await connection.getMinimumBalanceForRentExemption(accountInfo.data.length)
-      : 0;
+    const program = solanaService.getProgram();
 
-    // 2. Get total balance (native + wSOL)
-    const totalBalance = await getVaultTotalSolBalance(connection, vaultPubkey);
-    // 3. Define a buffer for transaction fees (e.g., 0.005 SOL)
-    const FEE_BUFFER = 0.005 * 1e9;
+    // 1. Fetch on-chain state to get the true balance tracked by the smart contract.
+    let trueBalanceLamports = 0;
+    try {
+      // First try to fetch as a CopierVault
+      const copierVault = await program.account.copierVault.fetch(vaultPubkey);
+      trueBalanceLamports = copierVault.balance.toNumber();
+    } catch (e: any) {
+      if (
+        e?.message?.includes("Account does not exist") ||
+        e?.message?.includes("Invalid account discriminator")
+      ) {
+        try {
+          // If not a CopierVault, try MasterExecutionVault
+          const masterVault = await program.account.masterExecutionVault.fetch(vaultPubkey);
+          trueBalanceLamports = masterVault.navLamports.toNumber();
+        } catch (masterErr: any) {
+          if (masterErr?.message?.includes("429 Too Many Requests")) {
+            const err = new Error("Helius rate limit exceeded");
+            (err as any).statusCode = 429;
+            throw err;
+          }
+          const err = new Error("Vault not found or invalid type");
+          (err as any).cause = masterErr;
+          throw err;
+        }
+      } else if (e?.message?.includes("429 Too Many Requests")) {
+        const err = new Error("Helius rate limit exceeded");
+        (err as any).statusCode = 429;
+        throw err;
+      } else {
+        throw e;
+      }
+    }
 
-    const maxWithdrawable = Math.max(0, totalBalance * 1e9 - rentExempt - FEE_BUFFER);
+    const maxWithdrawable = trueBalanceLamports;
 
     res.json({
       success: true,

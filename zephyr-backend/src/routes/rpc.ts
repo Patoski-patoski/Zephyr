@@ -150,18 +150,18 @@ async function doFetchHelius(
 const RATE_LIMIT_WINDOW_MS = 60_000;
 // Generous because the caching + coalescing above protect upstream. The old
 // blunt 120/min budget was a primary source of the 429s.
-const RATE_LIMIT_MAX = 600;
+const RATE_LIMIT_MAX = 5000;
 const requestCounts = new Map<string, { count: number; resetAt: number }>();
 
-function checkRateLimit(ip: string): boolean {
+function checkRateLimit(key: string, maxLimit: number): boolean {
   const now = Date.now();
-  const entry = requestCounts.get(ip);
+  const entry = requestCounts.get(key);
   if (!entry || now > entry.resetAt) {
-    requestCounts.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    requestCounts.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return true;
   }
   entry.count++;
-  return entry.count <= RATE_LIMIT_MAX;
+  return entry.count <= maxLimit;
 }
 
 // Fetch from upstream with caching + coalescing, falling back to a raw call
@@ -215,8 +215,24 @@ export function _resetRpcCachesForTests(): void {
 
 router.post("/", async (req: Request, res: Response) => {
   const clientIp = req.ip || req.socket.remoteAddress || "unknown";
+  const walletAddress = req.headers["x-wallet-address"] as string | undefined;
+  const deviceId = req.headers["x-device-id"] as string | undefined;
 
-  if (!checkRateLimit(clientIp)) {
+  // Massive limit for raw IPs to protect against basic DDoS but allow CGNAT
+  if (!checkRateLimit(`ip:${clientIp}`, 20000)) {
+    res.setHeader("Retry-After", "5");
+    return res.status(429).json({ error: "Global IP rate limit exceeded", retryAfter: 5 });
+  }
+
+  // Functional limit keyed by specific user/device
+  let specificKey = `ip_strict:${clientIp}`;
+  if (walletAddress) {
+    specificKey = `wallet:${walletAddress}`;
+  } else if (deviceId) {
+    specificKey = `device:${deviceId}`;
+  }
+
+  if (!checkRateLimit(specificKey, RATE_LIMIT_MAX)) {
     // Let the frontend honour an appropriate backoff instead of hammering.
     res.setHeader("Retry-After", "5");
     return res.status(429).json({ error: "Rate limit exceeded", retryAfter: 5 });

@@ -1,4 +1,6 @@
-# .env
+.env
+.env.*
+!.env.example
 build/dist/
 dist/
 node_modules

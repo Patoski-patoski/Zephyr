@@ -1,5 +1,6 @@
 import { Connection } from "@solana/web3.js";
-import { endpoint } from "../config/solanaWallet";
+import { endpoint, wsEndpoint } from "../config/solanaWallet";
+import { getDeviceId, getCurrentWalletAddress } from "./identity";
 
 // ── Shared RPC connection ───────────────────────────────────────────────────
 // Every hook/modal used to call `new Connection(endpoint, "confirmed")`, which
@@ -18,7 +19,25 @@ let sharedConnection: Connection | null = null;
  */
 export function getSharedConnection(): Connection {
   if (!sharedConnection) {
-    sharedConnection = new Connection(endpoint, "confirmed");
+    sharedConnection = new Connection(endpoint, {
+      commitment: "confirmed",
+      wsEndpoint: wsEndpoint,
+      fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+        const fetchOptions = init || {};
+        
+        // Use Headers API to safely merge standard and custom headers
+        const headers = new Headers(fetchOptions.headers);
+        headers.set("x-device-id", getDeviceId());
+        
+        const wallet = getCurrentWalletAddress();
+        if (wallet) {
+          headers.set("x-wallet-address", wallet);
+        }
+        
+        fetchOptions.headers = headers;
+        return fetch(input, fetchOptions);
+      },
+    });
   }
   return sharedConnection;
 }

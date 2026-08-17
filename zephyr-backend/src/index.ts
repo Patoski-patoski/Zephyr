@@ -94,6 +94,8 @@ class Server {
           "Authorization",
           "ngrok-skip-browser-warning",
           "solana-client",
+          "x-device-id",
+          "x-wallet-address",
         ],
         credentials: true,
       }),
