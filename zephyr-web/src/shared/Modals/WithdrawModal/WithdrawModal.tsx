@@ -219,8 +219,8 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
     try {
       setOnChainBalance(freshOnChain.aggregated)
 
-      // Use a small epsilon (1e-9) to avoid floating point precision issues
-      if (maxWithdrawable !== undefined && withdrawAmount > maxWithdrawable + 1e-9) {
+      // Use a slightly larger epsilon (0.00005 = half a unit at 4dp) to absorb toFixed(4) rounding
+      if (maxWithdrawable !== undefined && withdrawAmount > maxWithdrawable + 0.00005) {
         setBalanceMismatch(true)
         setLocalError(
           `Insufficient on-chain balance. Available: ${maxWithdrawable.toFixed(
@@ -394,7 +394,7 @@ export const WithdrawModal = ({ open, onClose }: Props) => {
 
                 <div className='flex items-center gap-2'>
                   <button
-                    onClick={() => setAmount(maxWithdrawable?.toFixed(4) || '0')}
+                    onClick={() => setAmount(maxWithdrawable !== undefined ? String(maxWithdrawable) : '0')}
                     className='text-[10px] bg-green-500/10 hover:bg-green-500/20 text-green-400 px-2 py-0.5 rounded border border-green-500/20'
                   >
                     MAX

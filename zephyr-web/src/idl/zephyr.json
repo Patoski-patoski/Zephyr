@@ -327,6 +327,28 @@
             "a portion of the platform fee is sent here."
           ],
           "writable": true
+        },
+        {
+          "name": "wsol_mint",
+          "docs": [
+            "wSOL mint — used to settle the SELL trading fee as wSOL to the platform."
+          ]
+        },
+        {
+          "name": "associated_token_program",
+          "docs": [
+            "Associated Token Account program — creates the fee wallet's wSOL ATA if it",
+            "doesn't exist yet."
+          ]
+        },
+        {
+          "name": "fee_wallet_wsol_ata",
+          "docs": [
+            "Platform fee wallet's wSOL token account — receives the SELL trading fee as",
+            "wSOL (auto-created, funded by the master vault, if it doesn't exist yet).",
+            "in the handler before any funds are moved."
+          ],
+          "writable": true
         }
       ],
       "args": [
@@ -1157,6 +1179,52 @@
               }
             ]
           }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "force_close_copier_vault",
+      "docs": [
+        "Force-close a copier vault when its on-chain data cannot be deserialized",
+        "by Anchor (migration/layout mismatch). Owner-only. Reclaims lamports and",
+        "leaves the PDA zero-sized and system-owned so the copier can recreate it."
+      ],
+      "discriminator": [
+        16,
+        153,
+        135,
+        69,
+        16,
+        47,
+        99,
+        101
+      ],
+      "accounts": [
+        {
+          "name": "copier",
+          "docs": [
+            "The copier who owns the vault"
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "copier_vault",
+          "docs": [
+            "The Copier Vault PDA to force-close."
+          ],
+          "writable": true
+        },
+        {
+          "name": "master_vault",
+          "docs": [
+            "The Master Execution Vault PDA that the copier links to (used in PDA derivation)"
+          ]
         },
         {
           "name": "system_program",
@@ -4306,6 +4374,19 @@
       ]
     },
     {
+      "name": "CopierVaultForceClosedEvent",
+      "discriminator": [
+        27,
+        171,
+        236,
+        247,
+        67,
+        88,
+        115,
+        72
+      ]
+    },
+    {
       "name": "CopierVaultStatusEvent",
       "discriminator": [
         240,
@@ -5195,6 +5276,30 @@
       }
     },
     {
+      "name": "CopierVaultForceClosedEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "copier_vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "copier",
+            "type": "pubkey"
+          },
+          {
+            "name": "lamports_reclaimed",
+            "type": "u64"
+          },
+          {
+            "name": "timestamp",
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
       "name": "CopierVaultStatusEvent",
       "type": {
         "kind": "struct",
@@ -5346,7 +5451,14 @@
     {
       "name": "FeeCollectedEvent",
       "docs": [
-        "Event emitted when fees are collected"
+        "Event emitted when fees are collected on a trade.",
+        "",
+        "Zephyr revenue mechanism (Trading Fee): the fee charged on trade volume is",
+        "PLATFORM revenue and is sent 100% to the platform wallet. `platform_fee` is",
+        "therefore the NET amount actually received by `platform_wallet` (i.e. after",
+        "any Jito execution tip allocated from platform revenue), while `trader_fee`",
+        "is always 0 here — the trader's share applies only to the SUCCESS fee, which",
+        "is emitted separately by trigger_profit_take."
       ],
       "type": {
         "kind": "struct",
@@ -5357,14 +5469,23 @@
           },
           {
             "name": "total_fee",
+            "docs": [
+              "Gross trading fee charged on the trade (e.g. 0.5% of trade volume)."
+            ],
             "type": "u64"
           },
           {
             "name": "platform_fee",
+            "docs": [
+              "Net amount actually received by `platform_wallet` (excludes Jito tip)."
+            ],
             "type": "u64"
           },
           {
             "name": "trader_fee",
+            "docs": [
+              "Trader share of the trading fee — always 0 (trading fee is 100% platform)."
+            ],
             "type": "u64"
           },
           {
