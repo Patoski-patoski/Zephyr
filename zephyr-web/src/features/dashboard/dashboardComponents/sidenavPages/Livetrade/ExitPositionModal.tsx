@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useWallet } from '@solana/wallet-adapter-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useEffect, useState, useMemo } from 'react'
 import { FiX } from 'react-icons/fi'
@@ -26,9 +28,11 @@ type Props = {
 export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
   const [amount, setAmount] = useState('')
   const { withdrawFromCopierVault, loading, error: vaultError } = useVaultOperations()
+  const queryClient = useQueryClient()
+  const { publicKey } = useWallet()
 
   const isMaster = position?.mode === 'master'
-  const { setPrefilledTokenAddress, setPrefilledTradeType, setSelectedVaultPda, setOpenCallTrade } = useGeneralContext()
+  const { setPrefilledTokenAddress, setPrefilledTradeType, setSelectedVaultPda, setOpenCallTrade, showToast } = useGeneralContext()
 
   // Extract numeric allocation
   const maxAmount = useMemo(() => {
@@ -72,10 +76,17 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
       
       if (sig) {
         console.log('Sell/Withdraw successful:', sig);
+        showToast('Successfully exited position', 'Success', 'success');
+        if (publicKey) {
+          queryClient.invalidateQueries({ queryKey: ['copier-vaults', publicKey.toBase58()] });
+          queryClient.invalidateQueries({ queryKey: ['managed-copier-vaults', publicKey.toBase58()] });
+          queryClient.invalidateQueries({ queryKey: ['copier-trades', publicKey.toBase58()] });
+        }
         onClose();
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to exit position:', err);
+      showToast('Failed to exit position', err.message || String(err), 'error');
     }
   }
 
@@ -171,12 +182,11 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
               <div className="space-y-1">
                 {isMaster ? (
                   <p>
-                    <span className="font-bold">Master Trader Notice:</span> To exit this position and have your copiers mirror the sell, please use the <span className="text-white font-bold">"CALL TRADE"</span> button on the dashboard and select <span className="text-white font-bold">"SELL"</span>. This modal is for copier withdrawals only.
+                    <span className="font-bold">Master Trader Notice:</span> To exit this position and have your copiers mirror the sell, please use the <span className="text-white font-bold">"CALL TRADE"</span> button on the dashboard and select <span className="text-white font-bold">"SELL"</span>.
                   </p>
                 ) : (
                   <p>
-                    Confirming this action will execute a market order to sell your position. 
-                    Slippage protection is automatically applied based on your vault settings.
+                    <span className="font-bold">Copier Notice:</span> Copiers cannot manually market-sell individual positions. Your position will automatically be closed when the Master Trader exits, or when your Stop Loss / Daily Loss Limit is triggered by the Zephyr protocol.
                   </p>
                 )}
                 {vaultError && (
@@ -189,14 +199,14 @@ export const ExitPositionModal = ({ isOpen, onClose, position }: Props) => {
             {/* Footer */}
             <button 
               onClick={isMaster ? handleOpenCallTrade : handleConfirmSell}
-              disabled={loading || (!isMaster && (!amount || parseFloat(amount) <= 0))}
+              disabled={!isMaster || loading}
               className={`w-full py-4 rounded-xl font-bold uppercase tracking-widest transition-all ${
-                loading || (!isMaster && (!amount || parseFloat(amount) <= 0))
+                !isMaster || loading
                 ? 'bg-gray-700 text-gray-500 cursor-not-allowed'
                 : 'bg-orange-500 hover:bg-orange-600 text-white shadow-[0_0_20px_rgba(249,115,22,0.3)]'
               }`}
             >
-              {loading ? 'Processing...' : isMaster ? 'Open Call Trade Modal' : 'Confirm Sell →'}
+              {loading ? 'Processing...' : isMaster ? 'Open Call Trade Modal' : 'Manual Sell Disabled'}
             </button>
           </motion.div>
         </motion.div>
