@@ -67,7 +67,7 @@ const LiveTrade = () => {
   const { setWalletModal } = useGeneralContext()
   const { data: solPriceData } = useSolPrice()
   const solPrice = solPriceData?.price ?? 150
-  const { masterVault } = useUserVaults()
+  const { masterVault, copierVaults } = useUserVaults()
 
   const { activeTab, setActiveTab } = useLiveTradeStore()
   const [selectedPosition, setSelectedPosition] = useState<Position | null>(
@@ -339,7 +339,7 @@ const LiveTrade = () => {
 
       if (currentHolding && currentHolding !== SOL_MINT && lastOpenTrade) {
         const trade = lastOpenTrade
-        const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
+        // const tokenInSymbol = getTokenSymbol(trade.tokenIn, trade.tokenInSymbol)
         const tokenOutSymbol = getTokenSymbol(trade.tokenOut, trade.tokenOutSymbol)
         const amountIn = toNumber(trade.amountInDecimal)
         const amountOut = toNumber(trade.amountOutDecimal)
@@ -360,13 +360,13 @@ const LiveTrade = () => {
         const slBps = trade.copierVault?.stopLossTriggerBps || 0
 
         result.push({
-          pair: `${tokenInSymbol}/${tokenOutSymbol}`,
+          pair: `${tokenOutSymbol}/SOL`,
           type: 'BUY',
           mirror: trade.masterExecutionVault?.user?.displayName ||
             formatWallet(trade.masterExecutionVault?.masterWallet || ''),
           entry: positionEntryPrice > 0 ? `$${positionEntryPrice.toFixed(2)}` : '--',
           current: priceOut > 0 ? `$${priceOut.toFixed(2)}` : '--',
-          allocation: `${formatAmount(trade.amountInDecimal)} ${tokenInSymbol}`,
+          allocation: `${toNumber(trade.amountOutDecimal).toFixed(4)} ${tokenOutSymbol}`,
           pnl: `${tradePnl >= 0 ? '+' : ''}$${tradePnl.toFixed(2)}`,
           pnlPercent: `${tradePnlPercent >= 0 ? '+' : ''}${tradePnlPercent.toFixed(1)}%`,
           drawdown: tradePnl < 0 ? `${Math.abs(tradePnlPercent).toFixed(1)}%` : '0.0%',
@@ -392,8 +392,10 @@ const LiveTrade = () => {
       metadata, solPrice, masterTrades, masterVault?.vaultPda, masterVault?.takeProfitTriggerBps, masterVault?.stopLossTriggerBps])
 
   const activeAllocation = useMemo(() => {
-    return masterVault?.balance || 0
-  }, [masterVault?.balance])
+    const masterBal = Number(masterVault?.balance || 0)
+    const copierBal = copierVaults?.reduce((acc, vault) => acc + Number(vault.balance || 0), 0) || 0
+    return masterBal + copierBal
+  }, [masterVault?.balance, copierVaults])
 
   const totalPnlAgg = useMemo(() => {
     let pnl = 0
