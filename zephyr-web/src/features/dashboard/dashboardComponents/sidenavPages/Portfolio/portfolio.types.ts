@@ -40,4 +40,5 @@ export interface Strategy {
   unrealizedPnlPct: number;
   riskRules: RiskRules;
   lastActivityLabel: string; // e.g. "14M AGO"
+  isPaused: boolean; // Whether the copier vault is currently paused
 }

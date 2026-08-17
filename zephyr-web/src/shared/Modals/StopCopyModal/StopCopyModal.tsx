@@ -5,6 +5,8 @@ import { useGeneralContext } from '../../../Context/GeneralContext'
 import { fmt, fmtSol } from '../../../utils/currencyHelpers'
 import { useVaultOperations } from '../../../features/master/useVaultOperations'
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 type StopCopyModalProps = {
   open: boolean
@@ -20,6 +22,8 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
   const { setStopCopyConfirm, stopCopyVault, showToast } = useGeneralContext()
   const { pauseCopying } = useVaultOperations()
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const queryClient = useQueryClient()
+  const { publicKey } = useWallet()
 
   if (!open) return null
 
@@ -144,6 +148,10 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
               setIsSubmitting(true)
               try {
                 await pauseCopying(stopCopyVault.vaultAddress)
+                if (publicKey) {
+                  queryClient.invalidateQueries({ queryKey: ['copier-vaults', publicKey.toBase58()] })
+                  queryClient.invalidateQueries({ queryKey: ['managed-copier-vaults', publicKey.toBase58()] })
+                }
                 showToast('Vault paused successfully')
                 setStopCopyConfirm(true)
                 onConfirm()
@@ -151,6 +159,10 @@ const StopCopyModal: FC<StopCopyModalProps> = ({
                 console.error(error)
                 const message = error instanceof Error ? error.message : String(error)
                 if (message.includes('already paused')) {
+                  if (publicKey) {
+                    queryClient.invalidateQueries({ queryKey: ['copier-vaults', publicKey.toBase58()] })
+                    queryClient.invalidateQueries({ queryKey: ['managed-copier-vaults', publicKey.toBase58()] })
+                  }
                   showToast('Vault was already paused', 'Success', 'success')
                   setStopCopyConfirm(true)
                   onConfirm()

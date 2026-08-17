@@ -2730,6 +2730,44 @@ export const useVaultOperations = () => {
     [program, publicKey],
   );
 
+  const resumeCopying = useCallback(
+    async (vaultPda: string) => {
+      if (!program || !publicKey)
+        throw new Error("Program or wallet not initialized");
+
+      setLoading(true);
+      setError(null);
+
+      try {
+        const vaultPubkey = new PublicKey(vaultPda);
+
+        console.log(`Resuming copying for copier vault ${vaultPda}...`);
+
+        const tx = await (
+          program.methods
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            .resumeCopying() as any
+        )
+          .accounts({
+            copier: publicKey,
+            copierVault: vaultPubkey,
+          })
+          .rpc();
+
+        console.log("Resume copying successful:", tx);
+        return tx;
+      } catch (err: unknown) {
+        console.error("Resume copying failed:", err);
+        const friendlyError = parseSolanaError(err);
+        setError(friendlyError);
+        throw new Error(friendlyError);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [program, publicKey],
+  );
+
   const clearError = useCallback(() => setError(null), []);
 
   return {
@@ -2749,6 +2787,7 @@ export const useVaultOperations = () => {
     unwrapVaultSol,
     getMasterVaultBalances,
     pauseCopying,
+    resumeCopying,
     loading,
     error,
     clearError,

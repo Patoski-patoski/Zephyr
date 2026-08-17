@@ -79,6 +79,7 @@ function AddStrategyModal ({ onClose, onAdd }: AddModalProps) {
       unrealizedPnlUsd: parseFloat(form.unrealizedPnlUsd) || 0,
       unrealizedPnlPct: parseFloat(form.unrealizedPnlPct) || 0,
       riskRules: { tp: parseFloat(form.tp) || 0, sl: parseFloat(form.sl) || 0 },
+      isPaused: false,
       lastActivityLabel: form.lastActivityLabel || 'JUST NOW'
     }
     onAdd(s)
@@ -277,7 +278,8 @@ export default function Portfolio () {
       unrealizedPnlUsd: 0,
       unrealizedPnlPct: 0,
       riskRules: { tp: 0, sl: 0 },
-      lastActivityLabel: formatRelativeDate(v.updatedAt)
+      lastActivityLabel: formatRelativeDate(v.updatedAt),
+      isPaused: v.isPaused,
     }))
   }, [copierVaults, currentPrice])
 

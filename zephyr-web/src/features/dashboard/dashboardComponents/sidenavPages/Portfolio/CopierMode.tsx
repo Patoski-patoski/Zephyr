@@ -5,6 +5,9 @@ import { fmt, fmtSol } from '../../../../../utils/currencyHelpers'
 import { profileUrl } from '../../../../../utils/formatters'
 import type { Strategy } from './portfolio.types'
 import EditRiskModal from '../../../../../shared/Modals/EditRiskModal/EditRiskModal'
+import { useVaultOperations } from '../../../../../features/master/useVaultOperations'
+import { useQueryClient } from '@tanstack/react-query'
+import { useWallet } from '@solana/wallet-adapter-react'
 
 interface MirroringVaultsProps {
   strategies: Strategy[]
@@ -14,7 +17,6 @@ interface MirroringVaultsProps {
 
 export const MirroringVaults = ({
   strategies,
-  removeStrategy,
   onViewVault
 }: MirroringVaultsProps) => {
   const navigate = useNavigate()
@@ -26,9 +28,12 @@ export const MirroringVaults = ({
     stopCopyConfirm,
     setStopCopyConfirm,
     setSelectedVaultPda,
-    setEditRiskvisible
+    setEditRiskvisible,
+    showToast
   } = useGeneralContext()
-  const [id, setId] = useState<string>('')
+  const { resumeCopying } = useVaultOperations()
+  const queryClient = useQueryClient()
+  const { publicKey } = useWallet()
   const [copiedId, setCopiedId] = useState<string | null>(null)
 
   const handleCopy = (text: string) => {
@@ -39,11 +44,10 @@ export const MirroringVaults = ({
 
   useEffect(() => {
     if (stopCopyConfirm) {
-      removeStrategy(id)
       setStopCopyConfirm(false)
       setStopCopyVault(null)
     }
-  }, [stopCopyConfirm, id, removeStrategy, setStopCopyConfirm, setStopCopyVault])
+  }, [stopCopyConfirm, setStopCopyConfirm, setStopCopyVault])
 
   const handleOpenDeposit = (vaultPda: string) => {
     setSelectedVaultPda(vaultPda)
@@ -115,9 +119,14 @@ export const MirroringVaults = ({
                       />
                     </div>
                     <div className='flex flex-col gap-4 '>
-                      <p className='text-[14px] md:text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white m-0 whitespace-pre-line'>
-                        {strategy.name}
-                      </p>
+                      <div className='flex items-center gap-3'>
+                        <p className='text-[14px] md:text-[18px] font-[900] leading-[28px] tracking-[-0.45px] text-white m-0 whitespace-pre-line'>
+                          {strategy.name}
+                        </p>
+                        <span className={`px-2 py-0.5 rounded text-[9px] font-[900] tracking-widest ${strategy.isPaused ? 'bg-[#FA6938]/10 text-[#FA6938] border border-[#FA6938]/30' : 'bg-[#00c896]/10 text-[#00c896] border border-[#00c896]/30'}`}>
+                          {strategy.isPaused ? 'PAUSED' : 'ACTIVE'}
+                        </span>
+                      </div>
 
                       <div className='flex items-center gap-1 text-[10px] text-[#2e4050] tracking-[0.1em]'>
                         <svg
@@ -254,26 +263,48 @@ export const MirroringVaults = ({
                         WITHDRAW
                       </span>
                     </button>
-                    <button
-                      onClick={e => {
-                        e.stopPropagation()
-                        setId(strategy.id)
-                        setStopCopyConfirm(false)
-                        setStopCopyVault({
-                          id: strategy.id,
-                          name: strategy.name,
-                          balanceSol: strategy.balanceSol,
-                          balanceUsd: strategy.balanceUsd,
-                          vaultAddress: strategy.fullAddress
-                        })
-                        setOpenStopModal(true)
-                      }}
-                      className='border bg-pad border-padborder rounded-lg px-2 py-[5px] cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5 tracking-[0.1em]'
-                    >
-                      <span className='text-[8px] font-[900] tracking-[0.1em] text-[#FA6938]'>
-                        STOP COPY
-                      </span>
-                    </button>
+                    {strategy.isPaused ? (
+                      <button
+                        onClick={async e => {
+                          e.stopPropagation()
+                          try {
+                            await resumeCopying(strategy.fullAddress)
+                            if (publicKey) {
+                              queryClient.invalidateQueries({ queryKey: ['copier-vaults', publicKey.toBase58()] })
+                              queryClient.invalidateQueries({ queryKey: ['managed-copier-vaults', publicKey.toBase58()] })
+                            }
+                            showToast('Vault resumed successfully', 'Success', 'success')
+                          } catch (err: any) {
+                            showToast('Failed to resume vault', err.message || String(err), 'error')
+                          }
+                        }}
+                        className='border bg-[#332211] border-[#553311] rounded-lg px-2 py-[5px] cursor-pointer hover:bg-[#442211] hover:border-[#663311] transition-colors flex items-center gap-1.5 tracking-[0.1em]'
+                      >
+                        <span className='text-[8px] font-[900] tracking-[0.1em] text-[#ffaa44]'>
+                          RESUME COPY
+                        </span>
+                      </button>
+                    ) : (
+                      <button
+                        onClick={e => {
+                          e.stopPropagation()
+                          setStopCopyConfirm(false)
+                          setStopCopyVault({
+                            id: strategy.id,
+                            name: strategy.name,
+                            balanceSol: strategy.balanceSol,
+                            balanceUsd: strategy.balanceUsd,
+                            vaultAddress: strategy.fullAddress
+                          })
+                          setOpenStopModal(true)
+                        }}
+                        className='border bg-pad border-padborder rounded-lg px-2 py-[5px] cursor-pointer hover:bg-pad2 hover:border-padborde2 transition-colors flex items-center gap-1.5 tracking-[0.1em]'
+                      >
+                        <span className='text-[8px] font-[900] tracking-[0.1em] text-[#FA6938]'>
+                          STOP COPY
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
