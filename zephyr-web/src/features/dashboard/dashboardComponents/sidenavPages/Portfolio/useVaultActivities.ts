@@ -43,7 +43,8 @@ export function useVaultActivities(vaultAddress: string | null, limit = 15) {
     },
     enabled: !!vaultAddress,
     staleTime: 5000,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
   });
 
   return {
@@ -87,7 +88,8 @@ export function useAllVaultActivities(vaultAddresses: string[], limit = 15) {
     },
     enabled: vaultAddresses.length > 0,
     staleTime: 5000,
-    refetchInterval: 10000,
+    refetchInterval: 30000,
+    refetchIntervalInBackground: false,
   });
 
   return {

@@ -19,5 +19,6 @@ export const useVaultBalance = (address?: string) => {
     enabled: !!address,
     staleTime: 25000,
     refetchInterval: 60000,
+    refetchIntervalInBackground: false,
   });
 };

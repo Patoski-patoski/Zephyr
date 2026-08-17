@@ -17,5 +17,6 @@ export const useMaxWithdrawable = (vaultAddress?: string) => {
     },
     enabled: !!vaultAddress,
     refetchInterval: 30000,
+    refetchIntervalInBackground: false,
   });
 };

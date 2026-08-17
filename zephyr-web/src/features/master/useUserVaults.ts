@@ -156,16 +156,19 @@ export function useUserVaults() {
           `/api/v1/vaults/copier/${publicKey.toBase58()}`,
         );
         if (res.success && res.data) {
-          // Fetch balances for all copier vaults
-          const enrichedVaults = await Promise.all(
-            res.data.map(async (v) => {
-              const balance = await getVaultTotalSolBalance(
-                connection,
-                new PublicKey(v.vaultPda),
-              );
-              return { ...v, actualBalance: balance };
-            }),
-          );
+          // Fetch balances sequentially with a small delay to avoid RPC burst
+          const enrichedVaults: typeof res.data[0][] = [];
+          for (const v of res.data) {
+            const balance = await getVaultTotalSolBalance(
+              connection,
+              new PublicKey(v.vaultPda),
+            );
+            enrichedVaults.push({ ...v, actualBalance: balance });
+            // Stagger requests: 200ms between each vault to avoid hitting rate limits
+            if (res.data.indexOf(v) < res.data.length - 1) {
+              await new Promise((r) => setTimeout(r, 200));
+            }
+          }
           return enrichedVaults;
         }
         return [];
@@ -175,7 +178,7 @@ export function useUserVaults() {
     },
     enabled: !!publicKey,
     staleTime: 25_000,
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 
   const { data: managedCopierVaults, isLoading: loadingManaged } = useQuery({
@@ -187,15 +190,18 @@ export function useUserVaults() {
           `/api/v1/vaults/master/${publicKey.toBase58()}/copiers`,
         );
         if (res.success && res.data) {
-          const enrichedVaults = await Promise.all(
-            res.data.map(async (v) => {
-              const balance = await getVaultTotalSolBalance(
-                connection,
-                new PublicKey(v.vaultPda),
-              );
-              return { ...v, actualBalance: balance };
-            }),
-          );
+          // Fetch balances sequentially with a small delay to avoid RPC burst
+          const enrichedVaults: typeof res.data[0][] = [];
+          for (const v of res.data) {
+            const balance = await getVaultTotalSolBalance(
+              connection,
+              new PublicKey(v.vaultPda),
+            );
+            enrichedVaults.push({ ...v, actualBalance: balance });
+            if (res.data.indexOf(v) < res.data.length - 1) {
+              await new Promise((r) => setTimeout(r, 200));
+            }
+          }
           return enrichedVaults;
         }
         return [];
@@ -205,7 +211,7 @@ export function useUserVaults() {
     },
     enabled: !!publicKey,
     staleTime: 25_000,
-    refetchInterval: 30000,
+    refetchInterval: 60000,
   });
 
   const refetchAll = useCallback(async () => {
