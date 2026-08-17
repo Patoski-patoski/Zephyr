@@ -33,7 +33,7 @@ const FEED_ID_MAP: Record<string, string> = {
     "0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43",
 };
 
-const POLL_INTERVAL_MS = 15_000; // 15 seconds
+const POLL_INTERVAL_MS = 60_000; // 60 seconds (was 15s — too aggressive for free-tier RPC)
 
 // -------------------------------
 // ProfitTakenMonitorService

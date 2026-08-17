@@ -17,9 +17,15 @@ use crate::utils::risk_checks::RiskChecker;
 use crate::utils::tier_calc::{calculate_trader_tier, resolve_tier_transition, TierTransition};
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::instruction::Instruction;
+use anchor_lang::solana_program::program::invoke_signed;
 use anchor_lang::AccountDeserialize;
 use anchor_lang::AccountSerialize;
-use anchor_spl::token::TokenAccount;
+use anchor_spl::token::{transfer, TokenAccount, Transfer};
+
+/// wSOL (native) mint — the output asset for SELL trades, used to settle the
+/// trading fee as wSOL to the platform fee wallet's associated token account.
+const WSOL_MINT: Pubkey =
+    Pubkey::from_str_const("So11111111111111111111111111111111111111112");
 
 /// Master trader calls a trade through their Master Execution Vault
 /// This is the ONLY way to execute trades that copiers will mirror
@@ -99,6 +105,22 @@ pub struct CallTrade<'info> {
     /// a portion of the platform fee is sent here.
     #[account(mut)]
     pub jito_tip_wallet: UncheckedAccount<'info>,
+
+    /// wSOL mint — used to settle the SELL trading fee as wSOL to the platform.
+    /// CHECK: well-known native mint address.
+    pub wsol_mint: UncheckedAccount<'info>,
+
+    /// Associated Token Account program — creates the fee wallet's wSOL ATA if it
+    /// doesn't exist yet.
+    /// CHECK: the ATA program ID.
+    pub associated_token_program: UncheckedAccount<'info>,
+
+    /// Platform fee wallet's wSOL token account — receives the SELL trading fee as
+    /// wSOL (auto-created, funded by the master vault, if it doesn't exist yet).
+    /// CHECK: verified to be `get_associated_token_address(config.fee_wallet, wSOL)`
+    /// in the handler before any funds are moved.
+    #[account(mut)]
+    pub fee_wallet_wsol_ata: UncheckedAccount<'info>,
 }
 
 // ── Events (M3 additions)
@@ -203,12 +225,22 @@ pub struct JupiterSwapEvent {
     pub timestamp: i64,
 }
 
-/// Event emitted when fees are collected
+/// Event emitted when fees are collected on a trade.
+///
+/// Zephyr revenue mechanism (Trading Fee): the fee charged on trade volume is
+/// PLATFORM revenue and is sent 100% to the platform wallet. `platform_fee` is
+/// therefore the NET amount actually received by `platform_wallet` (i.e. after
+/// any Jito execution tip allocated from platform revenue), while `trader_fee`
+/// is always 0 here — the trader's share applies only to the SUCCESS fee, which
+/// is emitted separately by trigger_profit_take.
 #[event]
 pub struct FeeCollectedEvent {
     pub master_vault: Pubkey,
+    /// Gross trading fee charged on the trade (e.g. 0.5% of trade volume).
     pub total_fee: u64,
+    /// Net amount actually received by `platform_wallet` (excludes Jito tip).
     pub platform_fee: u64,
+    /// Trader share of the trading fee — always 0 (trading fee is 100% platform).
     pub trader_fee: u64,
     pub platform_wallet: Pubkey,
     pub timestamp: i64,
@@ -548,30 +580,42 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
 
         let trade_volume = trade_params.amount_in;
         let volume_fee = calculate_volume_fee(trade_volume, volume_fee_percent)?;
-        let platform_fee = config.calculate_platform_fee(volume_fee)?;
-        let trader_fee = config.calculate_trader_fee(volume_fee)?;
+        // Zephyr revenue mechanism (Trading Fee): the fee charged on trade
+        // volume is PLATFORM revenue and is sent 100% to the platform fee
+        // wallet. There is intentionally NO trader/platform split on the
+        // trading fee — the trader's share only applies to the SUCCESS fee,
+        // which is handled separately in trigger_profit_take.rs.
+        let platform_fee = volume_fee;
+        let trader_fee = 0u64;
 
-        // Enforce that the vault has enough physical spendable lamports to pay platform fee.
-        // This prevents emitting FeeCollectedEvent without a successful on-chain transfer.
+        // The trading fee is a value drain on the vault regardless of how it is
+        // settled (BUY: native SOL; SELL: wSOL from the swap proceeds), so the
+        // nav ledger is reduced up front.
         if platform_fee > 0 {
-            let vault_info_check = ctx.accounts.master_vault.to_account_info();
-            let rent_exempt_check = Rent::get()?.minimum_balance(vault_info_check.data_len());
-            let spendable_check = vault_info_check
-                .lamports()
-                .saturating_sub(rent_exempt_check);
-
-            require!(
-                spendable_check >= platform_fee,
-                VaultError::InsufficientFeeBalance
-            );
-
-            // Update the virtual ledger tracking now that fee collection is guaranteed
             ctx.accounts.master_vault.nav_lamports = ctx
                 .accounts
                 .master_vault
                 .nav_lamports
                 .checked_sub(platform_fee)
                 .ok_or(VaultError::InsufficientBalance)?;
+
+            // For BUY (spending SOL) the fee is paid from the vault's native
+            // balance, so enforce it up front to avoid a wasted Jupiter swap.
+            // SELL fees are settled from the swap proceeds later, so no native
+            // balance is required here.
+            if trade_params.token_in == WSOL_MINT {
+                let vault_info_check = ctx.accounts.master_vault.to_account_info();
+                let rent_exempt_check =
+                    Rent::get()?.minimum_balance(vault_info_check.data_len());
+                let spendable_check = vault_info_check
+                    .lamports()
+                    .saturating_sub(rent_exempt_check);
+
+                require!(
+                    spendable_check >= platform_fee,
+                    VaultError::InsufficientFeeBalance
+                );
+            }
         }
 
         ctx.accounts.master_vault.total_trades = ctx
@@ -585,12 +629,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             .master_vault
             .total_volume
             .checked_add(trade_volume)
-            .ok_or(VaultError::MathOverflow)?;
-        ctx.accounts.master_vault.total_fees_earned = ctx
-            .accounts
-            .master_vault
-            .total_fees_earned
-            .checked_add(trader_fee)
             .ok_or(VaultError::MathOverflow)?;
 
         emit!(TradeExecutedEvent {
@@ -767,7 +805,103 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
         let rent_exempt = Rent::get()?.minimum_balance(vault_info.data_len());
         let spendable = current_balance.saturating_sub(rent_exempt);
 
-        if spendable >= platform_fee {
+        if trade_params.token_out == WSOL_MINT {
+            // ── SELL: settle the trading fee from the wSOL swap proceeds ──────
+            // Fee is paid in wSOL to the platform fee wallet's wSOL ATA
+            // (auto-created below, funded by the master vault, if it's missing).
+            let wsol_rent = Rent::get()?.minimum_balance(
+                ctx.accounts.vault_wsol_ata.to_account_info().data_len(),
+            );
+            let wsol_available = ctx
+                .accounts
+                .vault_wsol_ata
+                .lamports()
+                .saturating_sub(wsol_rent);
+            require!(
+                wsol_available >= platform_fee,
+                VaultError::InsufficientFeeBalance
+            );
+
+            // The fee wallet's wSOL ATA must be the fee wallet's associated account.
+            let expected_ata = anchor_spl::associated_token::get_associated_token_address(
+                &config.fee_wallet,
+                &WSOL_MINT,
+            );
+            require!(
+                ctx.accounts.fee_wallet_wsol_ata.key() == expected_ata,
+                VaultError::InvalidFeeConfig
+            );
+
+            // Create the fee wallet's wSOL ATA if it doesn't exist yet.
+            if ctx.accounts.fee_wallet_wsol_ata.data_is_empty() {
+                let ata_ix = Instruction {
+                    program_id: anchor_spl::associated_token::ID,
+                    accounts: vec![
+                        AccountMeta::new(ctx.accounts.master_vault.key(), true),
+                        AccountMeta::new(ctx.accounts.fee_wallet_wsol_ata.key(), false),
+                        AccountMeta::new_readonly(config.fee_wallet, false),
+                        AccountMeta::new_readonly(WSOL_MINT, false),
+                        AccountMeta::new_readonly(
+                            anchor_lang::solana_program::system_program::ID,
+                            false,
+                        ),
+                        AccountMeta::new_readonly(anchor_spl::token::ID, false),
+                        AccountMeta::new_readonly(
+                            anchor_spl::associated_token::ID,
+                            false,
+                        ),
+                    ],
+                    data: vec![],
+                };
+                let bump_arr = [ctx.accounts.master_vault.bump];
+                let master_vault_seeds: &[&[u8]] =
+                    &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
+                let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
+                invoke_signed(
+                    &ata_ix,
+                    &[
+                        ctx.accounts.master_vault.to_account_info().clone(),
+                        ctx.accounts.fee_wallet_wsol_ata.to_account_info().clone(),
+                        ctx.accounts.platform_fee_wallet.to_account_info().clone(),
+                        ctx.accounts.wsol_mint.to_account_info().clone(),
+                        ctx.accounts.system_program.to_account_info().clone(),
+                        ctx.accounts.token_program.to_account_info().clone(),
+                        ctx.accounts.associated_token_program.to_account_info().clone(),
+                    ],
+                    signer_seeds,
+                )?;
+            }
+
+            // Transfer the fee as wSOL from the vault's wSOL ATA to the platform.
+            transfer(
+                CpiContext::new_with_signer(
+                    ctx.accounts.token_program.to_account_info(),
+                    Transfer {
+                        from: ctx.accounts.vault_wsol_ata.to_account_info().clone(),
+                        to: ctx.accounts.fee_wallet_wsol_ata.to_account_info().clone(),
+                        authority: ctx.accounts.master_vault.to_account_info().clone(),
+                    },
+                    &[&[
+                        b"master_vault",
+                        master_key.as_ref(),
+                        &[ctx.accounts.master_vault.bump],
+                    ]],
+                ),
+                platform_fee,
+            )?;
+
+            emit!(FeeCollectedEvent {
+                master_vault: ctx.accounts.master_vault.key(),
+                total_fee: volume_fee,
+                // Net amount received by the platform (no tip applied on the wSOL path).
+                platform_fee,
+                trader_fee,
+                platform_wallet: config.fee_wallet,
+                timestamp: clock.unix_timestamp,
+                tier: ctx.accounts.master_vault.current_tier,
+                trader_fee_bps: active_trader_fee_bps
+            });
+        } else if spendable >= platform_fee {
             let mut final_platform_fee = platform_fee;
 
             // Optional Jito Tip: If the jito_tip_wallet is a valid Jito tip account,
@@ -822,7 +956,10 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
             emit!(FeeCollectedEvent {
                 master_vault: ctx.accounts.master_vault.key(),
                 total_fee: volume_fee,
-                platform_fee,
+                // Report the ACTUAL net amount the platform wallet received
+                // (excludes any Jito tip allocated from platform revenue), so
+                // the event matches the on-chain balance change.
+                platform_fee: final_platform_fee,
                 trader_fee,
                 platform_wallet: config.fee_wallet,
                 timestamp: clock.unix_timestamp,

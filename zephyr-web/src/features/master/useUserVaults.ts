@@ -134,6 +134,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
+    staleTime: 25_000,
     refetchInterval: 30000,
   });
 
@@ -173,6 +174,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
+    staleTime: 25_000,
     refetchInterval: 30000,
   });
 
@@ -202,6 +204,7 @@ export function useUserVaults() {
       }
     },
     enabled: !!publicKey,
+    staleTime: 25_000,
     refetchInterval: 30000,
   });
 

@@ -4,6 +4,7 @@ import { PublicKey, SystemProgram } from "@solana/web3.js";
 import { authFetch } from "../../core/query/authClient";
 import { useWallet } from "@solana/wallet-adapter-react";
 import type { MasterVaultBackendResponse } from "../../utils/MasterVaultBackendResponse";
+import { recommendedAtomicThreshold } from "./atomicBudget";
 
 export const useMasterVault = () => {
   const { program } = useProgram();
@@ -50,7 +51,7 @@ export const useMasterVault = () => {
           50, // min_volume_fee_bps (0.50%)
           publicKey, // fee_wallet (set to self for now)
           publicKey, // admin (set to self for now)
-          25, // atomic_threshold (single-signature fan-out; keep <= CU-estimated capacity)
+          recommendedAtomicThreshold(), // atomic_threshold (env-calibrated auto-threshold from CU budget)
           50, // slot_grace_window (20 seconds)
           1, // protocol_version
           publicKey, // trusted_executor (set to self for now)
@@ -247,5 +248,75 @@ export const useMasterVault = () => {
     }
   }, [program, publicKey, sendTransaction, initializeProgramConfig]);
 
-  return { createMasterVault, initializeProgramConfig, loading, error };
+  /**
+   * Reconcile the on-chain `atomic_threshold` with the env-calibrated
+   * recommended value (from VITE_ATOMIC_BASE_ROUTE_CU / VITE_ATOMIC_PER_COPIER_CU
+   * via recommendedAtomicThreshold). Leaves the threshold untouched when it
+   * already matches the recommendation — only the config admin may call this.
+   */
+  const syncAtomicThreshold = useCallback(async () => {
+    if (!program || !publicKey) {
+      throw new Error("Program or wallet not initialized");
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [configPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("config")],
+        program.programId,
+      );
+
+      const configAccount = await program.account.config.fetch(configPda);
+      const current = Number(configAccount.atomicThreshold) || 0;
+      const recommended = recommendedAtomicThreshold();
+
+      if (current === recommended) {
+        console.log(
+          `atomic_threshold in sync (${current}); no update needed.`,
+        );
+        return null;
+      }
+
+      console.log(
+        `Syncing atomic_threshold ${current} → ${recommended} (env-calibrated)...`,
+      );
+
+      const tx = await (
+        program.methods.updateConfig(
+          null, // platform_fee_bps
+          null, // trader_fee_bps
+          null, // max_success_fee_bps
+          null, // max_volume_fee_bps
+          null, // min_volume_fee_bps
+          null, // fee_wallet
+          null, // new_authority
+          null, // admin
+          recommended, // atomic_threshold
+          null, // slot_grace_window
+          null, // protocol_version
+          null, // trusted_executor
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ) as any
+      )
+        .accounts({
+          authority: publicKey,
+          config: configPda,
+        })
+        .rpc();
+
+      console.log("atomic_threshold synced:", tx);
+      return tx;
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "An unknown error occurred",
+      );
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  }, [program, publicKey]);
+
+  return { createMasterVault, initializeProgramConfig, syncAtomicThreshold, loading, error };
 };

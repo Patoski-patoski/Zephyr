@@ -7,6 +7,7 @@ import {
   estimateMaxAtomicCopiers,
   computeAtomicCuLimit,
   shouldUseAtomicExecution,
+  recommendedAtomicThreshold,
 } from "./atomicBudget";
 
 describe("estimateMaxAtomicCopiers", () => {
@@ -85,5 +86,37 @@ describe("shouldUseAtomicExecution", () => {
     expect(
       shouldUseAtomicExecution({ activeCopierCount: 20, atomicThreshold: 25, maxAtomicCopiers: 15 }),
     ).toBe(false);
+  });
+});
+
+describe("recommendedAtomicThreshold", () => {
+  it("auto-derives from the CU-estimated capacity minus a safety margin", () => {
+    const capacity = estimateMaxAtomicCopiers();
+    const rec = recommendedAtomicThreshold();
+    expect(rec).toBeGreaterThanOrEqual(0);
+    expect(rec).toBeLessThan(capacity);
+    expect(Number.isInteger(rec)).toBe(true);
+  });
+
+  it("scales with the calibrated route/copier CU", () => {
+    // Heavier route -> fewer copiers fit -> lower recommended threshold.
+    const recLight = recommendedAtomicThreshold({
+      baseRouteCU: 200_000,
+      perCopierCU: 30_000,
+    });
+    const recHeavy = recommendedAtomicThreshold({
+      baseRouteCU: 1_000_000,
+      perCopierCU: 30_000,
+    });
+    expect(recHeavy).toBeLessThan(recLight);
+  });
+
+  it("never goes negative even for pathologically heavy routes", () => {
+    expect(
+      recommendedAtomicThreshold({
+        baseRouteCU: 2_000_000,
+        perCopierCU: 1_000_000,
+      }),
+    ).toBe(0);
   });
 });

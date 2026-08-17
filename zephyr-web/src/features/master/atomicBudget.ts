@@ -60,6 +60,35 @@ export function estimateMaxAtomicCopiers(input: AtomicBudgetInput = {}): number 
 }
 
 /**
+ * Safest on-chain atomic_threshold. Kept well below the CU-derived ceiling so
+ * a route heavier than the calibration estimates (or a burst of account-load
+ * CU) still has headroom to land without hitting the per-tx compute cap.
+ */
+const DEFAULT_THRESHOLD_SAFETY_MARGIN = 15;
+
+function safetyMargin(): number {
+  const raw = Number(import.meta.env.VITE_ATOMIC_THRESHOLD_MARGIN);
+  return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_THRESHOLD_SAFETY_MARGIN;
+}
+
+/**
+ * The env-calibrated, auto-computed recommendation for the on-chain
+ * `atomic_threshold`. The hardcoded 25 in the config initialization is replaced
+ * by this: ops calibrate VITE_ATOMIC_BASE_ROUTE_CU / VITE_ATOMIC_PER_COPIER_CU
+ * from real program logs, and the threshold self-adjusts to whatever fan-out
+ * actually fits the per-transaction compute budget — minus a safety margin so
+ * the atomic call_trade reliably settles.
+ *
+ * Bounded to the u16 on-chain field and floored at zero (never negative).
+ */
+export function recommendedAtomicThreshold(
+  input: AtomicBudgetInput = {},
+): number {
+  const capacity = estimateMaxAtomicCopiers(input);
+  return Math.max(0, capacity - safetyMargin());
+}
+
+/**
  * Compute-unit limit to request for a fan-out of `copierCount`. Bounded to the
  * per-transaction cap and floored to the 200k minimum. Intended for the future
  * transaction-v1 path; the live path keeps requesting the full budget because

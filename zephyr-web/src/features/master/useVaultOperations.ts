@@ -34,7 +34,11 @@ import {
   perCopierCU,
   baseRouteCU,
   MAX_COMPUTE_UNITS_PER_TX,
+  recommendedAtomicThreshold,
 } from "./atomicBudget";
+import {
+  getAtomicSlaStatus,
+} from "./atomicSla";
 import type { TierState } from "./useMasterTier";
 
 type ApiInstruction = {
@@ -1229,19 +1233,30 @@ export const useVaultOperations = () => {
         // CU-aware atomic capacity. Compute is the binding constraint for the
         // single-signature fan-out, not message size. The on-chain
         // atomic_threshold must stay within this for a trade to fit.
-        const estimatedMaxAtomicCopiers = estimateMaxAtomicCopiers();
 
         if (
           onChainActiveCopierCount > 0 &&
           onChainActiveCopierCount <= atomicThreshold
         ) {
-          if (onChainActiveCopierCount > estimatedMaxAtomicCopiers) {
+          // Auto-threshold: the env-calibrated, CU-derived recommendation for
+          // the on-chain atomic_threshold. If the config value sits far from
+          // it, ops should recalibrate VITE_ATOMIC_BASE_ROUTE_CU /
+          // VITE_ATOMIC_PER_COPIER_CU (or update_config the threshold) so the
+          // fan-out matches what the compute budget can actually carry.
+          const autoThreshold = recommendedAtomicThreshold();
+          const cuCapacity = estimateMaxAtomicCopiers();
+          if (onChainActiveCopierCount > cuCapacity) {
             console.warn(
               `⚠️ ${onChainActiveCopierCount} copiers exceeds the CU-estimated atomic capacity ` +
-                `(${estimatedMaxAtomicCopiers}) for base route ${baseRouteCU()} CU + ` +
+                `(${cuCapacity}) for base route ${baseRouteCU()} CU + ` +
                 `${perCopierCU()} CU/copier. The atomic call_trade may exceed the ` +
                 `${MAX_COMPUTE_UNITS_PER_TX}-unit compute budget and fail. Calibrate ` +
                 `VITE_ATOMIC_BASE_ROUTE_CU / VITE_ATOMIC_PER_COPIER_CU or lower atomic_threshold.`,
+            );
+          } else if (autoThreshold !== atomicThreshold) {
+            console.info(
+              `auto-threshold: CU-estimated capacity suggests atomic_threshold ≈ ${autoThreshold} ` +
+                `(config = ${atomicThreshold}). Trade will proceed on the on-chain threshold.`,
             );
           }
           console.log(
@@ -1895,8 +1910,16 @@ export const useVaultOperations = () => {
           uniqueAccountKeys > maxAtomicAccountCount &&
           slotBasedExecutionIsValid
         ) {
+          // SLA classification: a whitelisted "major" pair falling back to
+          // slot-based execution is a product surprise worth surfacing loudly;
+          // an off-list meme pair falling back is the designed path.
+          const slaStatus = getAtomicSlaStatus(resolvedTokenIn, resolvedTokenOut);
+          const slaWarning =
+            slaStatus === "ATOMIC_SLA_ELIGIBLE"
+              ? " ⚠️ SLA-ELIGIBLE PAIR: a whitelisted major presenting with too many accounts for atomic — treat as an anomaly."
+              : " (SLA: fallback-expected for this pair).";
           console.log(
-            `⚠️ Unique accounts (${uniqueAccountKeys}) too high for atomic path. Falling back to slot-based execution.`,
+            `⚠️ Unique accounts (${uniqueAccountKeys}) too high for atomic path. Falling back to slot-based execution.${slaWarning}`,
           );
           useSlotBasedExecution = true;
           // Remove Jupiter accounts and remainingAccounts from the call

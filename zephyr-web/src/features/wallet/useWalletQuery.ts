@@ -67,7 +67,6 @@ export const useWalletBalance = (address?: string) => {
       };
     },
     enabled: !!address,
-    // Refetch when the user tabs back in, as a belt-and-suspenders fallback.
-    refetchOnWindowFocus: true,
+    staleTime: 25_000,
   });
 };
