@@ -834,7 +834,9 @@ export const useVaultOperations = () => {
         console.log("Master deposit successful:", tx);
         return tx;
       } catch (err: unknown) {
-        console.error("Master deposit failed:", err);
+        // Log as warn — TransactionExpiredTimeoutError is recoverable via reconcileSignature below.
+        // Only escalate to error if the transaction genuinely failed or can't be resolved.
+        console.warn("Master deposit confirmation issue (may still have landed):", err);
         const signature = extractSignature(err);
         if (signature) {
           const resolved = await reconcileSignature(signature, "deposit");
