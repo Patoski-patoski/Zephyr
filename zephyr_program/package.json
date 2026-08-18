@@ -8,6 +8,8 @@
     "test": "anchor test --skip-local-validator",
     "test:watch": "anchor test --skip-local-validator -- --watch",
     "init": "tsx scripts/init-program.ts",
+    "setup:fees": "tsx scripts/setup-fee-accounts.ts",
+    "setup:protocol": "tsx scripts/setup-protocol.ts",
     "migrate:stop-loss": "tsx scripts/configure-master-stop-loss.ts",
     "create:global-lut": "tsx scripts/create-global-lookup-table.ts",
     "format:rust": "cargo fmt",

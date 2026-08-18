@@ -423,7 +423,7 @@ const LiveTrade = () => {
 
   const stats: Stat[] = useMemo(() => [
     {
-      label: 'ACTIVE ALLOCATION',
+      label: 'TOTAL VAULT BALANCE',
       value: `${activeAllocation.toFixed(2)} SOL`,
       sub: `~$${(activeAllocation * solPrice).toFixed(2)} USD`
     },

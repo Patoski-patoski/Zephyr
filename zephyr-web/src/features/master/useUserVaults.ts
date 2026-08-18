@@ -66,6 +66,9 @@ export interface CopierVault {
   totalRealizedProfit?: string;
   isPaused: boolean;
   actualBalance?: number; // In SOL (on-chain)
+  maxTradeSizePct?: number | string;
+  maxLossPct?: number | string;
+  maxDrawdownPct?: number | string;
   updatedAt: string;
 }
 

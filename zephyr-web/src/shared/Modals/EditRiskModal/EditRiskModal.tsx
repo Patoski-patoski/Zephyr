@@ -41,7 +41,7 @@ export default function EditRiskModal () {
   const { editRiskvisible, setEditRiskvisible, selectedVaultPda } = useGeneralContext()
   const { updateCopierRiskParams } = useVaultOperations()
   const { copierVaults } = useUserVaults()
-  const { setFromSettings } = useDefaultRiskStore()
+
   
   const [loading, setLoading] = useState(false)
   
@@ -62,10 +62,16 @@ export default function EditRiskModal () {
     }
   })
 
-  // Update params when vault selection changes or data loads
+  // Pre-populate from the vault's actual on-chain risk params when data loads
   useEffect(() => {
-    // Ideally, we'd fetch actual risk params here.
-    // For now, we stick with current defaults or simple logic.
+    if (currentVault) {
+      setRiskParams(prev => ({
+        ...prev,
+        maxTradeSizePct: String(currentVault.maxTradeSizePct ?? prev.maxTradeSizePct),
+        maxLossPct: String(currentVault.maxLossPct ?? prev.maxLossPct),
+        maxDrawdownPct: String(currentVault.maxDrawdownPct ?? prev.maxDrawdownPct),
+      }))
+    }
   }, [currentVault])
 
    
@@ -114,14 +120,10 @@ export default function EditRiskModal () {
         maxDrawdownPct,
       })
       
-      // Update global default placeholders
-      setFromSettings({
-        maxTradeSizePct: String(maxTradeSizePct),
-        maxLossPct: String(maxLossPct),
-        maxDrawdownPct: String(maxDrawdownPct),
-        takeProfitPct: riskParams.takeProfitPct,
-        slippagePct: riskParams.maxEntrySlippage,
-      })
+      // NOTE: We intentionally do NOT update the global defaultRiskStore here.
+      // Editing a specific vault's risk params should NOT overwrite the user's
+      // global defaults. The Settings → Trading page is the only place that
+      // should write to defaultRiskStore.
 
       toast.success('Risk parameters updated successfully!')
       setEditRiskvisible(false)

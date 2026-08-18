@@ -31,6 +31,7 @@ export const ProgramProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const provider = new AnchorProvider(connection, anchorWallet, {
       preflightCommitment: 'processed',
+      commitment: 'processed',
     });
 
     return new Program(idl as unknown as Zephyr, provider);

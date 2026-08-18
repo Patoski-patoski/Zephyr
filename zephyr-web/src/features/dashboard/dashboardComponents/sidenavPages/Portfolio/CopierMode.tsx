@@ -268,12 +268,17 @@ export const MirroringVaults = ({
                         onClick={async e => {
                           e.stopPropagation()
                           try {
-                            await resumeCopying(strategy.fullAddress)
+                            const tx = await resumeCopying(strategy.fullAddress)
                             if (publicKey) {
                               queryClient.invalidateQueries({ queryKey: ['copier-vaults', publicKey.toBase58()] })
                               queryClient.invalidateQueries({ queryKey: ['managed-copier-vaults', publicKey.toBase58()] })
                             }
-                            showToast('Vault resumed successfully', 'Success', 'success')
+                            if (tx === null) {
+                              // DB was stale — vault was already active on-chain; DB has been corrected
+                              showToast('Vault is already active', 'Your vault was already running — UI has been refreshed.', 'success')
+                            } else {
+                              showToast('Vault resumed successfully', 'Success', 'success')
+                            }
                           } catch (err: any) {
                             showToast('Failed to resume vault', err.message || String(err), 'error')
                           }

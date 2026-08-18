@@ -832,46 +832,6 @@ pub fn handler(ctx: Context<CallTrade>, trade_params: TradeParams) -> Result<()>
                 VaultError::InvalidFeeConfig
             );
 
-            // Create the fee wallet's wSOL ATA if it doesn't exist yet.
-            if ctx.accounts.fee_wallet_wsol_ata.data_is_empty() {
-                let ata_ix = Instruction {
-                    program_id: anchor_spl::associated_token::ID,
-                    accounts: vec![
-                        AccountMeta::new(ctx.accounts.master_vault.key(), true),
-                        AccountMeta::new(ctx.accounts.fee_wallet_wsol_ata.key(), false),
-                        AccountMeta::new_readonly(config.fee_wallet, false),
-                        AccountMeta::new_readonly(WSOL_MINT, false),
-                        AccountMeta::new_readonly(
-                            anchor_lang::solana_program::system_program::ID,
-                            false,
-                        ),
-                        AccountMeta::new_readonly(anchor_spl::token::ID, false),
-                        AccountMeta::new_readonly(
-                            anchor_spl::associated_token::ID,
-                            false,
-                        ),
-                    ],
-                    data: vec![],
-                };
-                let bump_arr = [ctx.accounts.master_vault.bump];
-                let master_vault_seeds: &[&[u8]] =
-                    &[b"master_vault", master_key.as_ref(), bump_arr.as_slice()];
-                let signer_seeds: &[&[&[u8]]] = &[master_vault_seeds];
-                invoke_signed(
-                    &ata_ix,
-                    &[
-                        ctx.accounts.master_vault.to_account_info().clone(),
-                        ctx.accounts.fee_wallet_wsol_ata.to_account_info().clone(),
-                        ctx.accounts.platform_fee_wallet.to_account_info().clone(),
-                        ctx.accounts.wsol_mint.to_account_info().clone(),
-                        ctx.accounts.system_program.to_account_info().clone(),
-                        ctx.accounts.token_program.to_account_info().clone(),
-                        ctx.accounts.associated_token_program.to_account_info().clone(),
-                    ],
-                    signer_seeds,
-                )?;
-            }
-
             // Transfer the fee as wSOL from the vault's wSOL ATA to the platform.
             transfer(
                 CpiContext::new_with_signer(

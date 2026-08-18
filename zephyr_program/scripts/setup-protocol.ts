@@ -108,6 +108,10 @@ async function main() {
   // 3. Setup Tier Config (Initialization only)
   await setupTierConfig(program, connection, deployerKeypair.publicKey, tierPda);
 
+  // 4. Pre-initialize Platform Fee Token Accounts (wSOL, USDC, USDT)
+  const { initializePlatformFeeAccounts } = await import("./setup-fee-accounts");
+  await initializePlatformFeeAccounts(connection, deployerKeypair, deployerKeypair.publicKey);
+
   console.log("\n✅ ALL SYSTEMS INITIALIZED AND ACTIVE!");
   console.log("═".repeat(50));
 }

@@ -57,6 +57,8 @@ export const DepositModal = ({ open, onClose }: Props) => {
   const [processingNote, setProcessingNote] = useState<string>('')
   const processingRefreshRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const isProcessing = useRef(false)
+  const [suggestionMessage, setSuggestionMessage] = useState<string | null>(null)
+  const suggestionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (open) {
@@ -67,6 +69,11 @@ export const DepositModal = ({ open, onClose }: Props) => {
         setLocalErrorSignature(null)
         setSuccessMessage(null)
         setProcessingNote('')
+        setSuggestionMessage(null)
+        if (suggestionTimeoutRef.current) {
+          clearTimeout(suggestionTimeoutRef.current)
+          suggestionTimeoutRef.current = null
+        }
         if (processingRefreshRef.current) {
           clearTimeout(processingRefreshRef.current)
           processingRefreshRef.current = null
@@ -131,6 +138,18 @@ export const DepositModal = ({ open, onClose }: Props) => {
     const available = Math.max(0, Math.floor((userBalance - FEE_BUFFER) * 10000) / 10000)
     if (depositValue > available) {
       setLocalError(`Insufficient SOL balance. You have ${userBalance.toFixed(4)} SOL but need ${(depositValue + FEE_BUFFER).toFixed(4)} SOL (includes ${FEE_BUFFER} SOL fee buffer).`)
+      setSuggestionMessage(null)
+      if (available > 0) {
+        if (suggestionTimeoutRef.current) clearTimeout(suggestionTimeoutRef.current)
+        suggestionTimeoutRef.current = setTimeout(() => {
+          setSuggestionMessage(`Try depositing ${available} SOL instead.`)
+          
+          // 3 seconds later, hide the red error message, leaving only the yellow suggestion
+          suggestionTimeoutRef.current = setTimeout(() => {
+            setLocalError(null)
+          }, 3000)
+        }, 4000)
+      }
       setStatus('error')
       return
     }
@@ -415,6 +434,19 @@ export const DepositModal = ({ open, onClose }: Props) => {
                       </a>
                     )}
                   </div>
+                </div>
+              )}
+
+              {/* SUGGESTION MESSAGE */}
+              {suggestionMessage && !successMessage && (
+                <div className='bg-yellow-900/20 border border-yellow-500/50 p-3 rounded-lg flex items-start gap-2'>
+                  <FiInfo
+                    className='text-yellow-500 shrink-0 mt-0.5'
+                    size={14}
+                  />
+                  <p className='text-[11px] text-yellow-200 leading-tight'>
+                    {suggestionMessage}
+                  </p>
                 </div>
               )}
 

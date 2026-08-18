@@ -1493,6 +1493,37 @@ export const useVaultOperations = () => {
           );
         }
 
+        // Ensure platform fee wallet wSOL ATA exists for settling SELL trade fees
+        const feeWalletWsolAta = await getAssociatedTokenAddress(
+          new PublicKey(WSOL_MINT),
+          platformFeeWallet,
+        );
+        const feeWsolAtaInfo = await connection.getAccountInfo(feeWalletWsolAta);
+        if (!feeWsolAtaInfo) {
+          const ataRent =
+            await connection.getMinimumBalanceForRentExemption(165);
+          const payerBalance = await connection.getBalance(publicKey);
+          const minRequired = ataRent + 100_000 + 890_880; // ATA rent + priority fee buffer + empty account rent
+          if (payerBalance < minRequired) {
+            throw new Error(
+              `Your connected wallet has ${(payerBalance / LAMPORTS_PER_SOL).toFixed(6)} SOL, but needs at least ${(minRequired / LAMPORTS_PER_SOL).toFixed(4)} SOL to initialize the platform token account and pay transaction fees. Please fund your wallet with a small amount of SOL.`,
+            );
+          }
+          console.log(
+            `Pre-creating platform fee wallet wSOL ATA ${feeWalletWsolAta.toBase58().slice(0, 8)}…`,
+          );
+          const { createAssociatedTokenAccountIdempotentInstruction } =
+            await import("@solana/spl-token");
+          setupInstructions.push(
+            createAssociatedTokenAccountIdempotentInstruction(
+              publicKey,
+              feeWalletWsolAta,
+              platformFeeWallet,
+              new PublicKey(WSOL_MINT),
+            ),
+          );
+        }
+
         if (isMockNetwork) {
           console.log(
             "MOCK MODE: devnet/testnet detected — skipping real Jupiter swap",
@@ -1806,23 +1837,31 @@ export const useVaultOperations = () => {
         let wrapIx: import("@solana/web3.js").TransactionInstruction | null =
           null;
 
-        // If we are spending SOL, run wrap_vault_sol instruction FIRST.
-        // Only wrap the shortfall — existing wSOL in the vault ATA covers the rest.
-        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
-          // Ensure the wSOL ATA exists (it may have been closed by a previous unwrapVaultSol)
+        // Ensure vault wSOL ATA exists if swapping SOL in either direction (as input or output)
+        if (
+          (resolvedTokenIn === WSOL_MINT || resolvedTokenOut === WSOL_MINT) &&
+          !isMockNetwork
+        ) {
           const ataInfo = await connection.getAccountInfo(vaultWsolAta);
           if (!ataInfo) {
             console.log("wSOL ATA does not exist, creating it...");
-            const { createAssociatedTokenAccountInstruction: createAtaIx } = await import("@solana/spl-token");
+            const {
+              createAssociatedTokenAccountIdempotentInstruction: createAtaIx,
+            } = await import("@solana/spl-token");
             const createAta = createAtaIx(
-              publicKey!,       // payer
-              vaultWsolAta,     // ATA address
-              masterVaultPda,   // owner
+              publicKey!, // payer
+              vaultWsolAta, // ATA address
+              masterVaultPda, // owner
               new PublicKey(WSOL_MINT),
             );
             // Prepend ATA creation to setupInstructions so it runs first
             setupInstructions.unshift(createAta);
           }
+        }
+
+        // If we are spending SOL, run wrap_vault_sol instruction FIRST.
+        // Only wrap the shortfall — existing wSOL in the vault ATA covers the rest.
+        if (resolvedTokenIn === WSOL_MINT && !isMockNetwork) {
 
           const tradeAmountLamports = Number(quoteInAmount);
           const existingWsolSpendable = wsolSpendableLamports;
@@ -2001,8 +2040,8 @@ export const useVaultOperations = () => {
             wsolMint: new PublicKey(WSOL_MINT),
             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
             feeWalletWsolAta: await getAssociatedTokenAddress(
-              platformFeeWallet,
               new PublicKey(WSOL_MINT),
+              platformFeeWallet,
             ),
           })
           .remainingAccounts(allRemainingAccounts)
@@ -2388,13 +2427,13 @@ export const useVaultOperations = () => {
         throw new Error("Program or wallet not initialized");
       setLoading(true);
       setError(null);
-      try {
-        const masterVault = new PublicKey(masterVaultAddress);
-        const [copierVaultPda] = PublicKey.findProgramAddressSync(
-          [Buffer.from("vault"), publicKey.toBuffer(), masterVault.toBuffer()],
-          program.programId,
-        );
+      const masterVault = new PublicKey(masterVaultAddress);
+      const [copierVaultPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("vault"), publicKey.toBuffer(), masterVault.toBuffer()],
+        program.programId,
+      );
 
+      try {
         const [riskConfigPda] = PublicKey.findProgramAddressSync(
           [Buffer.from("risk_config")],
           program.programId,
@@ -2541,6 +2580,34 @@ export const useVaultOperations = () => {
         return tx;
       } catch (err: unknown) {
         console.error("Update risk params failed:", err);
+
+        // Handle confirmation timeout — the tx may have actually landed on-chain.
+        const timeoutSig = extractSignature(err);
+        if (timeoutSig) {
+          console.log("Risk param update timed out, reconciling signature:", timeoutSig);
+          const { outcome, message } = await reconcileSignature(timeoutSig, "risk parameter update");
+          if (outcome === "succeeded") {
+            // Tx landed — sync DB with the new params
+            try {
+              await authFetch(
+                `/api/v1/vaults/copier/${copierVaultPda.toBase58()}/risk-params`,
+                {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(newParams),
+                },
+              );
+              console.log("DB synced after reconciled timeout");
+            } catch (dbErr) {
+              console.warn("DB sync after reconciled timeout failed (non-fatal):", dbErr);
+            }
+            return timeoutSig;
+          }
+          // If failed or unknown, surface the reconciled message
+          setError(message);
+          throw new Error(message);
+        }
+
         const errMsg = err instanceof Error ? err.message : String(err);
 
         // Provide helpful error message
@@ -2556,7 +2623,7 @@ export const useVaultOperations = () => {
         setLoading(false);
       }
     },
-    [program, publicKey],
+    [program, publicKey, reconcileSignature],
   );
 
   const closeMasterVault = useCallback(async () => {
@@ -2717,6 +2784,14 @@ export const useVaultOperations = () => {
           .rpc();
 
         console.log("Pause copying successful:", tx);
+
+        // Sync DB so isPaused reflects the on-chain truth immediately
+        try {
+          await authFetch(`/api/v1/vaults/copier/${vaultPda}/pause`, { method: "POST" });
+        } catch (syncErr) {
+          console.warn("DB sync after pause failed (non-fatal):", syncErr);
+        }
+
         return tx;
       } catch (err: unknown) {
         console.error("Pause copying failed:", err);
@@ -2743,6 +2818,32 @@ export const useVaultOperations = () => {
 
         console.log(`Resuming copying for copier vault ${vaultPda}...`);
 
+        // Step 1: Sync DB from on-chain state BEFORE attempting the tx.
+        // This prevents the "CopierVaultNotPaused" error when the DB says
+        // isPaused=true but the chain already has is_paused=false (stale DB).
+        let isActuallyPausedOnChain = true;
+        try {
+          const syncRes = await authFetch<{ success: boolean; data: { isPaused: boolean } }>(
+            `/api/v1/vaults/copier/${vaultPda}/resume`,
+            { method: "POST" },
+          );
+          if (syncRes.success && syncRes.data) {
+            isActuallyPausedOnChain = syncRes.data.isPaused;
+            console.log(`On-chain isPaused = ${isActuallyPausedOnChain}`);
+          }
+        } catch (syncErr) {
+          console.warn("Pre-sync before resume failed (continuing):", syncErr);
+        }
+
+        // Step 2: If the chain says it's already active, skip the on-chain call.
+        // The DB sync above already corrected the DB, so just let the caller
+        // invalidate queries to refresh the UI.
+        if (!isActuallyPausedOnChain) {
+          console.log("Vault is already active on-chain. DB was stale — refreshed.");
+          return null;
+        }
+
+        // Step 3: Actually resume on-chain.
         const tx = await (
           program.methods
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -2755,6 +2856,14 @@ export const useVaultOperations = () => {
           .rpc();
 
         console.log("Resume copying successful:", tx);
+
+        // Step 4: Sync DB again to confirm the resumed state.
+        try {
+          await authFetch(`/api/v1/vaults/copier/${vaultPda}/resume`, { method: "POST" });
+        } catch (syncErr) {
+          console.warn("DB sync after resume failed (non-fatal):", syncErr);
+        }
+
         return tx;
       } catch (err: unknown) {
         console.error("Resume copying failed:", err);
