@@ -73,7 +73,7 @@ pub fn resume_handler(ctx: Context<PauseCopying>) -> Result<()> {
     let vault: &mut Account<'_, CopierVault> = &mut ctx.accounts.copier_vault;
     let clock: Clock = Clock::get()?;
 
-    require!(vault.is_paused, VaultError::UnauthorizedAccess); // must be paused to resume
+    require!(vault.is_paused, VaultError::CopierVaultNotPaused); // must be paused to resume
 
     vault.is_paused = false;
 
